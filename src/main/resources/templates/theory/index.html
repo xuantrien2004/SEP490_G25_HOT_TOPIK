@@ -22,8 +22,8 @@
         </div>
     </div>
 
-    <!-- 4 EQUAL TABS: Từ vựng | Ngữ pháp | Cầu nối Hán Việt | Đặc thù tiếng Hàn -->
-    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px;">
+    <!-- 3 EQUAL TABS: Từ vựng | Ngữ pháp | Cầu nối Hán Việt -->
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px;">
         
         <!-- Tab 1: Từ vựng (Active in image 4 & 5) -->
         <div id="tab-vocab" class="theory-main-tab" th:classappend="${currentTab == 'vocab'} ? ' active' : ''" onclick="switchTheoryCategory('vocab')">
@@ -55,17 +55,6 @@
             <div>
                 <span class="theory-tab-title">Cầu nối Hán Việt</span>
                 <span class="theory-tab-sub">Gốc chữ Hán</span>
-            </div>
-        </a>
-
-        <!-- Tab 4: Đặc thù tiếng Hàn -->
-        <a th:href="@{/ly-thuyet/dac-thu}" id="tab-special" class="theory-main-tab" style="text-decoration: none;">
-            <div class="theory-tab-icon" style="background: #FEF9E7; color: #B7791F;">
-                한
-            </div>
-            <div>
-                <span class="theory-tab-title">Đặc thù tiếng Hàn</span>
-                <span class="theory-tab-sub">Biến âm, ngữ pháp dễ nhầm</span>
             </div>
         </a>
 
@@ -109,10 +98,17 @@
             <span th:text="${categoryTitle}">TOPIK 1 · 6 chủ đề</span>
         </h2>
 
-        <!-- Shortcut to Unlearned Words / Quiz -->
+        <!-- Shortcut to Unlearned Words / Quiz + Sổ ngữ pháp (gom chung để hàng space-between vẫn đúng bố cục) -->
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
         <a th:href="@{/tu-chua-thuoc}" id="unlearnedShortcut" style="display: none; align-items: center; gap: 4px; background: #FEF9E7; color: #B7791F; border: 1.5px solid #F6E05E; padding: 6px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none; transition: background 0.15s ease;">
             ⭐ <span id="unlearnedCountText">0</span> từ chưa thuộc ➔
         </a>
+        <!-- Sổ ngữ pháp: chỉ hiện khi học viên đã lưu ít nhất 1 mẫu (đếm từ DB) -->
+        <a th:if="${savedGrammarCount != null and savedGrammarCount > 0}" th:href="@{/ly-thuyet/ngu-phap-da-luu}"
+           style="display: inline-flex; align-items: center; gap: 4px; background: #FBF0D3; color: #9A6B00; border: 1.5px solid #F4C45A; padding: 6px 14px; border-radius: 12px; font-size: 13px; font-weight: 800; text-decoration: none;">
+            ⭐ <span th:text="${savedGrammarCount}">0</span> ngữ pháp đã lưu ➔
+        </a>
+        </div>
     </div>
 
     <!-- MAIN CONTENT CARDS GRID (3 COLUMNS) -->
@@ -128,6 +124,11 @@
                     <div style="height: 6px; border-radius: 3px; background: #EFECE3; overflow: hidden;"><div style="width: 100%; height: 100%; background: #2E7D67; border-radius: 3px;"></div></div>
                 </div>
             </a>
+            <div th:if="${#lists.isEmpty(grammarGroups)}" class="text-center py-5 w-100" style="grid-column: 1 / -1;">
+                <div style="font-size: 40px; margin-bottom: 12px;">🌱</div>
+                <h4 class="fw-bold text-muted mb-2" th:text="${'TOPIK ' + selectedLevel + ' chưa có nhóm ngữ pháp nào'}">Chưa có nhóm ngữ pháp</h4>
+                <p class="text-muted small">Nội dung của phần này đang được chuẩn bị hoặc tạm ẩn.</p>
+            </div>
         </th:block>
     </div>
 
@@ -315,21 +316,9 @@ const hanjaRootsData = [
     { char: '動', name: 'Gốc ĐỘNG (동) · Hoạt động, động tác', count: '11 từ', percent: 30 }
 ];
 
-// Special Korean Nuances data
-const specialData = [
-    { char: '音', name: 'Biến âm & chép chính tả (12 quy tắc)', count: '12 câu', percent: 40 },
-    { char: '聲', name: 'Phụ âm thường / bật hơi / căng (ㄱ-ㅋ-ㄲ)', count: '10 câu', percent: 20 },
-    { char: '誤', name: 'Ngữ pháp dễ nhầm (-아서 vs -니까)', count: '8 câu', percent: 50 },
-    { char: '格', name: 'Quy tắc giấy ô vuông 원고지 (Câu 53-54)', count: '6 bài', percent: 0 }
-];
-
 function switchTheoryCategory(cat) {
     if (cat === 'hanja') {
         window.location.href = '/ly-thuyet/han-viet';
-        return;
-    }
-    if (cat === 'special') {
-        window.location.href = '/ly-thuyet/dac-thu';
         return;
     }
     window.location.href = `/ly-thuyet?tab=${cat}&level=${currentLevel}`;
@@ -517,8 +506,8 @@ function renderCards(filterQuery = '') {
     const titleEl = document.getElementById('currentCategoryTitle');
     const paginationContainer = document.getElementById('theoryTopicPaginationContainer');
     if (currentCategory === 'grammar') {
-        if (paginationContainer) paginationContainer.style.display = 'none';
         titleEl.textContent = `TOPIK ${currentLevel} · ${container.querySelectorAll('.topic-card').length} nhóm ngữ pháp`;
+        paginateGrammarCards();
         return;
     }
     container.innerHTML = '';
@@ -548,9 +537,6 @@ function renderCards(filterQuery = '') {
     } else if (currentCategory === 'hanja') {
         list = hanjaRootsData;
         titleEl.textContent = `Cầu nối Hán Việt · ${list.length} gốc chữ Hán`;
-    } else if (currentCategory === 'special') {
-        list = specialData;
-        titleEl.textContent = `Đặc thù tiếng Hàn · 4 chuyên đề luyện sâu`;
     }
 
     if (filterQuery.trim()) {
@@ -571,12 +557,30 @@ function renderCards(filterQuery = '') {
     renderCardsPageSlice();
 }
 
+// Tab Ngữ pháp: thẻ nhóm do server render sẵn, JS chỉ lọc theo từ khóa rồi chia trang (CARDS_PAGE_SIZE thẻ/trang)
+// bằng cùng thanh phân trang với tab Từ vựng.
+let grammarCardsPage = 1;
+let grammarCardsQuery = '';
+function paginateGrammarCards() {
+    const cards = [...document.querySelectorAll('#cardsGridContainer .topic-card')];
+    const matched = cards.filter(c => !grammarCardsQuery || c.textContent.toLowerCase().includes(grammarCardsQuery));
+    const totalPages = Math.max(1, Math.ceil(matched.length / CARDS_PAGE_SIZE));
+    grammarCardsPage = Math.min(Math.max(1, grammarCardsPage), totalPages);
+    const start = (grammarCardsPage - 1) * CARDS_PAGE_SIZE;
+    cards.forEach(c => c.style.display = 'none');
+    matched.slice(start, start + CARDS_PAGE_SIZE).forEach(c => c.style.display = 'flex');
+    renderCompactPagination('theoryTopicPaginationContainer', grammarCardsPage, totalPages, 'goToGrammarCardsPage', matched.length, CARDS_PAGE_SIZE, 'nhóm ngữ pháp');
+}
+function goToGrammarCardsPage(p) {
+    grammarCardsPage = p;
+    paginateGrammarCards();
+}
+
 function handleSearch(val) {
     if (currentCategory === 'grammar') {
-        const q = val.toLowerCase().trim();
-        document.querySelectorAll('#cardsGridContainer .topic-card').forEach(card => {
-            card.style.display = card.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
-        });
+        grammarCardsQuery = val.toLowerCase().trim();
+        grammarCardsPage = 1;
+        paginateGrammarCards();
         return;
     }
     renderCards(val);
@@ -588,6 +592,8 @@ const serverTab = /*[[${currentTab}]]*/ 'vocab';
 const initialTab = urlParams.get('tab') || urlParams.get('category') || serverTab;
 if (initialTab !== 'grammar') {
     renderCards();
+} else {
+    paginateGrammarCards();
 }
 
 function updateUnlearnedShortcut() {

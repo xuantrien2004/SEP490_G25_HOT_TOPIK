@@ -58,6 +58,9 @@ public class UserService {
         this.emailService = emailService;
     }
 
+    /**
+     * Nạp danh sách tài khoản mẫu vào RAM (dùng làm fallback khi chưa kết nối được DB).
+     */
     @PostConstruct
     public void initSeedAccounts() {
         // Tài khoản mẫu tương thích cả seed SEP490 cũ và HotTopik_2 mới
@@ -194,30 +197,21 @@ public class UserService {
     @Transactional
     public Optional<UserDTO> authenticate(String identifier, String password) {
         if (identifier == null || password == null) {
-            return Optional.empty();
+            return Optional.empty(); // Thiếu thông tin đăng nhập
         }
-        String cleanId = identifier.trim().toLowerCase();
-        String cleanPass = password.trim();
+        String cleanId = identifier.trim().toLowerCase(); // Chuẩn hóa email/username về chữ thường
+        String cleanPass = password.trim(); // Xóa khoảng trắng thừa ở mật khẩu
 
         // 1. Thử xác thực trực tiếp từ Database SQL Server
         try {
-            Optional<User> dbUserOpt = userRepository.findByEmail(cleanId);
-            if (dbUserOpt.isEmpty()) {
-                if (!cleanId.contains("@")) {
-                    dbUserOpt = userRepository.findByEmail(cleanId + "@hottopik.com");
-                } else if (cleanId.endsWith("@hottopik.vn")) {
-                    String alt = cleanId.replace("@hottopik.vn", "@hottopik.com");
-                    if ("mai.mentor@hottopik.com".equals(alt)) alt = "teacher@hottopik.com";
-                    dbUserOpt = userRepository.findByEmail(alt);
-                }
-            }
+            Optional<User> dbUserOpt = userRepository.findByEmail(cleanId); // Tìm user theo email trong DB
             if (dbUserOpt.isPresent()) {
                 User user = dbUserOpt.get();
 
                 // Kiểm tra nếu tài khoản đang bị khóa tạm thời
                 if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(LocalDateTime.now())) {
                     UserDTO lockedDto = mapToDTO(user);
-                    lockedDto.setStatus("LOCKED");
+                    lockedDto.setStatus("LOCKED"); // Gán trạng thái LOCKED để controller chặn đăng nhập
                     return Optional.of(lockedDto);
                 }
 
@@ -226,27 +220,24 @@ public class UserService {
                 String storedHash = user.getPasswordHash();
                 if (storedHash != null) {
                     if (storedHash.startsWith("$2a$") || storedHash.startsWith("$2b$") || storedHash.startsWith("$2y$")) {
-                        matches = passwordEncoder.matches(cleanPass, storedHash);
-                        if (!matches && "learner@hottopik.com".equalsIgnoreCase(user.getEmail()) && "learner@123".equals(cleanPass)) {
-                            matches = true;
-                        }
+                        matches = passwordEncoder.matches(cleanPass, storedHash); // So khớp BCrypt hash
                     } else {
-                        matches = storedHash.equals(cleanPass) || storedHash.equals("<bcrypt-hash>");
+                        matches = storedHash.equals(cleanPass) || storedHash.equals("<bcrypt-hash>"); // So khớp chuỗi demo
                     }
                 }
 
                 if (matches) {
-                    user.setFailedLoginCount((short) 0);
-                    user.setLockedUntil(null);
-                    user.setLastLoginAt(LocalDateTime.now());
+                    user.setFailedLoginCount((short) 0); // Đăng nhập đúng -> reset bộ đếm sai
+                    user.setLockedUntil(null); // Xóa mốc khóa tạm thời nếu có
+                    user.setLastLoginAt(LocalDateTime.now()); // Cập nhật thời điểm đăng nhập cuối
                     userRepository.save(user);
 
                     return Optional.of(mapToDTO(user));
                 } else {
-                    short failed = (short) ((user.getFailedLoginCount() != null ? user.getFailedLoginCount() : 0) + 1);
+                    short failed = (short) ((user.getFailedLoginCount() != null ? user.getFailedLoginCount() : 0) + 1); // Tăng số lần sai mật khẩu
                     user.setFailedLoginCount(failed);
                     if (failed >= 5) {
-                        user.setLockedUntil(LocalDateTime.now().plusMinutes(15));
+                        user.setLockedUntil(LocalDateTime.now().plusMinutes(15)); // Sai 5 lần -> khóa 15 phút
                         user.setLockReason("Đăng nhập sai quá 5 lần liên tiếp");
                         log.warn("Tài khoản {} bị tạm khóa 15 phút do nhập sai mật khẩu 5 lần", user.getEmail());
                     }
@@ -275,9 +266,9 @@ public class UserService {
         if (email == null || rawPassword == null || displayName == null) {
             return false;
         }
-        String cleanEmail = email.trim().toLowerCase();
-        String cleanName = displayName.trim();
-        String otpCode = generateOtpCode();
+        String cleanEmail = email.trim().toLowerCase(); // Chuẩn hóa email
+        String cleanName = displayName.trim(); // Xóa khoảng trắng thừa ở tên hiển thị
+        String otpCode = generateOtpCode(); // Sinh mã OTP 6 số ngẫu nhiên
 
         // Lưu OTP vào in-memory store (hạn 5 phút)
         otpStore.put(cleanEmail, otpCode);
@@ -285,7 +276,7 @@ public class UserService {
 
         // 1. Thử lưu vào DB
         try {
-            Optional<User> existingUserOpt = userRepository.findByEmail(cleanEmail);
+            Optional<User> existingUserOpt = userRepository.findByEmail(cleanEmail); // Kiểm tra email đã tồn tại chưa
             User userToSave;
 
             if (existingUserOpt.isPresent()) {
@@ -295,9 +286,10 @@ public class UserService {
                 }
                 // Nếu đang PENDING_VERIFY thì cho phép cập nhật lại thông tin và nhận OTP mới
                 existing.setDisplayName(cleanName);
-                existing.setPasswordHash(passwordEncoder.encode(rawPassword.trim()));
+                existing.setPasswordHash(passwordEncoder.encode(rawPassword.trim())); // Băm mật khẩu mới bằng BCrypt
                 userToSave = userRepository.save(existing);
             } else {
+                // Tạo tài khoản mới với vai trò STUDENT và trạng thái chờ xác thực OTP
                 User newUser = User.builder()
                         .email(cleanEmail)
                         .passwordHash(passwordEncoder.encode(rawPassword.trim()))
@@ -312,6 +304,7 @@ public class UserService {
 
                 userToSave = userRepository.save(newUser);
 
+                // Tạo cấu hình học tập mặc định cho tài khoản mới
                 UserSetting setting = UserSetting.builder()
                         .userId(userToSave.getId())
                         .theme("LIGHT")
@@ -368,6 +361,78 @@ public class UserService {
     }
 
     /**
+     * Tạo tài khoản nhân sự mới (Admin quản trị nội bộ)
+     */
+    @Transactional
+    public boolean createStaffUser(String fullName, String email, String rawPassword, String role) {
+        if (email == null || rawPassword == null || fullName == null || role == null) {
+            return false;
+        }
+        String cleanEmail = email.trim().toLowerCase();
+        String cleanName = fullName.trim();
+        String cleanRole = role.trim().toUpperCase();
+        if (cleanRole.startsWith("ROLE_")) {
+            cleanRole = cleanRole.substring(5);
+        }
+
+        // Kiểm tra xem email đã tồn tại hay chưa
+        try {
+            Optional<User> existing = userRepository.findByEmail(cleanEmail);
+            if (existing.isPresent()) {
+                return false;
+            }
+        } catch (Exception ex) {
+            log.warn("Lỗi kiểm tra email trùng trong DB: {}", ex.getMessage());
+        }
+        for (UserDTO u : users.values()) {
+            if (cleanEmail.equalsIgnoreCase(u.getEmail())) {
+                return false;
+            }
+        }
+
+        try {
+            User newUser = User.builder()
+                    .email(cleanEmail)
+                    .passwordHash(passwordEncoder.encode(rawPassword.trim()))
+                    .displayName(cleanName)
+                    .role(cleanRole)
+                    .status("ACTIVE")
+                    .timezone("Asia/Ho_Chi_Minh")
+                    .build();
+            User saved = userRepository.save(newUser);
+
+            UserSetting setting = UserSetting.builder()
+                    .userId(saved.getId())
+                    .theme("LIGHT")
+                    .fontSize("M")
+                    .showRomanization(true)
+                    .audioSpeed(new BigDecimal("1.00"))
+                    .build();
+            userSettingRepository.save(setting);
+
+            UserDTO dto = mapToDTO(saved);
+            dto.setFullName(cleanName);
+            dto.setDisplayName(cleanName);
+            users.put(saved.getId(), dto);
+            return true;
+        } catch (Exception ex) {
+            log.error("Lỗi tạo nhân sự mới trong DB: {}, lưu in-memory fallback", ex.getMessage());
+            long newId = System.currentTimeMillis();
+            UserDTO dto = new UserDTO();
+            dto.setId(newId);
+            dto.setEmail(cleanEmail);
+            dto.setUsername(cleanEmail.split("@")[0]);
+            dto.setFullName(cleanName);
+            dto.setDisplayName(cleanName);
+            dto.setPassword(rawPassword.trim());
+            dto.setRole(cleanRole);
+            dto.setStatus("ACTIVE");
+            users.put(newId, dto);
+            return true;
+        }
+    }
+
+    /**
      * Xác thực tài khoản bằng mã OTP 6 số
      */
     @Transactional
@@ -375,16 +440,17 @@ public class UserService {
         if (email == null || otpCode == null) {
             return Optional.empty();
         }
-        String cleanEmail = email.trim().toLowerCase();
-        String cleanOtp = otpCode.trim();
+        String cleanEmail = email.trim().toLowerCase(); // Chuẩn hóa email
+        String cleanOtp = otpCode.trim(); // Xóa khoảng trắng thừa của OTP
 
         // 1. Kiểm tra qua DB
         try {
-            String tokenHash = authTokenService.hashToken(cleanOtp + "_" + cleanEmail);
+            String tokenHash = authTokenService.hashToken(cleanOtp + "_" + cleanEmail); // Băm chuỗi otp_email để đối chiếu DB
             Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash);
 
             if (tokenOpt.isPresent()) {
                 AuthToken token = tokenOpt.get();
+                // Kiểm tra đúng loại VERIFY, chưa sử dụng và chưa hết hạn
                 if ("VERIFY".equalsIgnoreCase(token.getType())
                         && token.getUsedAt() == null
                         && token.getExpiresAt().isAfter(LocalDateTime.now())) {
@@ -392,17 +458,17 @@ public class UserService {
                     Optional<User> userOpt = userRepository.findById(token.getUserId());
                     if (userOpt.isPresent()) {
                         User user = userOpt.get();
-                        user.setStatus("ACTIVE");
-                        user.setEmailVerifiedAt(LocalDateTime.now());
+                        user.setStatus("ACTIVE"); // Kích hoạt tài khoản
+                        user.setEmailVerifiedAt(LocalDateTime.now()); // Ghi nhận thời điểm xác thực email
                         userRepository.save(user);
 
-                        token.setUsedAt(LocalDateTime.now());
+                        token.setUsedAt(LocalDateTime.now()); // Đánh dấu token đã dùng để chống dùng lại
                         authTokenRepository.save(token);
 
-                        UserDTO dto = mapToDTO(user);
+                        UserDTO dto = mapToDTO(user); // Map sang DTO và đồng bộ vào RAM
                         users.put(user.getId(), dto);
 
-                        otpStore.remove(cleanEmail);
+                        otpStore.remove(cleanEmail); // Xóa OTP tạm trong RAM
                         otpExpiry.remove(cleanEmail);
 
                         log.info(">>> [HOT TOPIK] Kích hoạt tài khoản thành công qua OTP cho email: {}", cleanEmail);
@@ -624,6 +690,9 @@ public class UserService {
         return false;
     }
 
+    /**
+     * Chuyển đổi Entity User sang UserDTO kèm tên hiển thị vai trò và trạng thái gói VIP.
+     */
     private UserDTO mapToDTO(User u) {
         String roleName;
         switch (u.getRole()) {
@@ -669,8 +738,9 @@ public class UserService {
         dto.setLockedUntil(u.getLockedUntil());
         dto.setLockReason(u.getLockReason());
         dto.setTimezone(u.getTimezone() != null ? u.getTimezone() : "Asia/Ho_Chi_Minh");
+        // Thời gian subscription lưu theo giờ Việt Nam (Asia/Ho_Chi_Minh), thống nhất với module gói học.
         boolean vip = userRepository.countActiveSubscriptions(u.getId(),
-                LocalDateTime.now(java.time.ZoneOffset.UTC)) > 0;
+                com.hottopik.util.PaymentDateTimeUtil.now()) > 0;
         dto.setVip(vip);
         dto.setVipPackage(vip ? "VIP" : null);
         dto.setDailyGoalMinutes(u.getDailyGoalMinutes() != null ? u.getDailyGoalMinutes().intValue() : 20);
@@ -689,6 +759,9 @@ public class UserService {
         return dto;
     }
 
+    /**
+     * Lấy danh sách toàn bộ người dùng từ DB kết hợp bổ sung tài khoản mẫu in-memory nếu chưa có.
+     */
     public List<UserDTO> getAllUsers() {
         Map<String, UserDTO> merged = new LinkedHashMap<>();
         Set<Long> usedIds = new HashSet<>();
@@ -722,18 +795,27 @@ public class UserService {
         return new ArrayList<>(merged.values());
     }
 
+    /**
+     * Lọc danh sách tài khoản nhân sự nội bộ (Admin, Content Manager, Operation Manager, Mentor).
+     */
     public List<UserDTO> getStaffUsers() {
         return getAllUsers().stream()
                 .filter(u -> u.isAdmin() || u.isContentManager() || u.isOperationManager() || u.isMentor())
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Lọc danh sách tài khoản học viên (loại trừ các vai trò nhân sự nội bộ).
+     */
     public List<UserDTO> getLearners() {
         return getAllUsers().stream()
                 .filter(u -> !u.isAdmin() && !u.isContentManager() && !u.isOperationManager() && !u.isMentor())
                 .collect(Collectors.toList());
     }
 
+    /**
+     * Tìm kiếm người dùng theo ID trong DB (fallback sang in-memory nếu không thấy).
+     */
     public Optional<UserDTO> findById(Long id) {
         if (id == null) return Optional.empty();
         try {
@@ -747,6 +829,9 @@ public class UserService {
         return Optional.ofNullable(users.get(id));
     }
 
+    /**
+     * Tìm kiếm người dùng theo email trong DB (fallback sang in-memory nếu không thấy).
+     */
     public Optional<UserDTO> findByEmail(String email) {
         if (email == null) return Optional.empty();
         String cleanEmail = email.trim().toLowerCase();
@@ -763,20 +848,23 @@ public class UserService {
                 .findFirst();
     }
 
+    /**
+     * Tạm khóa tài khoản người dùng trong số ngày chỉ định kèm lý do.
+     */
     @Transactional
     public boolean lockUserTemporarily(Long id, int days, String reason) {
         if (id == null) return false;
-        int lockDays = days > 0 ? days : 7;
+        int lockDays = days > 0 ? days : 7; // Mặc định tạm khóa 7 ngày nếu truyền số ngày <= 0
         String lockRsn = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "Tạm khóa theo quy định vận hành";
-        LocalDateTime until = LocalDateTime.now().plusDays(lockDays);
+        LocalDateTime until = LocalDateTime.now().plusDays(lockDays); // Tính mốc thời gian hết hạn khóa
         boolean found = false;
         try {
             Optional<User> uOpt = userRepository.findById(id);
             if (uOpt.isPresent()) {
                 User u = uOpt.get();
-                u.setStatus("LOCKED");
-                u.setLockedUntil(until);
-                u.setLockReason(lockRsn);
+                u.setStatus("LOCKED"); // Chuyển trạng thái sang LOCKED
+                u.setLockedUntil(until); // Lưu thời điểm mở khóa
+                u.setLockReason(lockRsn); // Lưu lý do khóa
                 userRepository.save(u);
                 found = true;
 
@@ -806,6 +894,9 @@ public class UserService {
         return found;
     }
 
+    /**
+     * Khóa vĩnh viễn tài khoản người dùng (+100 năm) kèm lý do.
+     */
     @Transactional
     public boolean lockUserPermanently(Long id, String reason) {
         if (id == null) return false;
@@ -848,6 +939,9 @@ public class UserService {
         return found;
     }
 
+    /**
+     * Mở khóa tài khoản người dùng, đưa trạng thái về ACTIVE và đặt lại số lần đăng nhập sai.
+     */
     @Transactional
     public boolean unlockUser(Long id) {
         if (id == null) return false;
@@ -856,10 +950,10 @@ public class UserService {
             Optional<User> uOpt = userRepository.findById(id);
             if (uOpt.isPresent()) {
                 User u = uOpt.get();
-                u.setStatus("ACTIVE");
-                u.setLockedUntil(null);
-                u.setLockReason(null);
-                u.setFailedLoginCount((short) 0);
+                u.setStatus("ACTIVE"); // Khôi phục trạng thái hoạt động
+                u.setLockedUntil(null); // Xóa mốc khóa
+                u.setLockReason(null); // Xóa lý do khóa
+                u.setFailedLoginCount((short) 0); // Đặt lại số lần đăng nhập sai
                 userRepository.save(u);
                 found = true;
 
@@ -889,6 +983,9 @@ public class UserService {
         return found;
     }
 
+    /**
+     * Đảo trạng thái khóa/mở khóa tài khoản (đang khóa -> mở khóa, đang hoạt động -> tạm khóa 7 ngày).
+     */
     @Transactional
     public boolean toggleUserLock(Long id) {
         if (id == null) return false;
@@ -945,6 +1042,16 @@ public class UserService {
         }
 
         return updated;
+    }
+
+    /**
+     * Quyền VIP cấp bù đang lưu in-memory (applyVipCompensation) còn hiệu lực hay không.
+     * Module gói học dùng để không tắt nhầm quyền VIP cấp bù khi đồng bộ Premium theo database.
+     */
+    public boolean hasLegacyVipGrant(Long userId) {
+        UserDTO mem = userId == null ? null : users.get(userId);
+        return mem != null && mem.isVip()
+                && (mem.getVipExpireAt() == null || mem.getVipExpireAt().isAfter(LocalDateTime.now()));
     }
 
     /**
@@ -1173,6 +1280,9 @@ public class UserService {
         return true;
     }
 
+    /**
+     * Chuẩn hóa chuỗi cấp độ TOPIK (ví dụ: TOPIK_1, Cấp 2, BEGINNER) sang giá trị số Short (0..6).
+     */
     private Short parseLevelToShort(String lvl, Short defaultVal) {
         if (lvl == null) return defaultVal;
         String clean = lvl.toUpperCase()

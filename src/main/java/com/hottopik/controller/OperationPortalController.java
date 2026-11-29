@@ -41,30 +41,35 @@ public class OperationPortalController {
         this.approvalService = approvalService;
     }
 
+    /**
+     * Hiển thị trang tổng quan Operation Manager (học viên, đơn hàng, giá gói, review, thông báo, ngân sách AI, tác vụ khẩn cấp).
+     */
     @GetMapping
     public String dashboard(HttpSession session, Model model) {
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại từ session
 
         // Security check: Only Operation Manager (or Admin supervising)
         if (currentUser == null) {
-            return "redirect:/login";
+            return "redirect:/login"; // Chưa đăng nhập -> về trang login
         }
         if (!currentUser.isOperationManager() && !currentUser.isAdmin()) {
             if (currentUser.isContentManager()) {
                 return "redirect:/content";
             }
-            return "redirect:/today";
+            return "redirect:/today"; // Học viên -> về trang học hôm nay
         }
 
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("pageTitle", "Cổng Operation Manager · HOT TOPIK");
 
+        // Lấy danh sách học viên và đánh dấu nếu đang có yêu cầu khóa vĩnh viễn chờ duyệt
         java.util.List<UserDTO> learners = userService.getLearners();
         for (UserDTO l : learners) {
             l.setPendingPermanentLock(approvalService.hasPendingPermanentLockRequest(l.getId()));
         }
         model.addAttribute("learners", learners);
 
+        // Nạp dữ liệu đơn hàng, bảng giá, lịch sử cấp bù, đánh giá, thông báo, ngân sách AI và log
         model.addAttribute("orders", operationService.getOrders());
         model.addAttribute("packagePrices", operationService.getPackagePrices());
         model.addAttribute("compensationHistory", operationService.getCompensationHistory());
@@ -123,6 +128,36 @@ public class OperationPortalController {
         return "operation/dashboard";
     }
 
+    /* =========================================================================================
+     * LUỒNG CHỨC NĂNG: KHÓA TÀI KHOẢN HỌC VIÊN TẠM THỜI HOẶC ĐỀ XUẤT KHÓA VĨNH VIỄN (FUNC_OPER_01)
+     * -----------------------------------------------------------------------------------------
+     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
+     *    - Operation Manager / Admin tại trang Dashboard (/operation), tab "Quản lý học viên".
+     *    - Chọn học viên, mở Modal Khóa tài khoản, chọn Loại khóa (TEMPORARY: 7/14/30 ngày hoặc PERMANENT: vĩnh viễn),
+     *      nhập lý do khóa rồi nhấn nút "Xác nhận khóa".
+     * 2. HTTP REQUEST & ENDPOINT:
+     *    - URL: POST /operation/users/lock
+     *    - Format: FormData / application/x-www-form-urlencoded
+     *    - Params: userId, lockType, days, reason
+     * 3. CONTROLLER & SERVICE XỬ LÝ:
+     *    - Controller: com.hottopik.controller.OperationPortalController.lockLearner()
+     *    - Kiểm tra quyền: Phải là ROLE_OPERATION_MANAGER hoặc ROLE_ADMIN.
+     *    - Triệu gọi Service:
+     *      + com.hottopik.service.UserService.lockUser(): Cập nhật trạng thái LOCKED và lockUntil đối với khóa tạm thời.
+     *      + com.hottopik.service.ApprovalService.createPermanentLockRequest(): Nếu là PERMANENT, tạo đơn phê duyệt gửi Admin.
+     *      + com.hottopik.service.AdminSystemService.logAction(): Ghi nhật ký kiểm toán (Audit Log).
+     * 4. TRUY VẤN CSDL:
+     *    - UPDATE dbo.users SET status = 'LOCKED', lock_until = :lockUntil, lock_reason = :reason WHERE id = :userId
+     *    - INSERT INTO dbo.approval_requests (target_id, request_type, requester, reason, status...)
+     *    - INSERT INTO dbo.audit_logs (...)
+     * 5. HIỂN THỊ KẾT QUẢ CHO QUẢN LÝ:
+     *    - Trả về JSON: {"success": true, "message": "...", "pendingApproval": false/true}
+     *    - JavaScript tại operation.js nhận phản hồi, cập nhật nhãn trạng thái badge trên bảng danh sách,
+     *      đóng Modal và hiển thị thông báo toast thành công.
+     * ========================================================================================= */
+    /**
+     * Khóa vĩnh viễn hoặc tạm thời tài khoản học viên kèm lý do bắt buộc và ghi nhật ký vận hành.
+     */
     @PostMapping("/users/lock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> lockLearner(
@@ -131,22 +166,24 @@ public class OperationPortalController {
             @RequestParam(value = "days", required = false, defaultValue = "7") Integer days,
             @RequestParam("reason") String reason,
             HttpSession session) {
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
-        Map<String, Object> resp = new HashMap<>();
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại
+        Map<String, Object> resp = new HashMap<>(); // Map JSON trả về
 
+        // Kiểm tra quyền Operation Manager hoặc Admin
         if (currentUser == null || (!currentUser.isOperationManager() && !currentUser.isAdmin())) {
             resp.put("success", false);
             resp.put("message", "Từ chối quyền truy cập.");
             return ResponseEntity.status(403).body(resp);
         }
 
+        // Bắt buộc phải có lý do khi khóa học viên
         if (reason == null || reason.trim().isEmpty()) {
             resp.put("success", false);
             resp.put("message", "Vui lòng nhập lý do khóa tài khoản học viên.");
             return ResponseEntity.badRequest().body(resp);
         }
 
-        UserDTO target = userService.findById(userId).orElse(null);
+        UserDTO target = userService.findById(userId).orElse(null); // Tìm học viên mục tiêu
         if (target == null) {
             resp.put("success", false);
             resp.put("message", "Không tìm thấy học viên tương ứng.");
@@ -207,6 +244,9 @@ public class OperationPortalController {
         }
     }
 
+    /**
+     * Mở khóa tài khoản học viên đang bị khóa và ghi nhật ký vận hành.
+     */
     @PostMapping("/users/unlock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> unlockLearner(
@@ -249,6 +289,9 @@ public class OperationPortalController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Đảo trạng thái khóa/mở khóa học viên (mặc định tạm khóa 7 ngày nếu đang hoạt động).
+     */
     @PostMapping("/users/toggle-lock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleUserLock(
@@ -271,6 +314,33 @@ public class OperationPortalController {
         }
     }
 
+    /* =========================================================================================
+     * LUỒNG CHỨC NĂNG: ĐỀ NGHỊ HOÀN TIỀN ĐƠN HÀNG VIP GỬI ADMIN DUYỆT (FUNC_OPER_02)
+     * -----------------------------------------------------------------------------------------
+     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
+     *    - Operation Manager tại tab "Quản lý Đơn hàng & Doanh thu" (/operation).
+     *    - Tại đơn hàng VIP có khiếu nại hoặc lỗi thanh toán, nhấn nút "Hoàn tiền".
+     *    - Nhập lý do hoàn tiền trong hộp thoại rồi bấm "Xác nhận gửi duyệt".
+     * 2. HTTP REQUEST & ENDPOINT:
+     *    - URL: POST /operation/orders/refund (hoặc /orders/request-refund)
+     *    - Params: orderId, reason
+     * 3. CONTROLLER & SERVICE XỬ LÝ:
+     *    - Controller: com.hottopik.controller.OperationPortalController.refundOrder()
+     *    - Triệu gọi Service:
+     *      + com.hottopik.service.OperationService.requestRefundApproval(orderId, requester, reason):
+     *        * Đổi trạng thái đơn hàng sang REFUND_REQUESTED.
+     *        * Tạo bản ghi yêu cầu duyệt trong dbo.approval_requests cho Quản trị viên (Admin).
+     *      + com.hottopik.service.AdminSystemService.logAction(): Ghi log kiểm toán SUBMIT_REFUND_PROPOSAL.
+     * 4. TRUY VẤN CSDL:
+     *    - UPDATE dbo.orders SET status = 'REFUND_REQUESTED' WHERE id = :orderId
+     *    - INSERT INTO dbo.approval_requests (target_id, request_type = 'ORDER_REFUND', requester...)
+     * 5. HIỂN THỊ KẾT QUẢ CHO QUẢN LÝ:
+     *    - Trả về JSON: {"success": true, "pendingApproval": true, "status": "REFUND_REQUESTED", "message": "..."}
+     *    - UI cập nhật huy hiệu đơn hàng sang "Chờ Admin duyệt hoàn tiền" mà không reload lại toàn trang.
+     * ========================================================================================= */
+    /**
+     * Operation Manager gửi đề nghị hoàn tiền đơn hàng lên Admin để phê duyệt.
+     */
     @PostMapping({"/orders/refund", "/orders/request-refund"})
     @ResponseBody
     public ResponseEntity<Map<String, Object>> refundOrder(
@@ -294,9 +364,9 @@ public class OperationPortalController {
         }
 
         String refundRsn = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "Khách hàng yêu cầu hoàn tiền";
-        boolean ok = operationService.requestRefundApproval(orderId, currentUser.getFullName(), refundRsn);
+        boolean ok = operationService.requestRefundApproval(orderId, currentUser.getFullName(), refundRsn); // Gửi yêu cầu hoàn tiền lên Admin duyệt
         if (ok) {
-            adminSystemService.logAction(
+            adminSystemService.logAction( // Ghi nhật ký đề xuất hoàn tiền
                     currentUser.getFullName(),
                     currentUser.getRole(),
                     "SUBMIT_REFUND_PROPOSAL",
@@ -315,6 +385,9 @@ public class OperationPortalController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Operation Manager cập nhật giá mới cho gói VIP và ghi nhật ký vận hành.
+     */
     @PostMapping({"/prices/update", "/prices/propose"})
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updatePrice(
@@ -360,6 +433,9 @@ public class OperationPortalController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Operation Manager gửi đề xuất cấp bù ngày VIP và Xu thưởng cho học viên lên Admin phê duyệt.
+     */
     @PostMapping({"/vip/compensate", "/vip/propose-compensation"})
     @ResponseBody
     public ResponseEntity<Map<String, Object>> compensateVip(
@@ -421,6 +497,9 @@ public class OperationPortalController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Duyệt hiển thị hoặc ẩn đánh giá của học viên trên hệ thống.
+     */
     @PostMapping("/reviews/toggle-approve")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleReview(
@@ -456,6 +535,9 @@ public class OperationPortalController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Soạn và phát thông báo tới toàn bộ/nhóm người dùng hoặc đích danh một học viên.
+     */
     @PostMapping("/announcements/send")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> sendAnnouncement(
@@ -473,12 +555,14 @@ public class OperationPortalController {
             return ResponseEntity.status(403).body(resp);
         }
 
+        // Validate tiêu đề và nội dung thông báo
         if (title == null || title.trim().isEmpty() || content == null || content.trim().isEmpty()) {
             resp.put("success", false);
             resp.put("message", "Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo.");
             return ResponseEntity.badRequest().body(resp);
         }
 
+        // Nếu gửi đích danh thì tìm tên/email người nhận để lưu hiển thị
         String targetUserName = null;
         if (targetUserId != null) {
             UserDTO u = userService.findById(targetUserId).orElse(null);
@@ -487,7 +571,7 @@ public class OperationPortalController {
             }
         }
 
-        AnnouncementDTO ann = operationService.sendAnnouncement(
+        AnnouncementDTO ann = operationService.sendAnnouncement( // Tạo và phát thông báo qua NotificationService
                 title.trim(), content.trim(), audience, targetUserId, targetUserName, currentUser.getFullName()
         );
 
@@ -505,6 +589,9 @@ public class OperationPortalController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Cập nhật hạn mức chi tiêu và ngưỡng cảnh báo (%) cho dịch vụ AI.
+     */
     @PostMapping("/ai-budget/update")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateAiBudget(
@@ -550,6 +637,9 @@ public class OperationPortalController {
     // OPERATION PROFILE ENDPOINTS
     // ==========================================
 
+    /**
+     * Hiển thị trang hồ sơ cá nhân của Operation Manager kèm 8 nhật ký thao tác gần nhất.
+     */
     @GetMapping("/profile")
     public String operationProfile(HttpSession session, Model model) {
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
@@ -565,6 +655,9 @@ public class OperationPortalController {
         return "operation/profile";
     }
 
+    /**
+     * Cập nhật thông tin hồ sơ cá nhân của Operation Manager và đồng bộ session.
+     */
     @PostMapping("/profile/update")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateOperationProfile(
@@ -624,6 +717,9 @@ public class OperationPortalController {
         }
     }
 
+    /**
+     * Xóa số điện thoại hoặc khôi phục ảnh đại diện mặc định trong hồ sơ Operation Manager.
+     */
     @PostMapping("/profile/clear-field")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> clearOperationField(
@@ -658,6 +754,9 @@ public class OperationPortalController {
         return ResponseEntity.badRequest().body(resp);
     }
 
+    /**
+     * Đổi mật khẩu tài khoản Operation Manager hiện tại và ghi nhật ký bảo mật.
+     */
     @PostMapping("/profile/change-password")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> changeOperationPassword(

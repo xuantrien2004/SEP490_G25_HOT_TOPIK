@@ -35,15 +35,19 @@ public class AdminController {
         this.operationService = operationService;
     }
 
+    /**
+     * Hiển thị trang tổng quan Cổng Quản trị viên (yêu cầu duyệt, nhân sự, audit log, Break-glass).
+     */
     @GetMapping
     public String adminDashboard(HttpSession session, Model model) {
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user đang đăng nhập từ session
 
-        // Security check
+        // Security check: chỉ Admin mới được vào /admin
         if (currentUser == null) {
-            return "redirect:/login";
+            return "redirect:/login"; // Chưa đăng nhập -> về trang login
         }
         if (!currentUser.isAdmin()) {
+            // Điều hướng đúng cổng nếu là vai trò khác
             if (currentUser.isContentManager()) {
                 return "redirect:/content";
             } else if (currentUser.isOperationManager()) {
@@ -52,17 +56,21 @@ public class AdminController {
             return "redirect:/today";
         }
 
+        // Nạp dữ liệu tổng quan cho Dashboard Admin
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("pageTitle", "Cổng Quản trị viên (Administrator) · HOT TOPIK");
-        model.addAttribute("pendingRequests", approvalService.getPendingRequests());
-        model.addAttribute("allRequests", approvalService.getAllRequests());
-        model.addAttribute("staffUsers", userService.getStaffUsers());
-        model.addAttribute("auditLogs", adminSystemService.getAuditLogs());
-        model.addAttribute("breakGlassActive", adminSystemService.isBreakGlassActive());
+        model.addAttribute("pendingRequests", approvalService.getPendingRequests()); // Yêu cầu đang chờ duyệt
+        model.addAttribute("allRequests", approvalService.getAllRequests()); // Toàn bộ lịch sử yêu cầu
+        model.addAttribute("staffUsers", userService.getStaffUsers()); // Danh sách nhân sự nội bộ
+        model.addAttribute("auditLogs", adminSystemService.getAuditLogs()); // Nhật ký kiểm toán hệ thống
+        model.addAttribute("breakGlassActive", adminSystemService.isBreakGlassActive()); // Trạng thái chế độ khẩn cấp
 
-        return "admin/dashboard";
+        return "admin/dashboard"; // Render template admin/dashboard.html
     }
 
+    /**
+     * Khóa tạm thời hoặc khóa vĩnh viễn tài khoản học viên và ghi nhận audit log.
+     */
     @PostMapping("/learners/lock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> lockLearner(
@@ -71,16 +79,17 @@ public class AdminController {
             @RequestParam(value = "days", required = false, defaultValue = "7") Integer days,
             @RequestParam(value = "reason", required = false) String reason,
             HttpSession session) {
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
-        Map<String, Object> resp = new HashMap<>();
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại
+        Map<String, Object> resp = new HashMap<>(); // Map JSON trả về cho client
 
+        // Kiểm tra quyền Admin
         if (currentUser == null || !currentUser.isAdmin()) {
             resp.put("success", false);
             resp.put("message", "Từ chối quyền truy cập.");
             return ResponseEntity.status(403).body(resp);
         }
 
-        UserDTO target = userService.findById(userId).orElse(null);
+        UserDTO target = userService.findById(userId).orElse(null); // Tìm học viên cần khóa
         if (target == null) {
             resp.put("success", false);
             resp.put("message", "Không tìm thấy học viên.");
@@ -91,9 +100,9 @@ public class AdminController {
         String lockRsn = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "Khóa bởi Admin";
 
         if ("PERMANENT".equalsIgnoreCase(lockType)) {
-            boolean ok = userService.lockUserPermanently(userId, lockRsn);
+            boolean ok = userService.lockUserPermanently(userId, lockRsn); // Khóa vĩnh viễn
             if (ok) {
-                adminSystemService.logAction(
+                adminSystemService.logAction( // Ghi audit log khóa vĩnh viễn
                         currentUser.getFullName(),
                         currentUser.getRole(),
                         "LOCK_LEARNER_PERMANENT",
@@ -109,11 +118,11 @@ public class AdminController {
                 resp.put("message", "Không thể khóa tài khoản.");
             }
         } else {
-            int lockDays = (days != null && days > 0) ? days : 7;
-            boolean ok = userService.lockUserTemporarily(userId, lockDays, lockRsn);
+            int lockDays = (days != null && days > 0) ? days : 7; // Mặc định tạm khóa 7 ngày
+            boolean ok = userService.lockUserTemporarily(userId, lockDays, lockRsn); // Khóa tạm thời
             if (ok) {
                 String expiryStr = java.time.LocalDateTime.now().plusDays(lockDays).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
-                adminSystemService.logAction(
+                adminSystemService.logAction( // Ghi audit log tạm khóa
                         currentUser.getFullName(),
                         currentUser.getRole(),
                         "LOCK_LEARNER_TEMP",
@@ -132,6 +141,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Mở khóa tài khoản học viên đang bị khóa và ghi nhận audit log.
+     */
     @PostMapping("/learners/unlock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> unlockLearner(
@@ -174,6 +186,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Đảo trạng thái khóa/mở khóa học viên (mặc định tạm khóa 7 ngày nếu đang hoạt động).
+     */
     @PostMapping("/learners/toggle-lock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleLearnerLock(
@@ -196,6 +211,36 @@ public class AdminController {
         }
     }
 
+    /* =========================================================================================
+     * LUỒNG CHỨC NĂNG: ADMIN PHÊ DUYỆT CÁC YÊU CẦU ĐỀ NGHỊ TỪ BAN VẬN HÀNH (FUNC_ADMIN_01)
+     * -----------------------------------------------------------------------------------------
+     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
+     *    - Admin truy cập trang Quản trị (/admin), tab "Yêu cầu cần phê duyệt".
+     *    - Xem danh sách yêu cầu (Khóa vĩnh viễn, Hoàn tiền đơn hàng, Đổi giá gói, Đền bù VIP...).
+     *    - Nhấn nút "Chấp thuận" (Approve) hoặc "Từ chối" (Reject) kèm lý do ghi chú (note).
+     * 2. HTTP REQUEST & ENDPOINT:
+     *    - URL: POST /admin/approval/decide
+     *    - Params: requestId, decision ("approve" / "reject"), note
+     * 3. CONTROLLER & SERVICE XỬ LÝ:
+     *    - Controller: com.hottopik.controller.AdminController.decideApproval()
+     *    - Kiểm tra quyền: Bắt buộc currentUser.isAdmin() == true.
+     *    - Triệu gọi Service:
+     *      + com.hottopik.service.ApprovalService.decideRequest(requestId, approve, note, approver):
+     *        * Thực hiện hành động nghiệp vụ tương ứng (khóa user vĩnh viễn, cập nhật trạng thái đơn hàng REFUNDED,
+     *          áp dụng giá gói mới, hoặc cộng thêm ngày VIP cho học viên).
+     *        * Đổi trạng thái đơn phê duyệt sang APPROVED hoặc REJECTED.
+     *      + com.hottopik.service.AdminSystemService.logAction(): Ghi nhận lịch sử kiểm toán của Admin.
+     * 4. TRUY VẤN CSDL:
+     *    - UPDATE dbo.approval_requests SET status = :status, approver = :admin, decided_at = :now, note = :note
+     *    - UPDATE bảng tương ứng: dbo.users (status='LOCKED'), dbo.orders (status='REFUNDED'), dbo.packages...
+     *    - INSERT INTO dbo.audit_logs (...)
+     * 5. HIỂN THỊ KẾT QUẢ CHO QUẢN TRỊ VIÊN:
+     *    - Trả về JSON: {"success": true, "message": "...", "action": "..."}
+     *    - Giao diện Admin loại bỏ thẻ yêu cầu khỏi danh sách chờ xử lý và chuyển sang tab "Lịch sử đã duyệt".
+     * ========================================================================================= */
+    /**
+     * Phê duyệt hoặc từ chối yêu cầu (khóa vĩnh viễn, hoàn tiền, đổi giá gói, cấp bù VIP) và thực thi hành động tương ứng.
+     */
     @PostMapping("/approval/decide")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> decideApproval(
@@ -212,7 +257,7 @@ public class AdminController {
             return ResponseEntity.status(403).body(resp);
         }
 
-        java.util.Optional<com.hottopik.dto.ApprovalRequestDTO> reqOpt = approvalService.getRequestById(requestId);
+        java.util.Optional<com.hottopik.dto.ApprovalRequestDTO> reqOpt = approvalService.getRequestById(requestId); // Tìm yêu cầu theo ID
         if (reqOpt.isEmpty()) {
             resp.put("success", false);
             resp.put("message", "Không tìm thấy yêu cầu.");
@@ -220,18 +265,18 @@ public class AdminController {
         }
 
         com.hottopik.dto.ApprovalRequestDTO req = reqOpt.get();
-        boolean approve = "approve".equalsIgnoreCase(decision);
+        boolean approve = "approve".equalsIgnoreCase(decision); // Xác định quyết định: duyệt hay từ chối
         if (!approve && (note == null || note.trim().length() < 5)) {
             resp.put("success", false);
-            resp.put("message", "Từ chối cần nhập lý do ít nhất 5 ký tự.");
+            resp.put("message", "Từ chối cần nhập lý do ít nhất 5 ký tự."); // Bắt buộc có lý do khi từ chối
             return ResponseEntity.badRequest().body(resp);
         }
         boolean success;
         try {
-            success = approvalService.decideRequest(requestId, approve, note, currentUser.getFullName());
+            success = approvalService.decideRequest(requestId, approve, note, currentUser.getFullName()); // Chốt trạng thái yêu cầu
         } catch (IllegalStateException | com.hottopik.service.exam.ExamDomainException e) {
             resp.put("success", false);
-            resp.put("message", e.getMessage());
+            resp.put("message", e.getMessage()); // Trả lỗi nghiệp vụ (vd: tự duyệt yêu cầu của mình)
             return ResponseEntity.badRequest().body(resp);
         }
 
@@ -330,6 +375,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Khóa hoặc mở khóa tài khoản nhân sự nội bộ và ghi audit log.
+     */
     @PostMapping("/staff/toggle-lock")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleStaffLock(
@@ -366,6 +414,67 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Kiểm tra dữ liệu đầu vào và tạo tài khoản nhân sự nội bộ mới (Content, Operation, Teacher, Admin).
+     */
+    @PostMapping("/staff/create")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> createStaff(
+            @RequestParam("fullName") String fullName,
+            @RequestParam("email") String email,
+            @RequestParam("password") String password,
+            @RequestParam("role") String role,
+            HttpSession session) {
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        Map<String, Object> resp = new HashMap<>();
+
+        if (currentUser == null || !currentUser.isAdmin()) {
+            resp.put("success", false);
+            resp.put("message", "Từ chối quyền truy cập.");
+            return ResponseEntity.status(403).body(resp);
+        }
+
+        if (fullName == null || fullName.trim().length() < 2 || fullName.trim().length() > 40) {
+            resp.put("success", false);
+            resp.put("message", "Họ và tên nhân sự phải từ 2 đến 40 ký tự.");
+            return ResponseEntity.badRequest().body(resp);
+        }
+
+        if (email == null || email.trim().isEmpty() || !email.contains("@")) {
+            resp.put("success", false);
+            resp.put("message", "Email không hợp lệ.");
+            return ResponseEntity.badRequest().body(resp);
+        }
+
+        if (password == null || password.trim().length() < 6) {
+            resp.put("success", false);
+            resp.put("message", "Mật khẩu ban đầu phải từ 6 ký tự trở lên.");
+            return ResponseEntity.badRequest().body(resp);
+        }
+
+        boolean created = userService.createStaffUser(fullName.trim(), email.trim(), password.trim(), role.trim());
+        if (created) {
+            adminSystemService.logAction(
+                    currentUser.getFullName(),
+                    currentUser.getRole(),
+                    "CREATE_STAFF_USER",
+                    "STAFF",
+                    "Admin tạo tài khoản nhân sự mới: " + email.trim() + " (" + role.trim() + ")",
+                    "127.0.0.1"
+            );
+            resp.put("success", true);
+            resp.put("message", "Tạo tài khoản nhân sự " + email.trim() + " thành công!");
+            return ResponseEntity.ok(resp);
+        } else {
+            resp.put("success", false);
+            resp.put("message", "Email " + email.trim() + " đã tồn tại trên hệ thống.");
+            return ResponseEntity.badRequest().body(resp);
+        }
+    }
+
+    /**
+     * Admin thực hiện hoàn tiền trực tiếp cho đơn hàng và ghi nhận audit log.
+     */
     @PostMapping("/orders/refund")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> refundOrder(
@@ -400,6 +509,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Admin cập nhật trực tiếp giá mới cho gói VIP.
+     */
     @PostMapping("/prices/update")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updatePrice(
@@ -440,6 +552,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Admin cấp bù hoặc gia hạn trực tiếp số ngày VIP và Xu thưởng cho học viên.
+     */
     @PostMapping("/vip/compensate")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> compensateVip(
@@ -500,6 +615,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Cập nhật hạn mức chi tiêu hàng tháng và ngưỡng cảnh báo cho dịch vụ AI.
+     */
     @PostMapping("/ai-budget/update")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateAiBudget(
@@ -535,6 +653,9 @@ public class AdminController {
         return ResponseEntity.ok(resp);
     }
 
+    /**
+     * Bật hoặc tắt chế độ khẩn cấp Break-glass của hệ thống.
+     */
     @PostMapping("/break-glass/toggle")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleBreakGlass(
@@ -560,6 +681,9 @@ public class AdminController {
     // ADMIN PROFILE ENDPOINTS
     // ==========================================
 
+    /**
+     * Hiển thị trang hồ sơ cá nhân của Admin kèm 8 nhật ký thao tác gần nhất.
+     */
     @GetMapping("/profile")
     public String adminProfile(HttpSession session, Model model) {
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
@@ -575,6 +699,9 @@ public class AdminController {
         return "admin/profile";
     }
 
+    /**
+     * Cập nhật thông tin hồ sơ cá nhân của Admin và đồng bộ lại session.
+     */
     @PostMapping("/profile/update")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateAdminProfile(
@@ -634,6 +761,9 @@ public class AdminController {
         }
     }
 
+    /**
+     * Xóa số điện thoại hoặc khôi phục ảnh đại diện mặc định trong hồ sơ Admin.
+     */
     @PostMapping("/profile/clear-field")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> clearAdminField(
@@ -668,6 +798,9 @@ public class AdminController {
         return ResponseEntity.badRequest().body(resp);
     }
 
+    /**
+     * Đổi mật khẩu tài khoản Admin hiện tại và ghi nhận audit log bảo mật.
+     */
     @PostMapping("/profile/change-password")
     @ResponseBody
     public ResponseEntity<Map<String, Object>> changeAdminPassword(
