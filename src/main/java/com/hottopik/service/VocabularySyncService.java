@@ -25,19 +25,18 @@ public class VocabularySyncService {
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-    /**
-     * Khởi tạo một kết nối SSE mới cho client (timeout 5 phút) và gửi sự kiện chào mừng ban đầu.
-     */
+    // Khởi tạo kết nối SSE mới cho 1 tab/client và tự động gỡ khi đóng hoặc timeout.
     public SseEmitter createEmitter() {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT);
 
         emitters.add(emitter);
 
+        // Đăng ký callback dọn dẹp emitter khi kết nối kết thúc, hết hạn hoặc lỗi mạng.
         emitter.onCompletion(() -> emitters.remove(emitter));
         emitter.onTimeout(() -> emitters.remove(emitter));
         emitter.onError(e -> emitters.remove(emitter));
 
-        // Gửi sự kiện kết nối ban đầu
+        // Gửi sự kiện chào mừng ban đầu để client xác nhận đã kết nối luồng đồng bộ.
         try {
             Map<String, Object> welcome = new HashMap<>();
             welcome.put("status", "CONNECTED");
@@ -61,14 +60,17 @@ public class VocabularySyncService {
      * @param payload Dữ liệu chi tiết đính kèm (id từ vựng, cấp độ, chủ đề, ...)
      */
     public void broadcast(String action, Map<String, Object> payload) {
+        // Không có client nào đang mở kết nối SSE -> bỏ qua để tiết kiệm tài nguyên.
         if (emitters.isEmpty()) {
             return;
         }
 
+        // Đóng gói tên sự kiện, timestamp và payload gửi xuống cho client.
         Map<String, Object> data = new HashMap<>(payload != null ? payload : Map.of());
         data.put("action", action);
         data.put("timestamp", System.currentTimeMillis());
 
+        // Duyệt toàn bộ emitter đang hoạt động và thu thập các kết nối đã chết để gỡ bỏ.
         List<SseEmitter> deadEmitters = new ArrayList<>();
         for (SseEmitter emitter : emitters) {
             try {
@@ -80,15 +82,13 @@ public class VocabularySyncService {
             }
         }
 
+        // Dọn dẹp các kết nối đã ngắt khỏi danh sách.
         if (!deadEmitters.isEmpty()) {
             emitters.removeAll(deadEmitters);
             log.debug("Đã gỡ bỏ {} kết nối SSE đã đóng.", deadEmitters.size());
         }
     }
 
-    /**
-     * Trả về số lượng client đang kết nối lắng nghe đồng bộ SSE.
-     */
     public int getActiveClientCount() {
         return emitters.size();
     }

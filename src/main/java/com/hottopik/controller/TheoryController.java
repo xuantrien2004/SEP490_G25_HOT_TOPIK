@@ -65,9 +65,6 @@ public class TheoryController {
         return user != null ? user.getId() : null;
     }
 
-    /**
-     * Thiết lập header không lưu cache để trình duyệt luôn tải dữ liệu lý thuyết mới nhất.
-     */
     private void setNoCacheHeaders(HttpServletResponse response) {
         if (response != null) {
             response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -76,9 +73,6 @@ public class TheoryController {
         }
     }
 
-    /**
-     * Trang tổng quan Lý thuyết (hiển thị danh sách chủ đề Từ vựng hoặc nhóm Ngữ pháp theo cấp TOPIK).
-     */
     @GetMapping({"/ly-thuyet", "/theory", "/ly-thuyet/ngu-phap"})
     public String theory(@RequestParam(value = "tab", required = false) String tab,
                          @RequestParam(value = "level", defaultValue = "1") Short level,
@@ -95,30 +89,33 @@ public class TheoryController {
         model.addAttribute("activePage", "theory");
         model.addAttribute("currentTab", tab != null ? tab : "vocab");
         model.addAttribute("selectedLevel", level);
+        // Nạp toàn bộ chủ đề từ vựng đang ACTIVE gom theo 6 cấp TOPIK để render cây/tab chọn chủ đề.
         model.addAttribute("topicsByLevel", vocabularyService.getAllTopicsGroupedByLevel());
         if ("grammar".equals(tab != null ? tab : "vocab")) {
             var groups = grammarGroupService.getActiveGroupsByLevel(level);
             model.addAttribute("grammarGroups", groups);
             model.addAttribute("categoryTitle", VocabularyDTO.formatTopikName(Integer.valueOf(level)) + " · " + groups.size() + " nhóm ngữ pháp");
         } else {
+            // Lấy danh sách chủ đề từ vựng đang bật của cấp TOPIK đang chọn để hiển thị số lượng chủ đề.
             var topics = vocabularyService.getTopicsForLearner(level.intValue());
             model.addAttribute("categoryTitle", VocabularyDTO.formatTopikName(Integer.valueOf(level)) + " · " + topics.size() + " chủ đề");
         }
         return "theory/index";
     }
 
-    /**
-     * Trang học Từ vựng chi tiết theo chủ đề và cấp TOPIK (hiển thị danh sách từ, nghĩa, phiên âm, ví dụ và nút nghe phát âm).
-     */
+    // Trang học danh sách từ vựng của học viên theo cấp TOPIK và chủ đề.
     @GetMapping({"/ly-thuyet/tu-vung", "/theory/vocabulary"})
     public String vocabulary(@RequestParam(value = "topic", required = false) String topic,
                              @RequestParam(value = "level", required = false, defaultValue = "1") Integer level,
                              HttpServletResponse response,
                              Model model) {
+        // Tắt cache trình duyệt để luôn nhận dữ liệu từ vựng mới nhất khi Content Manager cập nhật.
         setNoCacheHeaders(response);
+        // Lấy danh sách chủ đề ACTIVE của cấp TOPIK hiện tại cho học viên.
         List<TopicDTO> levelTopics = vocabularyService.getTopicsForLearner(level);
         final String requestedTopic = (topic != null) ? topic.trim() : "";
         String activeTopic = null;
+        // Nếu không truyền chủ đề (hoặc chủ đề không tồn tại/đã ẩn) -> mặc định chọn chủ đề đầu tiên.
         if (!levelTopics.isEmpty()) {
             if (requestedTopic.isEmpty() || "daily".equalsIgnoreCase(requestedTopic) || levelTopics.stream().noneMatch(t -> t.getName().equalsIgnoreCase(requestedTopic))) {
                 activeTopic = levelTopics.get(0).getName();
@@ -127,6 +124,7 @@ public class TheoryController {
             }
         }
 
+        // Gọi VocabularyService lấy danh sách từ vựng ACTIVE thuộc cấp và chủ đề đang chọn.
         List<VocabularyDTO> vocabList = (activeTopic != null) ? vocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList();
 
         model.addAttribute("pageTitle", (activeTopic != null ? "Chủ đề: " + activeTopic : VocabularyDTO.formatTopikName(level)) + " · HOT TOPIK");
@@ -140,15 +138,14 @@ public class TheoryController {
         return "theory/vocabulary";
     }
 
-    /**
-     * Trang học từ vựng bằng thẻ ghi nhớ 3D (Flashcard) theo chủ đề và cấp TOPIK.
-     */
+    // Trang học từ vựng bằng thẻ ghi nhớ 3D (Flashcard) theo cấp TOPIK và chủ đề.
     @GetMapping({"/ly-thuyet/the", "/theory/flashcard", "/theory/flashcards"})
     public String flashcard(@RequestParam(value = "topic", required = false) String topic,
                             @RequestParam(value = "level", required = false, defaultValue = "1") Integer level,
                             HttpServletResponse response,
                             Model model) {
         setNoCacheHeaders(response);
+        // Lấy các chủ đề ACTIVE của cấp TOPIK đang học để dựng bộ lọc chuyển chủ đề.
         List<TopicDTO> levelTopics = vocabularyService.getTopicsForLearner(level);
         final String requestedTopic = (topic != null) ? topic.trim() : "";
         String activeTopic = null;
@@ -160,6 +157,7 @@ public class TheoryController {
             }
         }
 
+        // Nạp danh sách từ vựng ACTIVE để hiển thị mặt trước/sau trên Flashcard.
         List<VocabularyDTO> vocabList = (activeTopic != null) ? vocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList();
 
         model.addAttribute("pageTitle", "Học từ vựng bằng Flashcards · " + (activeTopic != null ? activeTopic : VocabularyDTO.formatTopikName(level)));
@@ -171,15 +169,14 @@ public class TheoryController {
         return "theory/flashcard";
     }
 
-    /**
-     * Trang làm Quiz trắc nghiệm 4 lựa chọn kiểm tra nhanh từ vựng theo chủ đề.
-     */
+    // Trang làm bài kiểm tra trắc nghiệm (Quiz) từ vựng theo cấp TOPIK và chủ đề.
     @GetMapping({"/ly-thuyet/quiz", "/theory/quiz"})
     public String quiz(@RequestParam(value = "topic", required = false) String topic,
                        @RequestParam(value = "level", required = false, defaultValue = "1") Integer level,
                        HttpServletResponse response,
                        Model model) {
         setNoCacheHeaders(response);
+        // Lấy danh sách chủ đề ACTIVE để xác định chủ đề hợp lệ cho bài quiz.
         List<TopicDTO> levelTopics = vocabularyService.getTopicsForLearner(level);
         final String requestedTopic = (topic != null) ? topic.trim() : "";
         String activeTopic = null;
@@ -191,6 +188,7 @@ public class TheoryController {
             }
         }
 
+        // Nạp bộ từ vựng ACTIVE dùng làm nguồn câu hỏi và đáp án nhiễu cho Quiz.
         List<VocabularyDTO> vocabList = (activeTopic != null) ? vocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList();
 
         model.addAttribute("pageTitle", "Quiz kiểm tra từ vựng · " + (activeTopic != null ? activeTopic : VocabularyDTO.formatTopikName(level)));
@@ -202,9 +200,6 @@ public class TheoryController {
         return "theory/quiz";
     }
 
-    /**
-     * Trang Sổ từ chưa thuộc giúp học viên ôn lại các từ đã đánh dấu chưa nhớ.
-     */
     @GetMapping({"/tu-chua-thuoc", "/theory/review", "/theory/unlearned"})
     public String unlearnedWords(HttpServletResponse response, Model model) {
         setNoCacheHeaders(response);
@@ -340,9 +335,7 @@ public class TheoryController {
     // ==========================================
     // REST APIs cho AJAX phía người dùng
     // ==========================================
-    /**
-     * API trả về danh sách từ vựng ACTIVE theo cấp độ và chủ đề cho phía học viên.
-     */
+    // API trả về danh sách từ vựng ACTIVE theo level & topic (không cache để đồng bộ real-time).
     @GetMapping("/api/theory/vocabularies")
     @ResponseBody
     public ResponseEntity<?> getVocabulariesApi(@RequestParam(value = "level", required = false, defaultValue = "1") Integer level,
@@ -353,9 +346,7 @@ public class TheoryController {
                 .body(vocabularyService.getVocabulariesForLearner(level, topic));
     }
 
-    /**
-     * API trả về danh sách chủ đề ACTIVE của một cấp độ TOPIK.
-     */
+    // API trả về danh sách chủ đề từ vựng ACTIVE của một cấp TOPIK cho học viên.
     @GetMapping("/api/theory/topics")
     @ResponseBody
     public ResponseEntity<?> getTopicsApi(@RequestParam(value = "level", required = false, defaultValue = "1") Integer level) {
@@ -365,9 +356,7 @@ public class TheoryController {
                 .body(vocabularyService.getTopicsForLearner(level));
     }
 
-    /**
-     * API trả về toàn bộ chủ đề ACTIVE được gom nhóm theo từng cấp TOPIK (1–6).
-     */
+    // API trả về toàn bộ chủ đề ACTIVE gom nhóm theo 6 cấp TOPIK (dùng khi trang Lý thuyết tự reload qua SSE).
     @GetMapping("/api/theory/topics/all")
     @ResponseBody
     public ResponseEntity<?> getAllTopicsGroupedApi() {
@@ -428,9 +417,7 @@ public class TheoryController {
         return ResponseEntity.notFound().build();
     }
 
-    /**
-     * Kênh SSE đồng bộ dữ liệu từ vựng thời gian thực từ Content Manager sang màn hình học viên.
-     */
+    // Mở kết nối SSE (Server-Sent Events) phía học viên để nhận sự kiện thay đổi từ vựng/chủ đề ngay lập tức.
     @GetMapping(value = {"/api/theory/sync/stream", "/api/vocab-sync/stream", "/api/vocabulary/sync/stream"}, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @ResponseBody
     public SseEmitter syncStreamForLearner() {

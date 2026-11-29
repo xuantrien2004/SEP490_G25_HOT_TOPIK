@@ -79,14 +79,17 @@ public class OperationPortalController {
         model.addAttribute("auditLogs", adminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER"));
 
         // Thông số cho khối "Tác vụ cần xử lý (Urgent Tasks)"
+        // Đếm số lượng đánh giá chưa duyệt, đơn yêu cầu hoàn tiền và đề xuất giá gói chờ phê duyệt.
         long pendingReviewCount = operationService.getReviews().stream().filter(r -> !r.isApproved()).count();
         long pendingRefundCount = operationService.getOrders().stream().filter(o -> "REFUND_REQUESTED".equalsIgnoreCase(o.getStatus())).count();
         long proposedPriceCount = operationService.getPackagePrices().stream().filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())).count();
 
+        // Nếu chưa có dữ liệu phát sinh thực tế -> hiển thị tối thiểu 1 tác vụ mẫu để giữ bố cục thẻ cảnh báo.
         model.addAttribute("pendingReviewCount", pendingReviewCount > 0 ? pendingReviewCount : 1);
         model.addAttribute("pendingRefundCount", pendingRefundCount > 0 ? pendingRefundCount : 1);
         model.addAttribute("proposedPriceCount", proposedPriceCount > 0 ? proposedPriceCount : 1);
 
+        // Lấy đánh giá chưa duyệt đầu tiên để hiển thị xem nhanh trên khối tác vụ khẩn cấp (fallback mẫu nếu rỗng).
         operationService.getReviews().stream()
                 .filter(r -> !r.isApproved() || "Phạm Minh Anh".equalsIgnoreCase(r.getAuthorName()))
                 .findFirst()
@@ -101,6 +104,7 @@ public class OperationPortalController {
                         }
                 );
 
+        // Lấy đơn yêu cầu hoàn tiền đầu tiên để hiển thị mã đơn, khách hàng và số tiền cần xử lý.
         operationService.getOrders().stream()
                 .filter(o -> "REFUND_REQUESTED".equalsIgnoreCase(o.getStatus()))
                 .findFirst()
@@ -117,6 +121,7 @@ public class OperationPortalController {
                         }
                 );
 
+        // Lấy gói VIP đang có đề xuất điều chỉnh giá đầu tiên để nhắc Operation Manager theo dõi.
         operationService.getPackagePrices().stream()
                 .filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus()))
                 .findFirst()

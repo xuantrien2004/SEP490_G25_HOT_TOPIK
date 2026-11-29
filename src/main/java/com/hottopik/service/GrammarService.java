@@ -247,6 +247,7 @@ public class GrammarService {
         return saved;
     }
 
+    // Gửi sự kiện đồng bộ real-time qua kênh SSE dùng chung của VocabularySyncService.
     private void broadcast(String action, Map<String, Object> payload) {
         if (syncService != null) syncService.broadcast(action, payload);
     }
