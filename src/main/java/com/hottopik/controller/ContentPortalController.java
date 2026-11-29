@@ -87,9 +87,11 @@ public class ContentPortalController {
     public String dashboard(HttpSession session, Model model) {
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
 
+        // Chưa đăng nhập -> chuyển hướng về trang login.
         if (currentUser == null) {
             return "redirect:/login";
         }
+        // Chỉ Content Manager hoặc Admin mới được truy cập cổng quản lý nội dung.
         if (!currentUser.isContentManager() && !currentUser.isAdmin()) {
             if (currentUser.isOperationManager()) {
                 return "redirect:/operation";
@@ -97,17 +99,21 @@ public class ContentPortalController {
             return "redirect:/today";
         }
 
+        // Truyền thông tin người dùng và tiêu đề cho trang tổng quan Content Manager.
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("pageTitle", "Cổng Content Manager · HOT TOPIK");
+        // Các chỉ số KPI tổng quan: tổng từ vựng, chủ đề, ngữ pháp, câu hỏi (liên kết trực tiếp QuestionBankService).
         model.addAttribute("totalVocabCount", vocabularyService.getTotalCount());
         model.addAttribute("totalTopicCount", vocabularyService.getTotalTopicsCount());
         model.addAttribute("totalGrammarCount", grammarService.getAllGrammars().size());
         model.addAttribute("totalQuestionCount", questionBank != null ? questionBank.counts().getOrDefault("total", 0L) : (contentService != null ? (long) contentService.getTotalQuestionCount() : 0L));
+        // Số báo lỗi câu hỏi đang chờ xử lý và tổng số đề thi, template, nguồn đề, gốc Hán tự.
         model.addAttribute("pendingReportCount", questionReportService.getPendingCount());
         model.addAttribute("totalExamCount", examComposer.libraryCounts().values().stream().mapToLong(Long::longValue).sum());
         model.addAttribute("totalTemplateCount", questionTemplates.list(null, null).size());
         model.addAttribute("totalSourceCount", examSources.count());
         model.addAttribute("totalHanjaCount", hanjaService.getTotalRootsCount());
+        // Danh sách báo lỗi câu hỏi và nhật ký thao tác thời gian thực của Content Manager.
         model.addAttribute("reports", questionReportService.getAllReports());
         model.addAttribute("auditLogs", adminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER"));
 
@@ -330,6 +336,7 @@ public class ContentPortalController {
         }
         try {
             grammarService.saveGrammar(form);
+            // Ghi nhật ký tạo mẫu ngữ pháp mới để hiển thị thời gian thực trên trang tổng quan.
             String patternInfo = form.getPattern() != null ? form.getPattern() : "Ngữ pháp mới";
             String meanInfo = form.getMeaning() != null ? form.getMeaning() : (form.getTranslation() != null ? form.getTranslation() : "");
             adminSystemService.logAction(
@@ -362,6 +369,7 @@ public class ContentPortalController {
             Grammar grammar = grammarService.getGrammarById(id);
             String newStatus = "ACTIVE".equals(grammar.getStatus()) ? "HIDDEN" : "ACTIVE";
             grammarService.updateStatus(id, newStatus);
+            // Ghi nhật ký đổi trạng thái ngữ pháp (ACTIVE/HIDDEN) cho Content Manager.
             UserDTO currentUser = AuthHelper.getLoggedInUser(session);
             String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
             String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
