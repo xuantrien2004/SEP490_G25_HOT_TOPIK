@@ -58,8 +58,8 @@ public class UserSeeder implements ApplicationRunner {
                 User user;
                 if (existingUserOpt.isPresent()) {
                     user = existingUserOpt.get();
-                    user.setPasswordHash(passwordEncoder.encode(seed.rawPassword()));
-                    user.setStatus("ACTIVE");
+                    user.setPasswordHash(passwordEncoder.encode(seed.rawPassword())); // Băm mật khẩu bằng BCrypt
+                    user.setStatus("ACTIVE"); // Kích hoạt sẵn để đăng nhập được ngay
                     user.setDisplayName(seed.displayName());
                     user.setRole(seed.role());
                     if (user.getEmailVerifiedAt() == null) {
@@ -67,14 +67,14 @@ public class UserSeeder implements ApplicationRunner {
                     }
                     user.setFailedLoginCount((short) 0);
                     user.setLockedUntil(null);
-                    user = userRepository.save(user);
+                    user = userRepository.save(user); // Lưu tài khoản vào bảng users
                 } else {
-                    user = User.builder()
+                    user = User.builder() // Tạo thực thể User mới từ cấu hình mẫu
                             .email(seed.email())
-                            .passwordHash(passwordEncoder.encode(seed.rawPassword()))
+                            .passwordHash(passwordEncoder.encode(seed.rawPassword())) // Băm mật khẩu bằng BCrypt
                             .displayName(seed.displayName())
                             .role(seed.role())
-                            .status("ACTIVE")
+                            .status("ACTIVE") // Kích hoạt sẵn để đăng nhập được ngay
                             .currentLevel(seed.currentLevel())
                             .targetLevel(seed.targetLevel())
                             .emailVerifiedAt(LocalDateTime.now())
@@ -83,7 +83,7 @@ public class UserSeeder implements ApplicationRunner {
                             .studiedDays(seed.isVip() ? 30 : 5)
                             .failedLoginCount((short) 0)
                             .build();
-                    user = userRepository.save(user);
+                    user = userRepository.save(user); // Lưu tài khoản vào bảng users
                 }
 
                 // Nếu là tài khoản VIP, tự động kích hoạt subscription nếu chưa có

@@ -94,8 +94,8 @@ public class AdminSystemService {
             } catch (Exception ignored) {
             }
         }
-        List<AuditLogDTO> list = new ArrayList<>(auditLogs);
-        list.sort((a, b) -> Long.compare(b.getId(), a.getId()));
+        List<AuditLogDTO> list = new ArrayList<>(auditLogs); // Sao chép danh sách log để tránh ConcurrentModification
+        list.sort((a, b) -> Long.compare(b.getId(), a.getId())); // Sắp xếp ID giảm dần (mới nhất lên đầu)
         return list;
     }
 
@@ -104,7 +104,7 @@ public class AdminSystemService {
      */
     public List<AuditLogDTO> getAuditLogsForRole(String role) {
         if (role == null || role.equals("ROLE_ADMIN")) {
-            return getAuditLogs();
+            return getAuditLogs(); // Admin xem toàn bộ log
         }
         String normalizedRole = normalizeRole(role);
         if (jdbcTemplate != null) {
@@ -117,10 +117,10 @@ public class AdminSystemService {
             } catch (Exception ignored) {
             }
         }
-        List<AuditLogDTO> list = auditLogs.stream()
+        List<AuditLogDTO> list = auditLogs.stream() // Lọc log theo actorRole tương ứng
                 .filter(l -> l.getActorRole() != null && l.getActorRole().equalsIgnoreCase(normalizedRole))
                 .collect(Collectors.toList());
-        list.sort((a, b) -> Long.compare(b.getId(), a.getId()));
+        list.sort((a, b) -> Long.compare(b.getId(), a.getId())); // Sắp xếp mới nhất trước
         return list;
     }
 
@@ -151,9 +151,9 @@ public class AdminSystemService {
             } catch (Exception ignored) {
             }
         }
-        long id = logIdGen.incrementAndGet();
+        long id = logIdGen.incrementAndGet(); // Sinh ID tự tăng thread-safe
         AuditLogDTO entry = new AuditLogDTO(id, safeActor, safeRole, safeAction, safeEntity, safeDetails, safeIp, safeUrl, timestamp);
-        auditLogs.add(0, entry);
+        auditLogs.add(0, entry); // Chèn lên đầu danh sách
     }
 
     private void insertAuditRow(String actorName, String actorRole, String action, String targetEntity,
@@ -184,10 +184,10 @@ public class AdminSystemService {
      * Cập nhật hạn mức chi tiêu hàng tháng (USD) và ngưỡng cảnh báo (%) cho một dịch vụ AI.
      */
     public boolean updateAiBudget(Long id, double limit, int threshold) {
-        AiBudgetDTO budget = aiBudgets.get(id);
+        AiBudgetDTO budget = aiBudgets.get(id); // Tìm cấu hình ngân sách theo ID
         if (budget != null) {
-            budget.setMonthlyLimitUsd(limit);
-            budget.setAlertThresholdPercent(threshold);
+            budget.setMonthlyLimitUsd(limit); // Cập nhật hạn mức tháng (USD)
+            budget.setAlertThresholdPercent(threshold); // Cập nhật ngưỡng % cảnh báo
             return true;
         }
         return false;
@@ -197,17 +197,17 @@ public class AdminSystemService {
      * Kiểm tra chế độ khẩn cấp Break-glass có đang kích hoạt hay không.
      */
     public boolean isBreakGlassActive() {
-        return breakGlassMode.get();
+        return breakGlassMode.get(); // Đọc cờ trạng thái AtomicBoolean
     }
 
     /**
      * Bật/tắt chế độ khẩn cấp Break-glass và ghi nhật ký bảo mật.
      */
     public boolean toggleBreakGlass(String reason) {
-        boolean current = breakGlassMode.get();
-        breakGlassMode.set(!current);
+        boolean current = breakGlassMode.get(); // Lấy trạng thái hiện tại
+        breakGlassMode.set(!current); // Đảo trạng thái bật <-> tắt
         logAction("Vũ Minh Quân", "ROLE_ADMIN", "BREAK_GLASS", "SYSTEM_SECURITY",
-                (!current ? "KÍCH HOẠT" : "TẮT") + " chế độ khẩn cấp Break-glass. Lý do: " + (reason != null ? reason : "Kiểm tra bảo mật"), "127.0.0.1");
+                (!current ? "KÍCH HOẠT" : "TẮT") + " chế độ khẩn cấp Break-glass. Lý do: " + (reason != null ? reason : "Kiểm tra bảo mật"), "127.0.0.1"); // Ghi audit log
         return breakGlassMode.get();
     }
 }
