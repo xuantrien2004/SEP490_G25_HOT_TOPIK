@@ -129,7 +129,7 @@ public class ProgramRoadmapService {
             row.setOrderNo(item.getOrderNo());
             items.save(row);
         }
-        log(actor, "CREATE_PROGRAM_DRAFT", "Tạo bản nháp " + copy.getVersionCode() + " từ " + src.getVersionCode());
+        log(actor, "CREATE_PROGRAM_DRAFT", "Tạo bản nháp " + copy.getVersionCode() + " từ " + src.getVersionCode(), "/content/roadmap/" + copy.getId());
         return copy;
     }
 
@@ -147,7 +147,7 @@ public class ProgramRoadmapService {
         program.setQuestionsPerSession(questions);
         program.setWeeklyReviewQuestions(weekly);
         log(actor, "UPDATE_PROGRAM", program.getVersionCode() + ": mốc ôn " + program.getReviewOffsets()
-                + ", chặng " + program.getPhaseSplit() + ", " + sessions + " lần/dạng, " + questions + " câu/bài");
+                + ", chặng " + program.getPhaseSplit() + ", " + sessions + " lần/dạng, " + questions + " câu/bài", "/content/roadmap/" + program.getId());
     }
 
     @Transactional
@@ -168,7 +168,7 @@ public class ProgramRoadmapService {
         int order = item.getOrderNo();
         item.setOrderNo(neighbor.getOrderNo());
         neighbor.setOrderNo(order);
-        log(actor, "MOVE_PROGRAM_ITEM", item.getTemplate().getCode() + (delta < 0 ? " lên" : " xuống"));
+        log(actor, "MOVE_PROGRAM_ITEM", item.getTemplate().getCode() + (delta < 0 ? " lên" : " xuống"), "/content/roadmap/" + programId);
     }
 
     @Transactional
@@ -177,7 +177,7 @@ public class ProgramRoadmapService {
         ProgramVersionItem item = findItem(itemsOf(programId), itemId);
         String code = item.getTemplate().getCode();
         items.delete(item);
-        log(actor, "REMOVE_PROGRAM_ITEM", "Gỡ " + code + " khỏi lộ trình");
+        log(actor, "REMOVE_PROGRAM_ITEM", "Gỡ " + code + " khỏi lộ trình", "/content/roadmap/" + programId);
     }
 
     @Transactional
@@ -200,7 +200,7 @@ public class ProgramRoadmapService {
         row.setTemplate(template);
         row.setOrderNo(next);
         items.save(row);
-        log(actor, "ADD_PROGRAM_ITEM", "Thêm " + template.getCode() + " vào " + program.getVersionCode());
+        log(actor, "ADD_PROGRAM_ITEM", "Thêm " + template.getCode() + " vào " + program.getVersionCode(), "/content/roadmap/" + program.getId());
     }
 
     @Transactional
@@ -229,7 +229,7 @@ public class ProgramRoadmapService {
         program.setPendingAction(null);
         program.setApprovalRequestId(null);
         programs.save(program);
-        log(actor, "PUBLISH_PROGRAM", "Content Manager kích hoạt phát hành " + program.getVersionCode());
+        log(actor, "PUBLISH_PROGRAM", "Content Manager kích hoạt phát hành " + program.getVersionCode(), "/content/roadmap/" + program.getId());
     }
 
     @EventListener
@@ -322,6 +322,10 @@ public class ProgramRoadmapService {
     }
 
     private void log(Actor actor, String action, String details) {
-        audit.logAction(actor.name(), actor.role(), action, "PROGRAM", details, "127.0.0.1");
+        log(actor, action, details, null);
+    }
+
+    private void log(Actor actor, String action, String details, String targetUrl) {
+        audit.logAction(actor.name(), actor.role(), action, "PROGRAM", details, "127.0.0.1", targetUrl);
     }
 }

@@ -330,6 +330,9 @@ function renderExams() {
         const color = item.inProgress ? '#F5A623' : item.isDone ? '#2E7D67' : '#ECEAE4';
         const icon = item.inProgress ? '❚❚' : item.isDone ? '✓' : '▶';
         let buttons = item.btnOutline ? actionButton(item.btnOutline, item.outlineUrl, false, !item.inProgress) : '';
+        if (item.isVipOnly && currentTopTab === 'full') {
+            buttons += actionButton('🪙 Mở bằng Xu (150 Xu)', `/xu?unlockExamId=${item.id}#unlock-full-mock`, false, false);
+        }
         buttons += actionButton(item.btnPrimary, item.primaryUrl, true, item.primaryPost);
         card.innerHTML = `
             <div style="display:flex;gap:18px;align-items:center">

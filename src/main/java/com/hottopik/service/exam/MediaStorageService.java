@@ -26,6 +26,23 @@ public class MediaStorageService {
 
     public MediaStorageService(@Value("${hottopik.storage.dir:./data/storage}") String rootDir) {
         this.root = Paths.get(rootDir).toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(this.root.resolve("temp"));
+        } catch (IOException ignored) {}
+    }
+
+    public Path tempDir() throws IOException {
+        Path tempBase = root.resolve("temp");
+        Files.createDirectories(tempBase);
+        return tempBase;
+    }
+
+    public Path createTempDirectory(String prefix) throws IOException {
+        return Files.createTempDirectory(tempDir(), prefix);
+    }
+
+    public Path createTempFile(String prefix, String suffix) throws IOException {
+        return Files.createTempFile(tempDir(), prefix, suffix);
     }
 
     public Path sourceDir(Long sourceId) throws IOException {

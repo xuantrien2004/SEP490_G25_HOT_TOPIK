@@ -38,6 +38,9 @@ public class QuestionReportService {
     private final QuestionCorrectionService corrections;
     private final com.hottopik.service.exam.QuestionBankService bank;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CoinService coinService;
+
     public record ReportQuestion(String prompt, String passage, String script, String audio, String image,
                                  List<Choice> options, Integer answer, String explanation,
                                  String modelAnswer, String rubric, JsonNode chart, Long sourceId) {}
@@ -147,14 +150,18 @@ public class QuestionReportService {
         report.setRewardCoins(5);
         reportRepository.save(report);
 
-        // Cộng +5 xu cho học viên báo lỗi
+        // Cộng +5 xu cho học viên báo lỗi (qua CoinService để ghi lịch sử giao dịch chống cộng trùng)
         if (report.getUserId() != null) {
-            userRepository.findById(report.getUserId()).ifPresent(user -> {
-                int currentCoins = user.getCoinBalance() != null ? user.getCoinBalance() : 0;
-                user.setCoinBalance(currentCoins + 5);
-                userRepository.save(user);
-                log.info("Cộng +5 xu cho user ID {} sau khi duyệt báo lỗi #{}", user.getId(), reportId);
-            });
+            if (coinService != null) {
+                coinService.earnReportReward(report.getUserId(), reportId, report.getQuestionCode());
+            } else {
+                userRepository.findById(report.getUserId()).ifPresent(user -> {
+                    int currentCoins = user.getCoinBalance() != null ? user.getCoinBalance() : 0;
+                    user.setCoinBalance(currentCoins + 5);
+                    userRepository.save(user);
+                    log.info("Cộng +5 xu cho user ID {} sau khi duyệt báo lỗi #{}", user.getId(), reportId);
+                });
+            }
 
             // Gửi thông báo đến học viên
             UserNotification noti = new UserNotification();

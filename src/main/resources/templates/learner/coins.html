@@ -4,22 +4,38 @@
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh;">
 
 <!-- Navbar -->
-<div th:replace="~{fragments/navbar :: navbar('today')}"></div>
+<div th:replace="~{fragments/navbar :: navbar(${activePage != null ? activePage : 'coins'})}"></div>
 
 <main class="container my-4" style="max-width: 1040px;">
-    
-    <!-- Tiêu đề & Thẻ số dư Xu theo mục 12 -->
+
+    <!-- Flash thông báo -->
+    <div th:if="${coinSuccess != null}" class="alert alert-success border-0 shadow-sm rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert">
+        <span th:text="${coinSuccess}">Đổi Xu thành công!</span>
+        <div class="d-flex gap-2">
+            <a th:if="${unlockedExamId != null}" th:href="@{/de-thi}" class="btn btn-sm btn-success fw-bold rounded-pill">Làm đề vừa mở →</a>
+            <a th:if="${unlockedExamId == null}" th:href="@{/luyen-tap}" class="btn btn-sm btn-outline-success fw-bold rounded-pill">Vào học ngay →</a>
+        </div>
+    </div>
+    <div th:if="${coinError != null}" class="alert alert-danger border-0 shadow-sm rounded-4 mb-3" role="alert" th:text="${coinError}">
+        Không thể đổi Xu.
+    </div>
+    <div th:if="${user == null}" class="alert alert-warning border-0 shadow-sm rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <span>Vui lòng đăng nhập để tích lũy Xu, đổi quyền lợi và xem lịch sử giao dịch của bạn.</span>
+        <a th:href="@{/login}" class="btn btn-sm btn-warning fw-bold text-dark rounded-pill">Đăng nhập ngay</a>
+    </div>
+
+    <!-- Thẻ số dư Xu -->
     <div class="p-4 p-md-5 rounded-5 bg-white border shadow-sm mb-4" style="border-color: #F4C45A !important; background: linear-gradient(135deg, #FFFDF8 0%, #FBF0D3 100%);">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <span class="badge rounded-pill bg-warning text-dark px-3 py-1 mb-2 fw-bold" style="background: var(--ssak-honey) !important;">
-                    KHO XU TÍCH LŨY
+                    <span th:text="${isVip ? 'KHO XU · TÀI KHOẢN VIP' : 'KHO XU · TÀI KHOẢN FREE'}">KHO XU TÍCH LŨY</span>
                 </span>
-                <h1 style="font-family: var(--font-heading); font-size: clamp(28px, 4vw, 40px); font-weight: 800; margin: 0; color: #7A5A12;">
-                    Số dư: 185 Xu
+                <h1 id="coin-balance-heading" style="font-family: var(--font-heading); font-size: clamp(28px, 4vw, 40px); font-weight: 800; margin: 0; color: #7A5A12;">
+                    Số dư: <span th:text="${coinBalance}">0</span> Xu
                 </h1>
                 <p class="text-muted mt-2 mb-0" style="font-size: 15px;">
-                    Xu thưởng được cộng khi bạn chăm chỉ hoàn thành bài học mỗi ngày. Dùng Xu để đổi thêm lượt chấm hoặc mở khóa đề thi.
+                    Tích lũy Xu thật từ việc hoàn thành bài luyện tập, luyện Viết, thi thử và báo lỗi câu hỏi. Dùng Xu để đổi quyền lợi phù hợp với gói tài khoản của bạn.
                 </p>
             </div>
             <div>
@@ -28,82 +44,153 @@
         </div>
     </div>
 
-    <!-- 4 VẬT PHẨM ĐỔI XU THEO MỤC 12.4: 50 Xu AI, 100 Xu Mentor, 300 Xu Full Mock, 120 Xu đổi màu lá Ssak -->
+    <!-- KHU VỰC ĐỔI XU THEO GÓI TÀI KHOẢN -->
     <h3 style="font-family: var(--font-heading); font-size: 22px; font-weight: 800;" class="mb-3">
-        Đổi Xu nhận đặc quyền
+        Đổi Xu nhận quyền lợi
     </h3>
-    <div class="row g-3 mb-5">
-        <!-- Vật phẩm 1: Thêm 1 lượt AI chấm Viết (50 Xu) -->
-        <div class="col-md-6 col-lg-3">
+
+    <!-- DÀNH CHO TÀI KHOẢN FREE -->
+    <div th:if="${!isVip}" class="row g-3 mb-5">
+        <!-- 1. Thêm 1 lượt Luyện tập theo dạng -->
+        <div class="col-md-4">
             <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between text-center">
                 <div>
-                    <span class="fs-1 d-block mb-2">🤖</span>
-                    <h5 class="fw-bold mb-1">Thêm 1 lượt AI chấm</h5>
-                    <p class="small text-muted">Dùng khi đã hết lượt AI chấm trong ngày.</p>
+                    <span class="fs-1 d-block mb-2">📚</span>
+                    <h5 class="fw-bold mb-1">+1 lượt Luyện tập theo dạng</h5>
+                    <p class="small text-muted mb-2">Cộng thêm 1 lượt làm bài Luyện tập theo dạng trong ngày hôm nay.</p>
+                    <span th:if="${practiceQuota != null}" class="badge bg-light text-dark border mb-2"
+                          th:text="${'Hôm nay còn: ' + practiceQuota.remainingCount + '/' + practiceQuota.dailyLimit + ' lượt'}">Còn 3/3 lượt</span>
                 </div>
                 <div>
-                    <div class="fw-bold text-warning fs-5 my-2" style="color: #7A5A12 !important;">50 Xu</div>
-                    <button class="btn btn-outline-success w-100 rounded-pill fw-bold btn-sm" onclick="alert('Đã đổi thành công 1 lượt AI chấm Viết!')">
-                        Đổi ngay
-                    </button>
+                    <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costPractice + ' Xu'}">20 Xu</div>
+                    <form th:action="@{/xu/redeem}" method="post">
+                        <input type="hidden" name="item" value="PRACTICE_SLOT"/>
+                        <button type="submit"
+                                th:disabled="${coinBalance < costPractice}"
+                                th:class="${coinBalance >= costPractice ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
+                                th:text="${coinBalance >= costPractice ? 'Đổi ngay (+1 lượt)' : 'Chưa đủ Xu (cần ' + costPractice + ')'}">
+                            Đổi ngay
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
 
-        <!-- Vật phẩm 2: 1 lượt Mentor chấm (100 Xu) -->
-        <div class="col-md-6 col-lg-3">
-            <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between text-center">
-                <div>
-                    <span class="fs-1 d-block mb-2">👩‍🏫</span>
-                    <h5 class="fw-bold mb-1">1 lượt Mentor chấm</h5>
-                    <p class="small text-muted">Giáo viên chấm chi tiết và sửa lỗi trong 48h.</p>
-                </div>
-                <div>
-                    <div class="fw-bold text-warning fs-5 my-2" style="color: #7A5A12 !important;">100 Xu</div>
-                    <button class="btn btn-outline-success w-100 rounded-pill fw-bold btn-sm" onclick="alert('Đã đổi thành công 1 lượt Mentor chấm bài Viết!')">
-                        Đổi ngay
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Vật phẩm 3: Mở thêm 1 Full Mock (300 Xu) -->
-        <div class="col-md-6 col-lg-3">
+        <!-- 2. Mở 1 đề Full Mock -->
+        <div class="col-md-4" id="unlock-full-mock">
             <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between text-center">
                 <div>
                     <span class="fs-1 d-block mb-2">🏆</span>
-                    <h5 class="fw-bold mb-1">Mở 1 đề Full Mock</h5>
-                    <p class="small text-muted">Dành cho tài khoản Free muốn làm thêm đề thi.</p>
+                    <h5 class="fw-bold mb-1">Mở khóa 1 đề Full Mock</h5>
+                    <p class="small text-muted mb-2">Mở khóa vĩnh viễn 1 đề Full Mock TOPIK I hoặc II (ngoài đề miễn phí mặc định).</p>
                 </div>
                 <div>
-                    <div class="fw-bold text-muted fs-5 my-2">300 Xu</div>
-                    <button class="btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm" disabled title="Bạn cần thêm 115 Xu">
-                        Chưa đủ Xu (cần 300)
-                    </button>
+                    <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costUnlockFullMock + ' Xu'}">150 Xu</div>
+                    <form th:if="${lockableFullMocks != null and !lockableFullMocks.isEmpty()}" th:action="@{/xu/redeem}" method="post">
+                        <input type="hidden" name="item" value="UNLOCK_FULL_MOCK"/>
+                        <select name="examId" class="form-select form-select-sm mb-2 rounded-3" aria-label="Chọn đề Full Mock">
+                            <option th:each="ex : ${lockableFullMocks}"
+                                    th:value="${ex.id}"
+                                    th:selected="${unlockExamId != null and unlockExamId == ex.id}"
+                                    th:text="${'[' + ex.track + '] ' + ex.title}">
+                                [TOPIK II] Đề Full Mock
+                            </option>
+                        </select>
+                        <button type="submit"
+                                th:disabled="${coinBalance < costUnlockFullMock}"
+                                th:class="${coinBalance >= costUnlockFullMock ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
+                                th:text="${coinBalance >= costUnlockFullMock ? 'Mở khóa đề này' : 'Chưa đủ Xu (cần ' + costUnlockFullMock + ')'}">
+                            Mở khóa đề này
+                        </button>
+                    </form>
+                    <div th:if="${lockableFullMocks == null or lockableFullMocks.isEmpty()}" class="small text-success fw-semibold py-2">
+                        Bạn đã mở khóa hết các đề Full Mock hiện có!
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Vật phẩm 4: Đổi màu lá cho Ssak (120 Xu) -->
-        <div class="col-md-6 col-lg-3">
+        <!-- 3. Thêm 1 lượt AI chấm Viết -->
+        <div class="col-md-4">
             <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between text-center">
                 <div>
-                    <span class="fs-1 d-block mb-2">🍂</span>
-                    <h5 class="fw-bold mb-1">Đổi màu lá cho Ssak</h5>
-                    <p class="small text-muted">Trang trí màu sắc mới cho linh vật Bé Ssak.</p>
+                    <span class="fs-1 d-block mb-2">🤖</span>
+                    <h5 class="fw-bold mb-1">Thêm 1 lượt AI chấm Viết</h5>
+                    <p class="small text-muted mb-2">Cộng thêm 1 lượt AI chấm bài Viết câu 51–52 trong ngày hôm nay.</p>
+                    <span th:if="${aiWritingQuota != null}" class="badge bg-light text-dark border mb-2"
+                          th:text="${'Hôm nay còn: ' + aiWritingQuota.remainingCount + '/' + aiWritingQuota.dailyLimit + ' lượt'}">Còn 2/2 lượt</span>
                 </div>
                 <div>
-                    <div class="fw-bold text-warning fs-5 my-2" style="color: #7A5A12 !important;">120 Xu</div>
-                    <button class="btn btn-outline-success w-100 rounded-pill fw-bold btn-sm" onclick="alert('Đã mở khóa màu lá vàng mùa thu cho Bé Ssak!')">
-                        Đổi ngay
-                    </button>
+                    <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costAiWriting + ' Xu'}">35 Xu</div>
+                    <form th:action="@{/xu/redeem}" method="post">
+                        <input type="hidden" name="item" value="AI_WRITING_SLOT"/>
+                        <button type="submit"
+                                th:disabled="${coinBalance < costAiWriting}"
+                                th:class="${coinBalance >= costAiWriting ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
+                                th:text="${coinBalance >= costAiWriting ? 'Đổi ngay (+1 lượt)' : 'Chưa đủ Xu (cần ' + costAiWriting + ')'}">
+                            Đổi ngay
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- BẢNG NGUỒN XU THEO MỤC 12.3: +3 bài lộ trình, +1 luyện thêm, +5 ôn tuần, +20 thi thử/báo lỗi -->
-    <div class="p-4 rounded-4 bg-white border shadow-sm">
+    <!-- DÀNH CHO TÀI KHOẢN VIP -->
+    <div th:if="${isVip}" class="row g-3 mb-5">
+        <!-- 1. Thêm 1 lượt Mentor chấm -->
+        <div class="col-md-6">
+            <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between text-center">
+                <div>
+                    <span class="fs-1 d-block mb-2">👩‍🏫</span>
+                    <h5 class="fw-bold mb-1">+1 lượt Mentor (Giáo viên) chấm</h5>
+                    <p class="small text-muted mb-2">Cộng thêm 1 lượt gửi bài Viết để Giáo viên chấm và sửa lỗi chi tiết trong tuần này.</p>
+                    <span th:if="${teacherReviewQuota != null}" class="badge bg-success-subtle text-success-emphasis border border-success mb-2"
+                          th:text="${'Tuần này còn: ' + teacherReviewQuota.remainingCount + '/' + teacherReviewQuota.weeklyLimit + ' lượt'}">Còn 2/2 lượt</span>
+                </div>
+                <div>
+                    <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costMentorReview + ' Xu'}">100 Xu</div>
+                    <form th:action="@{/xu/redeem}" method="post">
+                        <input type="hidden" name="item" value="MENTOR_REVIEW_SLOT"/>
+                        <button type="submit"
+                                th:disabled="${coinBalance < costMentorReview}"
+                                th:class="${coinBalance >= costMentorReview ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
+                                th:text="${coinBalance >= costMentorReview ? 'Đổi ngay (+1 lượt)' : 'Chưa đủ Xu (cần ' + costMentorReview + ')'}">
+                            Đổi ngay
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Thêm 1 lượt AI chấm Viết -->
+        <div class="col-md-6">
+            <div class="p-4 rounded-4 bg-white border h-100 shadow-sm d-flex flex-column justify-content-between text-center">
+                <div>
+                    <span class="fs-1 d-block mb-2">🤖</span>
+                    <h5 class="fw-bold mb-1">Thêm 1 lượt AI chấm Viết</h5>
+                    <p class="small text-muted mb-2">Cộng thêm 1 lượt AI chấm bài Viết câu 51–54 trong ngày hôm nay.</p>
+                    <span th:if="${aiWritingQuota != null}" class="badge bg-light text-dark border mb-2"
+                          th:text="${'Hôm nay còn: ' + aiWritingQuota.remainingCount + '/' + aiWritingQuota.dailyLimit + ' lượt'}">Còn 20/20 lượt</span>
+                </div>
+                <div>
+                    <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costAiWriting + ' Xu'}">35 Xu</div>
+                    <form th:action="@{/xu/redeem}" method="post">
+                        <input type="hidden" name="item" value="AI_WRITING_SLOT"/>
+                        <button type="submit"
+                                th:disabled="${coinBalance < costAiWriting}"
+                                th:class="${coinBalance >= costAiWriting ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
+                                th:text="${coinBalance >= costAiWriting ? 'Đổi ngay (+1 lượt)' : 'Chưa đủ Xu (cần ' + costAiWriting + ')'}">
+                            Đổi ngay
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- BẢNG CÁCH TÍCH LŨY XU -->
+    <div class="p-4 rounded-4 bg-white border shadow-sm mb-4">
         <h5 class="fw-bold mb-3" style="font-family: var(--font-heading); font-size: 18px;">
             Cách tích lũy thêm Xu
         </h5>
@@ -113,38 +200,93 @@
                     <tr>
                         <th>Hành động hoàn thành</th>
                         <th>Xu thưởng</th>
-                        <th>Giới hạn nhận</th>
+                        <th>Điều kiện &amp; Giới hạn</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td><strong>Hoàn thành 1 bài trong lộ trình</strong> (được tính lần)</td>
-                        <td class="text-success fw-bold">+3 Xu</td>
-                        <td>Mỗi dạng 1 lần / ngày</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Luyện tập tự do thêm</strong> (không tính lần)</td>
-                        <td class="text-success fw-bold">+1 Xu</td>
-                        <td>Không giới hạn</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Hoàn thành bài Ôn tuần ngày 7</strong> (lượt đầu)</td>
+                        <td><strong>Hoàn thành bài học đầu tiên trong ngày</strong></td>
                         <td class="text-success fw-bold">+5 Xu</td>
-                        <td>1 lần / tuần</td>
+                        <td>1 lần / ngày (luyện tập, viết hoặc nộp đề thi)</td>
                     </tr>
                     <tr>
-                        <td><strong>Nộp bài Mini Test hoặc Full Mock</strong> (lần đầu mỗi đề)</td>
-                        <td class="text-success fw-bold">+20 Xu</td>
-                        <td>1 lần / đề thi</td>
+                        <td><strong>Hoàn thành bài Lộ trình / Luyện tập theo dạng</strong></td>
+                        <td class="text-success fw-bold">+3 Xu (Lộ trình) / +2 Xu (Tự do)</td>
+                        <td>Trả lời tối thiểu 50% số câu · tối đa 5 bài / ngày</td>
                     </tr>
                     <tr>
-                        <td><strong>Báo lỗi nội dung câu hỏi được xác nhận</strong></td>
-                        <td class="text-success fw-bold">+20 Xu</td>
-                        <td>Mỗi câu nhận 1 lần</td>
+                        <td><strong>Nộp bài Mini Test / Full Mock lần đầu</strong></td>
+                        <td class="text-success fw-bold">+10 Xu (Mini) / +25 Xu (Full)</td>
+                        <td>Làm tối thiểu 30% số câu · 1 lần / đề thi</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Nộp bài Luyện Viết trong ngày</strong></td>
+                        <td class="text-success fw-bold">+5 Xu</td>
+                        <td>Có nội dung hợp lệ · 1 lần / ngày</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Báo lỗi câu hỏi được Content Manager duyệt</strong></td>
+                        <td class="text-success fw-bold">+5 Xu</td>
+                        <td>Mỗi báo lỗi được duyệt nhận 1 lần</td>
                     </tr>
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <!-- LỊCH SỬ GIAO DỊCH XU (10 DÒNG / TRANG) -->
+    <div class="p-4 rounded-4 bg-white border shadow-sm" id="coin-history">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0" style="font-family: var(--font-heading); font-size: 18px;">
+                Lịch sử giao dịch Xu
+            </h5>
+            <span class="small text-muted" th:if="${historyPage != null and historyPage.totalElements > 0}"
+                  th:text="${'Tổng ' + historyPage.totalElements + ' giao dịch'}">Tổng 0 giao dịch</span>
+        </div>
+
+        <div th:if="${historyPage == null or historyPage.isEmpty()}" class="text-center text-muted py-4">
+            Chưa có giao dịch Xu nào. Hãy hoàn thành bài luyện tập hoặc thi thử đầu tiên để nhận Xu!
+        </div>
+
+        <div th:if="${historyPage != null and !historyPage.isEmpty()}" class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead style="background: var(--ssak-bg);">
+                    <tr>
+                        <th>Thời gian</th>
+                        <th>Nội dung</th>
+                        <th class="text-end">Biến động</th>
+                        <th class="text-end">Số dư sau GD</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="tx : ${historyPage.content}">
+                        <td class="small text-muted" th:text="${#temporals.format(tx.createdAt, 'dd/MM/yyyy HH:mm')}">03/12/2026 10:00</td>
+                        <td th:text="${tx.description}">Mô tả</td>
+                        <td class="text-end fw-bold"
+                            th:classappend="${tx.amount >= 0 ? 'text-success' : 'text-danger'}"
+                            th:text="${(tx.amount >= 0 ? '+' : '') + tx.amount + ' Xu'}">+5 Xu</td>
+                        <td class="text-end fw-semibold" th:text="${tx.balanceAfter + ' Xu'}">10 Xu</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Phân trang 10 dòng/trang -->
+        <nav th:if="${historyPage != null and historyPage.totalPages > 1}" aria-label="Phân trang lịch sử Xu" class="mt-3">
+            <ul class="pagination pagination-sm justify-content-center mb-0">
+                <li class="page-item" th:classappend="${historyPage.first ? 'disabled' : ''}">
+                    <a class="page-link" th:href="@{/xu(page=${historyPage.number - 1})}">«</a>
+                </li>
+                <li class="page-item"
+                    th:each="p : ${#numbers.sequence(0, historyPage.totalPages - 1)}"
+                    th:classappend="${p == historyPage.number ? 'active' : ''}">
+                    <a class="page-link" th:href="@{/xu(page=${p})}" th:text="${p + 1}">1</a>
+                </li>
+                <li class="page-item" th:classappend="${historyPage.last ? 'disabled' : ''}">
+                    <a class="page-link" th:href="@{/xu(page=${historyPage.number + 1})}">»</a>
+                </li>
+            </ul>
+        </nav>
     </div>
 </main>
 

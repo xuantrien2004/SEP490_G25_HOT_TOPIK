@@ -122,6 +122,7 @@
 
                     <form class="cm-card paper-editor" id="card-form" th:if="${showCardForm}"
                           th:action="@{/content/sources/{id}/cards(id=${source.id})}" method="post" enctype="multipart/form-data">
+                        <input type="hidden" name="skill" th:value="${entrySkill != null ? entrySkill.name() : ''}">
                         <input type="hidden" name="cardId" th:if="${editCard != null}" th:value="${editCard.id}">
                         <input type="hidden" name="templateCode" th:value="${currentTemplate}">
                         <input type="hidden" name="typeCode" th:value="${currentTypeCode}">
@@ -1677,11 +1678,19 @@ function handleBulkAudioSelected(input) {
         method: 'POST',
         body: formData
     })
-    .then(res => {
+    .then(async res => {
         if (!res.ok) {
-            return res.json().then(data => {
-                throw new Error(data.message || 'Lỗi khi kiểm tra file audio.');
-            });
+            let errorMsg = 'Lỗi khi kiểm tra file audio (' + res.status + ').';
+            try {
+                const data = await res.json();
+                if (data && data.message) errorMsg = data.message;
+            } catch (e) {
+                try {
+                    const text = await res.text();
+                    if (text && text.trim().length > 0) errorMsg = text.trim();
+                } catch (ignored) {}
+            }
+            throw new Error(errorMsg);
         }
         return res.json();
     })

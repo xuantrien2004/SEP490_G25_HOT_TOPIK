@@ -37,6 +37,15 @@ public class LearnerController {
     @Autowired(required = false)
     private VocabularyRepository vocabularyRepository;
 
+    @Autowired(required = false)
+    private com.hottopik.service.LearnerQuotaService quotaService;
+
+    @Autowired(required = false)
+    private com.hottopik.service.CoinService coinService;
+
+    @Autowired(required = false)
+    private com.hottopik.service.exam.LearnerExamService learnerExamService;
+
     private final ProgressService progressService;
 
     public LearnerController(UserService userService, LearnerRoadmapService roadmaps, ProgressService progressService) {
@@ -77,6 +86,13 @@ public class LearnerController {
     public String today(Model model, HttpSession session) {
         model.addAttribute("pageTitle", "Nhiệm vụ hôm nay · HOT TOPIK");
         model.addAttribute("activePage", "today");
+
+        UserDTO user = AuthHelper.getLoggedInUser(session);
+        model.addAttribute("currentUser", user);
+        model.addAttribute("isVip", user != null && user.isVip());
+        if (quotaService != null) {
+            model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
+        }
 
         // Lấy danh sách từ vựng ACTIVE trực tiếp từ CSDL render ra giao diện Học viên
         if (vocabularyRepository != null) {
@@ -139,6 +155,9 @@ public class LearnerController {
 
     @GetMapping({"/ho-so", "/profile"})
     public String profile(Model model, HttpSession session) {
+        if (coinService != null) {
+            coinService.syncSessionBalance(session);
+        }
         UserDTO user = AuthHelper.getLoggedInUser(session);
         if (user != null) {
             model.addAttribute("user", user);
@@ -359,10 +378,95 @@ public class LearnerController {
     }
 
     @GetMapping({"/xu", "/coins"})
-    public String coins(Model model) {
+    public String coins(@RequestParam(value = "page", defaultValue = "0") int page,
+                        @RequestParam(value = "unlockExamId", required = false) Long unlockExamId,
+                        Model model,
+                        HttpSession session) {
+        UserDTO user = AuthHelper.getLoggedInUser(session);
+        if (user != null && coinService != null) {
+            coinService.syncSessionBalance(session);
+            user = AuthHelper.getLoggedInUser(session);
+        }
+        int coinBalance = (user != null && user.getId() != null && coinService != null)
+                ? coinService.getBalance(user.getId())
+                : (user != null && user.getCoinBalance() != null ? user.getCoinBalance() : 0);
+        boolean isVip = user != null && user.isVip();
+
+        model.addAttribute("user", user);
+        model.addAttribute("isVip", isVip);
+        model.addAttribute("coinBalance", coinBalance);
+        model.addAttribute("unlockExamId", unlockExamId);
+
+        model.addAttribute("costPractice", com.hottopik.service.CoinService.COST_PRACTICE_SLOT);
+        model.addAttribute("costAiWriting", com.hottopik.service.CoinService.COST_AI_WRITING_SLOT);
+        model.addAttribute("costMentorReview", com.hottopik.service.CoinService.COST_MENTOR_REVIEW_SLOT);
+        model.addAttribute("costUnlockFullMock", com.hottopik.service.CoinService.COST_UNLOCK_FULL_MOCK);
+
+        if (user != null && quotaService != null) {
+            model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
+            model.addAttribute("aiWritingQuota", quotaService.getAiWritingQuota(user, 51));
+            model.addAttribute("teacherReviewQuota", quotaService.getTeacherReviewQuota(user));
+        }
+
+        List<Map<String, Object>> lockableFullMocks = new java.util.ArrayList<>();
+        if (!isVip && learnerExamService != null) {
+            var lib = learnerExamService.library(user != null ? user.getId() : null, false);
+            for (String tr : List.of("I", "II")) {
+                var fullList = lib.getOrDefault(tr, Map.of()).getOrDefault("full", List.of());
+                for (var card : fullList) {
+                    if (card.isVipOnly()) {
+                        Map<String, Object> opt = new HashMap<>();
+                        opt.put("id", card.id());
+                        opt.put("title", card.title());
+                        opt.put("track", "TOPIK " + tr);
+                        lockableFullMocks.add(opt);
+                    }
+                }
+            }
+        }
+        model.addAttribute("lockableFullMocks", lockableFullMocks);
+
+        org.springframework.data.domain.Page<com.hottopik.entity.CoinTransaction> historyPage =
+                (user != null && user.getId() != null && coinService != null)
+                        ? coinService.getTransactionsPage(user.getId(), page, 10)
+                        : org.springframework.data.domain.Page.empty();
+        model.addAttribute("historyPage", historyPage);
+
         model.addAttribute("pageTitle", "Xu của bạn & Đổi quà");
         model.addAttribute("activePage", "coins");
         return "learner/coins";
+    }
+
+    @PostMapping({"/xu/redeem", "/coins/redeem"})
+    public String redeemCoin(@RequestParam("item") String item,
+                             @RequestParam(value = "examId", required = false) Long examId,
+                             HttpSession session,
+                             org.springframework.web.servlet.mvc.support.RedirectAttributes flash) {
+        UserDTO user = AuthHelper.getLoggedInUser(session);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        if (coinService == null) {
+            flash.addFlashAttribute("coinError", "Hệ thống Xu hiện chưa khả dụng.");
+            return "redirect:/xu";
+        }
+        try {
+            com.hottopik.service.CoinService.RedeemResult result = switch (item) {
+                case com.hottopik.service.CoinService.ITEM_PRACTICE_SLOT -> coinService.redeemPracticeSlot(user);
+                case com.hottopik.service.CoinService.ITEM_AI_WRITING_SLOT -> coinService.redeemAiWritingSlot(user);
+                case com.hottopik.service.CoinService.ITEM_MENTOR_REVIEW_SLOT -> coinService.redeemMentorReviewSlot(user);
+                case com.hottopik.service.CoinService.ITEM_UNLOCK_FULL_MOCK -> coinService.redeemFullMockExam(user, examId);
+                default -> throw new IllegalArgumentException("Vật phẩm đổi Xu không hợp lệ.");
+            };
+            coinService.syncSessionBalance(session);
+            flash.addFlashAttribute("coinSuccess", result.message());
+            if (com.hottopik.service.CoinService.ITEM_UNLOCK_FULL_MOCK.equals(item) && examId != null) {
+                flash.addFlashAttribute("unlockedExamId", examId);
+            }
+        } catch (IllegalArgumentException e) {
+            flash.addFlashAttribute("coinError", e.getMessage());
+        }
+        return "redirect:/xu";
     }
 
     private static Track trackFor(HttpSession session) {

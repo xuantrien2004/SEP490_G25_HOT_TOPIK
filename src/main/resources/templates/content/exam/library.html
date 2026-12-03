@@ -83,6 +83,19 @@
                     </tbody>
                 </table>
             </div>
+
+            <nav th:if="${examPage != null and examPage.totalPages > 1}" class="cm-toolbar" style="margin-top: 16px;" aria-label="Phân trang">
+                <span class="cm-muted grow" th:text="${'Trang ' + (examPage.number + 1) + ' / ' + examPage.totalPages + ' · ' + examPage.totalElements + ' đề (10 đề mỗi trang)'}"></span>
+                <a th:if="${examPage.hasPrevious()}" class="btn btn-sm btn-ssak-light"
+                   th:href="@{/content/exams(tab=${tab}, kind=${kind}, track=${track}, page=${examPage.number - 1})}">‹ Trước</a>
+                <a th:each="i : ${#numbers.sequence(0, examPage.totalPages - 1)}"
+                   th:if="${i == 0 or i == examPage.totalPages - 1 or (i >= examPage.number - 2 and i <= examPage.number + 2)}"
+                   class="btn btn-sm" th:classappend="${i == examPage.number} ? 'btn-ssak-primary' : 'btn-ssak-light'"
+                   th:href="@{/content/exams(tab=${tab}, kind=${kind}, track=${track}, page=${i})}"
+                   th:text="${i + 1}">1</a>
+                <a th:if="${examPage.hasNext()}" class="btn btn-sm btn-ssak-light"
+                   th:href="@{/content/exams(tab=${tab}, kind=${kind}, track=${track}, page=${examPage.number + 1})}">Sau ›</a>
+            </nav>
         </main>
     </div>
 </div>

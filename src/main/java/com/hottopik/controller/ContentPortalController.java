@@ -128,6 +128,17 @@ public class ContentPortalController {
             return ResponseEntity.status(401).body(resp);
         }
         boolean ok = contentService.toggleMockTestStatus(testId);
+        if (ok) {
+            adminSystemService.logAction(
+                    currentUser.getFullName(),
+                    currentUser.getRole(),
+                    "TOGGLE_EXAM_STATUS",
+                    "EXAM",
+                    "Chuyển trạng thái phát hành đề thi ID #" + testId,
+                    "127.0.0.1",
+                    "/content/exams/" + testId
+            );
+        }
         resp.put("success", ok);
         resp.put("message", ok ? "Đã thay đổi trạng thái phát hành đề thi!" : "Không tìm thấy đề.");
         return ResponseEntity.ok(resp);
@@ -155,7 +166,8 @@ public class ContentPortalController {
                     "SUBMIT_APPROVAL",
                     "MOCK_TEST",
                     "Gửi yêu cầu duyệt phát hành đề thi ID #" + testId + " lên Admin",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/exams/" + testId
             );
             resp.put("success", true);
             resp.put("message", "Đã gửi yêu cầu phê duyệt đề thi thử lên Admin thành công!");
@@ -192,7 +204,8 @@ public class ContentPortalController {
                     "RESOLVE_CONTENT_REPORT",
                     "CONTENT_REPORT",
                     "Đã rà soát và giải quyết báo lỗi nội dung ID #" + reportId + ", tặng thưởng +5 Xu cho học viên",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content?tab=reports&reportId=" + reportId
             );
             resp.put("success", true);
             resp.put("message", "Đã giải quyết báo cáo và tặng +5 Xu thưởng cho học viên thành công!");
@@ -229,7 +242,8 @@ public class ContentPortalController {
                 "IMPORT_EXAM",
                 "MOCK_TEST",
                 "Import đề thi mới từ tập tin: " + fileName + " (" + count + " câu hỏi)",
-                "127.0.0.1"
+                "127.0.0.1",
+                "/content/exams"
         );
 
         resp.put("success", true);
@@ -329,16 +343,22 @@ public class ContentPortalController {
             return ResponseEntity.status(401).body(resp);
         }
         try {
-            grammarService.saveGrammar(form);
+            Grammar savedGrammar = grammarService.saveGrammar(form);
             String patternInfo = form.getPattern() != null ? form.getPattern() : "Ngữ pháp mới";
             String meanInfo = form.getMeaning() != null ? form.getMeaning() : (form.getTranslation() != null ? form.getTranslation() : "");
+            String gUrl = savedGrammar != null && savedGrammar.getGrammarGroup() != null
+                    ? "/content/grammar?level=" + savedGrammar.getLevel() + "&groupId=" + savedGrammar.getGrammarGroup().getId()
+                    : (form.getLevel() != null && form.getGroupId() != null
+                        ? "/content/grammar?level=" + form.getLevel() + "&groupId=" + form.getGroupId()
+                        : "/content/grammar");
             adminSystemService.logAction(
                     currentUser.getFullName(),
                     currentUser.getRole(),
                     "CREATE_GRAMMAR",
                     "GRAMMAR",
                     "Thêm mẫu ngữ pháp mới: \"" + patternInfo + "\" (" + meanInfo + ")",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    gUrl
             );
             resp.put("success", true);
             resp.put("message", "Đã lưu mẫu ngữ pháp thành công!");
@@ -366,13 +386,17 @@ public class ContentPortalController {
             String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
             String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
             String patternInfo = grammar.getPattern() != null ? grammar.getPattern() : ("ID #" + id);
+            String gUrl = grammar.getGrammarGroup() != null
+                    ? "/content/grammar?level=" + grammar.getLevel() + "&groupId=" + grammar.getGrammarGroup().getId()
+                    : "/content/grammar?level=" + grammar.getLevel();
             adminSystemService.logAction(
                     actorName,
                     actorRole,
                     "TOGGLE_GRAMMAR",
                     "GRAMMAR",
                     "Chuyển trạng thái ngữ pháp \"" + patternInfo + "\" sang " + newStatus,
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    gUrl
             );
             resp.put("success", true);
             resp.put("status", newStatus);
@@ -408,13 +432,15 @@ public class ContentPortalController {
             UserDTO currentUser = AuthHelper.getLoggedInUser(session);
             String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
             String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
+            String gUrl = group != null ? "/content/grammar?level=" + group.getLevel() : "/content/grammar";
             adminSystemService.logAction(
                     actorName,
                     actorRole,
                     "DELETE_GRAMMAR_GROUP",
                     "GRAMMAR_GROUP",
                     "Xóa dạng ngữ pháp: \"" + groupName + "\"",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    gUrl
             );
             resp.put("success", true);
             resp.put("message", "Đã xóa dạng ngữ pháp thành công!");
@@ -494,10 +520,12 @@ public class ContentPortalController {
         try {
             GrammarExcelService.ConfirmResult result = grammarExcelService.confirmImport(groupId, rows);
             if (result.created() > 0) {
+                GrammarGroup g = grammarGroupService.getGroupById(groupId);
+                String gUrl = g != null ? "/content/grammar?level=" + g.getLevel() + "&groupId=" + groupId : "/content/grammar";
                 adminSystemService.logAction(currentUser.getFullName(), currentUser.getRole(),
                         "BULK_CREATE_GRAMMAR", "GRAMMAR",
                         "Nhập Excel " + result.created() + " mẫu ngữ pháp (Bản nháp) vào nhóm ID #" + groupId,
-                        "127.0.0.1");
+                        "127.0.0.1", gUrl);
             }
             resp.put("success", result.created() > 0);
             resp.put("created", result.created());
@@ -506,6 +534,82 @@ public class ContentPortalController {
                     ? "Đã nhập " + result.created() + " mẫu ngữ pháp ở trạng thái Bản nháp!"
                     + (result.errors().isEmpty() ? "" : " Bỏ qua " + result.errors().size() + " dòng lỗi.")
                     : "Không lưu được dòng nào.");
+            return ResponseEntity.ok(resp);
+        } catch (IllegalArgumentException e) {
+            resp.put("success", false);
+            resp.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(resp);
+        }
+    }
+
+    /** GET /content/grammar/template-global – tải file Excel mẫu cho cả Dạng/Nhóm và Ngữ pháp (TOPIK 1–6). */
+    @GetMapping("/grammar/template-global")
+    public ResponseEntity<byte[]> downloadGlobalGrammarTemplate(
+            @RequestParam(value = "level", required = false) Integer level,
+            HttpSession session) {
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) return ResponseEntity.status(403).build();
+        byte[] bytes = grammarExcelService.buildGlobalTemplate(level);
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        headers.setContentDisposition(org.springframework.http.ContentDisposition.attachment()
+                .filename("HotTopik_Mau_DangNhom_Va_NguPhap_TOPIK_1_6.xlsx").build());
+        return ResponseEntity.ok().headers(headers).body(bytes);
+    }
+
+    /** POST /content/grammar/import/preview-global – phân tích file Excel Dạng/Nhóm & Ngữ pháp, báo cáo nhóm có sẵn & mẫu trùng. */
+    @PostMapping("/grammar/import/preview-global")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> previewGlobalGrammarImport(
+            @RequestParam(value = "level", required = false) Integer level,
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            HttpSession session) {
+        Map<String, Object> resp = new HashMap<>();
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) {
+            resp.put("success", false);
+            resp.put("message", "Bạn không có quyền nhập ngữ pháp.");
+            return ResponseEntity.status(403).body(resp);
+        }
+        try {
+            resp.put("success", true);
+            resp.put("preview", grammarExcelService.previewGlobal(file, level));
+            return ResponseEntity.ok(resp);
+        } catch (IllegalArgumentException e) {
+            resp.put("success", false);
+            resp.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(resp);
+        }
+    }
+
+    /** POST /content/grammar/import/confirm-global – tạo Dạng/Nhóm mới (hoặc gộp Dạng/Nhóm đã có khi đã xác nhận) & lưu mẫu ngữ pháp Bản nháp. */
+    @PostMapping("/grammar/import/confirm-global")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> confirmGlobalGrammarImport(
+            @RequestBody GrammarExcelService.GlobalConfirmRequest request,
+            HttpSession session) {
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        Map<String, Object> resp = new HashMap<>();
+        if (!canEditContent(currentUser)) {
+            resp.put("success", false);
+            resp.put("message", "Bạn không có quyền nhập ngữ pháp.");
+            return ResponseEntity.status(403).body(resp);
+        }
+        try {
+            GrammarExcelService.GlobalConfirmResult r = grammarExcelService.confirmGlobalImport(request);
+            if (r.createdGrammars() > 0 || r.createdGroups() > 0) {
+                adminSystemService.logAction(currentUser.getFullName(), currentUser.getRole(),
+                        "BULK_CREATE_GRAMMAR", "GRAMMAR",
+                        "Import Excel Kho ngữ pháp: +" + r.createdGrammars() + " mẫu (Bản nháp), +"
+                                + r.createdGroups() + " Dạng/Nhóm mới, gộp " + r.mergedGroups()
+                                + " Dạng/Nhóm có sẵn, bỏ qua " + r.skippedDuplicates() + " mẫu trùng.",
+                        "127.0.0.1", "/content/grammar");
+            }
+            resp.put("success", true);
+            resp.put("result", r);
+            resp.put("message", "Đã import " + r.createdGrammars() + " mẫu ngữ pháp (Bản nháp)"
+                    + (r.createdGroups() > 0 ? ", tạo mới " + r.createdGroups() + " Dạng/Nhóm" : "")
+                    + (r.mergedGroups() > 0 ? ", gộp vào " + r.mergedGroups() + " Dạng/Nhóm đã có" : "")
+                    + (r.skippedDuplicates() > 0 ? " (bỏ qua " + r.skippedDuplicates() + " mẫu đã có/trùng)" : "") + ".");
             return ResponseEntity.ok(resp);
         } catch (IllegalArgumentException e) {
             resp.put("success", false);
@@ -590,7 +694,8 @@ public class ContentPortalController {
                     "UPDATE_PROFILE",
                     "USER_PROFILE",
                     "Cập nhật thông tin hồ sơ Content Manager cá nhân",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/profile"
             );
 
             resp.put("success", true);
@@ -701,7 +806,8 @@ public class ContentPortalController {
                         "REJECT_CONTENT_REPORT",
                         "CONTENT_REPORT",
                         "Từ chối báo lỗi #" + reportId + " - Lý do: " + reason,
-                        "127.0.0.1"
+                        "127.0.0.1",
+                        "/content?tab=reports&reportId=" + reportId
                 );
                 resp.put("success", true);
                 resp.put("message", "Đã từ chối báo lỗi và gửi thông báo giải thích đến học viên!");
@@ -733,7 +839,8 @@ public class ContentPortalController {
                     form.getId() == null ? "CREATE_GRAMMAR_GROUP" : "UPDATE_GRAMMAR_GROUP",
                     "GRAMMAR_GROUP",
                     (form.getId() == null ? "Tạo dạng ngữ pháp mới: \"" : "Cập nhật dạng ngữ pháp: \"") + form.getNameVi() + "\"",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/grammar?level=" + saved.getLevel() + "&groupId=" + saved.getId()
             );
             resp.put("success", true);
             resp.put("id", saved.getId());
@@ -761,6 +868,18 @@ public class ContentPortalController {
             Integer id = Integer.valueOf(payload.get("id").toString());
             boolean active = Boolean.parseBoolean(payload.get("active").toString());
             GrammarGroup saved = grammarGroupService.toggleStatus(id, active);
+            UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+            if (currentUser != null) {
+                adminSystemService.logAction(
+                        currentUser.getFullName(),
+                        currentUser.getRole(),
+                        "TOGGLE_GRAMMAR_GROUP",
+                        "GRAMMAR_GROUP",
+                        (active ? "Bật" : "Ẩn") + " dạng/nhóm ngữ pháp: \"" + saved.getNameVi() + "\"",
+                        "127.0.0.1",
+                        "/content/grammar?level=" + saved.getLevel() + "&groupId=" + saved.getId()
+                );
+            }
             resp.put("success", true);
             resp.put("id", saved.getId());
             resp.put("active", "ACTIVE".equalsIgnoreCase(saved.getStatus()));
@@ -790,13 +909,17 @@ public class ContentPortalController {
         try {
             grammarService.updateGrammar(form);
             String patternInfo = form.getPattern() != null ? form.getPattern() : ("ID #" + form.getId());
+            String gUrl = form.getLevel() != null && form.getGroupId() != null
+                    ? "/content/grammar?level=" + form.getLevel() + "&groupId=" + form.getGroupId()
+                    : "/content/grammar";
             adminSystemService.logAction(
                     currentUser.getFullName(),
                     currentUser.getRole(),
                     "UPDATE_GRAMMAR",
                     "GRAMMAR",
                     "Cập nhật mẫu ngữ pháp \"" + patternInfo + "\"",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    gUrl
             );
             resp.put("success", true);
             resp.put("message", "Đã cập nhật mẫu ngữ pháp thành công!");

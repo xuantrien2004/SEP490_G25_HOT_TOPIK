@@ -15,11 +15,16 @@ public class AuditLogDTO implements Serializable {
     private String targetEntity;
     private String details;
     private String ipAddress;
+    private String targetUrl;
     private String timestamp;
 
     public AuditLogDTO() {}
 
     public AuditLogDTO(Long id, String actorName, String actorRole, String action, String targetEntity, String details, String ipAddress, String timestamp) {
+        this(id, actorName, actorRole, action, targetEntity, details, ipAddress, null, timestamp);
+    }
+
+    public AuditLogDTO(Long id, String actorName, String actorRole, String action, String targetEntity, String details, String ipAddress, String targetUrl, String timestamp) {
         this.id = id;
         this.actorName = actorName;
         this.actorRole = actorRole;
@@ -27,6 +32,7 @@ public class AuditLogDTO implements Serializable {
         this.targetEntity = targetEntity;
         this.details = details;
         this.ipAddress = ipAddress;
+        this.targetUrl = targetUrl;
         this.timestamp = timestamp;
     }
 
@@ -50,6 +56,9 @@ public class AuditLogDTO implements Serializable {
 
     public String getIpAddress() { return ipAddress; }
     public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
+
+    public String getTargetUrl() { return targetUrl; }
+    public void setTargetUrl(String targetUrl) { this.targetUrl = targetUrl; }
 
     public String getTimestamp() { return timestamp; }
     public void setTimestamp(String timestamp) { this.timestamp = timestamp; }

@@ -17,18 +17,25 @@ function updateWritingEditorCounter(editor) {
     const answer = editor.querySelector('[data-writing-answer]');
     const count = editor.querySelector('[data-writing-count]');
     const note = editor.querySelector('[data-writing-note]');
-    if (!count || !answer) return;
-
-    // Tính cả dấu câu và khoảng cách (độ dài chuỗi nguyên bản)
-    const len = Array.from(answer.value).length;
+    const a = editor.querySelector('[data-writing-blank="a"]');
+    const b = editor.querySelector('[data-writing-blank="b"]');
+    if (!count) return;
 
     if (no <= 52) {
+        const first = a ? a.value.trim() : '';
+        const second = b ? b.value.trim() : '';
+        const len = Array.from(first).length + Array.from(second).length;
         count.textContent = len + ' ký tự';
         count.className = 'text-success fw-bold';
         count.style.color = '#16a34a';
         if (note) note.textContent = '';
         return;
     }
+
+    if (!answer) return;
+
+    // Tính cả dấu câu và khoảng cách (độ dài chuỗi nguyên bản)
+    const len = Array.from(answer.value).length;
 
     const min = no === 53 ? 200 : 600;
     const max = no === 53 ? 300 : 700;

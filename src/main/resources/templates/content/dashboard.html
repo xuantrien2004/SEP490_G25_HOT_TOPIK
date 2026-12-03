@@ -280,7 +280,8 @@
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 8px;">
                             <div th:each="log, stat : ${auditLogs}" th:if="${stat.index < 6}"
-                                 onclick="navigateLogByEntity(this.getAttribute('data-entity'), this.getAttribute('data-details'))"
+                                 onclick="navigateLog(this.getAttribute('data-url'), this.getAttribute('data-entity'), this.getAttribute('data-details'))"
+                                 th:data-url="${log.targetUrl}"
                                  th:data-entity="${log.targetEntity}"
                                  th:data-details="${log.details}"
                                  style="padding: 10px 14px; background: #F8FAFC; border-radius: 12px; border: 1px solid var(--ssak-border); display: flex; justify-content: space-between; align-items: center; font-size: 12px; cursor: pointer; transition: all 0.15s;"
@@ -351,7 +352,7 @@
                             </tr>
                         </thead>
                         <tbody id="reportTableBody">
-                            <tr th:each="rep : ${reports}" class="report-data-row"
+                            <tr th:each="rep : ${reports}" th:id="${'rep-row-' + rep.id}" class="report-data-row"
                                 th:data-user="${rep.reporterName}"
                                 th:data-details="${rep.details}"
                                 th:data-status="${rep.status}"
@@ -452,12 +453,13 @@
                             </tr>
                         </thead>
                         <tbody id="auditTableBody">
-                            <tr th:each="log : ${auditLogs}" class="audit-data-row"
+                            <tr th:each="log, stat : ${auditLogs}" class="audit-data-row"
                                 th:data-action="${log.action}"
                                 th:data-details="${log.details}"
                                 th:data-entity="${log.targetEntity}"
-                                onclick="navigateLogByEntity(this.getAttribute('data-entity'), this.getAttribute('data-details'))"
-                                style="border-bottom: 1px solid var(--ssak-border); cursor: pointer; transition: background 0.15s;"
+                                th:data-url="${log.targetUrl}"
+                                onclick="navigateLog(this.getAttribute('data-url'), this.getAttribute('data-entity'), this.getAttribute('data-details'))"
+                                th:style="${stat.index >= 10} ? 'border-bottom: 1px solid var(--ssak-border); cursor: pointer; transition: background 0.15s; display: none;' : 'border-bottom: 1px solid var(--ssak-border); cursor: pointer; transition: background 0.15s;'"
                                 onmouseover="this.style.background='#F8FAFC'"
                                 onmouseout="this.style.background='transparent'">
                                 <td style="padding: 12px 14px; color: var(--ssak-text-muted); font-size: 12px;" th:text="${log.timestamp}">2026-10-15 14:00:00</td>
@@ -473,7 +475,14 @@
                             </tr>
                         </tbody>
                     </table>
+                    <div id="auditEmptyState" style="padding: 36px 20px; text-align: center; color: var(--ssak-text-muted); display: none;">
+                        <span style="font-size: 28px;">📜</span>
+                        <div style="margin-top: 6px; font-weight: 700; color: #24363D;">Chưa có nhật ký thao tác phù hợp</div>
+                    </div>
                 </div>
+
+                <!-- Pagination Bar (10 items / page) -->
+                <div id="auditPaginationBar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 4px 2px;"></div>
 
             </section>
 
@@ -700,19 +709,77 @@
     // ==========================================
     // 0. AUDIT LOG NAVIGATION (ĐIỀU HƯỚNG TỪ NHẬT KÝ THAO TÁC)
     // ==========================================
+    function focusReportRow(reportId) {
+        if (!reportId) return;
+        const row = document.getElementById('rep-row-' + reportId);
+        if (row) {
+            row.style.background = '#FFFBE6';
+            row.style.outline = '2px solid #F59E0B';
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
+    function navigateLog(targetUrl, entity, details) {
+        if (targetUrl && targetUrl.trim()) {
+            const url = targetUrl.trim();
+            if (url.startsWith('/content?tab=reports')) {
+                switchContentTab('reports');
+                const m = url.match(/reportId=(\d+)/);
+                if (m) {
+                    const u = new URL(window.location);
+                    u.searchParams.set('tab', 'reports');
+                    u.searchParams.set('reportId', m[1]);
+                    window.history.pushState({}, '', u);
+                    focusReportRow(m[1]);
+                }
+                return;
+            }
+            location.href = url;
+            return;
+        }
+        navigateLogByEntity(entity, details);
+    }
+
     function navigateLogByEntity(entity, details) {
         if (!entity && !details) return;
         const e = (entity || '').toUpperCase();
-        const d = (details || '').toLowerCase();
+        const rawDetails = details || '';
+        const d = rawDetails.toLowerCase();
 
-        if (e.includes('VOCAB') || d.includes('từ vựng') || d.includes('chủ đề')) {
-            location.href = '/content/vocabulary';
+        // Ưu tiên khớp đúng mã câu hỏi (E0001 / W0001) để mở thẳng câu đó trong Ngân hàng câu hỏi
+        const qCodeMatch = rawDetails.match(/\b([EW]\d{4})\b/i);
+        if (qCodeMatch && (e.includes('QUESTION') || d.includes('câu'))) {
+            const code = qCodeMatch[1].toUpperCase();
+            location.href = '/content/questions?q=' + encodeURIComponent(code) + '&openCode=' + encodeURIComponent(code);
+            return;
+        }
+
+        // Nguồn đề / Nhập đề mới
+        if (e.includes('EXAM_SOURCE') || d.includes('nguồn đề')) {
+            const srcMatch = rawDetails.match(/nguồn đề #(\d+)/i);
+            location.href = srcMatch ? ('/content/sources/' + srcMatch[1]) : '/content/sources';
+        } else if (e.includes('PLACEMENT') || d.includes('kiểm tra trình độ')) {
+            location.href = '/content/placement';
+        } else if (e.includes('PROGRAM') || d.includes('lộ trình')) {
+            location.href = '/content/roadmap';
+        } else if (e.includes('TEMPLATE') || d.includes('dạng câu')) {
+            const tplMatch = rawDetails.match(/\b(TPL[12]-(?:LIS|REA|WRI)-\d+)\b/i);
+            location.href = tplMatch ? ('/content/templates/' + encodeURIComponent(tplMatch[1].toUpperCase())) : '/content/templates';
+        } else if (e.includes('VOCAB') || d.includes('từ vựng') || d.includes('chủ đề')) {
+            const lvlMatch = rawDetails.match(/TOPIK\s*(\d)/i);
+            location.href = lvlMatch ? ('/content/vocabulary?level=' + lvlMatch[1]) : '/content/vocabulary';
         } else if (e.includes('GRAMMAR') || d.includes('ngữ pháp')) {
-            location.href = '/content/grammar';
-        } else if (e.includes('MOCK_TEST') || e.includes('EXAM') || d.includes('đề thi')) {
-            location.href = '/content/exams';
+            const lvlMatch = rawDetails.match(/TOPIK\s*(\d)/i);
+            location.href = lvlMatch ? ('/content/grammar?level=' + lvlMatch[1]) : '/content/grammar';
+        } else if (e.includes('HANJA') || d.includes('hán việt') || d.includes('chữ hán')) {
+            location.href = '/content/hanja';
         } else if (e.includes('CONTENT_REPORT') || d.includes('báo lỗi') || d.includes('báo cáo')) {
             switchContentTab('reports');
+            const repMatch = rawDetails.match(/#(\d+)/);
+            if (repMatch) focusReportRow(repMatch[1]);
+        } else if (e.includes('MOCK_TEST') || e.includes('EXAM') || d.includes('đề thi')) {
+            const examMatch = rawDetails.match(/#(\d+)/);
+            location.href = examMatch ? ('/content/exams/' + examMatch[1]) : '/content/exams';
         } else if (e.includes('USER_PROFILE') || d.includes('hồ sơ')) {
             location.href = '/content/profile';
         } else if (e.includes('QUESTION') || d.includes('câu hỏi')) {
@@ -794,15 +861,69 @@
         if (emptyEl) emptyEl.style.display = (count === 0) ? 'block' : 'none';
     }
 
-    function performAuditInstantFilter() {
-        const query = (document.getElementById('liveAuditSearch')?.value || '').trim().toLowerCase();
-        const rows = document.querySelectorAll('.audit-data-row');
+    const AUDIT_PAGE_SIZE = 10;
+    let auditCurrentPage = 1;
 
-        rows.forEach(r => {
+    function goAuditPage(page) {
+        auditCurrentPage = page;
+        renderAuditPagination(false);
+    }
+
+    function renderAuditPagination(resetPage) {
+        const query = (document.getElementById('liveAuditSearch')?.value || '').trim().toLowerCase();
+        const rows = Array.from(document.querySelectorAll('.audit-data-row'));
+        const matched = rows.filter(r => {
             const act = (r.getAttribute('data-action') || '').toLowerCase();
+            const ent = (r.getAttribute('data-entity') || '').toLowerCase();
             const det = (r.getAttribute('data-details') || '').toLowerCase();
-            r.style.display = (query.length === 0 || act.includes(query) || det.includes(query)) ? '' : 'none';
+            return query.length === 0 || act.includes(query) || ent.includes(query) || det.includes(query);
         });
+
+        if (resetPage) auditCurrentPage = 1;
+        const total = matched.length;
+        const totalPages = Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE));
+        if (auditCurrentPage > totalPages) auditCurrentPage = totalPages;
+        if (auditCurrentPage < 1) auditCurrentPage = 1;
+
+        rows.forEach(r => r.style.display = 'none');
+        const start = (auditCurrentPage - 1) * AUDIT_PAGE_SIZE;
+        const end = start + AUDIT_PAGE_SIZE;
+        matched.slice(start, end).forEach(r => r.style.display = '');
+
+        const emptyEl = document.getElementById('auditEmptyState');
+        if (emptyEl) emptyEl.style.display = (total === 0) ? 'block' : 'none';
+
+        const bar = document.getElementById('auditPaginationBar');
+        if (!bar) return;
+        if (total === 0) {
+            bar.innerHTML = '';
+            return;
+        }
+
+        let html = `<span style="font-size: 13px; color: var(--ssak-text-muted); font-weight: 600;">Trang ${auditCurrentPage} / ${totalPages} · ${total} thao tác (10 dữ liệu mỗi trang)</span>`;
+        if (totalPages > 1) {
+            html += `<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">`;
+            if (auditCurrentPage > 1) {
+                html += `<button type="button" class="btn-ssak-light" style="padding: 6px 12px; font-size: 12.5px; font-weight: 700;" onclick="goAuditPage(${auditCurrentPage - 1})">‹ Trước</button>`;
+            }
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || (p >= auditCurrentPage - 2 && p <= auditCurrentPage + 2)) {
+                    const active = (p === auditCurrentPage);
+                    html += `<button type="button" class="${active ? 'btn-ssak-primary' : 'btn-ssak-light'}" style="padding: 6px 11px; font-size: 12.5px; font-weight: 800; height: auto;" onclick="goAuditPage(${p})">${p}</button>`;
+                } else if (p === auditCurrentPage - 3 || p === auditCurrentPage + 3) {
+                    html += `<span style="color: var(--ssak-text-muted); font-size: 12px;">…</span>`;
+                }
+            }
+            if (auditCurrentPage < totalPages) {
+                html += `<button type="button" class="btn-ssak-light" style="padding: 6px 12px; font-size: 12.5px; font-weight: 700;" onclick="goAuditPage(${auditCurrentPage + 1})">Sau ›</button>`;
+            }
+            html += `</div>`;
+        }
+        bar.innerHTML = html;
+    }
+
+    function performAuditInstantFilter() {
+        renderAuditPagination(true);
     }
 
     // ==========================================
@@ -910,10 +1031,15 @@
 
     // Auto load tab from URL query if present
     document.addEventListener('DOMContentLoaded', function() {
+        renderAuditPagination(true);
         const params = new URLSearchParams(window.location.search);
         const tab = params.get('tab');
         if (tab && tabMeta[tab]) {
             switchContentTab(tab);
+        }
+        const reportId = params.get('reportId');
+        if (tab === 'reports' && reportId) {
+            setTimeout(() => focusReportRow(reportId), 120);
         }
     });
 </script>

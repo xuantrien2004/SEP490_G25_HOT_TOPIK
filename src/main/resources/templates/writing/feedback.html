@@ -14,6 +14,92 @@
         overflow-wrap: anywhere;
         white-space: pre-wrap;
     }
+    .teacher-correction-box {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px 18px;
+        border-radius: 16px;
+        background: #F8F6EF;
+        border: 1.5px solid #E6E1D3;
+    }
+    .teacher-correction-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .teacher-correction-card {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: #FFFFFF;
+        border: 1px solid #E6E1D3;
+        border-left: 4px solid #2E7D67;
+    }
+    .teacher-correction-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .teacher-correction-idx {
+        font-size: 11px;
+        font-weight: 800;
+        color: #5C6E72;
+        background: #F1EEE6;
+        padding: 2px 7px;
+        border-radius: 6px;
+    }
+    .teacher-correction-kind {
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #1F6B56;
+        background: #E3F2EA;
+        padding: 2px 9px;
+        border-radius: 6px;
+    }
+    .teacher-correction-diff {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 14.5px;
+        line-height: 1.55;
+    }
+    .teacher-diff-old {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: #FFF1F0;
+        border: 1px solid #FECACA;
+        color: #9C4A2E;
+        text-decoration: line-through;
+    }
+    .teacher-diff-arrow {
+        color: #5C6E72;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+    .teacher-diff-new {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: #E3F2EA;
+        border: 1px solid #A7D7BE;
+        color: #1F6B56;
+        font-weight: 700;
+    }
+    .teacher-correction-note {
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: #FAF9F5;
+        font-size: 12.5px;
+        color: #475569;
+        line-height: 1.55;
+    }
 </style>
 <div style="width: 100%; max-width: 1440px; min-height: 100vh; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden;">
     
@@ -330,14 +416,28 @@
                                 </div>
 
                                 <!-- Sửa lỗi chi tiết từ Giáo viên (nếu có annotations) -->
-                                <div th:if="${sub.annotations != null && !#lists.isEmpty(sub.annotations)}" 
-                                     style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: #FAF9F5; border: 1px dashed #D8D1C2;">
-                                    <span style="font-size: 12px; font-weight: 800; color: #1F6B56;">✍️ CHI TIẾT SỬA LỖI TỪ GIÁO VIÊN:</span>
-                                    <div th:each="ann : ${sub.annotations}" class="writing-break-text" style="font-size: 14px; line-height: 1.6;">
-                                        <span style="padding: 2px 8px; border-radius: 6px; background: #E3F2EA; color: #1F6B56; font-weight: 800; font-size: 12px;" th:text="${ann.kindLabel}">Từ vựng</span>
-                                        <span style="text-decoration: line-through; color: #9C4A2E; margin-left: 6px;" th:text="${ann.phrase}">Đoạn gốc</span> → 
-                                        <b style="color: #2E7D67;" th:text="${ann.fix}">Bản sửa chuẩn</b>
-                                        <div style="font-size: 12px; color: #5C6E72; margin-left: 10px; margin-top: 2px;" th:text="'Ghi chú: ' + ${ann.note}">Lý do sửa</div>
+                                <div th:if="${sub.annotations != null && !#lists.isEmpty(sub.annotations)}" class="teacher-correction-box">
+                                    <div class="teacher-correction-header">
+                                        <span style="font-size: 12px; font-weight: 800; color: #1F6B56; letter-spacing: .4px; text-transform: uppercase;">✍️ Chi tiết sửa lỗi từ Giáo viên</span>
+                                        <span style="font-size: 11px; font-weight: 800; color: #1F6B56; background: #E3F2EA; padding: 2px 9px; border-radius: 999px;"
+                                              th:text="${#lists.size(sub.annotations) + ' mục'}">1 mục</span>
+                                    </div>
+                                    <div th:each="ann, iter : ${sub.annotations}" class="teacher-correction-card">
+                                        <div class="teacher-correction-meta">
+                                            <span class="teacher-correction-idx" th:text="${'#' + (iter.index + 1)}">#1</span>
+                                            <span class="teacher-correction-kind" th:text="${ann.kindLabel}">Từ vựng</span>
+                                        </div>
+                                        <div class="teacher-correction-diff">
+                                            <span th:if="${ann.phrase != null && !#strings.isEmpty(ann.phrase)}"
+                                                  lang="ko" class="teacher-diff-old writing-break-text" th:text="${ann.phrase}">Đoạn gốc</span>
+                                            <span th:if="${ann.phrase != null && !#strings.isEmpty(ann.phrase) && ann.fix != null && !#strings.isEmpty(ann.fix)}"
+                                                  class="teacher-diff-arrow">→</span>
+                                            <span th:if="${ann.fix != null && !#strings.isEmpty(ann.fix)}"
+                                                  lang="ko" class="teacher-diff-new writing-break-text" th:text="${ann.fix}">Bản sửa chuẩn</span>
+                                        </div>
+                                        <div th:if="${ann.note != null && !#strings.isEmpty(ann.note)}" class="teacher-correction-note">
+                                            <b style="color: #24363D;">Ghi chú:</b> <span class="writing-break-text" th:text="${ann.note}">Lý do sửa</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

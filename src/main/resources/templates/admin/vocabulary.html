@@ -214,10 +214,16 @@
                     </span>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <span class="ssak-badge" style="background: #E8F5EE; color: #1F6B56; font-size: 13px; font-weight: 800; padding: 8px 14px;">
                         📚 Tổng cộng: <span th:text="${totalCount}">42</span> từ vựng / <span th:text="${topicCount}">23</span> chủ đề
                     </span>
+                    <button type="button" class="btn-ssak-light" style="height: 40px; padding: 0 14px; font-size: 13px; font-weight: 700; background: #E8F5EE; border-color: #2E7D67; color: #1F6B56;" onclick="openImportModal('GLOBAL')">
+                        📥 Import Excel (Chủ đề &amp; Từ vựng)
+                    </button>
+                    <button type="button" class="btn-ssak-light" style="height: 40px; padding: 0 12px; font-size: 12px; font-weight: 700;" onclick="downloadSampleExcel('GLOBAL')">
+                        📄 Tải file mẫu Excel
+                    </button>
                 </div>
             </div>
 
@@ -319,7 +325,13 @@
                 </div>
 
                 <!-- Action Toolbar -->
-                <div style="display: flex; gap: 10px;">
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn-ssak-light" style="height: 42px; padding: 0 14px; font-size: 13px; font-weight: 700; background: #E8F5EE; border-color: #2E7D67; color: #1F6B56;" onclick="openImportModal('GLOBAL')">
+                        📥 Import Excel (Chủ đề &amp; Từ vựng)
+                    </button>
+                    <button type="button" class="btn-ssak-light" style="height: 42px; padding: 0 12px; font-size: 12px; font-weight: 700;" onclick="downloadSampleExcel('GLOBAL')">
+                        📄 Tải mẫu Excel
+                    </button>
                     <button type="button" class="btn-ssak-primary" style="height: 42px; padding: 0 18px; font-size: 14px; font-weight: 800;" onclick="openCreateTopicModal()">
                         + Tạo chủ đề mới
                     </button>
@@ -1048,10 +1060,10 @@
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span style="font-size: 24px;">📥</span>
                         <div>
-                            <h5 class="modal-title" style="font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #1F6B56; margin: 0;">
+                            <h5 class="modal-title" id="importModalTitle" style="font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #1F6B56; margin: 0;">
                                 Nhập từ vựng hàng loạt từ file Excel
                             </h5>
-                            <span style="font-size: 12px; color: var(--ssak-text-muted);">Quy trình: Upload ➔ Parse Excel ➔ Validate ➔ Create nhiều Vocabulary</span>
+                            <span id="importModalSubtitle" style="font-size: 12px; color: var(--ssak-text-muted);">Quy trình: Upload ➔ Parse Excel ➔ Validate ➔ Create nhiều Vocabulary</span>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" onclick="resetImportModal()"></button>
@@ -1113,16 +1125,16 @@
                         <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="handleFileSelect(event)" />
 
                         <div style="margin-top: 8px;">
-                            <button type="button" class="btn-ssak-light" onclick="event.stopPropagation(); downloadSampleExcel()" style="height: 36px; padding: 0 16px; font-size: 13px;">
+                            <button type="button" class="btn-ssak-light" onclick="event.stopPropagation(); downloadSampleExcel(importMode)" style="height: 36px; padding: 0 16px; font-size: 13px;">
                                 📄 Tải file Excel mẫu (.xlsx chuẩn)
                             </button>
                         </div>
                     </div>
 
                     <!-- Step 3: Validation & Preview Section -->
-                    <div id="importPreviewArea" style="display: none; flex-direction: column; gap: 16px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; padding: 14px 20px; border-radius: 14px; border: 2px solid var(--ssak-border);">
-                            <div style="display: flex; align-items: center; gap: 16px;">
+                    <div id="importPreviewArea" style="display: none; flex-direction: column; gap: 14px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; padding: 14px 20px; border-radius: 14px; border: 2px solid var(--ssak-border); flex-wrap: wrap; gap: 10px;">
+                            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                                 <div style="font-weight: 800; font-size: 14px; color: var(--ssak-text-main);">Kết quả phân tích:</div>
                                 <span class="ssak-badge" style="background: #E8F5EE; color: #1F6B56; font-size: 12px; font-weight: 800;" id="kpiTotalParsed">Đã đọc: 0 dòng</span>
                                 <span class="ssak-badge badge-mint" style="font-size: 12px; font-weight: 800;" id="kpiValidCount">✅ Hợp lệ: 0</span>
@@ -1135,7 +1147,10 @@
                             </button>
                         </div>
 
-                        <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--ssak-border); border-radius: 12px;">
+                        <!-- Báo cáo & Xác nhận Chủ đề (dành cho Import Chủ đề & Từ vựng) -->
+                        <div id="importTopicsSummaryPanel" style="display: none; flex-direction: column; gap: 10px; padding: 14px 18px; border-radius: 14px; border: 2px solid #E6E1D3; background: #FAF9F5;"></div>
+
+                        <div style="max-height: 260px; overflow-y: auto; border: 1px solid var(--ssak-border); border-radius: 12px;">
                             <table style="width: 100%; border-collapse: collapse; font-size: 13px; text-align: left;">
                                 <thead style="position: sticky; top: 0; background: #FAF9F5; border-bottom: 2px solid var(--ssak-border); z-index: 10;">
                                     <tr>
@@ -1145,8 +1160,8 @@
                                         <th style="padding: 10px 12px; width: 160px;">Nghĩa</th>
                                         <th style="padding: 10px 12px; width: 90px;">Loại từ</th>
                                         <th style="padding: 10px 12px; width: 90px;">Cấp TOPIK</th>
-                                        <th style="padding: 10px 12px; width: 130px;">Chủ đề</th>
-                                        <th style="padding: 10px 12px; width: 160px;">Trạng thái kiểm tra</th>
+                                        <th style="padding: 10px 12px; width: 140px;">Chủ đề</th>
+                                        <th style="padding: 10px 12px; width: 210px;">Trạng thái kiểm tra</th>
                                     </tr>
                                 </thead>
                                 <tbody id="importPreviewTableBody"></tbody>
@@ -1154,12 +1169,18 @@
                         </div>
                     </div>
 
+                    <!-- Step 4: Báo cáo kết quả sau khi Import -->
+                    <div id="importResultSummaryPanel" style="display: none; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 14px; border: 2px solid #2E7D67; background: #F0FAF5;"></div>
+
                 </div>
 
                 <div class="modal-footer" style="border-top: 2px solid var(--ssak-border); padding: 14px 20px; display: flex; justify-content: space-between;">
-                    <button type="button" class="btn-ssak-outline" data-bs-dismiss="modal" onclick="resetImportModal()">Hủy bỏ</button>
+                    <button type="button" class="btn-ssak-outline" id="btnCancelImportModal" data-bs-dismiss="modal" onclick="resetImportModal()">Hủy bỏ</button>
                     <button type="button" class="btn-ssak-primary" id="btnConfirmBulkCreate" style="height: 42px; padding: 0 24px; font-weight: 800; display: none;" onclick="executeBulkCreate()">
                         🚀 Xác nhận Tạo Từ vựng vào hệ thống
+                    </button>
+                    <button type="button" class="btn-ssak-primary" id="btnDoneImportReload" style="height: 42px; padding: 0 24px; font-weight: 800; display: none;" onclick="window.location.reload()">
+                        ✅ Hoàn tất &amp; Cập nhật danh sách
                     </button>
                 </div>
             </div>
@@ -2387,9 +2408,28 @@
     // 6. EXCEL IMPORT PIPELINE (Upload -> Parse -> Validate -> Create)
     // ==========================================
     let validatedExcelRows = [];
+    let importMode = 'SINGLE_TOPIC';
+    let importTopicDescriptions = {};
+    let importTopicPreviewMeta = { hasExistingTopics: false, existingTopicCount: 0, newTopicCount: 0, topics: [] };
 
-    function openImportModal() {
+    function vocabApiBase() {
+        return window.location.pathname.includes('/content') ? '/content/vocabulary' : '/admin/vocabulary';
+    }
+
+    function openImportModal(mode) {
+        importMode = (mode === 'GLOBAL') ? 'GLOBAL' : 'SINGLE_TOPIC';
         resetImportModal();
+        const titleEl = document.getElementById('importModalTitle');
+        const subEl = document.getElementById('importModalSubtitle');
+        if (titleEl && subEl) {
+            if (importMode === 'GLOBAL') {
+                titleEl.innerText = 'Import Excel Chủ đề & Từ vựng (Kho TOPIK 1–6)';
+                subEl.innerText = 'Hệ thống tự kiểm tra Cấp TOPIK, đối chiếu Chủ đề (tạo mới hoặc chờ xác nhận gộp) và lọc từ trùng lặp';
+            } else {
+                titleEl.innerText = 'Nhập từ vựng hàng loạt từ file Excel';
+                subEl.innerText = 'Quy trình: Upload ➔ Parse Excel ➔ Validate ➔ Create nhiều Vocabulary';
+            }
+        }
         const modal = new bootstrap.Modal(document.getElementById('modalImportExcel'));
         modal.show();
     }
@@ -2399,11 +2439,21 @@
         document.getElementById('importUploadArea').style.display = 'flex';
         document.getElementById('importPreviewArea').style.display = 'none';
         document.getElementById('btnConfirmBulkCreate').style.display = 'none';
+        const btnCancel = document.getElementById('btnCancelImportModal');
+        if (btnCancel) btnCancel.style.display = 'inline-block';
+        const btnDone = document.getElementById('btnDoneImportReload');
+        if (btnDone) btnDone.style.display = 'none';
+        const topicPanel = document.getElementById('importTopicsSummaryPanel');
+        if (topicPanel) { topicPanel.style.display = 'none'; topicPanel.innerHTML = ""; }
+        const resPanel = document.getElementById('importResultSummaryPanel');
+        if (resPanel) { resPanel.style.display = 'none'; resPanel.innerHTML = ""; }
         document.getElementById('importPreviewTableBody').innerHTML = "";
         if (document.getElementById('kpiDuplicateCount')) {
             document.getElementById('kpiDuplicateCount').innerText = "⚠️ Trùng lặp: 0 (bỏ qua)";
         }
         validatedExcelRows = [];
+        importTopicDescriptions = {};
+        importTopicPreviewMeta = { hasExistingTopics: false, existingTopicCount: 0, newTopicCount: 0, topics: [] };
         setStepIndicator(1);
     }
 
@@ -2468,86 +2518,171 @@
     async function validateAndPreview(rawRows) {
         const header = rawRows[0].map(h => (h ? h.toString().toLowerCase().trim() : ''));
         const findCol = (keywords) => header.findIndex(h => keywords.some(k => h.includes(k)));
-        const colWord = findCol(['từ', 'tiếng hàn', 'word', 'korean']);
+        const colWord = findCol(['từ tiếng hàn', 'từ vựng', 'từ', 'word', 'korean']);
         const colRom = findCol(['phiên âm', 'roman']);
         const colMean = findCol(['nghĩa', 'meaning', 'tiếng việt']);
         const colType = findCol(['loại từ', 'type']);
         const colLevel = findCol(['topik', 'cấp', 'level']);
-        const colTopic = findCol(['chủ đề', 'topic']);
+        const colTopicDesc = findCol(['mô tả chủ đề', 'topic desc']);
+        const colTopic = header.findIndex((h, idx) => idx !== colTopicDesc && (h.includes('chủ đề') || h.includes('topic')));
+        const colExKr = findCol(['ví dụ tiếng hàn', 'example_kr']);
+        const colExVi = findCol(['ví dụ tiếng việt', 'example_vi']);
 
-        const curLvl = parseInt(document.getElementById('currentViewLevel')?.value) || 1;
+        const curLvlEl = document.getElementById('currentViewLevel');
+        const urlLvl = parseInt(new URLSearchParams(window.location.search).get('level') || '');
+        const curLvl = curLvlEl ? parseInt(curLvlEl.value) : (urlLvl >= 1 && urlLvl <= 6 ? urlLvl : 0);
         const curTopic = document.getElementById('currentViewTopic')?.value || '';
+        const isGlobal = (importMode === 'GLOBAL' || !curTopic);
 
-        // 1. Thu thập danh sách từ vựng hiện có trên trang
+        // 1. Thu thập từ hiện có trên bảng (khi ở màn chi tiết chủ đề)
         const existingWordsOnPage = new Map();
-        document.querySelectorAll('#vocabTableBody tr.vocab-data-row').forEach(row => {
-            const w = (row.getAttribute('data-word') || '').trim().toLowerCase();
-            const t = (row.getAttribute('data-type') || 'Danh từ').trim().toLowerCase();
-            const status = (row.getAttribute('data-status') || 'ACTIVE').toUpperCase();
-            if (w && status === 'ACTIVE') existingWordsOnPage.set(w + '_' + t, "Đã có trong chủ đề hiện tại");
-        });
+        if (!isGlobal) {
+            document.querySelectorAll('#vocabTableBody tr.vocab-data-row').forEach(row => {
+                const w = (row.getAttribute('data-word') || '').trim().toLowerCase();
+                const t = (row.getAttribute('data-type') || 'Danh từ').trim().toLowerCase();
+                const status = (row.getAttribute('data-status') || 'ACTIVE').toUpperCase();
+                if (w && status === 'ACTIVE') existingWordsOnPage.set(w + '_' + t, "Đã có trong chủ đề hiện tại");
+            });
+        }
 
-        // 2. Trích xuất ứng viên để kiểm tra trùng lặp trên server
+        // 2. Parse từng dòng Excel
         const candidates = [];
         const preParsed = [];
+        importTopicDescriptions = {};
+
         for (let i = 1; i < rawRows.length; i++) {
             const r = rawRows[i];
             if (!r || r.length === 0 || r.every(cell => !cell || cell.toString().trim() === '')) continue;
 
-            const word = colWord !== -1 && r[colWord] ? r[colWord].toString().trim() : (r[0] ? r[0].toString().trim() : '');
-            let rom = colRom !== -1 && r[colRom] ? r[colRom].toString().trim() : (r[1] ? r[1].toString().trim() : '');
-            if (!rom && word) {
-                rom = romanizeHangul(word);
+            const word = colWord !== -1 && r[colWord] != null ? r[colWord].toString().trim() : (r[0] != null ? r[0].toString().trim() : '');
+            let rom = colRom !== -1 && r[colRom] != null ? r[colRom].toString().trim() : (r[1] != null ? r[1].toString().trim() : '');
+            if (!rom && word) rom = romanizeHangul(word);
+
+            const mean = colMean !== -1 && r[colMean] != null ? r[colMean].toString().trim() : (r[2] != null ? r[2].toString().trim() : '');
+            const wtype = colType !== -1 && r[colType] != null ? r[colType].toString().trim() : (r[3] != null ? r[3].toString().trim() : 'Danh từ');
+
+            const levelCell = colLevel !== -1 ? r[colLevel] : r[4];
+            let level = 0;
+            if (levelCell != null && levelCell.toString().trim() !== '') {
+                const parsedDigits = parseInt(levelCell.toString().replace(/\D/g, ''));
+                if (!isNaN(parsedDigits)) level = parsedDigits;
+            } else if (!isGlobal || curLvl > 0) {
+                level = curLvl || 1;
             }
 
-            const mean = colMean !== -1 && r[colMean] ? r[colMean].toString().trim() : (r[2] ? r[2].toString().trim() : '');
-            const wtype = colType !== -1 && r[colType] ? r[colType].toString().trim() : (r[3] ? r[3].toString().trim() : 'Danh từ');
-            
-            let levelRaw = colLevel !== -1 && r[colLevel] ? r[colLevel].toString().trim() : (r[4] ? r[4].toString().trim() : (curLvl || '1'));
-            let level = parseInt(levelRaw.toString().replace(/\D/g, '')) || (curLvl || 1);
-            if (level < 1 || level > 6) level = 1;
+            const topicCell = colTopic !== -1 ? r[colTopic] : r[5];
+            let topic = topicCell != null ? topicCell.toString().trim() : '';
+            if (!topic && !isGlobal) topic = curTopic || 'Tổng hợp';
 
-            const topic = colTopic !== -1 && r[colTopic] ? r[colTopic].toString().trim() : (r[5] ? r[5].toString().trim() : (curTopic || 'Tổng hợp'));
+            const topicDescCell = colTopicDesc !== -1 ? r[colTopicDesc] : null;
+            if (level >= 1 && level <= 6 && topic && topicDescCell != null && topicDescCell.toString().trim() !== '') {
+                const tKey = level + '_' + topic.toLowerCase();
+                if (!importTopicDescriptions[tKey]) importTopicDescriptions[tKey] = topicDescCell.toString().trim();
+            }
 
-            const rowIndex = i + 1;
+            const exKr = colExKr !== -1 && r[colExKr] != null ? r[colExKr].toString().trim() : '';
+            const exVi = colExVi !== -1 && r[colExVi] != null ? r[colExVi].toString().trim() : '';
+
             const itemObj = {
-                rowIndex: rowIndex,
+                rowIndex: i + 1,
                 rawIndex: preParsed.length,
                 word: word,
                 romanization: rom,
                 meaning: mean,
                 wordType: wtype || 'Danh từ',
                 topikLevel: level,
-                topic: topic || 'Đời sống',
+                topic: topic,
+                exampleKr: exKr,
+                exampleVi: exVi,
                 status: 'ACTIVE'
             };
             preParsed.push(itemObj);
 
-            if (word && mean) {
-                candidates.push({
-                    index: itemObj.rawIndex,
-                    word: word,
-                    wordType: wtype || 'Danh từ'
-                });
-            }
+            candidates.push({
+                index: itemObj.rawIndex,
+                word: word,
+                meaning: mean,
+                wordType: wtype || 'Danh từ',
+                topikLevel: level,
+                topic: topic
+            });
         }
 
-        // 3. Gọi server kiểm tra trùng lặp hàng loạt trong database
-        const serverDuplicates = new Map();
-        if (candidates.length > 0) {
+        // Chế độ Global: kiểm tra cả Chủ đề & Từ vựng trực tiếp trên server
+        if (isGlobal) {
+            let previewResp = null;
             try {
-                const checkUrl = (window.location.pathname.includes('/content') ? '/content/vocabulary' : '/admin/vocabulary') + '/check-duplicates-batch';
-                const res = await fetch(checkUrl, {
+                const res = await fetch(vocabApiBase() + '/check-import-preview', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(candidates)
                 });
+                if (res.ok) previewResp = await res.json();
+            } catch (err) {
+                console.warn("[Excel Import] Lỗi kiểm tra chủ đề & từ vựng:", err);
+            }
+
+            const rowMap = new Map();
+            if (previewResp && Array.isArray(previewResp.rows)) {
+                previewResp.rows.forEach(r => rowMap.set(r.index, r));
+            }
+
+            const parsedList = preParsed.map(item => {
+                const srv = rowMap.get(item.rawIndex);
+                const status = srv ? srv.status : 'ERROR';
+                const isValid = status === 'VALID';
+                const isDuplicate = status.startsWith('DUPLICATE');
+                return {
+                    ...item,
+                    topic: (srv && srv.topic) ? srv.topic : item.topic,
+                    topicExists: srv ? Boolean(srv.topicExists) : false,
+                    serverStatus: status,
+                    isValid: isValid,
+                    isDuplicate: isDuplicate,
+                    errorMsg: srv ? srv.message : 'Không thể kiểm tra trên server'
+                };
+            });
+
+            validatedExcelRows = parsedList.filter(item => item.isValid);
+            importTopicPreviewMeta = {
+                hasExistingTopics: Boolean(previewResp && previewResp.hasExistingTopics),
+                existingTopicCount: previewResp ? (previewResp.existingTopicCount || 0) : 0,
+                newTopicCount: previewResp ? (previewResp.newTopicCount || 0) : 0,
+                topics: previewResp && Array.isArray(previewResp.topics) ? previewResp.topics : []
+            };
+
+            document.getElementById('importUploadArea').style.display = 'none';
+            document.getElementById('importPreviewArea').style.display = 'flex';
+            document.getElementById('kpiTotalParsed').innerText = "Đã đọc: " + parsedList.length + " dòng";
+            document.getElementById('kpiValidCount').innerText = "✅ Hợp lệ: " + validatedExcelRows.length;
+            if (document.getElementById('kpiDuplicateCount')) {
+                document.getElementById('kpiDuplicateCount').innerText = "⚠️ Đã có/trùng: " + parsedList.filter(x => x.isDuplicate).length + " (không import)";
+            }
+            document.getElementById('kpiErrorCount').innerText = "❌ Lỗi: " + parsedList.filter(x => !x.isValid && !x.isDuplicate).length;
+
+            renderGlobalTopicsSummary(importTopicPreviewMeta);
+            renderImportPreviewRows(parsedList);
+            refreshGlobalConfirmButtonState();
+            return;
+        }
+
+        // Chế độ trong chủ đề cụ thể (SINGLE_TOPIC): giữ nguyên luồng hiện tại
+        if (curLvl > 0) {
+            preParsed.forEach(p => { if (p.topikLevel < 1 || p.topikLevel > 6) p.topikLevel = curLvl; if (!p.topic) p.topic = curTopic || 'Tổng hợp'; });
+        }
+        const singleCandidates = preParsed.filter(p => p.word && p.meaning).map(p => ({ index: p.rawIndex, word: p.word, wordType: p.wordType }));
+        const serverDuplicates = new Map();
+        if (singleCandidates.length > 0) {
+            try {
+                const res = await fetch(vocabApiBase() + '/check-duplicates-batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(singleCandidates)
+                });
                 if (res.ok) {
                     const resJson = await res.json();
                     if (resJson && resJson.duplicates) {
-                        resJson.duplicates.forEach(d => {
-                            serverDuplicates.set(d.index, d.message || "Đã tồn tại trong hệ thống");
-                        });
+                        resJson.duplicates.forEach(d => serverDuplicates.set(d.index, d.message || "Đã tồn tại trong hệ thống"));
                     }
                 }
             } catch (err) {
@@ -2555,74 +2690,37 @@
             }
         }
 
-        // 4. Phân loại từng dòng: Hợp lệ, Trùng lặp (Bỏ qua), hoặc Lỗi
         const parsedList = [];
-        let validCount = 0;
-        let errorCount = 0;
-        let duplicateCount = 0;
+        let validCount = 0, errorCount = 0, duplicateCount = 0;
         const seenBatchWords = new Set();
 
         preParsed.forEach(item => {
-            let isValid = true;
-            let isDuplicate = false;
-            let errorMsg = "";
-
+            let isValid = true, isDuplicate = false, errorMsg = "";
             if (!item.word) {
-                isValid = false;
-                errorMsg = "Thiếu từ tiếng Hàn";
+                isValid = false; errorMsg = "Thiếu từ tiếng Hàn";
             } else if (!item.meaning) {
-                isValid = false;
-                errorMsg = "Thiếu nghĩa tiếng Việt";
+                isValid = false; errorMsg = "Thiếu nghĩa tiếng Việt";
             } else {
                 const dupKey = item.word.toLowerCase() + "_" + (item.wordType || 'Danh từ').trim().toLowerCase();
                 if (seenBatchWords.has(dupKey)) {
-                    isValid = false;
-                    isDuplicate = true;
-                    errorMsg = "Trùng lặp với dòng trước trong file Excel (Bỏ qua)";
-                    duplicateCount++;
+                    isValid = false; isDuplicate = true; errorMsg = "Trùng lặp với dòng trước trong file Excel (Bỏ qua)"; duplicateCount++;
                 } else if (existingWordsOnPage.has(dupKey)) {
-                    isValid = false;
-                    isDuplicate = true;
-                    errorMsg = existingWordsOnPage.get(dupKey) + " (Bỏ qua)";
-                    duplicateCount++;
-                    seenBatchWords.add(dupKey);
+                    isValid = false; isDuplicate = true; errorMsg = existingWordsOnPage.get(dupKey) + " (Bỏ qua)"; duplicateCount++; seenBatchWords.add(dupKey);
                 } else if (serverDuplicates.has(item.rawIndex)) {
-                    isValid = false;
-                    isDuplicate = true;
-                    errorMsg = serverDuplicates.get(item.rawIndex) + " (Bỏ qua)";
-                    duplicateCount++;
-                    seenBatchWords.add(dupKey);
+                    isValid = false; isDuplicate = true; errorMsg = serverDuplicates.get(item.rawIndex) + " (Bỏ qua)"; duplicateCount++; seenBatchWords.add(dupKey);
                 } else {
                     seenBatchWords.add(dupKey);
                 }
             }
-
-            if (isValid) {
-                validCount++;
-            } else if (!isDuplicate) {
-                errorCount++;
-            }
-
-            parsedList.push({
-                rowIndex: item.rowIndex,
-                word: item.word,
-                romanization: item.romanization,
-                meaning: item.meaning,
-                wordType: item.wordType,
-                topikLevel: item.topikLevel,
-                topic: item.topic,
-                status: 'ACTIVE',
-                isValid: isValid,
-                isDuplicate: isDuplicate,
-                errorMsg: errorMsg
-            });
+            if (isValid) validCount++; else if (!isDuplicate) errorCount++;
+            parsedList.push({ ...item, isValid, isDuplicate, errorMsg });
         });
 
         validatedExcelRows = parsedList.filter(item => item.isValid);
-
-        // 5. Cập nhật giao diện Preview & KPI
         document.getElementById('importUploadArea').style.display = 'none';
         document.getElementById('importPreviewArea').style.display = 'flex';
+        const topicPanel = document.getElementById('importTopicsSummaryPanel');
+        if (topicPanel) topicPanel.style.display = 'none';
         document.getElementById('kpiTotalParsed').innerText = "Đã đọc: " + parsedList.length + " dòng";
         document.getElementById('kpiValidCount').innerText = "✅ Hợp lệ: " + validCount;
         if (document.getElementById('kpiDuplicateCount')) {
@@ -2630,37 +2728,7 @@
         }
         document.getElementById('kpiErrorCount').innerText = "❌ Lỗi: " + errorCount;
 
-        const tbody = document.getElementById('importPreviewTableBody');
-        tbody.innerHTML = "";
-
-        parsedList.forEach(item => {
-            const tr = document.createElement('tr');
-            tr.style.borderBottom = "1px solid var(--ssak-border)";
-            if (!item.isValid) {
-                tr.style.background = item.isDuplicate ? "#FFFDF2" : "#FFF5F5";
-            }
-
-            let statusBadgeHtml;
-            if (item.isValid) {
-                statusBadgeHtml = '<span class="ssak-badge badge-mint" style="font-size: 11px;">✅ Hợp lệ</span>';
-            } else if (item.isDuplicate) {
-                statusBadgeHtml = `<span class="ssak-badge" style="background: #FFF8E1; color: #B78103; font-size: 11px; cursor: help;" title="${escapeHtml(item.errorMsg)}">⚠️ Trùng lặp (Bỏ qua)</span>`;
-            } else {
-                statusBadgeHtml = '<span class="ssak-badge badge-terracotta" style="font-size: 11px;">❌ ' + item.errorMsg + '</span>';
-            }
-
-            tr.innerHTML = `
-                <td style="padding: 8px 12px; font-weight: 700; color: var(--ssak-text-muted);">${item.rowIndex}</td>
-                <td style="padding: 8px 12px; font-family: var(--font-korean); font-weight: 800; color: #1F6B56;">${item.word || '<span style="color:red">Trống</span>'}</td>
-                <td style="padding: 8px 12px; color: var(--ssak-text-muted); font-style: italic;">${item.romanization || '-'}</td>
-                <td style="padding: 8px 12px; font-weight: 700;">${item.meaning || '<span style="color:red">Trống</span>'}</td>
-                <td style="padding: 8px 12px;"><span class="ssak-badge badge-mint" style="font-size: 11px;">${item.wordType}</span></td>
-                <td style="padding: 8px 12px;"><span class="ssak-badge badge-sky" style="font-size: 11px;">Cấp ${item.topikLevel}</span></td>
-                <td style="padding: 8px 12px; color: #2F5F7D;">${item.topic}</td>
-                <td style="padding: 8px 12px;">${statusBadgeHtml}</td>
-            `;
-            tbody.appendChild(tr);
-        });
+        renderImportPreviewRows(parsedList);
 
         const btnConfirm = document.getElementById('btnConfirmBulkCreate');
         if (validCount > 0) {
@@ -2670,19 +2738,189 @@
             btnConfirm.innerText = "🚀 Xác nhận Tạo " + validCount + " Từ vựng vào hệ thống";
         } else {
             setStepIndicator(3);
-            btnConfirm.style.display = 'block';
-            btnConfirm.disabled = true;
-            btnConfirm.innerText = "⚠️ Không có từ mới hợp lệ để tạo (Tất cả đã bị trùng lặp hoặc lỗi)";
+            btnConfirm.style.display = 'none';
         }
     }
 
+    function renderGlobalTopicsSummary(meta) {
+        const panel = document.getElementById('importTopicsSummaryPanel');
+        if (!panel) return;
+        const topics = meta.topics || [];
+        if (topics.length === 0) {
+            panel.style.display = 'none';
+            return;
+        }
+        panel.style.display = 'flex';
+
+        const newTopics = topics.filter(t => !t.existsInSystem);
+        const existingTopics = topics.filter(t => t.existsInSystem);
+
+        let html = `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong style="color:#1F6B56; font-size:14px;">📁 Đối chiếu Chủ đề theo cấp TOPIK (${topics.length} chủ đề trong file):</strong>
+            <div style="display:flex; gap:8px;">
+                <span class="ssak-badge badge-mint" style="font-size:11px;">✨ Chủ đề mới: ${newTopics.length}</span>
+                <span class="ssak-badge" style="background:${existingTopics.length > 0 ? '#FEF3C7' : '#E8F5EE'}; color:${existingTopics.length > 0 ? '#92400E' : '#1F6B56'}; font-size:11px;">${existingTopics.length > 0 ? '⚠️ Đã có trong hệ thống: ' + existingTopics.length : '✓ Không trùng chủ đề'}</span>
+            </div>
+        </div>`;
+
+        html += '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:8px; max-height:175px; overflow-y:auto;">';
+        topics.forEach(t => {
+            const border = t.existsInSystem ? '#F59E0B' : '#A7D7BE';
+            const bg = t.existsInSystem ? '#FFFBEB' : '#F0FAF5';
+            const badge = t.existsInSystem
+                ? `<span style="font-size:11px; font-weight:800; color:#B45309;">⚠️ Đã có (${t.existingWordCount} từ hiện tại)</span>`
+                : `<span style="font-size:11px; font-weight:800; color:#1F6B56;">✨ Chủ đề mới (tạo luôn)</span>`;
+            const dupNote = (t.duplicateWords && t.duplicateWords.length > 0)
+                ? `<div style="font-size:11px; color:#B45309; margin-top:4px;">Từ đã có (không import): <strong>${escapeHtml(t.duplicateWords.slice(0, 5).join(', '))}${t.duplicateWords.length > 5 ? '…' : ''}</strong></div>`
+                : '';
+            html += `<div style="background:${bg}; border:1.5px solid ${border}; border-radius:10px; padding:8px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <strong style="font-size:13px; color:#1e293b;">TOPIK ${t.topikLevel} · ${escapeHtml(t.canonicalTopicName)}</strong>
+                    ${badge}
+                </div>
+                <div style="font-size:11px; color:#475569; margin-top:3px;">Từ hợp lệ mới: <strong>+${t.validWordsCount}</strong> · Đã có/trùng: <strong>${t.duplicateWordsCount}</strong> · Lỗi: <strong>${t.errorWordsCount}</strong></div>
+                ${dupNote}
+            </div>`;
+        });
+        html += '</div>';
+
+        if (meta.hasExistingTopics && validatedExcelRows.length > 0) {
+            html += `<div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:10px; padding:10px 14px; font-size:13px; color:#78350F;">
+                <div style="font-weight:800; margin-bottom:6px;">⚠️ Phát hiện ${existingTopics.length} chủ đề đã tồn tại trong cấp TOPIK tương ứng. Vui lòng Quản lý xác nhận hướng xử lý:</div>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:4px;">
+                    <input type="radio" name="existingTopicPolicy" value="MERGE" onchange="refreshGlobalConfirmButtonState()">
+                    <span><strong>Xác nhận import &amp; gộp từ vựng mới vào chủ đề đã có</strong> (không tạo chủ đề mới, chỉ thêm từ hợp lệ chưa trùng)</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="radio" name="existingTopicPolicy" value="SKIP_EXISTING" onchange="refreshGlobalConfirmButtonState()">
+                    <span><strong>Chỉ tạo &amp; import các chủ đề mới</strong> (bỏ qua toàn bộ chủ đề đã có trong hệ thống)</span>
+                </label>
+            </div>`;
+        }
+        panel.innerHTML = html;
+    }
+
+    function refreshGlobalConfirmButtonState() {
+        const btnConfirm = document.getElementById('btnConfirmBulkCreate');
+        if (!btnConfirm) return;
+
+        if (!validatedExcelRows || validatedExcelRows.length === 0) {
+            setStepIndicator(3);
+            btnConfirm.style.display = 'none';
+            return;
+        }
+
+        btnConfirm.style.display = 'block';
+
+        const policyEl = document.querySelector('input[name="existingTopicPolicy"]:checked');
+        const policy = policyEl ? policyEl.value : null;
+
+        if (importTopicPreviewMeta.hasExistingTopics && !policy) {
+            setStepIndicator(3);
+            btnConfirm.disabled = true;
+            btnConfirm.innerText = "⏳ Chờ Quản lý xác nhận chủ đề đã tồn tại ở trên";
+            return;
+        }
+
+        const effectiveRows = (policy === 'SKIP_EXISTING')
+            ? validatedExcelRows.filter(r => !r.topicExists)
+            : validatedExcelRows;
+
+        if (effectiveRows.length > 0) {
+            setStepIndicator(4);
+            btnConfirm.disabled = false;
+            btnConfirm.innerText = "🚀 Xác nhận Import " + effectiveRows.length + " từ vựng" + (importTopicPreviewMeta.newTopicCount > 0 ? (" & tạo " + importTopicPreviewMeta.newTopicCount + " chủ đề mới") : "");
+        } else {
+            setStepIndicator(3);
+            btnConfirm.style.display = 'none';
+        }
+    }
+
+    function renderImportPreviewRows(parsedList) {
+        const tbody = document.getElementById('importPreviewTableBody');
+        tbody.innerHTML = "";
+        parsedList.forEach(item => {
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = "1px solid var(--ssak-border)";
+            if (!item.isValid) {
+                tr.style.background = item.isDuplicate ? "#FFFDF2" : "#FFF5F5";
+            }
+            let statusBadgeHtml;
+            if (item.isValid) {
+                const sub = item.topicExists ? 'Gộp chủ đề có sẵn' : 'Hợp lệ';
+                statusBadgeHtml = `<span class="ssak-badge badge-mint" style="font-size: 11px;" title="${escapeHtml(item.errorMsg || '')}">✅ ${sub}</span>`;
+            } else if (item.isDuplicate) {
+                statusBadgeHtml = `<span class="ssak-badge" style="background: #FFF8E1; color: #B78103; font-size: 11px; cursor: help;" title="${escapeHtml(item.errorMsg)}">⚠️ ${escapeHtml(item.errorMsg)}</span>`;
+            } else {
+                statusBadgeHtml = '<span class="ssak-badge badge-terracotta" style="font-size: 11px;">❌ ' + escapeHtml(item.errorMsg) + '</span>';
+            }
+
+            tr.innerHTML = `
+                <td style="padding: 8px 12px; font-weight: 700; color: var(--ssak-text-muted);">${item.rowIndex}</td>
+                <td style="padding: 8px 12px; font-family: var(--font-korean); font-weight: 800; color: #1F6B56;">${escapeHtml(item.word) || '<span style="color:red">Trống</span>'}</td>
+                <td style="padding: 8px 12px; color: var(--ssak-text-muted); font-style: italic;">${escapeHtml(item.romanization) || '-'}</td>
+                <td style="padding: 8px 12px; font-weight: 700;">${escapeHtml(item.meaning) || '<span style="color:red">Trống</span>'}</td>
+                <td style="padding: 8px 12px;"><span class="ssak-badge badge-mint" style="font-size: 11px;">${escapeHtml(item.wordType)}</span></td>
+                <td style="padding: 8px 12px;"><span class="ssak-badge badge-sky" style="font-size: 11px;">${item.topikLevel >= 1 && item.topikLevel <= 6 ? ('Cấp ' + item.topikLevel) : '<span style="color:red">Lỗi</span>'}</span></td>
+                <td style="padding: 8px 12px; color: #2F5F7D;">${escapeHtml(item.topic) || '<span style="color:red">Trống</span>'}</td>
+                <td style="padding: 8px 12px;">${statusBadgeHtml}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
     function executeBulkCreate() {
+        const curTopic = document.getElementById('currentViewTopic')?.value || '';
+        const isGlobal = (importMode === 'GLOBAL' || !curTopic);
+
+        if (isGlobal) {
+            const policyEl = document.querySelector('input[name="existingTopicPolicy"]:checked');
+            const policy = policyEl ? policyEl.value : null;
+            if (importTopicPreviewMeta.hasExistingTopics && !policy) {
+                alert('Vui lòng xác nhận hướng xử lý đối với chủ đề đã tồn tại trước khi import.');
+                return;
+            }
+            const confirmMergeExisting = !importTopicPreviewMeta.hasExistingTopics || policy === 'MERGE';
+            const skipExistingTopics = policy === 'SKIP_EXISTING';
+
+            if (!validatedExcelRows || validatedExcelRows.length === 0) return;
+            const btn = document.getElementById('btnConfirmBulkCreate');
+            btn.disabled = true;
+            btn.innerText = "⏳ Đang import Chủ đề & Từ vựng...";
+
+            fetch(vocabApiBase() + '/import-with-topics', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    items: validatedExcelRows,
+                    topicDescriptions: importTopicDescriptions,
+                    confirmMergeExisting: confirmMergeExisting,
+                    skipExistingTopics: skipExistingTopics
+                })
+            })
+            .then(res => res.json())
+            .then(resp => {
+                if (!resp.success) {
+                    alert(resp.message || "Lỗi khi import dữ liệu!");
+                    refreshGlobalConfirmButtonState();
+                    return;
+                }
+                showSsakToast(resp.message);
+                renderGlobalImportResult(resp);
+            })
+            .catch(() => {
+                alert("Không thể kết nối máy chủ khi import.");
+                refreshGlobalConfirmButtonState();
+            });
+            return;
+        }
+
         if (!validatedExcelRows || validatedExcelRows.length === 0) return;
         const btn = document.getElementById('btnConfirmBulkCreate');
         btn.disabled = true;
         btn.innerText = "⏳ Đang lưu dữ liệu...";
 
-        fetch('/admin/vocabulary/bulk-create', {
+        fetch(vocabApiBase() + '/bulk-create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(validatedExcelRows)
@@ -2694,7 +2932,6 @@
                 const modal = bootstrap.Modal.getInstance(document.getElementById('modalImportExcel'));
                 if (modal) modal.hide();
 
-                // Cập nhật DOM trực tiếp các từ mới tạo vào bảng mà không cần F5
                 if (resp.data && Array.isArray(resp.data)) {
                     resp.data.forEach(item => renderOrUpdateVocabRow(item));
                     if (window.HotTopikSync) {
@@ -2710,9 +2947,59 @@
         });
     }
 
-    function downloadSampleExcel() {
+    function renderGlobalImportResult(resp) {
+        document.getElementById('importPreviewArea').style.display = 'none';
+        document.getElementById('btnConfirmBulkCreate').style.display = 'none';
+        document.getElementById('btnCancelImportModal').style.display = 'none';
+        const btnDone = document.getElementById('btnDoneImportReload');
+        if (btnDone) btnDone.style.display = 'block';
+
+        const panel = document.getElementById('importResultSummaryPanel');
+        if (!panel) return;
+        panel.style.display = 'flex';
+
+        const skipped = Array.isArray(resp.skippedWords) ? resp.skippedWords : [];
+        const createdList = Array.isArray(resp.createdTopics) ? resp.createdTopics : [];
+        const mergedList = Array.isArray(resp.mergedTopics) ? resp.mergedTopics : [];
+
+        panel.innerHTML = `
+            <div style="font-size:16px; font-weight:800; color:#1F6B56;">🎉 ${escapeHtml(resp.message)}</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:13px;">
+                <span class="ssak-badge badge-mint">+${resp.importedWordsCount || 0} từ mới đã import</span>
+                <span class="ssak-badge badge-sky">+${resp.createdTopicsCount || 0} chủ đề tạo mới</span>
+                <span class="ssak-badge" style="background:#FEF3C7; color:#92400E;">${resp.mergedTopicsCount || 0} chủ đề đã gộp</span>
+                <span class="ssak-badge" style="background:#FFF8E1; color:#B78103;">${resp.skippedDuplicateCount || 0} từ trùng đã bỏ qua</span>
+            </div>
+            ${createdList.length ? `<div style="font-size:13px;"><strong>Chủ đề mới đã tạo:</strong> ${escapeHtml(createdList.join(', '))}</div>` : ''}
+            ${mergedList.length ? `<div style="font-size:13px;"><strong>Chủ đề có sẵn đã nhận thêm từ (không tạo mới):</strong> ${escapeHtml(mergedList.join(', '))}</div>` : ''}
+            ${skipped.length ? `<div style="font-size:13px; color:#92400E;"><strong>Các từ đã có / trùng lặp không được import:</strong>
+                <ul style="margin:6px 0 0; padding-left:18px; max-height:140px; overflow-y:auto;">
+                    ${skipped.map(s => `<li><strong>${escapeHtml(s.word)}</strong> (${escapeHtml(s.wordType || '')}) · TOPIK ${s.topikLevel} · ${escapeHtml(s.topic)} — ${escapeHtml(s.reason)}</li>`).join('')}
+                </ul></div>` : ''}
+        `;
+    }
+
+    function downloadSampleExcel(mode) {
         const curTopic = document.getElementById('currentViewTopic')?.value || 'Gia đình';
-        const curLvl = parseInt(document.getElementById('currentViewLevel')?.value) || 1;
+        const curLvlEl = document.getElementById('currentViewLevel');
+        const urlLvl = parseInt(new URLSearchParams(window.location.search).get('level') || '');
+        const curLvl = curLvlEl ? parseInt(curLvlEl.value) : (urlLvl >= 1 && urlLvl <= 6 ? urlLvl : 1);
+
+        if (mode === 'GLOBAL' || !document.getElementById('currentViewTopic')?.value) {
+            const globalData = [
+                ["Từ tiếng Hàn", "Phiên âm", "Nghĩa tiếng Việt", "Loại từ", "Cấp TOPIK", "Chủ đề", "Mô tả chủ đề", "Ví dụ tiếng Hàn", "Ví dụ tiếng Việt"],
+                ["여권", "yeo-gwon", "Hộ chiếu", "Danh từ", curLvl, "Du lịch cơ bản", "Từ vựng khi đi du lịch và sân bay", "공항에서 여권을 보여 주세요.", "Hãy xuất trình hộ chiếu tại sân bay."],
+                ["비행기", "bi-haeng-gi", "Máy bay", "Danh từ", curLvl, "Du lịch cơ bản", "Từ vựng khi đi du lịch và sân bay", "비행기를 타고 한국에 갑니다.", "Tôi đi máy bay sang Hàn Quốc."],
+                ["건강", "geon-gang", "Sức khỏe", "Danh từ", Math.min(6, curLvl + 1), "Sức khỏe & Bệnh viện", "Từ vựng khám chữa bệnh", "건강이 제일 중요합니다.", "Sức khỏe là quan trọng nhất."]
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(globalData);
+            ws['!cols'] = [{ wch: 16 }, { wch: 16 }, { wch: 22 }, { wch: 12 }, { wch: 12 }, { wch: 24 }, { wch: 32 }, { wch: 36 }, { wch: 36 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "ChuDeVaTuVung");
+            XLSX.writeFile(wb, "HotTopik_Mau_ChuDe_Va_TuVung_TOPIK_1_6.xlsx");
+            showSsakToast("Đã tải file mẫu HotTopik_Mau_ChuDe_Va_TuVung_TOPIK_1_6.xlsx!");
+            return;
+        }
 
         const sampleData = [
             ["Từ tiếng Hàn", "Phiên âm", "Nghĩa tiếng Việt", "Loại từ", "Cấp TOPIK", "Chủ đề", "Ví dụ tiếng Hàn", "Ví dụ tiếng Việt"],

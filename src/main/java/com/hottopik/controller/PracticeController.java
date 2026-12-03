@@ -37,14 +37,22 @@ public class PracticeController {
     private final LearnerRoadmapService roadmaps;
     private final com.hottopik.service.WritingSubmissionService writingSubmissions;
     private final ExamImportService imports;
+    private final com.hottopik.service.LearnerQuotaService quotaService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hottopik.service.CoinService coinService;
 
     private record RoadmapPractice(String owner, int day, int slot) {}
 
-    public PracticeController(PracticeService practice, LearnerRoadmapService roadmaps, com.hottopik.service.WritingSubmissionService writingSubmissions, ExamImportService imports) {
+    public PracticeController(PracticeService practice, LearnerRoadmapService roadmaps,
+                              com.hottopik.service.WritingSubmissionService writingSubmissions,
+                              ExamImportService imports,
+                              com.hottopik.service.LearnerQuotaService quotaService) {
         this.practice = practice;
         this.roadmaps = roadmaps;
         this.writingSubmissions = writingSubmissions;
         this.imports = imports;
+        this.quotaService = quotaService;
     }
 
     /*
@@ -83,6 +91,7 @@ public class PracticeController {
         model.addAttribute("readingII", readingII);
         model.addAttribute("writingII", writingII);
         model.addAttribute("currentUser", user);
+        model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
         model.addAttribute("initialSkill", initialSkill);
         model.addAttribute("initialTrack", initialTrack);
         return "practice/index";
@@ -114,16 +123,31 @@ public class PracticeController {
     public String preparePractice(@RequestParam("typeCode") String typeCode,
                                   @RequestParam(required = false) Integer day,
                                   @RequestParam(required = false) Integer slot,
-                                  Model model, HttpSession session) {
+                                  Model model, HttpSession session, RedirectAttributes flash) {
+        // Khai báo và lấy tham số truyền xuống từ HTML
         QuestionTypeDef type = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode));
         UserDTO user = AuthHelper.getLoggedInUser(session);
+
+        // Chặn người dùng Free luyện viết câu 53, 54
+        if (type.isWriting() && !type.numbers().isEmpty() && type.numbers().get(0) > 52 && (user == null || !user.isVip())) {
+            flash.addFlashAttribute("practiceError", "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
+            return "redirect:/practice?skill=writing&track=TOPIK_II";
+        }
+        // Chặn người dùng Free truy cập lộ trình từ tuần 2 (ngày > 7)
+        if (day != null && day > 7 && (user == null || !user.isVip())) {
+            flash.addFlashAttribute("practiceError", "Lộ trình học từ tuần thứ 2 chỉ dành cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
+            return "redirect:/lo-trinh";
+        }
+
         Long userId = user != null ? user.getId() : 1L;
         String email = user != null ? user.getEmail() : null;
 
+        // Tóm tắt các lần làm trong lịch sử Luyện dạng
         TypeSummary summary = practice.allSummaries(userId, email).stream()
                 .filter(s -> s.type().code().equals(type.code())).findFirst()
                 .orElse(new TypeSummary(type, 0, 0, null, null));
 
+        // Gọi attempt để kiểm tra xem có bài làm đang làm dở hay không.
         Optional<PracticeAttempt> pendingAttempt = practice.findPendingAttempt(userId, typeCode);
         List<PracticeAttempt> history = practice.allHistoryOfType(userId, typeCode);
 
@@ -133,6 +157,7 @@ public class PracticeController {
         model.addAttribute("summary", summary);
         model.addAttribute("pendingAttempt", pendingAttempt.orElse(null));
         model.addAttribute("history", history);
+        model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
         if (type.isWriting() && user != null) {
             int questionNo = type.numbers().get(0);
             List<com.hottopik.dto.WritingSubmissionDTO> submitted = writingSubmissions.getSubmissionsByLearner(user.getId())
@@ -190,6 +215,26 @@ public class PracticeController {
         String email = user != null ? user.getEmail() : "learner@hottopik.com";
 
         QuestionTypeDef type = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode));
+
+        // Chặn người dùng Free luyện viết câu 53, 54
+        if (type.isWriting() && !type.numbers().isEmpty() && type.numbers().get(0) > 52 && (user == null || !user.isVip())) {
+            flash.addFlashAttribute("practiceError", "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
+            return "redirect:/practice?skill=writing&track=TOPIK_II";
+        }
+
+        // Chặn người dùng Free truy cập lộ trình từ tuần 2 (ngày > 7)
+        if (day != null && day > 7 && (user == null || !user.isVip())) {
+            flash.addFlashAttribute("practiceError", "Lộ trình học từ tuần thứ 2 chỉ dành cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
+            return "redirect:/lo-trinh";
+        }
+
+        // Kiểm tra định ngạch Luyện tập 3 lần / ngày cho tài khoản Free
+        var practiceQuota = quotaService.getPracticeQuota(user);
+        if (!practiceQuota.canPractice()) {
+            flash.addFlashAttribute("practiceError", practiceQuota.message());
+            return "redirect:/practice/prepare?typeCode=" + typeCode + (day != null ? "&day=" + day + "&slot=" + slot : "");
+        }
+
         if ((day == null) != (slot == null) || (day != null && (user == null || user.getEmail() == null
                 || !roadmaps.matchesPracticeSlot(user.getEmail(), day, slot, typeCode)))) {
             flash.addFlashAttribute("practiceError", "Bài luyện không khớp với lộ trình hiện tại. Hãy chọn lại bài trong lộ trình.");
@@ -202,10 +247,12 @@ public class PracticeController {
                 flash.addFlashAttribute("practiceError", "Dạng câu này hiện chưa có bài luyện. Bạn có thể chọn dạng câu khác.");
                 return "redirect:/practice/prepare?typeCode=" + typeCode;
             }
+            quotaService.consumePracticeQuota(user);
             return "redirect:/writing?question=" + type.numbers().get(0) + "&newAttempt=true";
         }
         try {
             PracticeAttempt attempt = practice.start(userId, email, typeCode, questionCount);
+            quotaService.consumePracticeQuota(user);
             if (day != null) session.setAttribute("ROADMAP_PRACTICE_" + attempt.getId(), new RoadmapPractice(email, day, slot));
             return "redirect:/practice/play/" + attempt.getId();
         } catch (IllegalStateException e) {
@@ -453,10 +500,14 @@ public class PracticeController {
             }
         } catch (Exception ignored) {}
 
-        PracticeAttempt attempt = practice.submit(userId, attemptId, answers, elapsedSeconds);
         String key = "ROADMAP_PRACTICE_" + attemptId;
-        if (session.getAttribute(key) instanceof RoadmapPractice linked && user != null
-                && linked.owner().equals(user.getEmail())) {
+        RoadmapPractice linked = (session.getAttribute(key) instanceof RoadmapPractice rp && user != null
+                && rp.owner().equals(user.getEmail())) ? rp : null;
+        PracticeAttempt attempt = practice.submit(userId, attemptId, answers, elapsedSeconds, linked != null);
+        if (coinService != null && user != null) {
+            coinService.syncSessionBalance(session);
+        }
+        if (linked != null) {
             try {
                 if (roadmaps.matchesPracticeSlot(linked.owner(), linked.day(), linked.slot(), attempt.getTypeCode())) {
                     roadmaps.setDone(linked.owner(), linked.day(), linked.slot(), true);

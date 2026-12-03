@@ -48,6 +48,55 @@
 
 
 
+            <!-- Question Selector Tabs + Quota Badges -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #fff; padding: 12px 20px; border-radius: 16px; border: 1.5px solid #E6E1D3;">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <span style="font-weight: 800; font-size: 14px; margin-right: 8px;">Dạng câu:</span>
+                    <a th:href="@{/writing(question=51)}" class="btn btn-sm"
+                       th:classappend="${currentQuestion == 51} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
+                        Câu 51
+                    </a>
+                    <a th:href="@{/writing(question=52)}" class="btn btn-sm"
+                       th:classappend="${currentQuestion == 52} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
+                        Câu 52
+                    </a>
+                    <th:block th:if="${isVip}">
+                        <a th:href="@{/writing(question=53)}" class="btn btn-sm"
+                           th:classappend="${currentQuestion == 53} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
+                            Câu 53
+                        </a>
+                        <a th:href="@{/writing(question=54)}" class="btn btn-sm"
+                           th:classappend="${currentQuestion == 54} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
+                            Câu 54
+                        </a>
+                    </th:block>
+                    <th:block th:unless="${isVip}">
+                        <a th:href="@{/vip}" class="btn btn-sm btn-outline-warning text-dark fw-bold" style="border-radius: 10px;" title="Nâng cấp VIP để mở khóa câu 53">
+                            🔒 Câu 53 (VIP)
+                        </a>
+                        <a th:href="@{/vip}" class="btn btn-sm btn-outline-warning text-dark fw-bold" style="border-radius: 10px;" title="Nâng cấp VIP để mở khóa câu 54">
+                            🔒 Câu 54 (VIP)
+                        </a>
+                    </th:block>
+                </div>
+
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <span th:if="${aiWritingQuota != null}" class="badge bg-light text-dark border p-2" style="font-size: 13px;">
+                        🤖 AI chấm: <strong th:text="${aiWritingQuota.remainingCount + '/' + aiWritingQuota.dailyLimit + ' lượt hôm nay'}">2/2</strong>
+                    </span>
+                    <span th:if="${teacherReviewQuota != null and isVip}" class="badge bg-success-subtle text-success-emphasis border border-success p-2" style="font-size: 13px;">
+                        👩‍🏫 Chấm GV: <strong th:text="${teacherReviewQuota.remainingCount + '/' + teacherReviewQuota.weeklyLimit + ' bài tuần này'}">2/2</strong>
+                    </span>
+                    <span th:if="${!isVip}" class="badge bg-warning-subtle text-warning-emphasis border border-warning p-2" style="font-size: 13px;">
+                        👑 Chấm GV: <strong>Chỉ dành cho VIP</strong>
+                    </span>
+                    <a th:if="${(aiWritingQuota != null and aiWritingQuota.remainingCount <= 0) or (teacherReviewQuota != null and isVip and teacherReviewQuota.remainingCount <= 0)}"
+                       th:href="@{/xu}" class="btn btn-sm btn-warning text-dark fw-bold rounded-3">
+                        🪙 Đổi thêm lượt bằng Xu
+                    </a>
+                </div>
+            </div>
+
             <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}">
             </div>
             <div th:if="${currentPrompt == null}" class="alert alert-warning" role="status">Dạng câu này hiện chưa có đề
@@ -65,22 +114,12 @@
                         th:replace="~{fragments/writing-form :: editor(${currentQuestion}, ${draftAnswer == null ? '' : draftAnswer}, 'answer', true, ~{::practiceWritingActions})}">
                         <div th:fragment="practiceWritingActions"
                             style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #EEE9DD;">
-                            <span style="font-size: 12px; color: #5C6E72;">Bài làm được lưu vào lịch sử khi nộp.</span>
+                            <span style="font-size: 12px; color: #5C6E72;">💡 AI chấm điểm tự động tức thì theo chuẩn NIIED (Kết quả chỉ để tham khảo).</span>
 
                             <div style="display: flex; gap: 10px;">
-                                <!-- Nộp bài: câu 51-52 luôn chỉ nộp xem đáp án; câu 53-54 nếu VIP thì nộp+gửi GV, nếu không VIP thì chỉ nộp xem đáp án -->
-                                <button th:if="${currentQuestion &lt;= 52}" type="button" onclick="submitWriting(false)"
+                                <button type="button" onclick="submitWriting()"
                                     style="height: 46px; padding: 0 24px; border-radius: 14px; background: #2E7D67; color: #FFFFFF; font-weight: 800; font-size: 15px; border: 0; cursor: pointer; box-shadow: 0 4px 10px rgba(46,125,103,0.3); display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>Nộp bài</span>
-                                </button>
-                                <!-- Câu 53-54: VIP thấy nút đầy đủ, non-VIP thấy nút chỉ nộp xem đáp án -->
-                                <button th:if="${currentQuestion &gt;= 53 and currentUser != null and currentUser.vip}" type="button" onclick="submitWriting(true)"
-                                    style="height: 46px; padding: 0 24px; border-radius: 14px; background: #2E7D67; color: #FFFFFF; font-weight: 800; font-size: 15px; border: 0; cursor: pointer; box-shadow: 0 4px 10px rgba(46,125,103,0.3); display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>Nộp bài</span>
-                                </button>
-                                <button th:if="${currentQuestion &gt;= 53 and (currentUser == null or !currentUser.vip)}" type="button" onclick="submitWriting(false)"
-                                    style="height: 46px; padding: 0 24px; border-radius: 14px; background: #2E7D67; color: #FFFFFF; font-weight: 800; font-size: 15px; border: 0; cursor: pointer; box-shadow: 0 4px 10px rgba(46,125,103,0.3); display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>Nộp bài</span>
+                                    <span>⚡ Nộp bài & AI chấm điểm</span>
                                 </button>
                             </div>
                         </div>
@@ -90,8 +129,10 @@
                 <!-- RIGHT SECTION: AI RESULT SIDEBAR & TIPS -->
                 <aside style="width: 400px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px;">
 
-                    <div class="alert alert-info">Bài đã nộp sẽ được khóa chỉnh sửa. Câu 51–52 có đáp án tham khảo sau
-                        khi nộp. Giáo viên sẽ gửi thông báo khi chấm xong.</div>
+                    <div class="alert alert-warning border-0 rounded-4 p-3 d-flex align-items-start gap-2" style="background: #FFFBEB; border: 1.5px solid #FDE68A !important; font-size: 13px; color: #92400E; line-height: 1.5;">
+                        <span style="font-size: 18px; line-height: 1;">⚠️</span>
+                        <div><strong>Lưu ý:</strong> Kết quả chấm điểm và nhận xét của AI chỉ mang tính chất <strong>tham khảo</strong> (AI có thể có sai sót). Để nhận phản hồi chuẩn xác và sửa bài chi tiết, học viên VIP có thể gửi Giáo viên chấm.</div>
+                    </div>
                     <!-- TIPS CARD -->
                     <div
                         style="padding: 18px 20px; border-radius: 20px; background: #E4EEF5; display: flex; flex-direction: column; gap: 8px;">
@@ -112,12 +153,12 @@
         <div th:replace="~{fragments/footer :: footer}"></div>
     </div>
 
-    <!-- Modal confirm Submit to Teacher / Mentor -->
-    <div id="submitTeacherModal" class="ssak-modal-overlay">
+    <!-- Modal confirm Submit to AI -->
+    <div id="submitAiModal" class="ssak-modal-overlay">
         <div class="ssak-modal" style="width: 520px;">
-            <h3>Xác nhận nộp bài viết</h3>
-            <p style="margin: 0; font-size: 14px; color: #5C6E72; line-height: 1.6;">
-                Bài nộp sẽ được khóa chỉnh sửa. Nếu gửi Giáo viên, vui lòng chờ thông báo khi chấm xong; nếu nộp để tự học, bạn sẽ xem được đáp án tham khảo.
+            <h3 id="modalTitle">Xác nhận nộp bài luyện Viết</h3>
+            <p id="modalDesc" style="margin: 0; font-size: 14px; color: #5C6E72; line-height: 1.6;">
+                Bài nộp sẽ được AI chấm điểm và nhận xét chi tiết tức thì theo chuẩn tiêu chí NIIED (kết quả chỉ mang tính tham khảo). Sau khi nộp bài sẽ được khóa chỉnh sửa.
             </p>
 
             <!-- Form to submit to POST /writing/submit -->
@@ -126,51 +167,24 @@
                 <input type="hidden" name="teacher" id="sendTeacher" value="false">
                 <input type="hidden" name="answer" id="formAnswer" value="">
 
-                <div
-                    style="padding: 12px 14px; border-radius: 12px; background: #F8F6EF; font-size: 13px; color: #24363D;">
+                <div style="padding: 12px 14px; border-radius: 12px; background: #F8F6EF; font-size: 13px; color: #24363D; margin-top: 12px;">
                     <b>Câu nộp:</b> Câu <span id="modalQNum">53</span><br>
-                    <b>Số chữ bài viết:</b> <span id="modalWordCount">235</span> chữ
+                    <b>Số chữ bài viết:</b> <span id="modalWordCount">0</span> chữ
                 </div>
 
-                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap;">
-                    <button type="button" class="btn-ssak-light" onclick="closeTeacherModal()">Hủy</button>
-                    <!-- Nộp bài và xem đáp án (cho phép mọi học viên nộp bài để xem đáp án tham khảo và lưu lịch sử) -->
-                    <button type="button" onclick="confirmSubmitWriting(false)"
-                        style="height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #2E7D67; background: #FFFFFF; color: #2E7D67; font-weight: 700; cursor: pointer;">
-                        Nộp bài và xem đáp án
+                <div class="alert alert-warning border-0 rounded-3 p-2 mt-3 mb-0 d-flex align-items-start gap-2" style="background:#FFFBEB;font-size:12.5px;color:#92400E;line-height:1.5;">
+                    <span>⚠️</span>
+                    <div><strong>Lưu ý:</strong> Kết quả chấm điểm của AI chỉ mang tính chất <strong>tham khảo</strong>, bởi vì AI có thể có sai sót.</div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 16px;">
+                    <button type="button" class="btn-ssak-light" onclick="closeTeacherModal()">Quay lại làm tiếp</button>
+                    <button type="button" id="modalConfirmBtn" onclick="confirmSubmitWriting()"
+                        style="height: 44px; padding: 0 20px; border-radius: 12px; background: #2E7D67; color: #FFFFFF; font-weight: 800; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                        <span>⚡ Xác nhận nộp bài</span>
                     </button>
-                    <!-- Gửi Giáo viên chấm (Dành cho VIP) -->
-                    <button th:if="${currentUser != null and currentUser.vip}" type="button" class="btn-ssak-primary" onclick="confirmSubmitWriting(true)"
-                        style="height: 44px; padding: 0 18px; border-radius: 12px; background: #2E7D67; color: #FFFFFF; font-weight: 800; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                        <span>👩‍🏫 Gửi Giáo viên chấm</span>
-                    </button>
-                    <!-- Nút Gửi Giáo viên chấm bị vô hiệu hóa và gắn huy hiệu vương miện VIP cho Người dùng thường -->
-                    <span th:unless="${currentUser != null and currentUser.vip}" onclick="showVipTeacherNotice()" style="display: inline-block; cursor: pointer;" title="Đặc quyền dành riêng cho học viên VIP">
-                        <button type="button" class="btn-ssak-disabled" disabled
-                            style="pointer-events: none; height: 44px; padding: 0 16px; border-radius: 12px; background: #F1F5F9; color: #94A3B8; border: 1.5px dashed #CBD5E1; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
-                            <span>👑 Gửi Giáo viên chấm</span>
-                            <span style="background: #F59E0B; color: #FFFFFF; font-size: 11px; padding: 2px 6px; border-radius: 6px; font-weight: 800;">VIP</span>
-                        </button>
-                    </span>
                 </div>
             </form>
-        </div>
-    </div>
-
-    <!-- Modal Thông báo đặc quyền VIP khi nhấn nút Gửi Giáo viên chấm bị vô hiệu hóa -->
-    <div id="vipTeacherNoticeModal" class="ssak-modal-overlay" style="z-index: 2200;">
-        <div class="ssak-modal" style="width: 480px; text-align: center; padding: 28px 24px;">
-            <div style="font-size: 40px; margin-bottom: 8px;">👑</div>
-            <h3 style="margin-top: 0; margin-bottom: 12px; color: #B45309; font-size: 20px;">Đặc quyền Học viên VIP</h3>
-            <p style="font-size: 14.5px; color: #374151; line-height: 1.6; margin-bottom: 22px;">
-                Gửi Giáo viên chấm là đặc quyền dành riêng cho học viên VIP. Vui lòng nâng cấp tài khoản để sử dụng tính năng này!
-            </p>
-            <div style="display: flex; justify-content: center; gap: 12px;">
-                <button type="button" class="btn-ssak-light" onclick="closeVipTeacherNotice()" style="height: 42px; padding: 0 20px;">Đóng</button>
-                <a th:href="@{/vip}" class="btn-ssak-primary" style="background: #F59E0B; color: #FFFFFF; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 22px; border-radius: 12px; font-weight: 800; border: none;">
-                    👑 Nâng cấp VIP ngay
-                </a>
-            </div>
         </div>
     </div>
 
@@ -193,38 +207,57 @@
             }
         }
         function updateBlankAnswer() { }
-        function submitWriting(teacher) {
+        function submitWriting() {
             let answer;
             if (currentQ <= 52) {
-                const a = document.getElementById('blankAnsA').value.trim(), b = document.getElementById('blankAnsB').value.trim();
+                const a = (document.getElementById('blankAnsA') || {value:''}).value.trim();
+                const b = (document.getElementById('blankAnsB') || {value:''}).value.trim();
                 answer = a || b ? '㉠ ' + a + '\n㉡ ' + b : '';
-            } else { answer = document.getElementById('essayInput').value.trim(); }
-            // Câu 53, 54: bắt buộc phải có nội dung (cả nộp lẫn gửi GV)
+            } else {
+                answer = (document.getElementById('essayInput') || {value:''}).value.trim();
+            }
+            // Câu 53, 54: bắt buộc phải có nội dung bài làm
             if (currentQ >= 53 && !answer) {
-                showWritingNotice('Câu ' + currentQ + ' không được để trống. Vui lòng viết bài trước khi nộp.');
+                showWritingNotice('Câu ' + currentQ + ' không được để trống. Vui lòng viết bài trước khi nộp để AI chấm điểm.');
                 return;
             }
             if (answer.length > 6000) { showWritingNotice('Bài viết tối đa 6000 ký tự.'); return; }
             document.getElementById('formAnswer').value = answer;
-            document.getElementById('sendTeacher').value = teacher ? 'true' : 'false';
+            document.getElementById('sendTeacher').value = 'false';
             document.getElementById('modalQNum').textContent = currentQ;
-            document.getElementById('modalWordCount').textContent = answer.length;
-            document.getElementById('submitTeacherModal').classList.add('show');
-        }
-        function confirmSubmitWriting(teacher) {
-            const answer = document.getElementById('formAnswer').value;
-            if (teacher && !answer.trim()) {
-                showWritingNotice('Cần có nội dung bài làm để gửi Giáo viên chấm.');
-                return;
+            const actualCount = (currentQ <= 52)
+                ? (((document.getElementById('blankAnsA') || {}).value || '').trim().length + ((document.getElementById('blankAnsB') || {}).value || '').trim().length)
+                : answer.length;
+            document.getElementById('modalWordCount').textContent = actualCount;
+
+            const isBlank5152 = (currentQ <= 52 && !answer);
+            if (isBlank5152) {
+                document.getElementById('modalTitle').textContent = 'Xác nhận nộp bài và xem đáp án tham khảo';
+                document.getElementById('modalDesc').textContent = 'Bạn chưa điền câu trả lời cho Chỗ trống ㉠ và ㉡. Khi nộp, AI sẽ không chấm điểm, hệ thống sẽ mở đáp án tham khảo để bạn đối chiếu.';
+                document.getElementById('modalConfirmBtn').innerHTML = '<span>📖 Nộp bài & Xem đáp án</span>';
+            } else {
+                document.getElementById('modalTitle').textContent = 'Xác nhận nộp bài luyện Viết';
+                document.getElementById('modalDesc').textContent = 'Bài nộp sẽ được AI chấm điểm và nhận xét chi tiết tức thì theo chuẩn tiêu chí NIIED (kết quả chỉ mang tính tham khảo). Sau khi nộp bài sẽ được khóa chỉnh sửa.';
+                document.getElementById('modalConfirmBtn').innerHTML = '<span>⚡ Nộp bài & AI chấm điểm</span>';
             }
-            document.getElementById('sendTeacher').value = teacher ? 'true' : 'false';
+
+            document.getElementById('submitAiModal').classList.add('show');
+        }
+        function confirmSubmitWriting() {
             isSubmitting = true;
             clearTimeout(autoSaveTimer);
             window.removeEventListener('pagehide', sendBeaconSave);
+            const btn = document.getElementById('modalConfirmBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> <span>Đang nộp bài & AI chấm...</span>';
+                btn.style.opacity = '0.85';
+                btn.style.cursor = 'not-allowed';
+            }
             document.getElementById('formSendTeacher').submit();
         }
         function showWritingNotice(message) { document.getElementById('writingNoticeText').textContent = message; document.getElementById('writingNotice').classList.add('show'); }
-        function closeTeacherModal() { document.getElementById('submitTeacherModal').classList.remove('show'); }
+        function closeTeacherModal() { document.getElementById('submitAiModal').classList.remove('show'); }
         function showVipTeacherNotice() { document.getElementById('vipTeacherNoticeModal').classList.add('show'); }
         function closeVipTeacherNotice() { document.getElementById('vipTeacherNoticeModal').classList.remove('show'); }
 

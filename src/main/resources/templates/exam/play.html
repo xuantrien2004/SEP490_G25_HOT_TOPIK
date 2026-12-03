@@ -68,14 +68,17 @@
     </form>
 </main>
 <div id="examSubmitNotice" class="ssak-modal-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="examSubmitTitle">
-    <div class="ssak-modal" style="width:600px;max-width:95vw">
-        <h3 id="examSubmitTitle">Nộp bài và gửi Giáo viên chấm?</h3>
-        <p id="examSubmitSummary" style="white-space:pre-line"></p>
-        <p>Gửi Giáo viên chấm sẽ gửi toàn bộ 4 câu Viết, kể cả câu chưa làm hoặc chưa hoàn thành. Hủy gửi sẽ chỉ lưu bài đã nộp; bạn có thể gửi chấm sau từ trang kết quả.</p>
-        <div class="d-flex justify-content-end flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary" id="examContinue">Quay lại làm tiếp</button>
-            <button type="button" class="btn btn-outline-primary" id="examCancelSubmit">Hủy (chỉ nộp bài)</button>
-            <button th:if="${currentUser.vip}" type="button" class="btn btn-success" id="examConfirmSubmit">Gửi Giáo viên chấm</button>
+    <div class="ssak-modal" style="width:620px;max-width:95vw">
+        <h3 id="examSubmitTitle" class="fw-bold mb-3">Xác nhận nộp bài thi</h3>
+        <p id="examSubmitSummary" class="p-3 bg-light rounded-3 font-monospace small" style="white-space:pre-line; max-height: 160px; overflow-y: auto;"></p>
+        <div class="alert alert-warning py-2 px-3 small d-flex align-items-start gap-2 mb-3" style="background: #FFFBEB; border: 1.5px solid #FDE68A !important; color: #92400E;">
+            <span>⚠️</span>
+            <div><strong>Lưu ý:</strong> Kết quả AI chấm điểm chỉ mang tính chất <strong>tham khảo</strong> (AI có thể có sai sót). Sau khi nộp AI chấm, học viên VIP vẫn có thể gửi bài cho Giáo viên chấm chi tiết từ trang kết quả.</div>
+        </div>
+        <div class="d-flex justify-content-end flex-wrap gap-2 pt-2 border-top">
+            <button type="button" class="btn btn-outline-secondary" id="examContinue">Làm tiếp</button>
+            <button type="button" class="btn btn-primary fw-bold" id="examCancelSubmit">⚡ Nộp AI chấm</button>
+            <button th:if="${currentUser.vip}" type="button" class="btn btn-success fw-bold" id="examConfirmSubmit">👩‍🏫 Gửi Giáo viên chấm</button>
             <span th:unless="${currentUser.vip}" onclick="showVipTeacherNotice()" style="display: inline-block; cursor: pointer;" title="Đặc quyền dành riêng cho học viên VIP">
                 <button type="button" class="btn btn-secondary disabled" disabled style="pointer-events: none; opacity: 0.7; font-weight: 700;">
                     👑 Gửi Giáo viên chấm <span class="badge bg-warning text-dark ms-1">VIP</span>

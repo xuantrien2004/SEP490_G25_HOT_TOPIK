@@ -15,6 +15,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -37,6 +39,9 @@ public class ContentExamController {
     private final QuestionBankService bank;
     private final QuestionTemplateService templates;
     private final com.hottopik.service.QuestionReportService reportService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hottopik.service.AdminSystemService adminSystemService;
 
     public ContentExamController(ExamImportService importService, ExamComposerService composer, QuestionBankService bank,
                                  QuestionTemplateService templates, com.hottopik.service.QuestionReportService reportService) {
@@ -177,6 +182,17 @@ public class ContentExamController {
                                  HttpSession session, RedirectAttributes ra) {
         return mutate(session, ra, "/content/templates/" + code, actor -> {
             templates.update(code, name, description, status, allowMiniTest, allowPractice, allowRoadmap, actor);
+            if (adminSystemService != null) {
+                adminSystemService.logAction(
+                        actor.name(),
+                        actor.role(),
+                        "UPDATE_TEMPLATE",
+                        "TEMPLATE",
+                        "Cập nhật dạng câu " + code + " (" + name + ")",
+                        "127.0.0.1",
+                        "/content/templates/" + code
+                );
+            }
             ra.addFlashAttribute("flashOk", "Đã lưu dạng câu " + code + ". Câu hỏi và đề đã xuất bản không bị viết lại.");
             return "redirect:/content/templates/" + code;
         });
@@ -184,15 +200,29 @@ public class ContentExamController {
 
     // ------------------------------------------------------------------ nguồn đề + nhập đề
 
+    private static final int LIST_PAGE_SIZE = 10;
+
+    private static <T> Page<T> paginate(List<T> items, int page, int size) {
+        int total = items == null ? 0 : items.size();
+        int totalPages = total == 0 ? 1 : (int) Math.ceil((double) total / size);
+        int safePage = Math.max(0, Math.min(page, totalPages - 1));
+        int from = Math.min(safePage * size, total);
+        int to = Math.min(from + size, total);
+        List<T> slice = total == 0 ? List.of() : items.subList(from, to);
+        return new org.springframework.data.domain.PageImpl<>(slice,
+                org.springframework.data.domain.PageRequest.of(safePage, size), total);
+    }
+
     @GetMapping("/sources")
-    public String sources(HttpSession session, Model model) {
+    public String sources(@RequestParam(defaultValue = "0") int page, HttpSession session, Model model) {
         UserDTO u = viewer(session);
         if (u == null) return denied(session);
         common(model, u, "Nhập đề mới");
-        List<ExamSource> list = importService.listSources();
+        Page<ExamSource> sourcePage = paginate(importService.listSources(), page, LIST_PAGE_SIZE);
         Map<Long, ImportJob> jobs = new HashMap<>();
-        for (ExamSource s : list) importService.latestJob(s.getId()).ifPresent(j -> jobs.put(s.getId(), j));
-        model.addAttribute("sources", list);
+        for (ExamSource s : sourcePage.getContent()) importService.latestJob(s.getId()).ifPresent(j -> jobs.put(s.getId(), j));
+        model.addAttribute("sources", sourcePage.getContent());
+        model.addAttribute("sourcePage", sourcePage);
         model.addAttribute("jobs", jobs);
         return "content/exam/sources";
     }
@@ -307,6 +337,7 @@ public class ContentExamController {
 
     @PostMapping("/sources/{id}/cards")
     public String saveCard(@PathVariable Long id,
+                           @RequestParam(required = false) String skill,
                            @RequestParam(required = false) String cardId,
                            @RequestParam(required = false) String templateCode,
                            @RequestParam(required = false) String typeCode,
@@ -316,20 +347,17 @@ public class ContentExamController {
                            @RequestParam(required = false) String script,
                            @RequestParam(required = false) String scriptVi,
                            @RequestParam(required = false) List<Integer> qno,
-                           @RequestParam(required = false) MultipartFile questionImage,
+                           @RequestParam(required = false) List<MultipartFile> questionImage,
                            @RequestParam(required = false) List<MultipartFile> opt1Image,
                            @RequestParam(required = false) List<MultipartFile> opt2Image,
                            @RequestParam(required = false) List<MultipartFile> opt3Image,
                            @RequestParam(required = false) List<MultipartFile> opt4Image,
                            jakarta.servlet.http.HttpServletRequest request, HttpSession session, RedirectAttributes ra) {
-        return mutate(session, ra, "/content/sources/" + id + "#paper", actor -> {
-            List<String> charts = values(request.getParameterValues("chart"));
-            if (questionImage != null && !questionImage.isEmpty()) {
-                // Cho phép ảnh đề bài cho cả câu Nghe/Đọc và Viết
-                if (qno == null || qno.size() != 1)
-                    throw new ExamDomainException("Vui lòng chọn đúng một câu khi tải ảnh đề bài.");
-                charts = List.of(importService.uploadQuestionImage(id, questionImage, actor));
-            }
+        Skill resolvedSkill = resolveSkillHint(skill, templateCode, typeCode);
+        Integer focusHint = (qno != null && !qno.isEmpty()) ? qno.get(0) : null;
+        String fallback = entryUrl(id, resolvedSkill, blankToNull(typeCode) != null ? typeCode : templateCode, qno, cardId, focusHint);
+        return mutate(session, ra, fallback, actor -> {
+            List<String> charts = processOptionImages(id, values(request.getParameterValues("chart")), questionImage, actor);
             List<String> opt1Imgs = processOptionImages(id, values(request.getParameterValues("opt1Img")), opt1Image, actor);
             List<String> opt2Imgs = processOptionImages(id, values(request.getParameterValues("opt2Img")), opt2Image, actor);
             List<String> opt3Imgs = processOptionImages(id, values(request.getParameterValues("opt3Img")), opt3Image, actor);
@@ -344,12 +372,29 @@ public class ContentExamController {
 
             ExamImportService.CardView view = importService.cards(id).stream()
                     .filter(c -> c.id().equals(saved)).findFirst().orElse(null);
-            String skillName = view == null || view.skillName().isBlank() ? "LISTENING" : view.skillName();
-            Integer focus = view == null || view.nos().isEmpty() ? null : view.nos().get(0);
+            String skillName = view != null && !view.skillName().isBlank() ? view.skillName()
+                    : (resolvedSkill != null ? resolvedSkill.name() : Skill.LISTENING.name());
+            Integer focus = view == null || view.nos().isEmpty() ? focusHint : view.nos().get(0);
             ra.addFlashAttribute("flashOk", "Đã lưu câu này. Các câu khác giữ nguyên.");
             return "redirect:/content/sources/" + id + "?skill=" + skillName + "&card=" + saved
                     + (focus == null ? "" : "&focus=" + focus) + "#paper";
         });
+    }
+
+    private Skill resolveSkillHint(String skillRaw, String templateCode, String typeCode) {
+        if (skillRaw != null && !skillRaw.isBlank()) {
+            try { return Skill.valueOf(skillRaw.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException ignored) {}
+        }
+        if (typeCode != null && !typeCode.isBlank()) {
+            Optional<QuestionTypeDef> def = QuestionTypeCatalog.byCode(typeCode);
+            if (def.isPresent()) return def.get().skill();
+        }
+        if (templateCode != null && !templateCode.isBlank()) {
+            for (QuestionTemplateCatalog.Seed s : QuestionTemplateCatalog.all()) {
+                if (s.code().equalsIgnoreCase(templateCode.trim())) return s.skill();
+            }
+        }
+        return null;
     }
 
     private List<String> processOptionImages(Long sourceId, List<String> existingNames, List<MultipartFile> files, Actor actor) throws IOException {
@@ -673,6 +718,21 @@ public class ContentExamController {
         }
     }
 
+    @ExceptionHandler(MultipartException.class)
+    @ResponseBody
+    public ResponseEntity<?> handleMultipartException(MultipartException ex) {
+        String msg = "Không thể xử lý file tải lên: ";
+        Throwable root = ex.getRootCause();
+        if (ex instanceof MaxUploadSizeExceededException || (root != null && root.getMessage() != null && root.getMessage().toLowerCase().contains("size"))) {
+            msg = "Kích thước file tải lên vượt quá giới hạn tối đa cho phép (300 MB).";
+        } else if (root != null && root.getMessage() != null && !root.getMessage().isBlank()) {
+            msg += root.getMessage();
+        } else {
+            msg += ex.getMessage();
+        }
+        return ResponseEntity.badRequest().body(Map.of("ok", false, "message", msg));
+    }
+
     @PostMapping(value = "/sources/{id}/media/inline", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public Map<String, Object> uploadInline(@PathVariable Long id, @RequestParam("files") List<MultipartFile> files,
@@ -922,14 +982,17 @@ public class ContentExamController {
     public String library(@RequestParam(defaultValue = "PUBLISHED") String tab,
                           @RequestParam(required = false) ExamKind kind,
                           @RequestParam(required = false) Track track,
+                          @RequestParam(defaultValue = "0") int page,
                           HttpSession session, Model model) {
         UserDTO u = viewer(session);
         if (u == null) return denied(session);
         common(model, u, "Thư viện đề");
+        Page<Exam> examPage = paginate(composer.library(tab, kind, track), page, LIST_PAGE_SIZE);
         model.addAttribute("tab", tab);
         model.addAttribute("kind", kind);
         model.addAttribute("track", track);
-        model.addAttribute("exams", composer.library(tab, kind, track));
+        model.addAttribute("exams", examPage.getContent());
+        model.addAttribute("examPage", examPage);
         model.addAttribute("counts", composer.libraryCounts());
         return "content/exam/library";
     }
@@ -1173,8 +1236,8 @@ public class ContentExamController {
      */
     @PostMapping("/questions/{id}")
     public String updateQuestion(@PathVariable Long id, @RequestParam String promptKo,
-                                 @RequestParam String opt1, @RequestParam String opt2,
-                                 @RequestParam String opt3, @RequestParam String opt4,
+                                 @RequestParam(required = false) String opt1, @RequestParam(required = false) String opt2,
+                                 @RequestParam(required = false) String opt3, @RequestParam(required = false) String opt4,
                                  @RequestParam Integer answer, @RequestParam(required = false) String explanationVi,
                                  @RequestParam(required = false) String reason, @RequestParam(required = false) String back,
                                  @RequestParam(required = false) Long reportId,
@@ -1185,21 +1248,50 @@ public class ContentExamController {
                                  @RequestParam(required=false) String imageFile, @RequestParam(required=false) String audioFile,
                                  @RequestParam(required=false) MultipartFile uploadImageFile,
                                  @RequestParam(required=false) MultipartFile uploadAudioFile,
+                                 @RequestParam(required=false) MultipartFile uploadOpt1Image,
+                                 @RequestParam(required=false) MultipartFile uploadOpt2Image,
+                                 @RequestParam(required=false) MultipartFile uploadOpt3Image,
+                                 @RequestParam(required=false) MultipartFile uploadOpt4Image,
                                  HttpSession session, RedirectAttributes ra) {
         String target = safeBack(back);
         return mutate(session, ra, target, actor -> {
-            // Xử lý upload ảnh nếu có file được chọn
+            // Xử lý upload ảnh/audio và ảnh 4 phương án (nếu có file được chọn)
             String resolvedImage = imageFile;
             String resolvedAudio = audioFile;
+            String resolvedOpt1 = opt1;
+            String resolvedOpt2 = opt2;
+            String resolvedOpt3 = opt3;
+            String resolvedOpt4 = opt4;
+            boolean optionImageUploaded = (uploadOpt1Image != null && !uploadOpt1Image.isEmpty())
+                    || (uploadOpt2Image != null && !uploadOpt2Image.isEmpty())
+                    || (uploadOpt3Image != null && !uploadOpt3Image.isEmpty())
+                    || (uploadOpt4Image != null && !uploadOpt4Image.isEmpty());
             try {
                 var questionDetail = bank.detail(id);
                 Long sourceId = questionDetail != null ? (Long) questionDetail.get("sourceId") : null;
+                boolean hasGroupUpload = (uploadImageFile != null && !uploadImageFile.isEmpty())
+                        || (uploadAudioFile != null && !uploadAudioFile.isEmpty());
+                if (sourceId == null && (hasGroupUpload || optionImageUploaded)) {
+                    throw new ExamDomainException("Câu hỏi không thuộc nguồn đề có kho media để tải ảnh.");
+                }
                 if (sourceId != null) {
                     if (uploadImageFile != null && !uploadImageFile.isEmpty()) {
                         resolvedImage = importService.uploadMediaForBankEdit(sourceId, uploadImageFile, actor, true);
                     }
                     if (uploadAudioFile != null && !uploadAudioFile.isEmpty()) {
                         resolvedAudio = importService.uploadMediaForBankEdit(sourceId, uploadAudioFile, actor, false);
+                    }
+                    if (uploadOpt1Image != null && !uploadOpt1Image.isEmpty()) {
+                        resolvedOpt1 = importService.uploadMediaForBankEdit(sourceId, uploadOpt1Image, actor, true);
+                    }
+                    if (uploadOpt2Image != null && !uploadOpt2Image.isEmpty()) {
+                        resolvedOpt2 = importService.uploadMediaForBankEdit(sourceId, uploadOpt2Image, actor, true);
+                    }
+                    if (uploadOpt3Image != null && !uploadOpt3Image.isEmpty()) {
+                        resolvedOpt3 = importService.uploadMediaForBankEdit(sourceId, uploadOpt3Image, actor, true);
+                    }
+                    if (uploadOpt4Image != null && !uploadOpt4Image.isEmpty()) {
+                        resolvedOpt4 = importService.uploadMediaForBankEdit(sourceId, uploadOpt4Image, actor, true);
                     }
                 }
             } catch (java.io.IOException e) {
@@ -1212,10 +1304,24 @@ public class ContentExamController {
                     throw new ExamDomainException("Báo lỗi không thuộc câu hỏi đang sửa.");
                 }
             }
-            if(reportId==null) bank.update(id, promptKo, List.of(opt1,opt2,opt3,opt4), answer, explanationVi, reason, actor, null, (correctionType==null||"AUTO".equals(correctionType))?"CONTENT":correctionType, scorePolicy,new QuestionBankService.GroupChange(passageKo,scriptKo,resolvedImage,resolvedAudio));
+            List<String> resolvedOptions = java.util.Arrays.asList(resolvedOpt1, resolvedOpt2, resolvedOpt3, resolvedOpt4);
+            String resolvedType = (correctionType == null || "AUTO".equals(correctionType))
+                    ? (optionImageUploaded ? "IMAGE" : "CONTENT") : correctionType;
+            if(reportId==null) bank.update(id, promptKo, resolvedOptions, answer, explanationVi, reason, actor, null, resolvedType, scorePolicy,new QuestionBankService.GroupChange(passageKo,scriptKo,resolvedImage,resolvedAudio));
             if (reportId != null) {
                 String note = (resolutionNote != null && !resolutionNote.isBlank()) ? resolutionNote : ("Đã chỉnh sửa nội dung câu hỏi: " + (reason != null ? reason : "Cập nhật đáp án"));
-                reportService.updateMcAndResolve(id,promptKo,List.of(opt1,opt2,opt3,opt4),answer,explanationVi,reason,actor,reportId,correctionType,scorePolicy,note,new QuestionBankService.GroupChange(passageKo,scriptKo,resolvedImage,resolvedAudio));
+                reportService.updateMcAndResolve(id,promptKo,resolvedOptions,answer,explanationVi,reason,actor,reportId,optionImageUploaded && (correctionType == null || "AUTO".equals(correctionType)) ? "IMAGE" : correctionType,scorePolicy,note,new QuestionBankService.GroupChange(passageKo,scriptKo,resolvedImage,resolvedAudio));
+                if (adminSystemService != null) {
+                    adminSystemService.logAction(
+                            actor.name(),
+                            actor.role(),
+                            "RESOLVE_CONTENT_REPORT",
+                            "CONTENT_REPORT",
+                            "Đã chỉnh sửa câu hỏi ID #" + id + " và giải quyết báo lỗi #" + reportId + " (+5 Xu cho học viên)",
+                            "127.0.0.1",
+                            "/content?tab=reports&reportId=" + reportId
+                    );
+                }
                 ra.addFlashAttribute("flashOk", "Đã cập nhật câu hỏi, giải quyết báo lỗi #" + reportId + " và thưởng +5 Xu cho học viên!");
                 return "redirect:/content?tab=reports";
             }
@@ -1482,11 +1588,13 @@ public class ContentExamController {
     }
 
     private static String entryUrl(Long id, Skill skill, String type, List<Integer> nos, String cardId, Integer focus) {
-        StringBuilder sb = new StringBuilder("/content/sources/").append(id).append("?skill=").append(skill.name());
-        if (type != null && !type.isBlank()) sb.append("&type=").append(type);
-        if (nos != null) for (Integer n : nos) if (n != null) sb.append("&nos=").append(n);
-        if (cardId != null && !cardId.isBlank()) sb.append("&card=").append(cardId);
-        if (focus != null) sb.append("&focus=").append(focus);
+        StringBuilder sb = new StringBuilder("/content/sources/").append(id);
+        boolean hasQuery = false;
+        if (skill != null) { sb.append("?skill=").append(skill.name()); hasQuery = true; }
+        if (type != null && !type.isBlank()) { sb.append(hasQuery ? "&" : "?").append("type=").append(type); hasQuery = true; }
+        if (nos != null) for (Integer n : nos) if (n != null) { sb.append(hasQuery ? "&" : "?").append("nos=").append(n); hasQuery = true; }
+        if (cardId != null && !cardId.isBlank()) { sb.append(hasQuery ? "&" : "?").append("card=").append(cardId); hasQuery = true; }
+        if (focus != null) { sb.append(hasQuery ? "&" : "?").append("focus=").append(focus); }
         return sb.append("#paper").toString();
     }
 

@@ -124,8 +124,21 @@ public class QuestionBankService {
         m.put("purpose", q.getPurpose().name());
         m.put("status", q.getStatus().name());
         m.put("hiddenReason", q.getHiddenReason());
+        List<String> opts = q.options();
+        boolean imageChoice = opts.stream().anyMatch(MediaStorageService::isImage)
+                || QuestionTemplateCatalog.all().stream()
+                .anyMatch(s -> s.code().equals(mold) && s.displayMode() == DisplayMode.IMAGE_CHOICE);
+        List<Boolean> optionImages = opts.stream().map(MediaStorageService::isImage).toList();
+        List<String> sourceImages = q.getSource() == null ? List.of()
+                : media.findBySourceIdOrderByFilenameAsc(q.getSource().getId()).stream()
+                .filter(a -> a.getKind() == MediaKind.IMAGE)
+                .map(MediaAsset::getFilename)
+                .toList();
         m.put("promptKo", q.getPromptKo());
-        m.put("options", q.options());
+        m.put("options", opts);
+        m.put("imageChoice", imageChoice);
+        m.put("optionImages", optionImages);
+        m.put("sourceImages", sourceImages);
         m.put("answer", q.getAnswerIndex());
         m.put("explanationVi", q.getExplanationVi());
         m.put("causeHint", q.getCauseHint());
@@ -190,7 +203,8 @@ public class QuestionBankService {
         p.setChartImage(image); p.setChartJson(form.getChartJson());
         p.setModelAnswer(Objects.toString(form.getModelAnswer(), "").trim()); p.setRubricNote(form.getRubricNote());
         corrections.recordWriting(p, before, null, imageChanged ? "IMAGE" : keysChanged ? "ANSWER" : "CONTENT", "Content Manager cập nhật câu Viết.");
-        log(actor, "UPDATE_WRITING_QUESTION", "Sửa câu Viết " + p.getCode());
+        log(actor, "UPDATE_WRITING_QUESTION", "Sửa câu Viết " + p.getCode(),
+                "/content/questions?q=" + p.getCode() + "&openWritingId=" + p.getId());
     }
 
     @Transactional
@@ -254,7 +268,8 @@ public class QuestionBankService {
             affected.setContentHash(ExamImportValidator.contentHash(affected.getPromptKo(), group.getPassageKo(),group.getScriptKo(),affected.options().toArray(String[]::new)));
             corrections.record(affected,originals.get(affected.getId()),affected.getId().equals(id)?reportId:null,correctionType,scorePolicy,reason);
         }
-        log(actor, "UPDATE_QUESTION", "Sửa câu " + q.getCode() + (answerChanged ? " (đổi đáp án → " + answer + ": " + reason.trim() + ")" : ""));
+        log(actor, "UPDATE_QUESTION", "Sửa câu " + q.getCode() + (answerChanged ? " (đổi đáp án → " + answer + ": " + reason.trim() + ")" : ""),
+                "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId());
     }
 
     private void validateMedia(QuestionGroup group,String filename,MediaKind kind) {
@@ -275,7 +290,8 @@ public class QuestionBankService {
             q.setHiddenReason(null);
         }
         log(actor, hidden ? "HIDE_QUESTION" : "SHOW_QUESTION", (hidden ? "Ẩn câu " : "Hiện lại câu ") + q.getCode()
-                + (hidden ? " — " + reason.trim() : ""));
+                + (hidden ? " — " + reason.trim() : ""),
+                "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId());
     }
 
     @Transactional
@@ -286,7 +302,8 @@ public class QuestionBankService {
             throw new ExamDomainException("Câu dành cho kiểm tra trình độ không chuyển mục đích được.");
         }
         q.setPurpose(purpose);
-        log(actor, "SET_QUESTION_PURPOSE", "Đổi mục đích câu " + q.getCode() + " → " + (purpose == QuestionPurpose.EXAM ? "Thi" : "Luyện"));
+        log(actor, "SET_QUESTION_PURPOSE", "Đổi mục đích câu " + q.getCode() + " → " + (purpose == QuestionPurpose.EXAM ? "Thi" : "Luyện"),
+                "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId());
     }
 
     @Transactional
@@ -307,7 +324,7 @@ public class QuestionBankService {
                     } catch (IllegalStateException e) {
                         throw new ExamDomainException(e.getMessage());
                     }
-                    log(actor, "SUBMIT_BULK_HIDE", "Gửi duyệt ẩn " + list.size() + " câu (yêu cầu #" + req.getId() + ")");
+                    log(actor, "SUBMIT_BULK_HIDE", "Gửi duyệt ẩn " + list.size() + " câu (yêu cầu #" + req.getId() + ")", "/content/questions");
                     return new BulkResult(0, req.getId());
                 }
                 list.forEach(q -> {
@@ -326,8 +343,11 @@ public class QuestionBankService {
             }
             default -> throw new ExamDomainException("Thao tác không hợp lệ.");
         }
+        String targetUrl = list.size() == 1
+                ? "/content/questions?q=" + list.get(0).getCode() + "&openQuestionId=" + list.get(0).getId()
+                : "/content/questions";
         log(actor, "BULK_" + action.toUpperCase(Locale.ROOT) + "_QUESTIONS", "Thao tác hàng loạt \"" + action + "\" cho "
-                + list.size() + " câu" + (reason != null && !reason.isBlank() ? " — " + reason.trim() : ""));
+                + list.size() + " câu" + (reason != null && !reason.isBlank() ? " — " + reason.trim() : ""), targetUrl);
         return new BulkResult(list.size(), null);
     }
 
@@ -429,6 +449,10 @@ public class QuestionBankService {
     }
 
     private void log(Actor actor, String action, String details) {
-        audit.logAction(actor.name(), actor.role(), action, "QUESTION", details, "127.0.0.1");
+        log(actor, action, details, null);
+    }
+
+    private void log(Actor actor, String action, String details, String targetUrl) {
+        audit.logAction(actor.name(), actor.role(), action, "QUESTION", details, "127.0.0.1", targetUrl);
     }
 }

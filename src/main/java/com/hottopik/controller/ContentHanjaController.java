@@ -3,6 +3,7 @@ package com.hottopik.controller;
 import com.hottopik.dto.HanjaImportResultDTO;
 import com.hottopik.dto.HanjaRootDTO;
 import com.hottopik.dto.UserDTO;
+import com.hottopik.service.AdminSystemService;
 import com.hottopik.service.HanjaService;
 import com.hottopik.util.AuthHelper;
 import jakarta.servlet.http.HttpSession;
@@ -26,9 +27,20 @@ public class ContentHanjaController {
 
     private final HanjaService hanjaService;
 
+    @Autowired(required = false)
+    private AdminSystemService adminSystemService;
+
     @Autowired
     public ContentHanjaController(HanjaService hanjaService) {
         this.hanjaService = hanjaService;
+    }
+
+    private void logHanja(HttpSession session, String action, String details, String targetUrl) {
+        if (adminSystemService == null) return;
+        UserDTO u = session != null ? AuthHelper.getLoggedInUser(session) : null;
+        String actorName = u != null && u.getFullName() != null ? u.getFullName() : "Content Manager";
+        String actorRole = u != null && u.getRole() != null ? u.getRole() : "ROLE_CONTENT_MANAGER";
+        adminSystemService.logAction(actorName, actorRole, action, "HANJA", details, "127.0.0.1", targetUrl);
     }
 
     /**
@@ -100,9 +112,11 @@ public class ContentHanjaController {
      */
     @PostMapping("/api/create")
     @ResponseBody
-    public ResponseEntity<?> createRoot(@RequestBody HanjaRootDTO dto) {
+    public ResponseEntity<?> createRoot(@RequestBody HanjaRootDTO dto, HttpSession session) {
         try {
             HanjaRootDTO created = hanjaService.createHanjaRoot(dto);
+            logHanja(session, "CREATE_HANJA", "Thêm chữ Hán mới: " + created.getHanjaChar() + " (" + created.getSinoVi() + ")",
+                    "/content/hanja/" + created.getId() + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Thêm từ Hán Việt '" + created.getHanjaChar() + "' thành công!");
@@ -126,9 +140,11 @@ public class ContentHanjaController {
      */
     @PutMapping("/api/{id}")
     @ResponseBody
-    public ResponseEntity<?> updateRoot(@PathVariable("id") Integer id, @RequestBody HanjaRootDTO dto) {
+    public ResponseEntity<?> updateRoot(@PathVariable("id") Integer id, @RequestBody HanjaRootDTO dto, HttpSession session) {
         try {
             HanjaRootDTO updated = hanjaService.updateHanjaRoot(id, dto);
+            logHanja(session, "UPDATE_HANJA", "Cập nhật chữ Hán: " + updated.getHanjaChar() + " (" + updated.getSinoVi() + ")",
+                    "/content/hanja/" + updated.getId() + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Cập nhật từ Hán Việt '" + updated.getHanjaChar() + "' thành công!");
@@ -152,9 +168,12 @@ public class ContentHanjaController {
      */
     @DeleteMapping("/api/{id}")
     @ResponseBody
-    public ResponseEntity<?> deleteRoot(@PathVariable("id") Integer id) {
+    public ResponseEntity<?> deleteRoot(@PathVariable("id") Integer id, HttpSession session) {
         try {
+            HanjaRootDTO existing = hanjaService.getHanjaRootById(id);
             hanjaService.deleteHanjaRoot(id);
+            logHanja(session, "DELETE_HANJA", "Xóa chữ Hán: " + (existing != null ? existing.getHanjaChar() : ("ID #" + id)),
+                    "/content/hanja");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Đã xóa từ Hán Việt thành công!");
@@ -204,9 +223,11 @@ public class ContentHanjaController {
      */
     @PostMapping("/api/{id}/toggle")
     @ResponseBody
-    public ResponseEntity<?> toggleRootStatus(@PathVariable("id") Integer id) {
+    public ResponseEntity<?> toggleRootStatus(@PathVariable("id") Integer id, HttpSession session) {
         try {
             HanjaRootDTO updated = hanjaService.toggleRootStatus(id);
+            logHanja(session, "TOGGLE_HANJA", "Đổi trạng thái chữ Hán " + updated.getHanjaChar() + " → " + updated.getStatus(),
+                    "/content/hanja/" + updated.getId() + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Đã cập nhật trạng thái thành công!");
@@ -234,9 +255,11 @@ public class ContentHanjaController {
      */
     @PostMapping("/api/{id}/words")
     @ResponseBody
-    public ResponseEntity<?> createWord(@PathVariable("id") Integer id, @RequestBody com.hottopik.dto.HanjaWordDTO dto) {
+    public ResponseEntity<?> createWord(@PathVariable("id") Integer id, @RequestBody com.hottopik.dto.HanjaWordDTO dto, HttpSession session) {
         try {
             com.hottopik.dto.HanjaWordDTO created = hanjaService.createWord(id, dto);
+            logHanja(session, "CREATE_HANJA_WORD", "Thêm từ liên quan Hán Việt: " + created.getWord() + " (chữ Hán #" + id + ")",
+                    "/content/hanja/" + id + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Thêm từ liên quan thành công!");
@@ -258,9 +281,12 @@ public class ContentHanjaController {
     public ResponseEntity<?> updateWord(
             @PathVariable("id") Integer id,
             @PathVariable("vocabId") Long vocabId,
-            @RequestBody com.hottopik.dto.HanjaWordDTO dto) {
+            @RequestBody com.hottopik.dto.HanjaWordDTO dto,
+            HttpSession session) {
         try {
             com.hottopik.dto.HanjaWordDTO updated = hanjaService.updateWord(vocabId, dto);
+            logHanja(session, "UPDATE_HANJA_WORD", "Cập nhật từ liên quan Hán Việt: " + updated.getWord() + " (chữ Hán #" + id + ")",
+                    "/content/hanja/" + id + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Cập nhật từ liên quan thành công!");
@@ -281,9 +307,12 @@ public class ContentHanjaController {
     @ResponseBody
     public ResponseEntity<?> deleteWord(
             @PathVariable("id") Integer id,
-            @PathVariable("vocabId") Long vocabId) {
+            @PathVariable("vocabId") Long vocabId,
+            HttpSession session) {
         try {
             hanjaService.deleteWord(id, vocabId);
+            logHanja(session, "DELETE_HANJA_WORD", "Xóa từ liên quan ID #" + vocabId + " khỏi chữ Hán #" + id,
+                    "/content/hanja/" + id + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Đã xóa từ liên quan thành công!");
@@ -303,9 +332,12 @@ public class ContentHanjaController {
     @ResponseBody
     public ResponseEntity<?> toggleWordStatus(
             @PathVariable("id") Integer id,
-            @PathVariable("vocabId") Long vocabId) {
+            @PathVariable("vocabId") Long vocabId,
+            HttpSession session) {
         try {
             com.hottopik.dto.HanjaWordDTO updated = hanjaService.toggleWordStatus(vocabId);
+            logHanja(session, "TOGGLE_HANJA_WORD", "Đổi trạng thái từ liên quan " + updated.getWord() + " → " + updated.getStatus(),
+                    "/content/hanja/" + id + "/words");
             Map<String, Object> resp = new HashMap<>();
             resp.put("success", true);
             resp.put("message", "Đã đổi trạng thái từ liên quan thành công!");
@@ -337,8 +369,11 @@ public class ContentHanjaController {
      */
     @PostMapping("/import")
     @ResponseBody
-    public ResponseEntity<HanjaImportResultDTO> importExcel(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<HanjaImportResultDTO> importExcel(@RequestParam("file") MultipartFile file, HttpSession session) {
         HanjaImportResultDTO result = hanjaService.importExcel(file);
+        if (result != null && result.getSuccessCount() > 0) {
+            logHanja(session, "BULK_CREATE_HANJA", "Import Excel Kho từ Hán Việt: +" + result.getSuccessCount() + " chữ Hán", "/content/hanja");
+        }
         return ResponseEntity.ok(result);
     }
 
@@ -357,8 +392,9 @@ public class ContentHanjaController {
      */
     @PostMapping("/import/confirm")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> confirmImport(@RequestBody List<HanjaRootDTO> rootsToSave) {
+    public ResponseEntity<Map<String, Object>> confirmImport(@RequestBody List<HanjaRootDTO> rootsToSave, HttpSession session) {
         Map<String, Object> result = hanjaService.confirmImport(rootsToSave);
+        logHanja(session, "BULK_CREATE_HANJA", "Xác nhận import Excel Kho từ Hán Việt (" + (rootsToSave != null ? rootsToSave.size() : 0) + " chữ Hán)", "/content/hanja");
         return ResponseEntity.ok(result);
     }
 }

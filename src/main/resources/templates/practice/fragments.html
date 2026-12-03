@@ -17,16 +17,21 @@
     <div th:if="${#lists.isEmpty(items)}" class="bg-white border rounded-3 p-4 text-muted">Chưa có dạng câu cho cấp độ này.</div>
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" th:unless="${#lists.isEmpty(items)}">
         <div class="col" th:each="item : ${items}">
-            <article class="bg-white border rounded-3 p-3 h-100 d-flex flex-column">
-                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-                    <span class="badge text-bg-light border" th:text="${item.type.code}">I-N1</span>
-                </div>
-                <h2 class="h6 fw-bold mb-2" th:text="${item.type.name}">Dạng câu</h2>
-                <div class="small text-muted mb-3" th:if="${!item.type.isWriting()}" th:text="${item.latestPercent != null} ? |Lần gần nhất: ${item.latestPercent}%| : 'Chưa có kết quả'"></div>
-                <div class="mt-auto d-flex gap-2">
-                    <a class="btn btn-sm btn-outline-success flex-grow-1" th:href="@{/practice/prepare(typeCode=${item.type.code})}">Mở dạng câu</a>
-                </div>
-            </article>
+            <th:block th:with="isWritingLocked=${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)}">
+                <article class="bg-white border rounded-3 p-3 h-100 d-flex flex-column" th:style="${isWritingLocked} ? 'opacity: 0.88;' : ''">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <span class="badge text-bg-light border" th:text="${item.type.code}">I-N1</span>
+                        <span th:if="${isWritingLocked}" class="badge bg-warning-subtle text-warning-emphasis border border-warning">🔒 VIP Only</span>
+                    </div>
+                    <h2 class="h6 fw-bold mb-2" th:text="${item.type.name}">Dạng câu</h2>
+                    <div class="small text-muted mb-3" th:if="${!item.type.isWriting()}" th:text="${item.latestPercent != null} ? |Lần gần nhất: ${item.latestPercent}%| : 'Chưa có kết quả'"></div>
+                    <div class="small text-warning-emphasis fw-bold mb-3" th:if="${isWritingLocked}">Dạng câu 53, 54 yêu cầu gói VIP</div>
+                    <div class="mt-auto d-flex gap-2">
+                        <a th:if="${isWritingLocked}" class="btn btn-sm btn-outline-warning text-dark fw-bold flex-grow-1" th:href="@{/vip}">Nâng cấp VIP 🔒</a>
+                        <a th:unless="${isWritingLocked}" class="btn btn-sm btn-outline-success flex-grow-1" th:href="@{/practice/prepare(typeCode=${item.type.code})}">Mở dạng câu</a>
+                    </div>
+                </article>
+            </th:block>
         </div>
     </div>
 </th:block>

@@ -2,6 +2,9 @@ package com.hottopik.service;
 
 import com.hottopik.dto.AiBudgetDTO;
 import com.hottopik.dto.AuditLogDTO;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PostConstruct;
@@ -22,6 +25,21 @@ public class AdminSystemService {
     private final AtomicLong logIdGen = new AtomicLong(10);
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    @Autowired(required = false)
+    private JdbcTemplate jdbcTemplate;
+
+    private static final RowMapper<AuditLogDTO> AUDIT_LOG_ROW_MAPPER = (rs, rowNum) -> new AuditLogDTO(
+            rs.getLong("id"),
+            rs.getString("actor_name"),
+            rs.getString("actor_role"),
+            rs.getString("action"),
+            rs.getString("target_entity"),
+            rs.getString("details"),
+            rs.getString("ip_address"),
+            rs.getString("target_url"),
+            rs.getString("created_at")
+    );
+
     /**
      * Khởi tạo dữ liệu mẫu cho cấu hình ngân sách AI và nhật ký kiểm toán hệ thống.
      */
@@ -32,11 +50,28 @@ public class AdminSystemService {
         aiBudgets.put(2L, new AiBudgetDTO(2L, "Google Gemini 1.5 Pro (Sinh đề)", 150.0, 88.2, 80, "NORMAL"));
         aiBudgets.put(3L, new AiBudgetDTO(3L, "Azure Text-to-Speech (Audio)", 50.0, 37.4, 85, "WARNING"));
 
-        // Seed Audit Logs matching SEP490.sql
-        auditLogs.add(new AuditLogDTO(1L, "Vũ Minh Quân", "ROLE_ADMIN", "LOGIN", "AUTH", "Admin đăng nhập từ IP an toàn", "192.168.1.10", "2026-10-06 08:30:12"));
-        auditLogs.add(new AuditLogDTO(2L, "Lê Thu Hà", "ROLE_CONTENT_MANAGER", "CREATE_VOCAB", "VOCABULARY", "Thêm 8 từ vựng mới vào TOPIK 1", "192.168.1.25", "2026-10-06 14:15:40"));
-        auditLogs.add(new AuditLogDTO(3L, "Trần Quốc Tuấn", "ROLE_OPERATION_MANAGER", "APPROVE_ORDER", "ORDER", "Xác nhận thanh toán đơn #HT-10088", "192.168.1.30", "2026-10-06 16:45:00"));
-        auditLogs.add(new AuditLogDTO(4L, "Vũ Minh Quân", "ROLE_ADMIN", "UPDATE_CONFIG", "AI_BUDGET", "Điều chỉnh ngưỡng cảnh báo GPT-4o lên 80%", "192.168.1.10", "2026-10-07 09:10:05"));
+        List<AuditLogDTO> seeds = List.of(
+                new AuditLogDTO(1L, "Vũ Minh Quân", "ROLE_ADMIN", "LOGIN", "AUTH", "Admin đăng nhập từ IP an toàn", "192.168.1.10", null, "2026-10-06 08:30:12"),
+                new AuditLogDTO(2L, "Lê Thu Hà", "ROLE_CONTENT_MANAGER", "CREATE_VOCAB", "VOCABULARY", "Thêm 8 từ vựng mới vào TOPIK 1", "192.168.1.25", "/content/vocabulary?level=1", "2026-10-06 14:15:40"),
+                new AuditLogDTO(3L, "Trần Quốc Tuấn", "ROLE_OPERATION_MANAGER", "APPROVE_ORDER", "ORDER", "Xác nhận thanh toán đơn #HT-10088", "192.168.1.30", null, "2026-10-06 16:45:00"),
+                new AuditLogDTO(4L, "Vũ Minh Quân", "ROLE_ADMIN", "UPDATE_CONFIG", "AI_BUDGET", "Điều chỉnh ngưỡng cảnh báo GPT-4o lên 80%", "192.168.1.10", null, "2026-10-07 09:10:05")
+        );
+
+        if (jdbcTemplate != null) {
+            try {
+                Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM dbo.audit_logs", Integer.class);
+                if (count != null && count == 0) {
+                    for (AuditLogDTO s : seeds) {
+                        insertAuditRow(s.getActorName(), s.getActorRole(), s.getAction(), s.getTargetEntity(),
+                                s.getDetails(), s.getIpAddress(), s.getTargetUrl(), s.getTimestamp());
+                    }
+                }
+                return;
+            } catch (Exception ignored) {
+                // Fallback to in-memory seed if table is unavailable in lightweight tests
+            }
+        }
+        auditLogs.addAll(seeds);
     }
 
     /**
@@ -50,6 +85,15 @@ public class AdminSystemService {
      * Lấy toàn bộ nhật ký hoạt động hệ thống, sắp xếp mới nhất trước.
      */
     public List<AuditLogDTO> getAuditLogs() {
+        if (jdbcTemplate != null) {
+            try {
+                return jdbcTemplate.query(
+                        "SELECT id, actor_name, actor_role, action, target_entity, details, ip_address, target_url, created_at FROM dbo.audit_logs ORDER BY id DESC",
+                        AUDIT_LOG_ROW_MAPPER
+                );
+            } catch (Exception ignored) {
+            }
+        }
         List<AuditLogDTO> list = new ArrayList<>(auditLogs);
         list.sort((a, b) -> Long.compare(b.getId(), a.getId()));
         return list;
@@ -59,14 +103,23 @@ public class AdminSystemService {
      * Lấy nhật ký hoạt động lọc theo vai trò (ROLE_ADMIN xem toàn bộ).
      */
     public List<AuditLogDTO> getAuditLogsForRole(String role) {
-        List<AuditLogDTO> list;
         if (role == null || role.equals("ROLE_ADMIN")) {
-            list = new ArrayList<>(auditLogs);
-        } else {
-            list = auditLogs.stream()
-                    .filter(l -> l.getActorRole() != null && l.getActorRole().equalsIgnoreCase(role))
-                    .collect(Collectors.toList());
+            return getAuditLogs();
         }
+        String normalizedRole = normalizeRole(role);
+        if (jdbcTemplate != null) {
+            try {
+                return jdbcTemplate.query(
+                        "SELECT id, actor_name, actor_role, action, target_entity, details, ip_address, target_url, created_at FROM dbo.audit_logs WHERE LOWER(actor_role) = LOWER(?) ORDER BY id DESC",
+                        AUDIT_LOG_ROW_MAPPER,
+                        normalizedRole
+                );
+            } catch (Exception ignored) {
+            }
+        }
+        List<AuditLogDTO> list = auditLogs.stream()
+                .filter(l -> l.getActorRole() != null && l.getActorRole().equalsIgnoreCase(normalizedRole))
+                .collect(Collectors.toList());
         list.sort((a, b) -> Long.compare(b.getId(), a.getId()));
         return list;
     }
@@ -75,9 +128,56 @@ public class AdminSystemService {
      * Ghi nhận một bản ghi nhật ký thao tác mới vào đầu danh sách.
      */
     public void logAction(String actorName, String actorRole, String action, String targetEntity, String details, String ip) {
+        logAction(actorName, actorRole, action, targetEntity, details, ip, null);
+    }
+
+    /**
+     * Ghi nhận một bản ghi nhật ký thao tác mới kèm đường dẫn điều hướng chính xác đến nguồn tài nguyên.
+     */
+    public void logAction(String actorName, String actorRole, String action, String targetEntity, String details, String ip, String targetUrl) {
+        String safeActor = (actorName != null && !actorName.isBlank()) ? truncate(actorName.trim(), 150) : "Hệ thống";
+        String safeRole = truncate(normalizeRole(actorRole), 60);
+        String safeAction = (action != null && !action.isBlank()) ? truncate(action.trim(), 80) : "UNKNOWN";
+        String safeEntity = (targetEntity != null && !targetEntity.isBlank()) ? truncate(targetEntity.trim(), 80) : "SYSTEM";
+        String safeDetails = truncate(details, 1000);
+        String safeIp = (ip != null && !ip.isBlank()) ? truncate(ip.trim(), 64) : "127.0.0.1";
+        String safeUrl = truncate(targetUrl, 500);
+        String timestamp = LocalDateTime.now().format(FORMATTER);
+
+        if (jdbcTemplate != null) {
+            try {
+                insertAuditRow(safeActor, safeRole, safeAction, safeEntity, safeDetails, safeIp, safeUrl, timestamp);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
         long id = logIdGen.incrementAndGet();
-        AuditLogDTO entry = new AuditLogDTO(id, actorName, actorRole, action, targetEntity, details, ip != null ? ip : "127.0.0.1", LocalDateTime.now().format(FORMATTER));
+        AuditLogDTO entry = new AuditLogDTO(id, safeActor, safeRole, safeAction, safeEntity, safeDetails, safeIp, safeUrl, timestamp);
         auditLogs.add(0, entry);
+    }
+
+    private void insertAuditRow(String actorName, String actorRole, String action, String targetEntity,
+                                String details, String ipAddress, String targetUrl, String timestamp) {
+        jdbcTemplate.update(
+                "INSERT INTO dbo.audit_logs (actor_name, actor_role, action, target_entity, details, ip_address, target_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                actorName, actorRole, action, targetEntity, details, ipAddress, targetUrl, timestamp
+        );
+    }
+
+    private static String normalizeRole(String role) {
+        if (role == null || role.isBlank()) return "SYSTEM";
+        String r = role.trim().toUpperCase(Locale.ROOT);
+        return switch (r) {
+            case "ADMIN" -> "ROLE_ADMIN";
+            case "CONTENT_MANAGER" -> "ROLE_CONTENT_MANAGER";
+            case "OPERATION_MANAGER" -> "ROLE_OPERATION_MANAGER";
+            default -> r;
+        };
+    }
+
+    private static String truncate(String val, int max) {
+        if (val == null) return null;
+        return val.length() <= max ? val : val.substring(0, max);
     }
 
     /**

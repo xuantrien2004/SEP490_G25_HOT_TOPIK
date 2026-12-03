@@ -116,8 +116,8 @@ public final class Writing5152Evaluator {
     private static List<String> extractOptions(String keys, String modelAnswer, String label) {
         List<String> list = new ArrayList<>();
         if (keys != null && !keys.isBlank()) {
-            for (String part : keys.split("\\|")) {
-                String clean = part.trim();
+            for (String part : keys.split("[/|]")) {
+                String clean = cleanPrefix(part.trim());
                 if (!clean.isBlank()) list.add(clean);
             }
         }
@@ -127,12 +127,12 @@ public final class Writing5152Evaluator {
                 String otherLabel = label.equals("㉠") ? "㉡" : "㉠";
                 int end = modelAnswer.indexOf(otherLabel, start);
                 String sub = end != -1 ? modelAnswer.substring(start, end) : modelAnswer.substring(start);
-                for (String part : sub.split("\\|")) {
+                for (String part : sub.split("[/|]")) {
                     String clean = cleanPrefix(part.trim());
                     if (!clean.isBlank()) list.add(clean);
                 }
             } else {
-                list.add(modelAnswer.trim());
+                list.add(cleanPrefix(modelAnswer.trim()));
             }
         }
         return list;

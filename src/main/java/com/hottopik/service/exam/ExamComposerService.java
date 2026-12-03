@@ -148,7 +148,7 @@ public class ExamComposerService {
         Exam e = newFullMock(track, actor);
         exams.save(e);
         e.setCode(String.format("EX%04d", e.getId()));
-        log(actor, "CREATE_EXAM", "Tạo bản nháp " + e.getName());
+        log(actor, "CREATE_EXAM", "Tạo bản nháp " + e.getName(), "/content/exams/" + e.getId());
         return e;
     }
 
@@ -163,7 +163,7 @@ public class ExamComposerService {
         }
         for (WritingPrompt p : writing) setWritingSlot(e, p);
         synchronizeMinis(e);
-        log(actor, "CREATE_EXAM", "Tạo " + e.getName() + " (nháp) từ nguồn đề \"" + source.getName() + "\" theo đúng thứ tự câu của file");
+        log(actor, "CREATE_EXAM", "Tạo " + e.getName() + " (nháp) từ nguồn đề \"" + source.getName() + "\" theo đúng thứ tự câu của file", "/content/exams/" + e.getId());
         return e;
     }
 
@@ -206,7 +206,7 @@ public class ExamComposerService {
         copy.setWriting52(src.getWriting52());
         copy.setWriting53(src.getWriting53());
         copy.setWriting54(src.getWriting54());
-        log(actor, "CLONE_EXAM", "Nhân bản " + src.getName() + " → " + copy.getName() + " (nháp)");
+        log(actor, "CLONE_EXAM", "Nhân bản " + src.getName() + " → " + copy.getName() + " (nháp)", "/content/exams/" + copy.getId());
         return copy;
     }
 
@@ -218,7 +218,7 @@ public class ExamComposerService {
         exams.deleteAll(exams.findByParentId(id));
         exams.flush();
         exams.delete(e);
-        log(actor, "DELETE_EXAM", "Xoá bản nháp " + e.getName());
+        log(actor, "DELETE_EXAM", "Xoá bản nháp " + e.getName(), "/content/exams?tab=DRAFT");
     }
 
     // ------------------------------------------------------------------ trình soạn khung đề
@@ -375,7 +375,7 @@ public class ExamComposerService {
         requireContent(actor);
         Exam e = editable(examId);
         int added = fillType(e, typeOf(e, typeCode));
-        log(actor, "AUTOFILL_EXAM_TYPE", e.getName() + ": tự chọn " + added + " câu dạng " + typeCode);
+        log(actor, "AUTOFILL_EXAM_TYPE", e.getName() + ": tự chọn " + added + " câu dạng " + typeCode, "/content/exams/" + e.getId() + "#t-" + typeCode);
         return added;
     }
 
@@ -387,7 +387,7 @@ public class ExamComposerService {
         for (QuestionTypeDef t : QuestionTypeCatalog.mcqTypes(e.getTrack())) {
             if (sectionIncluded(e, t.skill())) added += fillType(e, t);
         }
-        log(actor, "AUTOFILL_EXAM", e.getName() + ": tự điền " + added + " câu cho các dạng còn thiếu");
+        log(actor, "AUTOFILL_EXAM", e.getName() + ": tự điền " + added + " câu cho các dạng còn thiếu", "/content/exams/" + e.getId());
         return added;
     }
 
@@ -414,7 +414,7 @@ public class ExamComposerService {
         Exam e = editable(examId);
         QuestionTypeDef t = typeOf(e, typeCode);
         e.getItems().removeIf(i -> i.getSection() == t.skill() && t.numbers().contains(i.getNo()));
-        log(actor, "CLEAR_EXAM_TYPE", e.getName() + ": xoá các câu dạng " + typeCode);
+        log(actor, "CLEAR_EXAM_TYPE", e.getName() + ": xoá các câu dạng " + typeCode, "/content/exams/" + e.getId() + "#t-" + typeCode);
     }
 
     @Transactional
@@ -443,7 +443,7 @@ public class ExamComposerService {
             e.getItems().add(new ExamItem(e, t.skill(), block.get(i), t.code(), pick.get(i)));
         }
         log(actor, "ASSIGN_EXAM_SLOT", e.getName() + ": chọn " + pick.stream().map(Question::getCode).collect(Collectors.joining(", "))
-                + " cho " + typeCode + " câu " + block.get(0));
+                + " cho " + typeCode + " câu " + block.get(0), "/content/exams/" + e.getId() + "#t-" + typeCode);
     }
 
     public List<WritingPrompt> writingOptions(int no) {
@@ -463,7 +463,7 @@ public class ExamComposerService {
             if (p.getStatus() != QuestionStatus.ACTIVE) throw new ExamDomainException("Đề Viết " + p.getCode() + " đang bị ẩn.");
             setWritingSlot(e, p);
         }
-        log(actor, "SET_EXAM_WRITING", e.getName() + ": chọn bộ đề Viết 51–54");
+        log(actor, "SET_EXAM_WRITING", e.getName() + ": chọn bộ đề Viết 51–54", "/content/exams/" + e.getId() + "#writing");
     }
 
     private static void setWritingSlot(Exam e, WritingPrompt p) {
@@ -489,7 +489,7 @@ public class ExamComposerService {
         if (reading != null) e.setReadingMinutes(minutes(reading));
         if (writing != null && e.getTrack() == Track.TOPIK_II) e.setWritingMinutes(minutes(writing));
         log(actor, "UPDATE_EXAM", e.getName() + ": cập nhật tên/thời gian (Nghe " + e.getListeningMinutes()
-                + "′, Viết " + e.getWritingMinutes() + "′, Đọc " + e.getReadingMinutes() + "′)");
+                + "′, Viết " + e.getWritingMinutes() + "′, Đọc " + e.getReadingMinutes() + "′)", "/content/exams/" + e.getId());
     }
 
     private static int minutes(int v) {
@@ -514,7 +514,7 @@ public class ExamComposerService {
         e.setStatus(ExamStatus.PENDING_APPROVAL);
         e.setPendingAction("PUBLISH");
         e.setApprovalRequestId(req.getId());
-        log(actor, "SUBMIT_EXAM_PUBLISH", "Gửi duyệt phát hành " + e.getName() + " (yêu cầu #" + req.getId() + ")");
+        log(actor, "SUBMIT_EXAM_PUBLISH", "Gửi duyệt phát hành " + e.getName() + " (yêu cầu #" + req.getId() + ")", "/content/exams/" + e.getId());
     }
 
     /**
@@ -531,7 +531,7 @@ public class ExamComposerService {
             throw new ExamDomainException("Khung de chua dat, chua kich hoat duoc. Xem muc Kiem tra khung de.");
         }
         publish(e, actor);
-        log(actor, "CM_PUBLISH_EXAM", "Content Manager kich hoat phat hanh " + e.getName());
+        log(actor, "CM_PUBLISH_EXAM", "Content Manager kich hoat phat hanh " + e.getName(), "/content/exams/" + e.getId());
     }
 
     @Transactional
@@ -548,7 +548,7 @@ public class ExamComposerService {
         e.setStatus(ExamStatus.PENDING_APPROVAL);
         e.setPendingAction("ARCHIVE");
         e.setApprovalRequestId(req.getId());
-        log(actor, "SUBMIT_EXAM_ARCHIVE", "Gửi duyệt lưu trữ " + e.getName() + " — " + reason.trim());
+        log(actor, "SUBMIT_EXAM_ARCHIVE", "Gửi duyệt lưu trữ " + e.getName() + " — " + reason.trim(), "/content/exams/" + e.getId());
     }
 
     private ApprovalRequestDTO submitApproval(Actor actor, String type, String title, String desc, Exam e) {
@@ -716,7 +716,11 @@ public class ExamComposerService {
     }
 
     private void log(Actor actor, String action, String details) {
-        audit.logAction(actor.name(), actor.role(), action, "EXAM", details, "127.0.0.1");
+        log(actor, action, details, null);
+    }
+
+    private void log(Actor actor, String action, String details, String targetUrl) {
+        audit.logAction(actor.name(), actor.role(), action, "EXAM", details, "127.0.0.1", targetUrl);
     }
 }
 

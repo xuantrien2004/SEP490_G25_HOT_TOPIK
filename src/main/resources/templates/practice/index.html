@@ -4,9 +4,20 @@
 <body style="background: var(--ssak-bg, #F4F3EF); color: var(--ssak-text-main, #24363D);">
 <div th:replace="~{fragments/navbar :: navbar('practice')}"></div>
 <main class="container py-4" style="max-width: 1200px; min-height: 85vh;">
-    <div class="mb-4">
-        <h1 class="h2 fw-bold mb-1" style="font-family: var(--font-heading, sans-serif);">Luyện tập</h1>
-        <p class="text-muted mb-0">Chọn kỹ năng và cấp độ để xem các dạng câu.</p>
+    <div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h1 class="h2 fw-bold mb-1" style="font-family: var(--font-heading, sans-serif);">Luyện tập</h1>
+            <p class="text-muted mb-0">Chọn kỹ năng và cấp độ để xem các dạng câu.</p>
+        </div>
+        <div th:if="${practiceQuota != null}">
+            <span th:if="${practiceQuota.isVip}" class="badge bg-warning-subtle text-warning-emphasis border border-warning fs-6 px-3 py-2 rounded-pill">
+                👑 Học viên VIP · Luyện tập không giới hạn
+            </span>
+            <span th:unless="${practiceQuota.isVip}" class="badge bg-success-subtle text-success-emphasis border border-success fs-6 px-3 py-2 rounded-pill"
+                  th:classappend="${practiceQuota.remainingCount == 0} ? 'bg-danger-subtle text-danger-emphasis border-danger' : ''">
+                ⚡ Lượt luyện tập hôm nay: <strong th:text="${practiceQuota.remainingCount + '/' + practiceQuota.dailyLimit}">3/3</strong>
+            </span>
+        </div>
     </div>
 
     <div th:if="${practiceError}" class="alert alert-warning" th:text="${practiceError}"></div>

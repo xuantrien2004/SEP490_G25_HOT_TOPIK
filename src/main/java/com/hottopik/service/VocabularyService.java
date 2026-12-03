@@ -1121,6 +1121,371 @@ public class VocabularyService {
         return resultList;
     }
 
+    public TopicDTO resolveCanonicalTopic(int level, String name) {
+        if (name == null || name.trim().isEmpty()) return null;
+        String clean = name.trim();
+        TopicDTO inMem = topicMap.get(topicKey(level, clean));
+        if (inMem != null) return inMem;
+        if (topicRepository != null) {
+            for (Topic entity : topicRepository.findByLevel(level)) {
+                if (entity.getName() != null && entity.getName().trim().equalsIgnoreCase(clean)) {
+                    TopicDTO dto = new TopicDTO(entity.getId(), entity.getName().trim(), level,
+                            entity.getDescription(), 0, 0, entity.getStatus() != null ? entity.getStatus() : "ACTIVE");
+                    topicMap.put(topicKey(level, dto.getName()), dto);
+                    return dto;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Kiểm tra từ đã tồn tại trong đúng chủ đề & cấp TOPIK mục tiêu hay chưa (bất kể ACTIVE/INACTIVE). */
+    private VocabularyDTO findWordInTargetTopic(int level, String topicName, String word, String wordType) {
+        if (word == null || word.trim().isEmpty() || topicName == null || topicName.trim().isEmpty()) return null;
+        String cleanWord = word.trim().toLowerCase();
+        String cleanPos = (wordType != null && !wordType.trim().isEmpty()) ? wordType.trim().toLowerCase() : "danh từ";
+        String cleanTopic = topicName.trim();
+
+        for (VocabularyDTO v : vocabMap.values()) {
+            if (v.getTopikLevel() == null || v.getTopikLevel() != level || v.getTopic() == null) continue;
+            if (!v.getTopic().trim().equalsIgnoreCase(cleanTopic)) continue;
+            String vWord = v.getWord() != null ? v.getWord().trim().toLowerCase() : "";
+            String vPos = (v.getWordType() != null && !v.getWordType().trim().isEmpty()) ? v.getWordType().trim().toLowerCase() : "danh từ";
+            if (vWord.equals(cleanWord) && vPos.equals(cleanPos)) {
+                return v;
+            }
+        }
+        if (vocabularyRepository != null) {
+            try {
+                String searchPos = (wordType != null && !wordType.trim().isEmpty()) ? wordType.trim() : "Danh từ";
+                for (Vocabulary entity : vocabularyRepository.findDuplicates(word.trim(), searchPos)) {
+                    int entityLevel = entity.getLevel() != null ? entity.getLevel().intValue() : 1;
+                    if (entityLevel == level && entity.getTopic() != null && entity.getTopic().trim().equalsIgnoreCase(cleanTopic)) {
+                        return vocabMap.getOrDefault(entity.getId(), new VocabularyDTO(
+                                entity.getId(), entity.getWord(), entity.getRomanization(), entity.getMeaningVi(),
+                                entity.getPos(), entityLevel, entity.getTopic(), entity.getAudioUrl(),
+                                entity.getExampleKr(), entity.getExampleVi(), entity.getStatus(), null, null));
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private static int parseTopikLevel(Object raw) {
+        if (raw == null) return -1;
+        if (raw instanceof Number n) {
+            int val = n.intValue();
+            return (val >= 1 && val <= 6) ? val : -1;
+        }
+        String digits = raw.toString().replaceAll("\\D", "");
+        if (digits.isEmpty()) return -1;
+        try {
+            int val = Integer.parseInt(digits);
+            return (val >= 1 && val <= 6) ? val : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /**
+     * Phân tích trước file Excel nhập cả Chủ đề & Từ vựng theo TOPIK 1–6:
+     * - Kiểm tra cấp độ TOPIK (1..6) và tên chủ đề;
+     * - Phân loại chủ đề mới vs chủ đề đã tồn tại trong cấp độ đó (để báo cáo & chờ Quản lý xác nhận);
+     * - Phân loại từ hợp lệ vs từ đã có trong chủ đề đó / trùng lặp hệ thống (không import).
+     */
+    public Map<String, Object> checkTopicAndVocabImportPreview(List<Map<String, Object>> items) {
+        if (items == null || items.isEmpty()) {
+            return Map.of("rows", List.of(), "topics", List.of(), "hasExistingTopics", false,
+                    "existingTopicCount", 0, "newTopicCount", 0, "validCount", 0, "duplicateCount", 0, "errorCount", 0);
+        }
+
+        List<Map<String, Object>> rowReports = new ArrayList<>();
+        Map<String, Map<String, Object>> topicSummaries = new LinkedHashMap<>();
+        Set<String> seenInBatch = new HashSet<>();
+        int validCount = 0, duplicateCount = 0, errorCount = 0;
+
+        for (Map<String, Object> item : items) {
+            int index = item.get("index") instanceof Number n ? n.intValue() : -1;
+            String word = item.get("word") != null ? item.get("word").toString().trim() : "";
+            String meaning = item.get("meaning") != null ? item.get("meaning").toString().trim() : "";
+            String wordType = item.get("wordType") != null && !item.get("wordType").toString().trim().isEmpty()
+                    ? item.get("wordType").toString().trim() : "Danh từ";
+            int level = parseTopikLevel(item.get("topikLevel"));
+            String rawTopic = item.get("topic") != null ? item.get("topic").toString().trim() : "";
+
+            String rowStatus;
+            String message;
+            boolean topicExists = false;
+            String canonicalTopic = rawTopic;
+
+            if (level < 1 || level > 6) {
+                rowStatus = "ERROR";
+                message = "Cấp TOPIK phải từ 1 đến 6";
+                errorCount++;
+            } else if (rawTopic.isEmpty()) {
+                rowStatus = "ERROR";
+                message = "Thiếu tên chủ đề";
+                errorCount++;
+            } else {
+                TopicDTO existingTopic = resolveCanonicalTopic(level, rawTopic);
+                topicExists = existingTopic != null;
+                final String resolvedTopicName = existingTopic != null ? existingTopic.getName() : rawTopic;
+                canonicalTopic = resolvedTopicName;
+
+                String tKey = topicKey(level, resolvedTopicName);
+                Map<String, Object> tSum = topicSummaries.computeIfAbsent(tKey, k -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("key", k);
+                    m.put("topikLevel", level);
+                    m.put("topikLevelName", VocabularyDTO.formatTopikName(level));
+                    m.put("topicName", rawTopic);
+                    m.put("canonicalTopicName", resolvedTopicName);
+                    m.put("existsInSystem", existingTopic != null);
+                    m.put("existingWordCount", existingTopic != null ? getWordCountInTopic(level, existingTopic.getName()) : 0);
+                    m.put("validWordsCount", 0);
+                    m.put("duplicateWordsCount", 0);
+                    m.put("errorWordsCount", 0);
+                    m.put("duplicateWords", new ArrayList<String>());
+                    return m;
+                });
+
+                if (word.isEmpty()) {
+                    rowStatus = "ERROR";
+                    message = "Thiếu từ tiếng Hàn";
+                    errorCount++;
+                    tSum.put("errorWordsCount", (Integer) tSum.get("errorWordsCount") + 1);
+                } else if (meaning.isEmpty()) {
+                    rowStatus = "ERROR";
+                    message = "Thiếu nghĩa tiếng Việt";
+                    errorCount++;
+                    tSum.put("errorWordsCount", (Integer) tSum.get("errorWordsCount") + 1);
+                } else {
+                    String batchKey = word.toLowerCase() + "_" + wordType.toLowerCase();
+                    VocabularyDTO dupInTopic = findWordInTargetTopic(level, canonicalTopic, word, wordType);
+                    VocabularyDTO dupInSystem = dupInTopic == null ? findActiveImportDuplicate(word, wordType) : null;
+
+                    if (!seenInBatch.add(batchKey)) {
+                        rowStatus = "DUPLICATE_BATCH";
+                        message = "Trùng lặp với dòng trước trong file Excel (Không import)";
+                        duplicateCount++;
+                        tSum.put("duplicateWordsCount", (Integer) tSum.get("duplicateWordsCount") + 1);
+                    } else if (dupInTopic != null) {
+                        rowStatus = "DUPLICATE_IN_TOPIC";
+                        message = "Đã có trong chủ đề \"" + canonicalTopic + "\" (TOPIK " + level + ") — Không import";
+                        duplicateCount++;
+                        tSum.put("duplicateWordsCount", (Integer) tSum.get("duplicateWordsCount") + 1);
+                        @SuppressWarnings("unchecked")
+                        List<String> dw = (List<String>) tSum.get("duplicateWords");
+                        dw.add(word + " (" + wordType + ")");
+                    } else if (dupInSystem != null) {
+                        rowStatus = "DUPLICATE_SYSTEM";
+                        message = "Đã có trong hệ thống (TOPIK " + dupInSystem.getTopikLevel() + " · Chủ đề \"" + dupInSystem.getTopic() + "\") — Không import";
+                        duplicateCount++;
+                        tSum.put("duplicateWordsCount", (Integer) tSum.get("duplicateWordsCount") + 1);
+                        @SuppressWarnings("unchecked")
+                        List<String> dw = (List<String>) tSum.get("duplicateWords");
+                        dw.add(word + " (" + wordType + ")");
+                    } else {
+                        rowStatus = "VALID";
+                        message = topicExists
+                                ? "Hợp lệ — sẽ thêm vào chủ đề có sẵn \"" + canonicalTopic + "\""
+                                : "Hợp lệ — sẽ tạo chủ đề mới \"" + canonicalTopic + "\"";
+                        validCount++;
+                        tSum.put("validWordsCount", (Integer) tSum.get("validWordsCount") + 1);
+                    }
+                }
+            }
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("index", index);
+            row.put("word", word);
+            row.put("topikLevel", level);
+            row.put("topic", canonicalTopic);
+            row.put("topicExists", topicExists);
+            row.put("status", rowStatus);
+            row.put("message", message);
+            rowReports.add(row);
+        }
+
+        List<Map<String, Object>> topics = new ArrayList<>(topicSummaries.values());
+        long existingTopicCount = topics.stream().filter(t -> Boolean.TRUE.equals(t.get("existsInSystem"))).count();
+        long newTopicCount = topics.size() - existingTopicCount;
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rows", rowReports);
+        out.put("topics", topics);
+        out.put("hasExistingTopics", existingTopicCount > 0);
+        out.put("existingTopicCount", (int) existingTopicCount);
+        out.put("newTopicCount", (int) newTopicCount);
+        out.put("validCount", validCount);
+        out.put("duplicateCount", duplicateCount);
+        out.put("errorCount", errorCount);
+        return out;
+    }
+
+    /**
+     * Import đồng thời Chủ đề mới & Từ vựng từ Excel cho Kho từ vựng TOPIK 1–6:
+     * - Chủ đề chưa có -> tạo chủ đề mới luôn.
+     * - Chủ đề đã có ở cấp TOPIK tương ứng -> bắt buộc đã được Quản lý xác nhận (hoặc chọn bỏ qua), tuyệt đối gộp vào chủ đề cũ, không tạo trùng chủ đề.
+     * - Từ vựng đã có trong chủ đề / hệ thống -> bỏ qua và báo cáo chi tiết những từ không được import.
+     */
+    @Transactional
+    public Map<String, Object> importTopicsAndVocabularies(List<VocabularyDTO> list,
+                                                            Map<String, String> topicDescriptions,
+                                                            boolean confirmMergeExisting,
+                                                            boolean skipExistingTopics) {
+        if (list == null || list.isEmpty()) {
+            throw new IllegalArgumentException("Danh sách từ vựng cần import đang trống.");
+        }
+
+        String now = LocalDateTime.now().format(FORMATTER);
+        Set<String> seenInBatch = new HashSet<>();
+        List<Vocabulary> entitiesToSave = new ArrayList<>();
+        List<VocabularyDTO> dtoListToSave = new ArrayList<>();
+        List<Map<String, Object>> skippedWords = new ArrayList<>();
+        Set<String> createdTopics = new LinkedHashSet<>();
+        Set<String> mergedTopics = new LinkedHashSet<>();
+        List<String> pendingExistingTopics = new ArrayList<>();
+
+        for (VocabularyDTO item : list) {
+            if (item == null || item.getWord() == null || item.getWord().trim().isEmpty()) continue;
+            if (item.getTopikLevel() == null || item.getTopikLevel() < 1 || item.getTopikLevel() > 6) {
+                throw new IllegalArgumentException("Cấp TOPIK không hợp lệ cho từ \"" + item.getWord() + "\" (phải từ 1 đến 6).");
+            }
+            if (item.getTopic() == null || item.getTopic().trim().isEmpty()) {
+                throw new IllegalArgumentException("Thiếu tên chủ đề cho từ \"" + item.getWord() + "\".");
+            }
+            TopicDTO existingTopic = resolveCanonicalTopic(item.getTopikLevel(), item.getTopic());
+            if (existingTopic != null) {
+                String label = "TOPIK " + item.getTopikLevel() + " · " + existingTopic.getName();
+                if (!pendingExistingTopics.contains(label)) pendingExistingTopics.add(label);
+            }
+        }
+
+        if (!pendingExistingTopics.isEmpty() && !confirmMergeExisting && !skipExistingTopics) {
+            throw new IllegalArgumentException("Phát hiện chủ đề đã có trong hệ thống ("
+                    + String.join(", ", pendingExistingTopics)
+                    + "). Vui lòng xác nhận gộp vào chủ đề đã có hoặc chọn bỏ qua chủ đề trùng.");
+        }
+
+        for (VocabularyDTO item : list) {
+            if (item == null || item.getWord() == null || item.getWord().trim().isEmpty()) continue;
+            String cleanWord = item.getWord().trim();
+            String cleanPos = (item.getWordType() != null && !item.getWordType().trim().isEmpty())
+                    ? item.getWordType().trim() : "Danh từ";
+            int lvl = item.getTopikLevel();
+            String rawTopic = item.getTopic().trim();
+            TopicDTO existingTopic = resolveCanonicalTopic(lvl, rawTopic);
+            String canonicalTopic = existingTopic != null ? existingTopic.getName() : rawTopic;
+
+            if (existingTopic != null && skipExistingTopics) {
+                skippedWords.add(Map.of("word", cleanWord, "wordType", cleanPos, "topikLevel", lvl,
+                        "topic", canonicalTopic, "reason", "Bỏ qua chủ đề đã tồn tại"));
+                continue;
+            }
+
+            String batchKey = cleanWord.toLowerCase() + "_" + cleanPos.toLowerCase();
+            if (!seenInBatch.add(batchKey)) {
+                skippedWords.add(Map.of("word", cleanWord, "wordType", cleanPos, "topikLevel", lvl,
+                        "topic", canonicalTopic, "reason", "Trùng lặp trong file Excel"));
+                continue;
+            }
+
+            VocabularyDTO dupInTopic = findWordInTargetTopic(lvl, canonicalTopic, cleanWord, cleanPos);
+            if (dupInTopic != null) {
+                skippedWords.add(Map.of("word", cleanWord, "wordType", cleanPos, "topikLevel", lvl,
+                        "topic", canonicalTopic, "reason", "Đã có trong chủ đề \"" + canonicalTopic + "\""));
+                continue;
+            }
+
+            VocabularyDTO dupSystem = findActiveImportDuplicate(cleanWord, cleanPos);
+            if (dupSystem != null) {
+                skippedWords.add(Map.of("word", cleanWord, "wordType", cleanPos, "topikLevel", lvl,
+                        "topic", canonicalTopic, "reason", "Đã có trong TOPIK " + dupSystem.getTopikLevel() + " · " + dupSystem.getTopic()));
+                continue;
+            }
+
+            // Tạo chủ đề mới nếu chưa tồn tại; nếu đã có thì giữ nguyên chủ đề cũ (không tạo mới)
+            String tKey = topicKey(lvl, canonicalTopic);
+            if (existingTopic == null && resolveCanonicalTopic(lvl, canonicalTopic) == null) {
+                String customDesc = topicDescriptions != null ? topicDescriptions.get(tKey) : null;
+                String desc = (customDesc != null && !customDesc.trim().isEmpty()) ? customDesc.trim() : ("Chủ đề " + canonicalTopic);
+                createTopic(lvl, canonicalTopic, desc);
+                createdTopics.add("TOPIK " + lvl + " · " + canonicalTopic);
+            } else {
+                mergedTopics.add("TOPIK " + lvl + " · " + canonicalTopic);
+            }
+
+            if (item.getRomanization() == null || item.getRomanization().trim().isEmpty()) {
+                item.setRomanization(KoreanRomanizer.romanize(cleanWord));
+            }
+            String status = (item.getStatus() != null && !item.getStatus().trim().isEmpty()) ? item.getStatus() : "ACTIVE";
+            item.setTopic(canonicalTopic);
+
+            Vocabulary entity = Vocabulary.builder()
+                    .word(cleanWord)
+                    .romanization(item.getRomanization().trim())
+                    .pos(cleanPos)
+                    .meaningVi(item.getMeaning() != null ? item.getMeaning().trim() : "")
+                    .level((short) lvl)
+                    .topic(canonicalTopic)
+                    .audioUrl(item.getAudioUrl())
+                    .exampleKr(item.getExampleKr())
+                    .exampleVi(item.getExampleVi())
+                    .status(status)
+                    .topicId(1)
+                    .build();
+
+            entitiesToSave.add(entity);
+            dtoListToSave.add(item);
+        }
+
+        List<VocabularyDTO> resultList = persistBatchEntities(entitiesToSave, dtoListToSave, now);
+        broadcastChange("BULK_CREATED", Map.of("count", resultList.size(), "items", resultList));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("success", true);
+        out.put("importedWordsCount", resultList.size());
+        out.put("createdTopicsCount", createdTopics.size());
+        out.put("mergedTopicsCount", mergedTopics.size());
+        out.put("skippedDuplicateCount", skippedWords.size());
+        out.put("createdTopics", new ArrayList<>(createdTopics));
+        out.put("mergedTopics", new ArrayList<>(mergedTopics));
+        out.put("skippedWords", skippedWords);
+        out.put("data", resultList);
+        return out;
+    }
+
+    private List<VocabularyDTO> persistBatchEntities(List<Vocabulary> entitiesToSave, List<VocabularyDTO> dtoListToSave, String now) {
+        List<VocabularyDTO> resultList = new ArrayList<>();
+        if (vocabularyRepository != null && !entitiesToSave.isEmpty()) {
+            List<Vocabulary> saved = vocabularyRepository.saveAllAndFlush(entitiesToSave);
+            for (int i = 0; i < saved.size(); i++) {
+                Vocabulary s = saved.get(i);
+                VocabularyDTO d = dtoListToSave.get(i);
+                d.setId(s.getId());
+                d.setCreatedAt(now);
+                d.setUpdatedAt(now);
+                d.setStatus(s.getStatus());
+                d.setTopikLevelName(VocabularyDTO.formatTopikName(d.getTopikLevel()));
+                vocabMap.put(s.getId(), d);
+                resultList.add(d);
+            }
+        } else {
+            for (VocabularyDTO item : dtoListToSave) {
+                long newId = vocabIdGen.incrementAndGet();
+                item.setId(newId);
+                item.setCreatedAt(now);
+                item.setUpdatedAt(now);
+                item.setTopikLevelName(VocabularyDTO.formatTopikName(item.getTopikLevel()));
+                vocabMap.put(newId, item);
+                resultList.add(item);
+            }
+        }
+        return resultList;
+    }
+
     @Transactional
     public int bulkCreate(List<VocabularyDTO> list) {
         return bulkCreateEntities(list).size();

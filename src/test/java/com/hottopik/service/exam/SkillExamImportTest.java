@@ -1098,6 +1098,61 @@ class SkillExamImportTest {
         assertEquals("cau_21-22.mp3", pw.questions.get(1).audioFile);
     }
 
+    @Test
+    void testPreCheckBulkAudioWithZipFileAndStorageTempDir() throws IOException {
+        java.nio.file.Path tempStorage = java.nio.file.Files.createTempDirectory("ht-test-audio-zip-");
+        try {
+            MediaStorageService storage = new MediaStorageService(tempStorage.toString());
+
+            ExamSource src = new ExamSource();
+            src.setId(201L);
+            src.setTrack(Track.TOPIK_I);
+            src.setStatus(com.hottopik.entity.exam.SourceStatus.DRAFT);
+
+            com.hottopik.repository.exam.ExamSourceRepository sourceRepo = (com.hottopik.repository.exam.ExamSourceRepository) Proxy.newProxyInstance(
+                    getClass().getClassLoader(),
+                    new Class<?>[]{com.hottopik.repository.exam.ExamSourceRepository.class},
+                    (proxy, method, args) -> Optional.of(src)
+            );
+
+            ExamImportService service = new ExamImportService(sourceRepo, null, null, null, null, null, storage, null, null, null);
+
+            // Tạo file zip chứa 01.mp3 và 02.mp3
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(baos)) {
+                zos.putNextEntry(new java.util.zip.ZipEntry("01.mp3"));
+                zos.write("dummy-mp3-data-1".getBytes());
+                zos.closeEntry();
+                zos.putNextEntry(new java.util.zip.ZipEntry("02.mp3"));
+                zos.write("dummy-mp3-data-2".getBytes());
+                zos.closeEntry();
+            }
+            byte[] zipBytes = baos.toByteArray();
+
+            MockMultipartFile mockZip = new MockMultipartFile("file", "audio_topik_i.zip", "application/zip", zipBytes);
+            Actor actor = new Actor("Content Manager", Actor.ROLE_CONTENT, 1L);
+
+            ExamImportService.BulkAudioPreCheckReport report = service.preCheckBulkAudio(201L, mockZip, actor);
+
+            assertNotNull(report);
+            assertEquals("audio_topik_i.zip", report.zipFileName());
+            assertEquals(2, report.validCount());
+            assertEquals(28, report.missingCount()); // TOPIK I có 30 câu Nghe
+            assertEquals(0, report.errorCount());
+            assertEquals(2, report.matches().size());
+
+            // Kiểm tra thư mục temp được tạo trong storage temp
+            java.nio.file.Path tempBase = storage.tempDir();
+            assertTrue(java.nio.file.Files.exists(tempBase), "Thư mục storage/temp phải tồn tại");
+            try (var list = java.nio.file.Files.list(tempBase)) {
+                assertTrue(list.anyMatch(p -> p.getFileName().toString().startsWith("ht-bulk-audio-201-")),
+                        "Thư mục giải nén zip phải nằm trong storage temp thay vì temp hệ thống");
+            }
+        } finally {
+            storageDelete(tempStorage);
+        }
+    }
+
     private byte[] createReadingExcelWith15Questions() throws IOException {
         byte[] template = ExamTemplateBuilder.buildSkillTemplate(Track.TOPIK_II, Skill.READING);
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(template)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

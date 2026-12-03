@@ -260,4 +260,25 @@ class WritingSubmissionDraftUnitTest {
         assertEquals(4, reloaded.getCriteriaScores().get(0).getScore());
         assertEquals(0, reloaded.getCriteriaScores().get(1).getScore());
     }
+
+    @Test
+    void testCountActualCharacters() {
+        assertEquals(0, WritingSubmissionService.countActualCharacters(51, null));
+        assertEquals(0, WritingSubmissionService.countActualCharacters(51, ""));
+        assertEquals(0, WritingSubmissionService.countActualCharacters(51, "㉠ \n㉡ "));
+        assertEquals(4, WritingSubmissionService.countActualCharacters(51, "㉠ 첫째\n㉡ 둘째"));
+        assertEquals(11, WritingSubmissionService.countActualCharacters(53, "한국어를 공부합니다."));
+    }
+
+    @Test
+    void testSubmitWordCountCalculatedCorrectlyForQuestion51() {
+        UserDTO learner = new UserDTO();
+        learner.setId(999L);
+        learner.setEmail("learner@test.com");
+        learner.setFullName("Learner");
+        learner.setRole("STUDENT");
+
+        WritingSubmissionDTO sub = service.submit(learner, prompt51.getId(), "㉠ 첫째\n㉡ 둘째", false);
+        assertEquals(4, sub.getWordCount(), "Bộ đếm ký tự câu 51 phải chỉ đếm ký tự thực tế nhập, không đếm ký tự hệ thống ㉠ ㉡");
+    }
 }
