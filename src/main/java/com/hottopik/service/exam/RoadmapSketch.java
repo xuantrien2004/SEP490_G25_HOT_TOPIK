@@ -6,27 +6,40 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Công thức chung để sinh lịch học.
- * <p>
- * Số ngày đã chọn là D. Năm ngày cuối là mini test và full test, nên cửa sổ học là W = D − 5.
- * Bài mới chỉ mở ở các ngày không trùng mốc ôn của một bài mới đã chọn. Với mốc +2, +7, +14
- * thì mỗi khối 21 ngày có bảy ngày: vị trí 1, 2, 5, 6, 10, 11 và 14. Ngày đó còn phải
- * nhỏ hơn hoặc bằng D − 5 − mốc ôn xa nhất, để lần ôn cuối cùng nằm trước năm ngày thi.
- * Hệ số là số dạng chia số ngày được mở. Phần nguyên là số bài ở các ngày học mới đầu.
- * Phần dư thêm một bài vào từng ngày học mới cuối. Hết dạng thì những ngày được phép còn lại để trống.
- * Ngày không có bài mới và không có bài ôn để trống, người học tự ôn hoặc tự kiểm tra.
- * Không dời mốc ôn, không giữ ô ôn tuần, không rải mini test vào ngày trống.
+ * ===================================================================================
+ * ROADMAP SKETCH – CÔNG THỨC DỰNG LỊCH HỌC THEO NGÀY (UC-07, sơ đồ 3.3.3)
+ * ===================================================================================
+ * Lớp "máy tính" thuần: nhận danh sách dạng câu + số ngày, trả về lịch từng ngày.
+ * KHÔNG đọc/ghi CSDL. Mỗi lần học viên mở trang lộ trình, lịch được dựng lại từ đầu bằng lớp này
+ * (trong CSDL chỉ lưu tham số + danh sách ô đã học).
+ *
+ * CÔNG THỨC (ví dụ D = 90 ngày, mốc ôn +2, +7, +14):
+ *  1. 5 ngày cuối để thi thử: MINI, MINI, MINI, MINI, FULL → ngày học là 1..D−5 (= 1..85).
+ *  2. Mỗi dạng câu học 4 lần: lần đầu (NEW) ở ngày t, ôn (REVIEW) ở t+2, t+7, t+14.
+ *  3. Bài mới chỉ đặt ở ngày t ≤ D − 5 − 14 (= 71) để lần ôn cuối vẫn trước 5 ngày thi.
+ *  4. Ngày mở bài mới phải KHÔNG trùng mốc ôn của bài mới trước đó → trong mỗi khối 21 ngày
+ *     chỉ còn 7 ngày được mở: vị trí 1, 2, 5, 6, 10, 11, 14 (xem legalNewDays()).
+ *  5. Chia đều dạng câu vào các ngày được mở: phần nguyên cho mọi ngày, phần dư thêm 1 bài
+ *     vào những ngày cuối (xem lessonCounts()). Ít dạng hơn ngày thì mỗi ngày 1 bài, ngày sau để trống.
+ *  6. Thứ tự dạng: xen kẽ Nghe – Đọc (xem interleave()).
+ *  7. Chia 3 chặng theo tỉ lệ %: Làm quen – Tăng tốc – Nước rút (xem phases()).
+ * Ngày không có bài mới và không có bài ôn để trống – học viên tự ôn hoặc tự kiểm tra.
+ * Không đủ chỗ → báo lỗi kèm số ngày tối thiểu cần (search()).
  */
 public final class RoadmapSketch {
 
-    public static final int TEST_DAYS = 5;
+    public static final int TEST_DAYS = 5;  // 5 ngày cuối dành cho thi thử
 
-    private static final String[] TEST_KINDS = {"MINI", "MINI", "MINI", "MINI", "FULL"};
+    private static final String[] TEST_KINDS = {"MINI", "MINI", "MINI", "MINI", "FULL"};  // loại bài của 5 ngày cuối: 4 Mini test + 1 Full test
     private static final String[] TEST_NAMES = {
             "Mini test Đọc", "Mini test Nghe", "Mini test Đọc", "Mini test Nghe", "Full test"
     };
-    private static final String[] PHASE_NAMES = {"Làm quen", "Tăng tốc", "Nước rút"};
+    private static final String[] PHASE_NAMES = {"Làm quen", "Tăng tốc", "Nước rút"};  // tên 3 chặng của lộ trình
 
+    /**
+     * Một dạng câu đưa vào lịch: mã, tên, kỹ năng.
+     * Kỹ năng được chuẩn hóa: chứa "LIS" hoặc "NGHE" → LISTENING; còn lại → READING.
+     */
     public record TypeRef(String code, String name, String skill) {
         public TypeRef(String code, String name) {
             this(code, name, null);
@@ -40,18 +53,33 @@ public final class RoadmapSketch {
         }
     }
 
+    /**
+     * Một ô bài trong ngày.
+     *  kind: NEW (học mới) / REVIEW (ôn) / MINI / FULL (thi thử);
+     *  repetition: lần học thứ mấy (1 = học mới, 2..4 = lần ôn) hoặc số thứ tự Mini test.
+     */
     public record Slot(String kind, String code, String name, int repetition) {
     }
 
+    /**
+     * Lịch của một ngày: ngày thứ mấy (1..D), tuần thứ mấy, thuộc chặng nào, danh sách ô bài.
+     */
     public record DayPlan(int day, int week, String phase, List<Slot> slots) {
     }
 
+    /**
+     * Một chặng (Làm quen / Tăng tốc / Nước rút) từ ngày fromDay đến toDay.
+     */
     public record Phase(String name, int fromDay, int toDay) {
         public int days() {
             return toDay - fromDay + 1;
         }
     }
 
+    /**
+     * Kết quả dựng lịch: các chặng, lịch từng ngày, số ô học mới, số ô ôn,
+     * số Mini test (4), số Full test (1), số bài ở ngày học mới thường (baseQuota) và số ngày "nặng" (+1 bài).
+     */
     public record Result(List<Phase> phases, List<DayPlan> days, int newCount, int reviewCount,
                          int weeklyCount, List<String> unplaced, int miniCount, int fullCount,
                          int baseQuota, int heavyNewDays) {
@@ -60,14 +88,25 @@ public final class RoadmapSketch {
     private RoadmapSketch() {
     }
 
-    /** Lịch theo số ngày. Số bài mỗi ngày học mới do số dạng và các ngày được mở quyết định. */
+    /**
+     * Dựng lịch theo số ngày (bản không có tham số baseQuota) – gọi sang hàm build() đầy đủ bên dưới.
+     */
     public static Result build(List<TypeRef> types, int totalDays, int[] reviewGaps,
                                int sessionsPerType, int[] phaseSplit) {
         return build(types, totalDays, 0, reviewGaps, sessionsPerType, phaseSplit);
     }
 
     /**
-     * @param baseQuota giữ tham số cho lời gọi cũ. Công thức không dùng sàn này.
+     * HÀM CHÍNH – dựng lịch.
+     *  1. prepare(): kiểm tham số (31..200 ngày, 1..4 lần học/dạng, mốc ôn dương, đủ 3 tỉ lệ chặng),
+     *     cắt mốc ôn theo số lần học, xếp dạng xen kẽ Nghe – Đọc.
+     *  2. placedOrExplain(): xếp bài vào lịch; không xếp được thì báo lỗi kèm số ngày tối thiểu.
+     * @param types           dạng câu của lộ trình
+     * @param totalDays       số ngày D (31..200)
+     * @param baseQuota       giữ cho lời gọi cũ, công thức KHÔNG dùng
+     * @param reviewGaps      mốc ôn, ví dụ {2, 7, 14}
+     * @param sessionsPerType số lần học mỗi dạng (1..4); 4 = học mới + 3 lần ôn
+     * @param phaseSplit      tỉ lệ % 3 chặng, ví dụ {30, 40, 30}
      */
     public static Result build(List<TypeRef> types, int totalDays, int baseQuota, int[] reviewGaps,
                                int sessionsPerType, int[] phaseSplit) {
@@ -75,6 +114,11 @@ public final class RoadmapSketch {
         return placedOrExplain(prepared, sessionsPerType);
     }
 
+    /**
+     * Thử xếp lịch. Thành công → trả Result.
+     * Thất bại → tìm số ngày nhỏ nhất (31..200) xếp được để báo "Cần ít nhất N ngày";
+     * kéo tới 200 ngày vẫn không đủ → báo không thể xếp.
+     */
     private static Result placedOrExplain(Prepared prepared, int sessionsPerType) {
         Result result = place(prepared);
         if (result != null) return result;
@@ -87,7 +131,9 @@ public final class RoadmapSketch {
                 + " ngày, mốc ôn chưa kịp trước năm ngày thi. Cần ít nhất " + least + " ngày.");
     }
 
-    /** Số ngày ít nhất mà vẫn còn một ngày học mới trước hạn ôn. */
+    /**
+     * Số ngày ít nhất để mọi dạng đều có ngày học mới trước hạn ôn – dùng để Content Manager / học viên biết giới hạn dưới.
+     */
     public static int minimumDays(List<TypeRef> types, int[] reviewGaps, int sessionsPerType, int[] phaseSplit) {
         Prepared sample = prepare(types, 31, 0, reviewGaps, sessionsPerType, phaseSplit);
         int least = search(sample.ordered, sample.gaps, sessionsPerType, phaseSplit);
@@ -98,7 +144,10 @@ public final class RoadmapSketch {
         return least;
     }
 
-    /** Dạng chưa có chỗ, hoặc đã có bài nhưng chưa đủ số lần học. */
+    /**
+     * Liệt kê dạng câu chưa ổn: dạng chưa có chỗ (unplaced), hoặc có chỗ nhưng chưa đủ số lần học.
+     * Ví dụ: ["Nghe 1 mới có 3/4 lần"]. Danh sách rỗng = lịch đầy đủ.
+     */
     public static List<String> incomplete(Result result, int sessions) {
         java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();
         java.util.Map<String, String> names = new java.util.LinkedHashMap<>();
@@ -121,6 +170,11 @@ public final class RoadmapSketch {
         return missing;
     }
 
+    /**
+     * Chia D ngày thành 3 chặng theo tỉ lệ %.
+     * Chặng 1, 2 = D × tỉ lệ / 100 (ít nhất 1 ngày); chặng 3 nhận phần còn lại (ít nhất 1 ngày).
+     * Ví dụ D = 90, split = {30, 40, 30}: Làm quen 1–27, Tăng tốc 28–63, Nước rút 64–90.
+     */
     static List<Phase> phases(int totalDays, int[] split) {
         int[] lens = new int[3];
         int assigned = 0;
@@ -145,6 +199,15 @@ public final class RoadmapSketch {
         return phases;
     }
 
+    /**
+     * XẾP BÀI VÀO LỊCH (lõi công thức).
+     *  1. studyDays = D − 5; horizon = mốc ôn xa nhất (14).
+     *  2. legal = các ngày được mở bài mới trong 1..(studyDays − horizon).
+     *  3. lessons = số bài mới cho từng ngày được mở (lessonCounts).
+     *  4. Với mỗi bài mới ở ngày t: thêm ô NEW ở t và ô REVIEW ở t + mỗi mốc ôn.
+     *  5. Thêm 5 ngày thi thử ở cuối, đếm số ô NEW / REVIEW, gắn tuần và chặng cho từng ngày.
+     * @return null nếu không xếp hết dạng (để hàm gọi báo lỗi)
+     */
     private static Result place(Prepared prepared) {
         int studyDays = prepared.totalDays - TEST_DAYS;
         List<List<Slot>> grid = new ArrayList<>();
@@ -152,6 +215,7 @@ public final class RoadmapSketch {
         int horizon = horizon(prepared.gaps);
         List<Integer> legal = legalNewDays(studyDays - horizon, prepared.gaps);
         if (legal.isEmpty() && !prepared.ordered.isEmpty()) return null;
+        // Chia dạng câu vào các ngày được mở: phần nguyên mọi ngày, phần dư +1 bài ở các ngày cuối
         int[] lessons = lessonCounts(prepared.ordered.size(), legal.size());
         int cursor = 0;
         for (int index = 0; index < legal.size(); index++) {
@@ -159,6 +223,7 @@ public final class RoadmapSketch {
             for (int placed = 0; placed < lessons[index]; placed++) {
                 TypeRef type = prepared.ordered.get(cursor++);
                 grid.get(day).add(new Slot("NEW", type.code(), type.name(), 1));
+                // Đặt các lần ôn: ngày t + 2, t + 7, t + 14 (repetition 2, 3, 4)
                 for (int review = 0; review < prepared.gaps.length; review++) {
                     int at = day + prepared.gaps[review];
                     grid.get(at).add(new Slot("REVIEW", type.code(), type.name(), review + 2));
@@ -185,6 +250,7 @@ public final class RoadmapSketch {
             }
             days.add(new DayPlan(day, weekOf(day), phaseOf(phases, day), List.copyOf(slots)));
         }
+        // 5 ngày cuối: Mini test Đọc, Mini test Nghe, Mini test Đọc, Mini test Nghe, Full test
         for (int i = 0; i < TEST_DAYS; i++) {
             int day = studyDays + 1 + i;
             Slot slot = new Slot(TEST_KINDS[i], null, TEST_NAMES[i], TEST_KINDS[i].equals("FULL") ? 1 : i + 1);
@@ -193,7 +259,11 @@ public final class RoadmapSketch {
         return new Result(phases, days, news, reviews, 0, List.of(), TEST_DAYS - 1, 1, baseQuota, heavy);
     }
 
-    /** Ngày được mở bài mới: đi từ ngày 1, bỏ ngày trùng mốc ôn của một ngày đã chọn, dừng trước hạn. */
+    /**
+     * Các ngày được mở bài mới: đi từ ngày 1; chọn một ngày thì CHẶN các ngày trùng mốc ôn của nó
+     * (ngày + 2, + 7, + 14) để bài mới không rơi vào ngày đã có bài ôn của chính nó; dừng ở lastLegal.
+     * Với mốc {2, 7, 14} mỗi khối 21 ngày còn 7 ngày: 1, 2, 5, 6, 10, 11, 14 (rồi 22, 23, 26…).
+     */
     static List<Integer> legalNewDays(int lastLegal, int[] gaps) {
         List<Integer> days = new ArrayList<>();
         if (lastLegal < 1) return days;
@@ -209,7 +279,12 @@ public final class RoadmapSketch {
         return days;
     }
 
-    /** Phần nguyên ở các ngày đầu, phần dư mỗi bài một ngày ở cuối. Hết dạng thì ngày sau để 0. */
+    /**
+     * Số bài mới cho từng ngày được mở.
+     *  - Ít dạng hơn ngày: mỗi ngày đầu 1 bài, các ngày sau 0 bài.
+     *  - Nhiều dạng hơn ngày: base = types / days cho mọi ngày, phần dư (types % days) +1 bài ở các ngày CUỐI.
+     * Ví dụ 23 dạng, 21 ngày được mở → 19 ngày 1 bài, 2 ngày cuối 2 bài.
+     */
     static int[] lessonCounts(int types, int days) {
         int[] counts = new int[days];
         if (types <= 0 || days <= 0) return counts;
@@ -223,6 +298,9 @@ public final class RoadmapSketch {
         return counts;
     }
 
+    /**
+     * Thử lần lượt 31, 32, …, 200 ngày; trả số ngày nhỏ nhất xếp được lịch, không có thì −1.
+     */
     private static int search(List<TypeRef> ordered, int[] gaps, int sessionsPerType, int[] phaseSplit) {
         for (int days = 31; days <= 200; days++) {
             Prepared prepared = new Prepared(ordered, days, gaps, phaseSplit);
@@ -231,6 +309,12 @@ public final class RoadmapSketch {
         return -1;
     }
 
+    /**
+     * Kiểm tham số đầu vào rồi chuẩn bị dữ liệu cho place():
+     *  - D trong 31..200; 1..4 lần học mỗi dạng; mốc ôn phải dương; phải đủ 3 tỉ lệ chặng.
+     *  - Số mốc ôn dùng = số lần học − 1 (học 4 lần → dùng cả 3 mốc 2, 7, 14).
+     *  - Dạng câu được xếp xen kẽ Nghe – Đọc bằng interleave().
+     */
     private static Prepared prepare(List<TypeRef> types, int totalDays, int baseQuota, int[] reviewGaps,
                                     int sessionsPerType, int[] phaseSplit) {
         if (totalDays < 31 || totalDays > 200) {
@@ -257,7 +341,10 @@ public final class RoadmapSketch {
         return new Prepared(ordered, totalDays, gaps, phaseSplit);
     }
 
-    /** Nghe rồi Đọc theo thứ tự trong từng kỹ năng. Đọc còn lại xếp tiếp khi Nghe đã hết. */
+    /**
+     * Xếp dạng câu xen kẽ: Nghe 1, Đọc 1, Nghe 2, Đọc 2, …
+     * Kỹ năng nào hết trước thì kỹ năng còn lại xếp tiếp. Giúp mỗi ngày không dồn toàn một kỹ năng.
+     */
     static List<TypeRef> interleave(List<TypeRef> types) {
         List<TypeRef> listening = new ArrayList<>();
         List<TypeRef> reading = new ArrayList<>();
@@ -274,16 +361,25 @@ public final class RoadmapSketch {
         return ordered;
     }
 
+    /**
+     * Mốc ôn xa nhất (ví dụ 14) – bài mới phải đặt trước D − 5 − horizon.
+     */
     private static int horizon(int[] gaps) {
         int horizon = 0;
         for (int gap : gaps) horizon = Math.max(horizon, gap);
         return horizon;
     }
 
+    /**
+     * Ngày → tuần: ngày 1–7 là tuần 1, 8–14 là tuần 2, …
+     */
     private static int weekOf(int day) {
         return (day - 1) / 7 + 1;
     }
 
+    /**
+     * Ngày thuộc chặng nào; ngoài mọi chặng thì coi là chặng cuối.
+     */
     private static String phaseOf(List<Phase> phases, int day) {
         for (Phase phase : phases) {
             if (day >= phase.fromDay() && day <= phase.toDay()) return phase.name();
@@ -291,6 +387,9 @@ public final class RoadmapSketch {
         return phases.get(phases.size() - 1).name();
     }
 
+    /**
+     * Dữ liệu đã chuẩn hóa để place() dùng: dạng đã xếp thứ tự, số ngày, mốc ôn đã cắt, tỉ lệ chặng.
+     */
     private record Prepared(List<TypeRef> ordered, int totalDays, int[] gaps, int[] phaseSplit) {
     }
 }

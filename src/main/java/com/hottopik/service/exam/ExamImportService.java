@@ -29,7 +29,27 @@ import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** Nhập đề mới bằng Excel theo 4 bước (BRD 8.1). */
+/**
+ * ===================================================================================
+ * EXAM IMPORT SERVICE – NHẬP ĐỀ MỚI VÀO NGÂN HÀNG CÂU HỎI (UC-26, BRD 8.1, sơ đồ Report 4 mục 3.8)
+ * ===================================================================================
+ * 4 bước nhập đề:
+ *  1. Tạo nguồn đề (ExamSource, trạng thái DRAFT)                 → createSource()            (3.8.3)
+ *  2. Đưa nội dung vào BẢN NHÁP:
+ *       - nhập tay trên web theo thẻ câu                            → startManual(), saveCard() (3.8.4)
+ *       - hoặc tải Excel                                            → uploadExcel()             (3.8.5)
+ *       - tải file nghe / ảnh / zip                                 → uploadMedia()             (3.8.6)
+ *  3. Kiểm tra lỗi sau MỖI thay đổi                                 → runValidation()           (3.8.5)
+ *  4. Kích hoạt: chép câu vào bảng questions / writing_prompts     → activate()                (3.8.7)
+ *
+ * Bản nháp: mỗi lần nhập là một ImportJob (bảng import_jobs). Nội dung đề nằm trong cột draft_json
+ * (một ParsedWorkbook đổi thành JSON) – sửa bao nhiêu lần cũng chỉ ghi vào đây, CHƯA đụng ngân hàng câu hỏi.
+ * Vòng đời ImportJob (sơ đồ trạng thái 3.8.2):
+ *   VALIDATING → VALID (0 lỗi) / HAS_ERRORS (còn lỗi) ⇄ (mỗi lần sửa chạy kiểm lại)
+ *              → ACTIVATED (đã kích hoạt) ; lần nhập cũ bị thay → SUPERSEDED.
+ * Chỉ Content Manager được ghi (requireContent); chỉ nguồn DRAFT mới sửa được (draftSource).
+ * Mọi thao tác ghi nhật ký với đối tượng EXAM_SOURCE.
+ */
 @Service
 public class ExamImportService {
 
@@ -137,21 +157,21 @@ public class ExamImportService {
     ) {
     }
 
-    private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ObjectMapper DRAFT_JSON = new ObjectMapper()
+    private static final ObjectMapper JSON = new ObjectMapper();  // đọc/ghi danh sách lỗi (issues_json)
+    private static final ObjectMapper DRAFT_JSON = new ObjectMapper()  // đọc/ghi bản nháp ParsedWorkbook (draft_json) theo field
             .setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
-    static final String MANUAL_PATH = "manual";
+    static final String MANUAL_PATH = "manual";  // đánh dấu bản nháp theo dạng thẻ câu (không đọc lại file Excel)
 
-    private final ExamSourceRepository sources;
-    private final ImportJobRepository jobs;
-    private final MediaAssetRepository media;
-    private final QuestionRepository questions;
-    private final QuestionGroupRepository groups;
-    private final WritingPromptRepository writingPrompts;
-    private final MediaStorageService storage;
-    private final ExamComposerService composer;
-    private final AdminSystemService audit;
-    private final QuestionTemplateRepository templateRepo;
+    private final ExamSourceRepository sources;  // bảng exam_sources
+    private final ImportJobRepository jobs;  // bảng import_jobs (bản nháp + kết quả kiểm)
+    private final MediaAssetRepository media;  // bảng media_assets (file nghe / ảnh)
+    private final QuestionRepository questions;  // bảng questions (ngân hàng câu trắc nghiệm)
+    private final QuestionGroupRepository groups;  // bảng question_groups (nhóm câu dùng chung audio / đoạn văn)
+    private final WritingPromptRepository writingPrompts;  // bảng writing_prompts (đề Viết)
+    private final MediaStorageService storage;  // ghi / xóa file trên đĩa
+    private final ExamComposerService composer;  // tạo đề Full Mock nháp sau khi kích hoạt
+    private final AdminSystemService audit;  // ghi nhật ký thao tác
+    private final QuestionTemplateRepository templateRepo;  // khuôn câu (dạng câu) dùng khi nhập tay
 
     public ExamImportService(ExamSourceRepository sources, ImportJobRepository jobs, MediaAssetRepository media,
                              QuestionRepository questions, QuestionGroupRepository groups,
@@ -172,6 +192,14 @@ public class ExamImportService {
 
     // ------------------------------------------------------------------ Bước 1: tạo nguồn đề
 
+    /**
+     * [3.8.3] BƯỚC 1 – TẠO NGUỒN ĐỀ (trạng thái DRAFT).
+     * Kiểm từng ô của form:
+     *  - Tên 3..200 ký tự; phải chọn track TOPIK I / TOPIK II.
+     *  - Số câu dự kiến 1..số câu đề chuẩn (TOPIK I = 70, TOPIK II = 104); bỏ trống = đề đủ.
+     *  - Năm 1997..2100 (nếu có); ghi chú bản quyền bắt buộc, ít nhất 5 ký tự.
+     * Lưu ExamSource rồi ghi nhật ký CREATE_EXAM_SOURCE.
+     */
     @Transactional
     public ExamSource createSource(SourceForm f, Actor actor) {
         requireContent(actor);
@@ -180,6 +208,7 @@ public class ExamImportService {
             throw new ExamDomainException("Tên nguồn đề dài từ 3 đến 200 ký tự.");
         }
         if (f.track() == null) throw new ExamDomainException("Chọn track TOPIK I hoặc TOPIK II.");
+        // Số câu của một đề đầy đủ: TOPIK I = 70, TOPIK II = 104
         int full = QuestionTypeCatalog.fullExamCount(f.track());
         int expected = f.expectedCount() == null ? full : f.expectedCount();
         if (expected < 1 || expected > full) {
@@ -209,6 +238,16 @@ public class ExamImportService {
 
     // ------------------------------------------------------------------ Bước 2: tải Excel và âm thanh
 
+    /**
+     * [3.8.5 bước 1–29] BƯỚC 2 – TẢI EXCEL CẢ ĐỀ.
+     *  1. Kiểm: Content Manager, nguồn DRAFT, có file, đuôi .xlsx, ≤ 10 MB.
+     *  2. Lần nhập trước (nếu chưa kích hoạt) → SUPERSEDED; giữ bản nháp cũ để không mất media đã ghép.
+     *  3. Lưu file xuống đĩa, đọc bằng ExamWorkbookParser (Apache POI) thành ParsedWorkbook.
+     *  4. Giữ media cũ, tự ghép audio / ảnh đã tải theo số câu, đổi các dòng Excel thành thẻ câu (syncManualCards).
+     *  5. Tạo ImportJob mới, lưu bản nháp (draft_json), chạy runValidation() → VALID / HAS_ERRORS.
+     *  6. Ghi nhật ký UPLOAD_EXAM_EXCEL kèm số lỗi / cảnh báo.
+     * Lưu ý: filePath = "manual" nên từ đây bản nháp được sửa tiếp như nhập tay (không đọc lại file Excel).
+     */
     @Transactional
     public ImportJob uploadExcel(Long sourceId, MultipartFile file, Actor actor) throws IOException {
         requireContent(actor);
@@ -223,6 +262,7 @@ public class ExamImportService {
         }
         Optional<ImportJob> prevJobOpt = jobs.findFirstBySourceIdOrderByIdDesc(sourceId);
         ParsedWorkbook prevWb = prevJobOpt.map(this::workbookOf).orElse(null);
+        // Lần nhập cũ chưa kích hoạt bị thay thế → SUPERSEDED
         prevJobOpt.ifPresent(prev -> {
             if (prev.getStatus() != ImportJobStatus.ACTIVATED) prev.setStatus(ImportJobStatus.SUPERSEDED);
         });
@@ -230,6 +270,7 @@ public class ExamImportService {
 
         ParsedWorkbook incoming;
         try (InputStream in = Files.newInputStream(path)) {
+            // Đọc Excel thành ParsedWorkbook (danh sách câu trắc nghiệm, câu Viết, lỗi đọc file)
             incoming = ExamWorkbookParser.parse(in, source.getTrack());
         }
         preserveMediaFromPreviousDraft(prevWb, incoming);
@@ -244,6 +285,7 @@ public class ExamImportService {
         job.setCreatedBy(actor.name());
         jobs.save(job);
         storeDraft(job, incoming);
+        // Kiểm tra ngay: có lỗi → HAS_ERRORS, không lỗi → VALID
         runValidation(job);
         log(actor, "UPLOAD_EXAM_EXCEL", "Tải file " + name + " cho nguồn đề #" + sourceId
                 + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo", "/content/sources/" + sourceId + "#paper");
@@ -1909,6 +1951,13 @@ public class ExamImportService {
         }
     }
 
+    /**
+     * [3.8.6 bước 4–22] TẢI FILE NGHE / ẢNH / ZIP.
+     *  - Vòng lặp từng file; file lỗi ghi vào "rejected" rồi xử lý tiếp (một file hỏng không làm hỏng cả lần tải).
+     *  - Zip > 300 MB → từ chối; zip hợp lệ → unzip(); file lẻ → storeOne().
+     *  - Sau khi lưu: với lần nhập đang mở, tự ghép audio / ảnh vào đúng câu theo tên file, lưu bản nháp, kiểm tra lại.
+     *  - Ghi nhật ký UPLOAD_EXAM_MEDIA. Trả số file đã lưu + danh sách file bị từ chối kèm lý do.
+     */
     @Transactional
     public MediaUploadReport uploadMedia(Long sourceId, List<MultipartFile> files, Actor actor) throws IOException {
         requireContent(actor);
@@ -1930,6 +1979,7 @@ public class ExamImportService {
                 }
             }
         }
+        // Lần nhập đang mở: ghép file vừa tải vào câu rồi kiểm tra lại (câu đang báo "thiếu audio" có thể đã đủ)
         jobs.findFirstBySourceIdOrderByIdDesc(sourceId)
                 .filter(j -> j.getStatus() != ImportJobStatus.SUPERSEDED && j.getStatus() != ImportJobStatus.ACTIVATED)
                 .ifPresent(job -> {
@@ -1992,6 +2042,11 @@ public class ExamImportService {
         return filename;
     }
 
+    /**
+     * Giải nén zip: bỏ thư mục, file ẩn (bắt đầu bằng "."), thư mục rác __MACOSX của máy Mac.
+     * Mỗi file được chép ra file tạm để biết dung lượng thật, rồi đưa vào storeOne() như file lẻ; file tạm luôn bị xóa.
+     * Lưu ý: chưa giới hạn số file và tổng dung lượng sau giải nén.
+     */
     private int unzip(ExamSource source, MultipartFile zip, List<String> rejected) throws IOException {
         int stored = 0;
         try (ZipInputStream zin = new ZipInputStream(zip.getInputStream())) {
@@ -2014,6 +2069,13 @@ public class ExamImportService {
         return stored;
     }
 
+    /**
+     * [3.8.6 bước 10–15] Lưu MỘT file media.
+     *  - Phân loại: .mp3 ≤ 15 MB → AUDIO; ảnh ≤ 5 MB → IMAGE; đuôi khác → từ chối.
+     *  - Ghi xuống đĩa (MediaStorageService.storeMedia).
+     *  - Bản ghi MediaAsset cùng tên trong nguồn: có rồi thì GHI ĐÈ (tải lại file sửa), chưa có thì tạo mới.
+     * @return true nếu lưu được
+     */
     private boolean storeOne(ExamSource source, String name, long size, InputStream in, List<String> rejected) throws IOException {
         MediaKind kind;
         if (MediaStorageService.isAudio(name)) {
@@ -2043,6 +2105,13 @@ public class ExamImportService {
         return true;
     }
 
+    /**
+     * [3.8.9 bước 1–27] XÓA MỘT FILE MEDIA.
+     *  - File phải thuộc đúng nguồn đề (chặn xóa file nguồn khác bằng cách đổi id).
+     *  - Xóa bản ghi MediaAsset, xóa file trên đĩa (lỗi xóa file thì bỏ qua), gỡ tên file khỏi các câu đang dùng.
+     *  - Với lần nhập đang mở: lưu bản nháp và kiểm tra lại (câu dùng file này giờ sẽ báo thiếu).
+     *  - Ghi nhật ký DELETE_MEDIA.
+     */
     @Transactional
     public void deleteMedia(Long sourceId, Long mediaId, Actor actor) {
         requireContent(actor);
@@ -2195,6 +2264,11 @@ public class ExamImportService {
         });
     }
 
+    /**
+     * Gỡ file nghe khỏi một thẻ câu (và khỏi các dòng câu dùng file đó).
+     * Nếu không còn thẻ nào dùng file này thì xóa luôn file media. Có thay đổi → lưu bản nháp và kiểm tra lại.
+     * @return true nếu file media đã bị xóa
+     */
     @Transactional
     public boolean clearCardAudio(Long sourceId, String cardId, String filename, Actor actor) {
         requireContent(actor);
@@ -2237,6 +2311,9 @@ public class ExamImportService {
 
     // ------------------------------------------------------------------ Bước 3: kiểm tra lỗi
 
+    /**
+     * [3.8.5 bước 30–32] Nút "Kiểm tra lại": chạy lại runValidation() trên bản nháp mới nhất (chưa tải Excel / chưa mở tờ đề → lỗi).
+     */
     @Transactional
     public ImportJob revalidate(Long sourceId, Actor actor) {
         requireContent(actor);
@@ -2246,6 +2323,9 @@ public class ExamImportService {
         return job;
     }
 
+    /**
+     * Đọc lại file Excel của lần nhập (bản nhập tay thì trả tờ trống). File hỏng / mất → tờ trống kèm lỗi "Không mở được file đã tải".
+     */
     private ParsedWorkbook parseJobFile(ImportJob job) {
         if (MANUAL_PATH.equals(job.getFilePath())) return new ParsedWorkbook();
         try (InputStream in = Files.newInputStream(storage.resolveStored(job.getFilePath()))) {
@@ -2257,7 +2337,11 @@ public class ExamImportService {
         }
     }
 
-    /** Bản đang sửa trên web. Lần đầu lấy từ Excel (nếu có), các lần sau giữ phần đã sửa. */
+    /**
+     * Lấy BẢN NHÁP đang sửa trên web.
+     * Có draft_json → đọc JSON (JSON hỏng → yêu cầu tải lại Excel, không ghi đè).
+     * Chưa có → đọc từ file Excel lần đầu rồi lưu thành draft_json; các lần sau giữ phần đã sửa.
+     */
     private ParsedWorkbook workbookOf(ImportJob job) {
         if (job.getDraftJson() != null && !job.getDraftJson().isBlank()) {
             try {
@@ -2273,6 +2357,9 @@ public class ExamImportService {
         return wb;
     }
 
+    /**
+     * Ghi bản nháp vào cột draft_json. Xóa danh sách lỗi trước khi ghi vì lỗi được tính lại mỗi lần kiểm.
+     */
     private void storeDraft(ImportJob job, ParsedWorkbook wb) {
         wb.issues.clear();
         try {
@@ -2282,23 +2369,35 @@ public class ExamImportService {
         }
     }
 
+    /**
+     * Danh sách file media đã tải của nguồn đề: tên (chuẩn hóa) → dung lượng – để kiểm câu có thiếu file không.
+     */
     private Map<String, Long> mediaSizes(Long sourceId) {
         return media.findBySourceIdOrderByFilenameAsc(sourceId).stream()
                 .collect(Collectors.toMap(m -> ExamImportValidator.key(m.getFilename()), MediaAsset::getSizeBytes, (a, b) -> a));
     }
 
+    /**
+     * Tìm câu TRÙNG NỘI DUNG đã có trong ngân hàng (cùng mã băm nội dung) ở nguồn đề KHÁC: mã băm → mã câu.
+     */
     private Map<String, String> existingHashLookup(Long sourceId, Set<String> hashes) {
         return questions.findByContentHashIn(hashes).stream()
                 .filter(q -> q.getSource() == null || !q.getSource().getId().equals(sourceId))
                 .collect(Collectors.toMap(Question::getContentHash, Question::getCode, (a, b) -> a));
     }
 
+    /**
+     * Gọi bộ kiểm ExamImportValidator với ngữ cảnh: track, đề đầy đủ hay không, nguồn đánh giá hay không, file media đã có, cách tra câu trùng.
+     */
     private ExamImportValidator.Result validate(ExamSource source, ParsedWorkbook wb) {
         ExamImportValidator.Context ctx = new ExamImportValidator.Context(source.getTrack(), source.isFullExam(),
                 source.isAssessment(), mediaSizes(source.getId()), hashes -> existingHashLookup(source.getId(), hashes));
         return ExamImportValidator.validate(wb, ctx);
     }
 
+    /**
+     * Bản nháp theo dạng thẻ câu? (đường dẫn file là "manual" hoặc bản nháp đã có thẻ câu).
+     */
     public boolean isManual(ImportJob job) {
         if (job == null) return false;
         if (MANUAL_PATH.equals(job.getFilePath())) return true;
@@ -2310,6 +2409,13 @@ public class ExamImportService {
         }
     }
 
+    /**
+     * [3.8.5 bước 13–25] BỘ KIỂM TRA TRUNG TÂM – chạy sau MỌI thay đổi của bản nháp.
+     *  - Bản theo thẻ câu → validateManual() rồi applyManualResult().
+     *  - Bản Excel thuần → ExamImportValidator: đếm câu trắc nghiệm / câu Viết, số lỗi, số cảnh báo,
+     *    ghi danh sách lỗi (issues_json).
+     *  - Trạng thái: còn lỗi → HAS_ERRORS (chưa kích hoạt được), không lỗi → VALID. Ghi thời điểm kiểm.
+     */
     void runValidation(ImportJob job) {
         ParsedWorkbook wb = workbookOf(job);
         if (isManual(job)) {
@@ -2326,11 +2432,14 @@ public class ExamImportService {
         } catch (Exception e) {
             job.setIssuesJson("[]");
         }
-        job.setStatus(r.errorCount() > 0 ? ImportJobStatus.HAS_ERRORS : ImportJobStatus.VALID);
+        job.setStatus(r.errorCount() > 0 ? ImportJobStatus.HAS_ERRORS : ImportJobStatus.VALID);  // còn lỗi → HAS_ERRORS, hết lỗi → VALID
         job.setValidatedAt(LocalDateTime.now());
         jobs.save(job);
     }
 
+    /**
+     * Đọc danh sách lỗi / cảnh báo đã lưu (issues_json) để hiển thị.
+     */
     public List<ImportIssue> issues(ImportJob job) {
         if (job == null || job.getIssuesJson() == null) return List.of();
         try {
@@ -2341,7 +2450,9 @@ public class ExamImportService {
         }
     }
 
-    /** Validate manual drafts for display without persisting or changing their lifecycle. */
+    /**
+     * Lỗi hiện tại để hiển thị: bản thẻ câu thì kiểm lại ngay (không lưu, không đổi trạng thái); bản Excel thì đọc lỗi đã lưu.
+     */
     public List<ImportIssue> currentIssues(ImportJob job) {
         if (job != null && isManual(job)) {
             return validateManual(getSource(job.getSource().getId()), workbookOf(job));
@@ -2362,7 +2473,11 @@ public class ExamImportService {
                             List<String> problems) {
     }
 
-    /** Tạo bản đề trống để nhập từng câu trên web, không cần Excel. */
+    /**
+     * [3.8.4 bước 1–14] MỞ TỜ ĐỀ TRỐNG để nhập từng câu trên web, không cần Excel.
+     * Đang có lần nhập chưa kích hoạt → dùng lại lần đó. Chưa có → tạo ImportJob "Nhập trên web",
+     * bản nháp trống (TOPIK II có thêm phần Viết), kiểm tra ngay → tờ trống báo lỗi "Chưa có câu nào…" (HAS_ERRORS).
+     */
     @Transactional
     public ImportJob startManual(Long sourceId, Actor actor) {
         requireContent(actor);
@@ -2422,8 +2537,18 @@ public class ExamImportService {
     }
 
     /**
-     * Lưu một bài theo khuôn. Thay đúng bài đang sửa, không đụng các bài khác.
-     * Ô trống được ghi đè, vì đây là form của cả bài chứ không phải một ô Excel.
+     * [3.8.4 bước 15–35] LƯU MỘT THẺ CÂU theo khuôn. Thay đúng thẻ đang sửa, không đụng các thẻ khác.
+     * Ô trống được ghi đè, vì đây là form của cả thẻ chứ không phải một ô Excel.
+     *  1. Kiểm khuôn câu: phải chọn, phải cùng track với nguồn đề, phải đang dùng (ACTIVE).
+     *  2. Kiểm số câu trong thẻ và các ô số trên lưới:
+     *     - có dạng câu cụ thể → các ô phải đúng khối của dạng (dạng nhóm phải chọn đủ các ô dùng chung);
+     *     - không có → số câu trong khoảng min..max của khuôn, mỗi câu một ô số riêng, ô thuộc đúng phần kỹ năng.
+     *  3. Tìm thẻ cũ theo cardId (sửa) hoặc tạo thẻ mới (mã b1, b2…); chặn ghi vào ô số đã có nội dung ở thẻ khác.
+     *  4. Đổi file nghe: file cũ không còn thẻ nào dùng thì xóa.
+     *  5. Ghi nội dung từng câu (đề, 4 đáp án, đáp án đúng, giải thích, gợi ý Viết, ảnh…), đồng bộ ảnh / audio
+     *     sang danh sách câu để kiểm tra và kích hoạt dùng chung một dữ liệu.
+     *  6. Lưu bản nháp, kiểm tra lại cả tờ, ghi nhật ký EDIT_EXAM_DRAFT.
+     * @return mã thẻ vừa lưu (để Controller mở lại đúng thẻ)
      */
     @Transactional
     public String saveCard(Long sourceId, CardForm form, Actor actor) {
@@ -2437,12 +2562,14 @@ public class ExamImportService {
         final String moldCode = templateCode;
         QuestionTemplate template = templateRepo.findByCode(moldCode)
                 .orElseThrow(() -> new ExamDomainException("Không có dạng câu " + moldCode + "."));
+        // (1) Khuôn câu phải cùng track và đang dùng
         if (template.getTrack() != source.getTrack()) {
             throw new ExamDomainException("Khuôn " + templateCode + " không thuộc " + source.getTrack().getLabel() + ".");
         }
         if (template.getStatus() != TemplateStatus.ACTIVE) {
             throw new ExamDomainException("Khuôn " + templateCode + " đang không dùng.");
         }
+        // (2) Kiểm số câu trong thẻ và các ô số đã chọn trên lưới
         int count = askCount(form);
         QuestionTypeDef chosen = typeCode == null ? null : QuestionTypeCatalog.byCode(typeCode).orElse(null);
         List<Integer> numbers = form.qno() == null ? List.of() : form.qno().stream().filter(Objects::nonNull).toList();
@@ -2470,6 +2597,7 @@ public class ExamImportService {
                 }
             });
         }
+        // (3) Sửa thẻ cũ hoặc tạo thẻ mới trong bản nháp
         ParsedWorkbook wb = workbookOf(job);
         ParsedWorkbook.ManualCard card;
         String cardId = emptyToNull(form.cardId());
@@ -2494,6 +2622,7 @@ public class ExamImportService {
                 }
             }
         }
+        // (4) Đổi file nghe: file cũ không còn thẻ nào dùng thì xóa khỏi nguồn đề
         String oldAudio = card.audioFile;
         card.templateCode = template.getCode();
         card.typeCode = chosen == null ? null : chosen.code();
@@ -2514,6 +2643,7 @@ public class ExamImportService {
         card.passageKo = emptyToNull(form.passage());
         card.scriptKo = emptyToNull(form.script());
         card.scriptVi = emptyToNull(form.scriptVi());
+        // (5) Ghi lại toàn bộ câu của thẻ từ form (ô trống cũng ghi đè)
         card.asks.clear();
         for (int i = 0; i < count; i++) {
             ParsedWorkbook.ManualAsk ask = new ParsedWorkbook.ManualAsk();
@@ -2584,6 +2714,7 @@ public class ExamImportService {
                 }
             }
         }
+        // (6) Lưu bản nháp và kiểm tra lại cả tờ
         storeDraft(job, wb);
         jobs.save(job);
         runValidation(job);
@@ -2592,6 +2723,9 @@ public class ExamImportService {
         return card.id;
     }
 
+    /**
+     * [3.8.8] Xóa một thẻ câu khỏi bản nháp (không còn → lỗi), lưu bản nháp, kiểm tra lại cả tờ, ghi nhật ký.
+     */
     @Transactional
     public void deleteCard(Long sourceId, String cardId, Actor actor) {
         requireContent(actor);
@@ -2635,6 +2769,9 @@ public class ExamImportService {
         return out;
     }
 
+    /**
+     * Lần nhập mới nhất và phải là bản theo thẻ câu; chưa có → "Chưa có tờ đề"; bản Excel thuần → không cho ghi đè bằng tờ nhập tay.
+     */
     private ImportJob manualJob(Long sourceId) {
         ImportJob job = latestJob(sourceId).orElseThrow(() -> new ExamDomainException("Chưa có tờ đề. Hãy mở trang nhập."));
         if (!isManual(job)) {
@@ -2643,6 +2780,14 @@ public class ExamImportService {
         return job;
     }
 
+    /**
+     * Kiểm BẢN NHẬP THEO THẺ CÂU, trả danh sách lỗi (chặn kích hoạt) và cảnh báo (vẫn kích hoạt được):
+     *  - Tờ trống → lỗi "Chưa có câu nào".
+     *  - Mỗi thẻ: khuôn đúng track và đang dùng; có câu, không quá số câu tối đa (8 với dạng nhóm, 1 với dạng đơn);
+     *    dạng cần audio thì phải có file nghe và file đã tải; ảnh dùng chung phải đã tải; dạng cần đoạn văn phải có;
+     *    phần Nghe phải có lời thoại tiếng Hàn (thiếu bản dịch chỉ cảnh báo);
+     *  - Mỗi câu: kiểm nội dung câu hỏi, đáp án, … (xem tiếp bên dưới).
+     */
     private List<ImportIssue> validateManual(ExamSource source, ParsedWorkbook wb) {
         List<ImportIssue> issues = new ArrayList<>();
         if (wb.manualCards.isEmpty()) {
@@ -2745,6 +2890,9 @@ public class ExamImportService {
         return issues;
     }
 
+    /**
+     * Ghi kết quả kiểm bản thẻ câu vào ImportJob: đếm câu trắc nghiệm / câu Viết, số lỗi, số cảnh báo, danh sách lỗi, trạng thái VALID / HAS_ERRORS.
+     */
     private void applyManualResult(ImportJob job, ParsedWorkbook wb, List<ImportIssue> issues) {
         int mcq = 0;
         int writing = 0;
@@ -2778,6 +2926,9 @@ public class ExamImportService {
                 ask.no);
     }
 
+    /**
+     * Số câu trong thẻ: theo số ô số đã chọn; không có thì lấy độ dài lớn nhất của các cột nhập (ít nhất 1).
+     */
     private static int askCount(CardForm form) {
         if (form.qno() != null && !form.qno().isEmpty()) {
             return (int) form.qno().stream().filter(java.util.Objects::nonNull).count();
@@ -2805,6 +2956,9 @@ public class ExamImportService {
         return values[index];
     }
 
+    /**
+     * Mã thẻ mới chưa dùng: b1, b2, b3…
+     */
     private static String nextCardId(ParsedWorkbook wb) {
         Set<String> ids = wb.manualCards.stream().map(c -> c.id).collect(Collectors.toSet());
         int n = wb.manualCards.size() + 1;
@@ -3127,6 +3281,20 @@ public class ExamImportService {
 
     // ------------------------------------------------------------------ Bước 4: kích hoạt
 
+    /**
+     * [3.8.7] BƯỚC 4 – KÍCH HOẠT: chép nội dung bản nháp vào ngân hàng câu hỏi.
+     *  1. Kiểm: Content Manager; có lần nhập; lần nhập chưa ACTIVATED.
+     *  2. Kiểm lại lần cuối – còn lỗi thì không kích hoạt.
+     *  3. Bản theo thẻ câu → activateCards(). Bản Excel thuần → làm tại đây:
+     *     - sắp câu theo phần (Nghe, Đọc) rồi số câu; câu cùng khối / cùng nhóm dùng chung một QuestionGroup
+     *       (audio, đoạn văn, ảnh dùng chung);
+     *     - mỗi câu → Question: mục đích ASSESSMENT nếu nguồn là đề đánh giá, còn lại EXAM; trạng thái ACTIVE;
+     *       mã câu E + id 4 chữ số (E0001); mã băm nội dung để phát hiện trùng;
+     *     - TOPIK II: mỗi câu Viết → WritingPrompt, mã W + id (W0001).
+     *  4. Nguồn đề → ACTIVE, lần nhập → ACTIVATED.
+     *  5. Đề đủ câu và không phải đề đánh giá → tạo đề Full Mock nháp trong thư viện.
+     *  6. Ghi nhật ký ACTIVATE_EXAM_SOURCE. Toàn bộ trong một transaction: lỗi giữa chừng thì không câu nào được lưu.
+     */
     @Transactional
     public ActivationResult activate(Long sourceId, Actor actor) {
         requireContent(actor);
@@ -3151,6 +3319,7 @@ public class ExamImportService {
             throw new ExamDomainException("Còn lỗi, chưa kích hoạt được (" + r.errorCount() + " lỗi).");
         }
 
+        // Sắp câu theo thứ tự phần (Nghe → Đọc) rồi theo số câu
         List<QuestionRow> rows = new ArrayList<>(wb.questions.stream().filter(q -> q.resolvedType != null).toList());
         List<QuestionTypeCatalog.Section> order = QuestionTypeCatalog.sections(source.getTrack());
         rows.sort(Comparator.comparingInt((QuestionRow q) -> order.indexOf(QuestionTypeCatalog.section(source.getTrack(), q.skill).orElseThrow()))
@@ -3169,6 +3338,7 @@ public class ExamImportService {
             } else {
                 blockKey = row.skill + "#" + row.no;
             }
+            // Câu cùng khối dùng chung một nhóm (tạo nhóm một lần, các câu sau dùng lại)
             QuestionGroup group = blockGroups.computeIfAbsent(blockKey, k -> createGroup(source, type, block, rows, row));
 
             Question q = new Question();
@@ -3192,6 +3362,7 @@ public class ExamImportService {
             q.setVocabIds(row.vocabIds);
             q.setGrammarIds(row.grammarIds);
             q.setContentHash(ExamImportValidator.contentHash(row));
+            // Mã tạm để lưu được, có id rồi mới đặt mã thật E + id (ví dụ E0123)
             q.setCode(Codes.temporary());
             questions.save(q);
             q.setCode(String.format("E%04d", q.getId()));
@@ -3219,11 +3390,13 @@ public class ExamImportService {
             }
         }
 
+        // Đổi trạng thái: nguồn đề ACTIVE (không sửa file được nữa), lần nhập ACTIVATED
         source.setStatus(SourceStatus.ACTIVE);
         source.setActivatedAt(LocalDateTime.now());
         job.setStatus(ImportJobStatus.ACTIVATED);
 
         Long examId = null;
+        // Đề đầy đủ và không phải đề đánh giá → tạo Full Mock nháp trong thư viện đề
         if (source.isFullExam() && !source.isAssessment()) {
             examId = composer.createFullMockFromSource(source, created, createdWriting, actor).getId();
         }
@@ -3233,7 +3406,14 @@ public class ExamImportService {
         return new ActivationResult(created.size(), createdWriting.size(), examId);
     }
 
-    /** Đưa các bài nhập theo khuôn vào ngân hàng. Không tạo Full Mock, không kiểm số câu chuẩn. */
+    /**
+     * Kích hoạt BẢN THEO THẺ CÂU (nhập tay hoặc Excel đã đổi thành thẻ).
+     *  - Thẻ Viết → mỗi câu một WritingPrompt (số câu chính thức 51–54 nếu biết, mã W + id).
+     *  - Thẻ Nghe / Đọc → một QuestionGroup cho cả thẻ (lời thoại, đoạn văn, audio, ảnh dùng chung)
+     *    + mỗi câu một Question (mã E + id; mục đích ASSESSMENT nếu nguồn đánh giá, còn lại EXAM).
+     *  - Không có câu nào → lỗi. Nguồn đề → ACTIVE, lần nhập → ACTIVATED.
+     *  - LUÔN tạo đề Full Mock nháp trong thư viện mang tên nguồn đề (khác nhánh Excel thuần chỉ tạo khi đủ đề).
+     */
     private ActivationResult activateCards(ExamSource source, ImportJob job, ParsedWorkbook wb, Actor actor) {
         List<Question> created = new ArrayList<>();
         List<WritingPrompt> createdWriting = new ArrayList<>();
@@ -3326,12 +3506,18 @@ public class ExamImportService {
         return new ActivationResult(created.size(), createdWriting.size(), exam.getId());
     }
 
+    /**
+     * Mã dạng câu đại diện của khuôn (tối đa 10 ký tự); khuôn không gắn dạng nào → "CUSTOM".
+     */
     private static String structureCode(QuestionTemplate template) {
         List<String> codes = QuestionTemplateCatalog.typeCodes(template.getCode());
         String code = codes.isEmpty() ? "CUSTOM" : codes.get(0);
         return code.length() > 10 ? code.substring(0, 10) : code;
     }
 
+    /**
+     * Số câu Viết chính thức theo dạng: II-V1..II-V4 → 51..54; không xác định → 0.
+     */
     private static int officialWritingNo(QuestionTemplate template) {
         List<String> codes = QuestionTemplateCatalog.typeCodes(template.getCode());
         if (codes.isEmpty()) return 0;
@@ -3343,6 +3529,9 @@ public class ExamImportService {
         return 0;
     }
 
+    /**
+     * Đáp án thứ index: chữ nếu có, không thì tên ảnh đáp án, không có gì → "-".
+     */
     private static String optionAt(ParsedWorkbook.ManualAsk ask, int index) {
         String value = at(ask.options, index);
         if (blank(value) && ask.optImgs != null) {
@@ -3352,6 +3541,9 @@ public class ExamImportService {
         return blank(value) ? "-" : value;
     }
 
+    /**
+     * Tạo nhóm câu (bản Excel thuần): gom các câu cùng khối số câu hoặc cùng mã nhóm; lấy lời thoại, đoạn văn, audio, ảnh đầu tiên không rỗng.
+     */
     private QuestionGroup createGroup(ExamSource source, QuestionTypeDef type, List<Integer> block, List<QuestionRow> rows, QuestionRow currentRow) {
         List<QuestionRow> members;
         if (block != null && !block.isEmpty()) {
@@ -3380,6 +3572,9 @@ public class ExamImportService {
         return rows.stream().map(f).filter(v -> v != null && !v.isBlank()).findFirst().orElse(null);
     }
 
+    /**
+     * Xóa nguồn đề còn DRAFT cùng các lần nhập và bản ghi media; thư mục file chỉ bị xóa SAU KHI transaction lưu thành công.
+     */
     @Transactional
     public void deleteDraftSource(Long sourceId, Actor actor) {
         requireContent(actor);
@@ -3402,18 +3597,30 @@ public class ExamImportService {
 
     // ------------------------------------------------------------------ đọc
 
+    /**
+     * Mọi nguồn đề, mới nhất trước.
+     */
     public List<ExamSource> listSources() {
         return sources.findAllByOrderByIdDesc();
     }
 
+    /**
+     * Tìm nguồn đề theo id; không có → lỗi.
+     */
     public ExamSource getSource(Long id) {
         return sources.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy nguồn đề #" + id + "."));
     }
 
+    /**
+     * Lần nhập mới nhất của nguồn đề (bản nháp đang làm việc).
+     */
     public Optional<ImportJob> latestJob(Long sourceId) {
         return jobs.findFirstBySourceIdOrderByIdDesc(sourceId);
     }
 
+    /**
+     * Lịch sử các lần nhập, mới nhất trước.
+     */
     public List<ImportJob> jobHistory(Long sourceId) {
         return jobs.findBySourceIdOrderByIdDesc(sourceId);
     }
@@ -3550,6 +3757,9 @@ public class ExamImportService {
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * Nguồn đề phải còn DRAFT mới sửa được; đã kích hoạt → sửa từng câu trong Ngân hàng câu hỏi.
+     */
     private ExamSource draftSource(Long id) {
         ExamSource s = getSource(id);
         if (s.getStatus() != SourceStatus.DRAFT) {
@@ -3558,16 +3768,25 @@ public class ExamImportService {
         return s;
     }
 
+    /**
+     * Chỉ Content Manager được nhập đề (Admin chỉ xem).
+     */
     private static void requireContent(Actor actor) {
         if (actor == null || !actor.isContentManager()) {
             throw new ExamDomainException("Chỉ Content Manager được nhập đề (Admin chỉ xem).");
         }
     }
 
+    /**
+     * Ghi nhật ký không kèm đường dẫn.
+     */
     private void log(Actor actor, String action, String details) {
         log(actor, action, details, null);
     }
 
+    /**
+     * Ghi nhật ký thao tác (đối tượng EXAM_SOURCE) kèm đường dẫn tới nguồn đề.
+     */
     private void log(Actor actor, String action, String details, String targetUrl) {
         if (audit != null) {
             audit.logAction(actor.name(), actor.role(), action, "EXAM_SOURCE", details, "127.0.0.1", targetUrl);

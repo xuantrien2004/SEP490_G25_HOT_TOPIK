@@ -15,11 +15,29 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Danh sách kiểm tra khi nhập đề (BRD 8.4). Lỗi chặn kích hoạt; cảnh báo thì không.
- * Không phụ thuộc DB: dữ liệu ngoài (file đã tải, câu đã có trong ngân hàng) được truyền vào.
+ * ===================================================================================
+ * EXAM IMPORT VALIDATOR – DANH SÁCH KIỂM TRA KHI NHẬP ĐỀ (UC-26, BRD 8.4, sơ đồ 3.8.5 bước 14–24)
+ * ===================================================================================
+ * LỖI (error) chặn kích hoạt; CẢNH BÁO (warning) thì không.
+ * Không phụ thuộc CSDL: dữ liệu ngoài (file media đã tải, câu đã có trong ngân hàng) được truyền vào qua Context,
+ * nên có thể test riêng.
+ * Các nhóm kiểm (theo thứ tự trong validate()):
+ *  1. validateQuestions(): số câu có và thuộc đúng phần kỹ năng, không trùng số, đúng dạng câu,
+ *     đủ 4 phương án và không trùng nhau, đáp án là MỘT số 1–4, cause_hint c1–c10, purpose EXAM/PRACTICE,
+ *     ảnh đã tải; với đề đầy đủ thì kiểm đủ cấu trúc (validateStructure).
+ *  2. validateGroups() / validateStimulus(): câu cùng khối phải đủ câu và cùng nhóm; câu Nghe phải có lời thoại,
+ *     thiếu audio thì cảnh báo.
+ *  3. validateWriting(): câu Viết 51–54 (chỉ TOPIK II) đủ nội dung, biểu đồ đúng định dạng.
+ *  4. warnDuplicateContent(): câu trùng nội dung trong file hoặc với ngân hàng (mã băm SHA-256) → cảnh báo.
+ *  5. warnUnusedMedia(): file đã tải mà không câu nào dùng → cảnh báo.
+ * Kết quả được sắp: lỗi trước, cảnh báo sau, rồi theo sheet, kỹ năng, số câu.
  */
 public final class ExamImportValidator {
 
+    /**
+     * Ngữ cảnh kiểm: track, có phải đề đầy đủ, có phải nguồn đánh giá, file media đã tải (tên → dung lượng),
+     * hàm tra câu trùng trong ngân hàng (mã băm → mã câu), và bản đề đang có trong hệ thống (nếu so sánh).
+     */
     public record Context(Track track, boolean fullExam, boolean assessment,
                           Map<String, Long> mediaSizes,
                           Function<Set<String>, Map<String, String>> existingHashLookup,
@@ -32,6 +50,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * Kết quả kiểm: danh sách lỗi + cảnh báo; errorCount() đếm lỗi, warningCount() = tổng − lỗi.
+     */
     public record Result(List<ImportIssue> issues) {
         public long errorCount() {
             return issues.stream().filter(ImportIssue::isError).count();
@@ -42,14 +63,18 @@ public final class ExamImportValidator {
         }
     }
 
-    static final long LARGE_AUDIO_BYTES = 6L * 1024 * 1024;
-    private static final Pattern CAUSE = Pattern.compile("^c([1-9]|10)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern MULTI_ANSWER = Pattern.compile("^\\s*[1-4]\\s*([,;/ ]+\\s*[1-4]\\s*)+$");
+    static final long LARGE_AUDIO_BYTES = 6L * 1024 * 1024;  // audio lớn hơn 6 MB → cảnh báo nặng
+    private static final Pattern CAUSE = Pattern.compile("^c([1-9]|10)$", Pattern.CASE_INSENSITIVE);  // cause_hint hợp lệ: c1..c10
+    private static final Pattern MULTI_ANSWER = Pattern.compile("^\\s*[1-4]\\s*([,;/ ]+\\s*[1-4]\\s*)+$");  // ô đáp án có nhiều số (ví dụ "1,3") → lỗi, chỉ được một đáp án
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private ExamImportValidator() {
     }
 
+    /**
+     * [3.8.5 bước 14–24] HÀM KIỂM CHÍNH: giữ lỗi đọc file, kiểm câu trắc nghiệm, câu Viết, media thừa;
+     * sắp lỗi trước – cảnh báo sau.
+     */
     public static Result validate(ParsedWorkbook wb, Context ctx) {
         List<ImportIssue> issues = new ArrayList<>(wb.issues);
         validateQuestions(wb, ctx, issues);
@@ -64,6 +89,11 @@ public final class ExamImportValidator {
 
     // ------------------------------------------------------------------ QUESTIONS
 
+    /**
+     * Kiểm từng câu trắc nghiệm: có số câu và kỹ năng (không được là Viết), số câu thuộc đúng phần,
+     * không trùng số câu, dạng câu khớp track + kỹ năng (hoặc tự suy dạng theo số câu), rồi kiểm nội dung từng dòng.
+     * Đề đầy đủ → kiểm thêm cấu trúc đủ mọi ô câu.
+     */
     private static void validateQuestions(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         final String S = ParsedWorkbook.SHEET_QUESTIONS;
         Map<String, QuestionRow> bySlot = new HashMap<>();
@@ -136,6 +166,10 @@ public final class ExamImportValidator {
         if (ctx.fullExam()) validateStructure(bySlot, ctx, issues);
     }
 
+    /**
+     * Kiểm nội dung một câu: đủ 4 phương án và không trùng nhau; đáp án là một số 1–4;
+     * thiếu giải thích tiếng Việt → cảnh báo; cause_hint c1–c10; purpose EXAM / PRACTICE; ảnh phải đã tải.
+     */
     private static void validateRowContent(QuestionRow q, QuestionTypeDef type, Context ctx, List<ImportIssue> issues) {
         final String S = ParsedWorkbook.SHEET_QUESTIONS;
         String sk = q.skill.name();
@@ -182,7 +216,9 @@ public final class ExamImportValidator {
         }
     }
 
-    /** Dạng 2-câu/bài: các câu trong cùng block phải đủ cặp và chung một group_id. */
+    /**
+     * Câu cùng khối (dạng nhóm) phải có đủ các câu của khối và cùng một mã nhóm; một mã nhóm không được dùng cho hai khối khác nhau.
+     */
     private static void validateGroups(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         final String S = ParsedWorkbook.SHEET_QUESTIONS;
         Map<String, QuestionRow> bySlot = wb.questions.stream()
@@ -224,7 +260,9 @@ public final class ExamImportValidator {
         }
     }
 
-    /** Đoạn nghe / đoạn văn dùng chung theo block: chỉ cần một dòng trong block có dữ liệu. */
+    /**
+     * Kiểm "tài liệu nguồn" của câu: câu Nghe bắt buộc có lời thoại (script_ko); chưa có / chưa tìm thấy file nghe → cảnh báo.
+     */
     private static void validateStimulus(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         final String S = ParsedWorkbook.SHEET_QUESTIONS;
         Map<String, QuestionRow> bySlot = wb.questions.stream()
@@ -281,6 +319,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * Cảnh báo câu trùng nội dung: trùng nhau trong cùng file, hoặc trùng câu đã có trong ngân hàng ở nguồn đề khác.
+     */
     private static void warnDuplicateContent(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         // 1. Kiểm tra trùng lặp giữa các câu trong file Excel (MCQ: trùng đoạn văn/lời thoại và 4 phương án, hoặc trùng đề bài và 4 phương án)
         for (int i = 0; i < wb.questions.size(); i++) {
@@ -361,6 +402,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * So bản mới với bản đề đang có trong hệ thống để báo câu trùng / câu bị thay đổi.
+     */
     private static void checkDuplicateWithExistingSystem(ParsedWorkbook wb, ParsedWorkbook existingWb, List<ImportIssue> issues) {
         if (existingWb == null) return;
 
@@ -472,6 +516,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * Cả 4 phương án đều trống.
+     */
     private static boolean isAllOptionsBlank(String[] opts) {
         if (opts == null) return true;
         for (String o : opts) {
@@ -480,6 +527,9 @@ public final class ExamImportValidator {
         return true;
     }
 
+    /**
+     * Hai bộ phương án giống nhau (sau khi chuẩn hóa).
+     */
     private static boolean areOptionsEqual(String[] o1, String[] o2) {
         if (o1 == null || o2 == null || o1.length != 4 || o2.length != 4) return false;
         for (int k = 0; k < 4; k++) {
@@ -488,7 +538,9 @@ public final class ExamImportValidator {
         return true;
     }
 
-    /** Nguồn khai là đề đầy đủ: mọi dạng phải đủ số câu theo cấu trúc TOPIK. */
+    /**
+     * Đề đầy đủ: mỗi dạng câu phải đủ số câu yêu cầu ở đúng các số câu của dạng; thiếu → lỗi "Không đủ số câu dạng …: thiếu câu …".
+     */
     private static void validateStructure(Map<String, QuestionRow> bySlot, Context ctx, List<ImportIssue> issues) {
         for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) {
             List<Integer> missing = type.numbers().stream()
@@ -503,6 +555,9 @@ public final class ExamImportValidator {
 
     // ------------------------------------------------------------------ WRITING
 
+    /**
+     * Kiểm câu Viết: chỉ TOPIK II có; số câu 51–54, không trùng; câu 51–52 cần đáp án chấp nhận cho ㉠ và ㉡ và bài mẫu; thiếu ghi chú chấm → cảnh báo; đề TOPIK II đầy đủ phải đủ 4 câu.
+     */
     private static void validateWriting(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         final String S = ParsedWorkbook.SHEET_WRITING;
         if (ctx.track() == Track.TOPIK_I) {
@@ -556,6 +611,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * Biểu đồ câu Viết: chuỗi bắt đầu bằng "[" phải đúng dạng [["nhãn", số], …]; còn lại coi là tên ảnh và ảnh phải đã tải.
+     */
     private static void validateChart(WritingRow w, Context ctx, List<ImportIssue> issues) {
         final String S = ParsedWorkbook.SHEET_WRITING;
         if (blank(w.chartJson)) {
@@ -579,6 +637,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * Cảnh báo file media đã tải mà không câu nào dùng.
+     */
     private static void warnUnusedMedia(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         Set<String> used = new HashSet<>();
         for (QuestionRow q : wb.questions) {
@@ -598,19 +659,33 @@ public final class ExamImportValidator {
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * Khóa so sánh tên file: cắt khoảng trắng, chữ thường.
+     */
     public static String key(String filename) {
         return filename == null ? null : filename.trim().toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Chuẩn hóa chữ để so trùng: chữ thường, bỏ khoảng trắng và dấu câu.
+     */
     public static String normalize(String s) {
         if (s == null) return "";
         return s.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Punct}…“”‘’·]+", "");
     }
 
+    /**
+     * Mã băm nội dung của một dòng câu (xem hàm bên dưới).
+     */
     public static String contentHash(QuestionRow q) {
         return contentHash(q.promptKo, q.passageKo, q.scriptKo, q.options);
     }
 
+    /**
+     * MÃ BĂM NỘI DUNG để phát hiện câu trùng: SHA-256 của
+     * chuẩn hóa(đề) | chuẩn hóa(đoạn văn) | chuẩn hóa(lời thoại) | chuẩn hóa(4 phương án).
+     * Hai câu chỉ khác khoảng trắng / dấu câu / hoa thường sẽ có cùng mã.
+     */
     public static String contentHash(String prompt, String passage, String script, String[] options) {
         StringBuilder sb = new StringBuilder(normalize(prompt)).append('|').append(normalize(passage))
                 .append('|').append(normalize(script));
@@ -625,6 +700,9 @@ public final class ExamImportValidator {
         }
     }
 
+    /**
+     * Đoán file nghe của câu số no theo các kiểu đặt tên thường gặp ("listening_1.mp3", "l01.mp3", "1.mp3", "cau_1.mp3", "q1.mp3"…), không khớp thì tìm file mp3 có chứa số câu.
+     */
     private static String findMatchingAudio(Set<String> mediaKeys, int no) {
         if (mediaKeys == null || mediaKeys.isEmpty()) return null;
         List<String> candidates = List.of(
@@ -650,14 +728,23 @@ public final class ExamImportValidator {
         return null;
     }
 
+    /**
+     * Chuỗi null hoặc toàn khoảng trắng.
+     */
     private static boolean blank(String s) {
         return s == null || s.isBlank();
     }
 
+    /**
+     * null → chuỗi rỗng.
+     */
     private static String nz(String s) {
         return s == null ? "" : s;
     }
 
+    /**
+     * Nối danh sách số thành chuỗi "1, 3".
+     */
     private static String joinInts(List<Integer> nums) {
         return nums.stream().map(String::valueOf).collect(Collectors.joining(", "));
     }

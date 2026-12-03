@@ -27,17 +27,34 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Nhập đề, thư viện đề, trình soạn khung đề và ngân hàng câu hỏi.
+ * ===================================================================================
+ * CONTENT EXAM CONTROLLER – NHẬP ĐỀ, THƯ VIỆN ĐỀ, KHUNG ĐỀ VÀ NGÂN HÀNG CÂU HỎI
+ * ===================================================================================
  * Quyền (BRD 2.1): Content Manager = toàn quyền; Admin = chỉ xem; vai trò khác không truy cập.
+ *
+ * Phần NHẬP ĐỀ (UC-26, sơ đồ Report 4 mục 3.8) – mọi URL bắt đầu bằng /content/sources:
+ *  - GET  /sources                       → sources()        : danh sách nguồn đề + lần nhập mới nhất
+ *  - POST /sources                       → createSource()   : tạo nguồn đề DRAFT                   (3.8.3)
+ *  - POST /sources/{id}/manual           → startManual()    : mở tờ đề trống để nhập tay            (3.8.4)
+ *  - POST /sources/{id}/cards            → saveCard()       : lưu một thẻ câu (nhập tay)            (3.8.4)
+ *  - POST /sources/{id}/cards/delete     → deleteCard()     : xóa một thẻ câu                       (3.8.8)
+ *  - POST /sources/{id}/excel            → uploadExcel()    : tải Excel cả đề                       (3.8.5)
+ *  - POST /sources/{id}/excel/pre-check  → preCheckExcel()  : kiểm Excel trước khi nhập (JSON)
+ *  - POST /sources/{id}/excel/confirm    → confirmImportExcel(): xác nhận nhập sau khi kiểm (JSON)
+ *  - POST /sources/{id}/media            → uploadMedia()    : tải mp3 / ảnh / zip                   (3.8.6)
+ *  - POST /sources/{id}/media/{m}/delete → deleteMedia()    : xóa một file media                    (3.8.9)
+ *  - POST /sources/{id}/validate         → revalidate()     : kiểm tra lại bản nháp                 (3.8.5)
+ *  - POST /sources/{id}/activate         → activate()       : kích hoạt vào ngân hàng câu hỏi       (3.8.7)
+ * Mọi thao tác GHI đi qua mutate(): kiểm Content Manager, bắt lỗi và hiện câu báo trên trang đích.
  */
 @Controller
 @RequestMapping("/content")
 public class ContentExamController {
 
-    private final ExamImportService importService;
-    private final ExamComposerService composer;
-    private final QuestionBankService bank;
-    private final QuestionTemplateService templates;
+    private final ExamImportService importService;  // nghiệp vụ nhập đề (Excel, nhập tay, media, kích hoạt)
+    private final ExamComposerService composer;  // soạn đề thi trong thư viện
+    private final QuestionBankService bank;  // ngân hàng câu hỏi
+    private final QuestionTemplateService templates;  // khuôn câu (dạng câu)
     private final com.hottopik.service.QuestionReportService reportService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -54,16 +71,25 @@ public class ContentExamController {
 
     // ------------------------------------------------------------------ quyền
 
+    /**
+     * Người được XEM khu vực nội dung: Content Manager hoặc Admin; vai trò khác / chưa đăng nhập → null.
+     */
     private static UserDTO viewer(HttpSession session) {
         UserDTO u = AuthHelper.getLoggedInUser(session);
         if (u == null) return null;
         return (Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) || Actor.ROLE_ADMIN.equalsIgnoreCase(u.getRole())) ? u : null;
     }
 
+    /**
+     * Không đủ quyền: chưa đăng nhập → /login; sai vai trò → /today.
+     */
     private static String denied(HttpSession session) {
         return AuthHelper.getLoggedInUser(session) == null ? "redirect:/login" : "redirect:/today";
     }
 
+    /**
+     * Dữ liệu dùng chung mọi trang: người dùng, cờ canEdit (chỉ Content Manager), tiêu đề, danh sách enum cho ô chọn.
+     */
     private static void common(Model model, UserDTO u, String title) {
         model.addAttribute("currentUser", u);
         model.addAttribute("canEdit", Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()));
@@ -75,12 +101,21 @@ public class ContentExamController {
         model.addAttribute("questionStatuses", QuestionStatus.values());
     }
 
+    /**
+     * Một thao tác ghi, nhận Actor (người làm) và trả URL chuyển trang. Dùng với mutate().
+     */
     @FunctionalInterface
     private interface Action {
         String run(Actor actor) throws Exception;
     }
 
-    /** Thao tác ghi: chỉ Content Manager; lỗi nghiệp vụ hiện lại trên trang đích. */
+    /**
+     * KHUÔN CHUNG CHO MỌI THAO TÁC GHI:
+     *  1. Chưa đăng nhập → /login. Không phải Content Manager (kể cả Admin) → báo "Bạn chỉ có quyền xem mục này."
+     *  2. Chạy action với Actor của người đang đăng nhập.
+     *  3. Bắt lỗi: ExamDomainException → hiện đúng câu báo; IOException → "Không lưu được file…"; lỗi khác → "Có lỗi xảy ra…".
+     *     Lỗi thì quay về trang fallback (dữ liệu không đổi vì Service có @Transactional).
+     */
     private String mutate(HttpSession session, RedirectAttributes ra, String fallback, Action action) {
         UserDTO u = AuthHelper.getLoggedInUser(session);
         if (u == null) return "redirect:/login";
@@ -213,6 +248,9 @@ public class ContentExamController {
                 org.springframework.data.domain.PageRequest.of(safePage, size), total);
     }
 
+    /**
+     * Danh sách nguồn đề (phân trang) kèm lần nhập mới nhất của mỗi nguồn để hiện trạng thái (VALID / HAS_ERRORS / ACTIVATED…).
+     */
     @GetMapping("/sources")
     public String sources(@RequestParam(defaultValue = "0") int page, HttpSession session, Model model) {
         UserDTO u = viewer(session);
@@ -227,6 +265,9 @@ public class ContentExamController {
         return "content/exam/sources";
     }
 
+    /**
+     * [3.8.3 bước 1–3] Mở form tạo nguồn đề.
+     */
     @GetMapping("/sources/new")
     public String newSource(HttpSession session, Model model) {
         UserDTO u = viewer(session);
@@ -267,6 +308,7 @@ public class ContentExamController {
                                @RequestParam(defaultValue = "false") boolean assessment,
                                @RequestParam String copyrightNote, @RequestParam(required = false) String note,
                                HttpSession session, RedirectAttributes ra) {
+        // Giữ lại tên và ghi chú bản quyền để form không bị trống nếu lỗi
         ra.addFlashAttribute("form", Map.of("name", name, "copyrightNote", copyrightNote));
         return mutate(session, ra, "/content/sources/new", actor -> {
             ExamSource s = importService.createSource(new ExamImportService.SourceForm(name, track, year, round,
@@ -276,6 +318,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * [3.8.4 bước 1–14] Mở tờ đề trống để nhập tay: tạo ImportJob kiểu nhập tay, kiểm tra ngay (tờ trống → HAS_ERRORS).
+     */
     @PostMapping("/sources/{id}/manual")
     public String startManual(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         return mutate(session, ra, "/content/sources/" + id, actor -> {
@@ -285,6 +330,10 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Lưu một câu theo ô số câu trên tờ đề (kiểu nhập theo số câu cũ): câu trắc nghiệm hoặc câu Viết.
+     * Có ảnh tải kèm thì lưu ảnh trước. andNext = true → sau khi lưu mở luôn ô câu kế tiếp.
+     */
     @PostMapping("/sources/{id}/paper")
     public String savePaper(@PathVariable Long id,
                             @RequestParam(defaultValue = "false") boolean writing,
@@ -335,6 +384,13 @@ public class ContentExamController {
 
     private static List<String> values(String[] raw) { return raw == null ? List.of() : java.util.Arrays.asList(raw); }
 
+    /**
+     * [3.8.4 bước 15–35] LƯU MỘT THẺ CÂU (nhập tay). Một thẻ = một khuôn câu, có thể gồm nhiều câu
+     * dùng chung audio / đoạn văn. Các ô lặp (prompt, opt1..4, answer…) đọc bằng request.getParameterValues.
+     *  1. Ảnh câu hỏi / ảnh đáp án tải kèm → lưu qua processOptionImages(), giữ tên ảnh cũ nếu không tải mới.
+     *  2. importService.saveCard(): kiểm, ghi vào bản nháp (ParsedWorkbook trong ImportJob), chạy lại kiểm tra.
+     *  3. Chuyển về đúng kỹ năng / thẻ / câu vừa lưu để người nhập làm tiếp.
+     */
     @PostMapping("/sources/{id}/cards")
     public String saveCard(@PathVariable Long id,
                            @RequestParam(required = false) String skill,
@@ -381,6 +437,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Đoán kỹ năng (Nghe / Đọc / Viết) để quay về đúng tab: ưu tiên ô skill, rồi mã dạng câu, rồi mã khuôn câu.
+     */
     private Skill resolveSkillHint(String skillRaw, String templateCode, String typeCode) {
         if (skillRaw != null && !skillRaw.isBlank()) {
             try { return Skill.valueOf(skillRaw.trim().toUpperCase(Locale.ROOT)); } catch (IllegalArgumentException ignored) {}
@@ -397,6 +456,9 @@ public class ContentExamController {
         return null;
     }
 
+    /**
+     * Với từng vị trí: có file mới → tải lên và dùng tên mới; không có → giữ tên ảnh cũ.
+     */
     private List<String> processOptionImages(Long sourceId, List<String> existingNames, List<MultipartFile> files, Actor actor) throws IOException {
         if (files == null || files.isEmpty()) return existingNames;
         List<String> result = new ArrayList<>();
@@ -413,6 +475,9 @@ public class ContentExamController {
         return result;
     }
 
+    /**
+     * [3.8.8] Xóa một thẻ câu khỏi bản nháp rồi kiểm tra lại cả tờ.
+     */
     @PostMapping("/sources/{id}/cards/delete")
     public String deleteCard(@PathVariable Long id, @RequestParam String cardId,
                              HttpSession session, RedirectAttributes ra) {
@@ -423,6 +488,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Trang chi tiết nguồn đề: tờ đề (theo kỹ năng / thẻ / câu đang chọn), danh sách lỗi – cảnh báo, file media, lịch sử nhập.
+     */
     @GetMapping("/sources/{id}")
     public String sourceDetail(@PathVariable Long id, @RequestParam(required = false) String slot,
                                @RequestParam(required = false) String card,
@@ -584,6 +652,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Tải Excel cho MỘT kỹ năng (Nghe hoặc Đọc hoặc Viết) – chỉ thay phần của kỹ năng đó trong bản nháp, rồi báo số câu và số lỗi.
+     */
     @PostMapping("/sources/{id}/excel/skill")
     public String uploadSkillExcel(@PathVariable Long id, @RequestParam Skill skill,
                                    @RequestParam("file") MultipartFile file,
@@ -604,6 +675,11 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Bước 1 của luồng nhập Excel mới (gọi bằng JavaScript, trả JSON): đọc + kiểm file, CHƯA ghi vào nguồn đề.
+     * File được giữ tạm và trả về token; người dùng xem báo cáo rồi bấm xác nhận (confirmImportExcel) hoặc hủy.
+     * Chỉ Content Manager (khác → HTTP 403).
+     */
     @PostMapping(value = "/sources/{id}/excel/pre-check", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<?> preCheckExcel(@PathVariable Long id,
@@ -624,6 +700,9 @@ public class ContentExamController {
         }
     }
 
+    /**
+     * Bước 2 của luồng nhập Excel mới: dùng token của bước kiểm để nhập thật vào bản nháp; trả số câu đã nhập và URL quay về.
+     */
     @PostMapping(value = "/sources/{id}/excel/confirm", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<?> confirmImportExcel(@PathVariable Long id,
@@ -654,6 +733,9 @@ public class ContentExamController {
         }
     }
 
+    /**
+     * Hủy lần kiểm Excel: xóa file tạm theo token.
+     */
     @PostMapping(value = "/sources/{id}/excel/cancel", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<?> cancelImportExcel(@PathVariable Long id,
@@ -753,6 +835,10 @@ public class ContentExamController {
         return Map.of("ok", true, "filename", filename, "kind", audio ? "AUDIO" : "IMAGE", "url", url);
     }
 
+    /**
+     * [3.8.6 bước 1–3, 23] Tải một hay nhiều file mp3 / ảnh / zip cho nguồn đề.
+     * Service lưu file, tự ghép vào câu và kiểm tra lại; Controller báo "Đã lưu N file. Không nhận: …".
+     */
     @PostMapping("/sources/{id}/media")
     public String uploadMedia(@PathVariable Long id, @RequestParam("files") List<MultipartFile> files,
                               HttpSession session, RedirectAttributes ra) {
@@ -765,6 +851,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * [3.8.9] Xóa một file media: xóa bản ghi + file trên đĩa, gỡ khỏi câu đang dùng, kiểm tra lại.
+     */
     @PostMapping("/sources/{id}/media/{mediaId}/delete")
     public String deleteMedia(@PathVariable Long id, @PathVariable Long mediaId, HttpSession session, RedirectAttributes ra) {
         String back = "/content/sources/" + id;
@@ -775,6 +864,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Xóa nhiều file media đã chọn cùng lúc.
+     */
     @PostMapping("/sources/{id}/media/delete-batch")
     public String deleteMediaBatch(@PathVariable Long id,
                                    @RequestParam(value = "mediaIds", required = false) List<Long> mediaIds,
@@ -787,6 +879,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Xóa toàn bộ file media của nguồn đề.
+     */
     @PostMapping("/sources/{id}/media/delete-all")
     public String deleteAllMedia(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         String back = "/content/sources/" + id;
@@ -797,6 +892,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Gỡ file nghe khỏi một thẻ câu (gọi bằng JavaScript); file không còn câu nào dùng thì xóa luôn.
+     */
     @PostMapping(value = "/sources/{id}/media/clear-card-audio", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<?> clearCardAudio(@PathVariable Long id,
@@ -813,6 +911,9 @@ public class ContentExamController {
         }
     }
 
+    /**
+     * [3.8.5 bước 30–32] Nút "Kiểm tra lại": chạy lại toàn bộ kiểm tra trên bản nháp hiện có, báo số lỗi và cảnh báo.
+     */
     @PostMapping("/sources/{id}/validate")
     public String revalidate(@PathVariable Long id, HttpSession session, RedirectAttributes ra) {
         String back = "/content/sources/" + id;
@@ -860,6 +961,9 @@ public class ContentExamController {
         });
     }
 
+    /**
+     * Đổi trạng thái nguồn đề. Chọn ACTIVE mà lần nhập mới nhất chưa kích hoạt → đi luồng activate() đầy đủ.
+     */
     @PostMapping("/sources/{id}/status")
     public String updateSourceStatus(@PathVariable Long id, @RequestParam SourceStatus status,
                                      @RequestParam(required = false) String back,

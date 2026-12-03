@@ -11,19 +11,31 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Lưu file của nguồn đề lên đĩa (thư mục cấu hình hottopik.storage.dir).
- * Khi lên production chỉ cần thay lớp này bằng bản object storage (S3/MinIO), phần còn lại giữ nguyên.
+ * ===================================================================================
+ * MEDIA STORAGE SERVICE – LƯU FILE CỦA NGUỒN ĐỀ XUỐNG ĐĨA (UC-26, sơ đồ 3.8.6 / 3.8.9)
+ * ===================================================================================
+ * Thư mục gốc cấu hình bằng hottopik.storage.dir (mặc định ./data/storage). Cấu trúc:
+ *   {gốc}/sources/{idNguồnĐề}/excel/  : file Excel đã tải (tên ngẫu nhiên UUID.xlsx)
+ *   {gốc}/sources/{idNguồnĐề}/media/  : file nghe .mp3 và ảnh của câu hỏi
+ *   {gốc}/temp/                       : file tạm (giải nén zip, kiểm trước khi nhập)
+ * CSDL chỉ lưu đường dẫn TƯƠNG ĐỐI so với thư mục gốc (toStored) để đổi máy không hỏng link.
+ * Lên production chỉ cần thay lớp này bằng bản object storage (S3/MinIO), phần còn lại giữ nguyên.
+ *
+ * Giới hạn dung lượng: Excel ≤ 10 MB, mp3 ≤ 15 MB, ảnh ≤ 5 MB, file zip ≤ 300 MB.
  */
 @Service
 public class MediaStorageService {
 
-    public static final long MAX_EXCEL_BYTES = 10L * 1024 * 1024;
-    public static final long MAX_AUDIO_BYTES = 15L * 1024 * 1024;
-    public static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;
-    public static final long MAX_ZIP_BYTES = 300L * 1024 * 1024;
+    public static final long MAX_EXCEL_BYTES = 10L * 1024 * 1024;  // Excel tối đa 10 MB
+    public static final long MAX_AUDIO_BYTES = 15L * 1024 * 1024;  // mỗi file mp3 tối đa 15 MB
+    public static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;  // mỗi file ảnh tối đa 5 MB
+    public static final long MAX_ZIP_BYTES = 300L * 1024 * 1024;  // file zip tối đa 300 MB
 
-    private final Path root;
+    private final Path root;  // thư mục gốc (đường dẫn tuyệt đối)
 
+    /**
+     * Đọc thư mục gốc từ cấu hình và tạo sẵn thư mục temp.
+     */
     public MediaStorageService(@Value("${hottopik.storage.dir:./data/storage}") String rootDir) {
         this.root = Paths.get(rootDir).toAbsolutePath().normalize();
         try {
@@ -31,20 +43,32 @@ public class MediaStorageService {
         } catch (IOException ignored) {}
     }
 
+    /**
+     * Thư mục file tạm {gốc}/temp (tạo nếu chưa có).
+     */
     public Path tempDir() throws IOException {
         Path tempBase = root.resolve("temp");
         Files.createDirectories(tempBase);
         return tempBase;
     }
 
+    /**
+     * Tạo một thư mục tạm mới trong {gốc}/temp.
+     */
     public Path createTempDirectory(String prefix) throws IOException {
         return Files.createTempDirectory(tempDir(), prefix);
     }
 
+    /**
+     * Tạo một file tạm mới trong {gốc}/temp (ví dụ khi giải nén từng file trong zip).
+     */
     public Path createTempFile(String prefix, String suffix) throws IOException {
         return Files.createTempFile(tempDir(), prefix, suffix);
     }
 
+    /**
+     * Thư mục của một nguồn đề {gốc}/sources/{id}, tạo sẵn hai thư mục con media và excel.
+     */
     public Path sourceDir(Long sourceId) throws IOException {
         Path dir = root.resolve("sources").resolve(String.valueOf(sourceId));
         Files.createDirectories(dir.resolve("media"));
@@ -52,18 +76,29 @@ public class MediaStorageService {
         return dir;
     }
 
+    /**
+     * Lưu file Excel vừa tải lên vào thư mục excel của nguồn đề.
+     */
     public Path storeExcel(Long sourceId, MultipartFile file) throws IOException {
         try (InputStream in = file.getInputStream()) {
             return storeExcel(sourceId, in);
         }
     }
 
+    /**
+     * Ghi Excel với tên ngẫu nhiên UUID.xlsx (tránh trùng tên, tránh tên file độc hại).
+     */
     public Path storeExcel(Long sourceId, InputStream in) throws IOException {
         Path target = sourceDir(sourceId).resolve("excel").resolve(UUID.randomUUID() + ".xlsx");
         Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
         return target;
     }
 
+    /**
+     * [3.8.6 bước 11–12] Ghi file nghe / ảnh vào thư mục media của nguồn đề (trùng tên thì ghi đè).
+     * Chống "path traversal": sau khi ghép đường dẫn, file phải còn nằm TRONG thư mục media
+     * (tên như "../../x.mp3" sẽ bị từ chối).
+     */
     public Path storeMedia(Long sourceId, String filename, InputStream in) throws IOException {
         Path dir = sourceDir(sourceId).resolve("media");
         Path target = dir.resolve(filename).normalize();
@@ -72,12 +107,19 @@ public class MediaStorageService {
         return target;
     }
 
-    /** Giá trị lưu DB: đường dẫn tương đối so với thư mục gốc, để đổi máy / đổi thư mục chạy không làm hỏng link file. */
+    /**
+     * Giá trị lưu CSDL: đường dẫn tương đối so với thư mục gốc (dùng "/"), để đổi máy / đổi thư mục chạy không làm hỏng link file.
+     */
     public String toStored(Path p) {
         Path abs = p.toAbsolutePath().normalize();
         return abs.startsWith(root) ? root.relativize(abs).toString().replace('\\', '/') : abs.toString();
     }
 
+    /**
+     * Đổi giá trị lưu trong CSDL về đường dẫn thật trên đĩa.
+     * Đường dẫn tương đối → ghép với thư mục gốc. Bản ghi cũ lưu đường dẫn tuyệt đối mà file không còn →
+     * thử lấy phần sau "/sources/" ghép với thư mục gốc hiện tại. Chuỗi hỏng → trả thư mục gốc.
+     */
     public Path resolveStored(String stored) {
         if (stored == null || stored.isBlank()) return root;
         try {
@@ -94,6 +136,9 @@ public class MediaStorageService {
         }
     }
 
+    /**
+     * Xóa file theo giá trị lưu CSDL; lỗi thì bỏ qua (không bao giờ xóa thư mục gốc).
+     */
     public void deleteStoredSafe(String stored) {
         if (stored == null || stored.isBlank()) return;
         try {
@@ -104,6 +149,9 @@ public class MediaStorageService {
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Đường dẫn file media của nguồn đề, có kiểm không thoát ra ngoài thư mục media.
+     */
     public Path resolveMedia(Long sourceId, String filename) throws IOException {
         Path dir = sourceDir(sourceId).resolve("media");
         Path p = dir.resolve(filename).normalize();
@@ -111,6 +159,9 @@ public class MediaStorageService {
         return p;
     }
 
+    /**
+     * Như resolveMedia nhưng không tạo thư mục và không ném lỗi (dùng khi chỉ cần kiểm file có tồn tại).
+     */
     public Path resolveMediaUnchecked(Long sourceId, String filename) {
         try {
             Path dir = root.resolve("sources").resolve(String.valueOf(sourceId)).resolve("media");
@@ -120,6 +171,9 @@ public class MediaStorageService {
         }
     }
 
+    /**
+     * Xóa mọi file trong thư mục media của nguồn đề (giữ lại thư mục).
+     */
     public void deleteMediaFolder(Long sourceId) {
         Path dir = root.resolve("sources").resolve(String.valueOf(sourceId)).resolve("media");
         if (!Files.exists(dir)) return;
@@ -132,6 +186,9 @@ public class MediaStorageService {
         } catch (Exception ignored) {}
     }
 
+    /**
+     * Xóa cả thư mục của nguồn đề (khi xóa nguồn đề nháp). File đang bị khóa trên Windows thì bỏ qua.
+     */
     public void deleteSourceDir(Long sourceId) {
         Path dir = root.resolve("sources").resolve(String.valueOf(sourceId));
         if (!Files.exists(dir)) return;
@@ -148,7 +205,9 @@ public class MediaStorageService {
         }
     }
 
-    /** Bỏ đường dẫn thư mục (file trong zip), chỉ giữ tên file. */
+    /**
+     * Chỉ giữ tên file, bỏ phần thư mục (file nằm trong zip có dạng "nghe/cau1.mp3"); thay ký tự cấm ?*:"<>| bằng "_".
+     */
     public static String baseName(String name) {
         if (name == null) return null;
         String n = name.replace('\\', '/');
@@ -157,15 +216,24 @@ public class MediaStorageService {
         return base.replaceAll("[?*:\"<>|]", "_").trim();
     }
 
+    /**
+     * Đuôi file viết thường, ví dụ "MP3" → "mp3"; không có đuôi → "".
+     */
     public static String extension(String name) {
         int i = name == null ? -1 : name.lastIndexOf('.');
         return i < 0 ? "" : name.substring(i + 1).toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * File nghe: chỉ nhận .mp3.
+     */
     public static boolean isAudio(String name) {
         return extension(name).equals("mp3");
     }
 
+    /**
+     * File ảnh: .png, .jpg, .jpeg, .webp, .gif.
+     */
     public static boolean isImage(String name) {
         return switch (extension(name)) {
             case "png", "jpg", "jpeg", "webp", "gif" -> true;

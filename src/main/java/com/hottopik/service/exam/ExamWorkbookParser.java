@@ -7,31 +7,52 @@ import org.apache.poi.ss.usermodel.*;
 import java.io.InputStream;
 import java.util.*;
 
-/** Đọc file .xlsx theo mẫu: sheet QUESTIONS (trắc nghiệm) và WRITING (51–54). Cột tra theo tên tiêu đề (Anh hoặc Việt). */
+/**
+ * ===================================================================================
+ * EXAM WORKBOOK PARSER – ĐỌC FILE EXCEL ĐỀ THI THÀNH DỮ LIỆU (UC-26, sơ đồ 3.8.5 bước 6–9)
+ * ===================================================================================
+ * Dùng thư viện Apache POI đọc file .xlsx theo mẫu. Hai kiểu file được nhận:
+ *  - Kiểu cũ: sheet QUESTIONS (hoặc CAU_HOI) chứa mọi câu trắc nghiệm + sheet WRITING (câu 51–54).
+ *  - Kiểu theo kỹ năng: sheet NGHE / LISTENING, DOC / ĐỌC / READING, VIET / VIẾT / WRITING.
+ * Cột được tra theo TÊN TIÊU ĐỀ (tiếng Anh hoặc tiếng Việt, xem canonicalHeader), không theo vị trí cột.
+ * Kết quả là ParsedWorkbook: danh sách câu trắc nghiệm, câu Viết và lỗi đọc file (lỗi cấu trúc).
+ * Lớp này CHỈ ĐỌC, không kiểm nội dung – việc kiểm nằm ở ExamImportValidator.
+ */
 public final class ExamWorkbookParser {
 
-    public static final List<String> QUESTION_COLUMNS = List.of(
+    public static final List<String> QUESTION_COLUMNS = List.of(  // các cột của sheet câu trắc nghiệm
             "no", "skill", "type_code", "group_id", "audio_file", "script_ko", "passage_ko", "image_file",
             "prompt_ko", "opt_1", "opt_2", "opt_3", "opt_4", "answer", "explanation_vi", "cause_hint",
             "vocab_ids", "grammar_ids", "purpose");
-    public static final List<String> QUESTION_REQUIRED = List.of(
+    public static final List<String> QUESTION_REQUIRED = List.of(  // cột bắt buộc (kiểu sheet QUESTIONS)
             "no", "skill", "prompt_ko", "opt_1", "opt_2", "opt_3", "opt_4", "answer");
-    public static final List<String> QUESTION_SKILL_REQUIRED = List.of(
+    public static final List<String> QUESTION_SKILL_REQUIRED = List.of(  // cột bắt buộc (kiểu sheet theo kỹ năng – không cần cột skill)
             "no", "prompt_ko", "opt_1", "opt_2", "opt_3", "opt_4", "answer");
 
-    public static final List<String> WRITING_COLUMNS = List.of(
+    public static final List<String> WRITING_COLUMNS = List.of(  // các cột của sheet câu Viết
             "no", "prompt_ko", "keys_1", "keys_2", "chart_json", "model_answer", "rubric_note");
-    public static final List<String> WRITING_REQUIRED = List.of("no");
+    public static final List<String> WRITING_REQUIRED = List.of("no");  // sheet Viết chỉ bắt buộc cột số câu
 
-    private static final DataFormatter FORMATTER = new DataFormatter(Locale.ROOT);
+    private static final DataFormatter FORMATTER = new DataFormatter(Locale.ROOT);  // đọc ô Excel thành chữ đúng như hiển thị
 
     private ExamWorkbookParser() {
     }
 
+    /**
+     * Đọc file với track mặc định TOPIK II.
+     */
     public static ParsedWorkbook parse(InputStream in) {
         return parse(in, Track.TOPIK_II);
     }
 
+    /**
+     * ĐỌC CẢ FILE ĐỀ.
+     *  1. Mở file bằng POI; không mở được → lỗi "Không đọc được file Excel".
+     *  2. Có sheet theo kỹ năng (NGHE / DOC / VIET) → đọc từng sheet kỹ năng.
+     *     Không có → đọc sheet QUESTIONS (+ WRITING nếu có).
+     *     Không có sheet nào → lỗi "Thiếu sheet câu hỏi".
+     *  3. Lỗi bất ngờ khi đọc → ghi thành lỗi "Lỗi đọc file", không làm sập trang.
+     */
     public static ParsedWorkbook parse(InputStream in, Track track) {
         ParsedWorkbook out = new ParsedWorkbook();
         Workbook wb;
@@ -85,6 +106,9 @@ public final class ExamWorkbookParser {
         return out;
     }
 
+    /**
+     * Đọc file Excel của MỘT kỹ năng (dùng khi tải Excel riêng cho Nghe / Đọc / Viết).
+     */
     public static ParsedWorkbook parseSkill(InputStream in, Track track, Skill targetSkill) {
         ParsedWorkbook out = new ParsedWorkbook();
         Workbook wb;
@@ -114,6 +138,9 @@ public final class ExamWorkbookParser {
         return out;
     }
 
+    /**
+     * Tìm sheet của một kỹ năng theo các tên có thể dùng (NGHE / LISTENING, DOC / READING, VIET / WRITING…).
+     */
     private static Sheet findSkillSheet(Workbook wb, Skill skill) {
         List<String> names = switch (skill) {
             case LISTENING -> List.of("NGHE", "LISTENING", "QUESTIONS", "CAU_HOI");
@@ -133,6 +160,9 @@ public final class ExamWorkbookParser {
         return wb.getNumberOfSheets() > 0 ? wb.getSheetAt(0) : null;
     }
 
+    /**
+     * Tìm sheet theo tên, không phân biệt hoa thường.
+     */
     private static Sheet findSheet(Workbook wb, String name) {
         for (int i = 0; i < wb.getNumberOfSheets(); i++) {
             if (wb.getSheetName(i).trim().equalsIgnoreCase(name)) return wb.getSheetAt(i);
@@ -140,6 +170,11 @@ public final class ExamWorkbookParser {
         return null;
     }
 
+    /**
+     * Đổi tên tiêu đề cột về tên chuẩn để tra cột, ví dụ:
+     * "Câu" / "STT" → no; "Đáp án đúng" → answer; "Phương án 1" → opt_1; "Lời thoại" → script_ko;
+     * "File nghe" → audio_file; "Giải thích" → explanation_vi. Nhờ vậy file tiếng Việt hay tiếng Anh đều đọc được.
+     */
     public static String canonicalHeader(String raw) {
         if (raw == null) return "";
         String h = raw.trim().toLowerCase(Locale.ROOT).replace(" ", "_");
@@ -167,6 +202,9 @@ public final class ExamWorkbookParser {
         return h;
     }
 
+    /**
+     * Đọc dòng tiêu đề: tên cột chuẩn → vị trí cột.
+     */
     private static Map<String, Integer> headerIndex(Sheet sheet) {
         Map<String, Integer> idx = new HashMap<>();
         Row header = sheet.getRow(sheet.getFirstRowNum());
@@ -185,6 +223,9 @@ public final class ExamWorkbookParser {
         return idx;
     }
 
+    /**
+     * Kiểm sheet có đủ cột bắt buộc; thiếu → thêm lỗi và trả false (không đọc sheet đó).
+     */
     private static boolean checkHeaders(Sheet sheet, Map<String, Integer> idx, List<String> required, ParsedWorkbook out) {
         List<String> missing = required.stream().filter(c -> !idx.containsKey(c)).toList();
         if (!missing.isEmpty()) {
@@ -195,6 +236,9 @@ public final class ExamWorkbookParser {
         return true;
     }
 
+    /**
+     * Giá trị chữ của một ô theo tên cột (cắt khoảng trắng; ô trống → null).
+     */
     private static String cell(Row row, Map<String, Integer> idx, String col) {
         Integer i = idx.get(col);
         if (i == null || row == null) return null;
@@ -207,6 +251,9 @@ public final class ExamWorkbookParser {
         return (v == null || v.isEmpty()) ? null : v;
     }
 
+    /**
+     * Dòng trống hoàn toàn → bỏ qua.
+     */
     private static boolean isBlankRow(Row row, Map<String, Integer> idx) {
         if (row == null) return true;
         for (Integer i : idx.values()) {
@@ -216,6 +263,9 @@ public final class ExamWorkbookParser {
         return true;
     }
 
+    /**
+     * Dòng câu trắc nghiệm chỉ có số câu mà chưa có nội dung → bỏ qua (dòng mẫu để sẵn).
+     */
     private static boolean isQuestionContentEmpty(Row row, Map<String, Integer> idx) {
         String prompt = cell(row, idx, "prompt_ko");
         String opt1 = cell(row, idx, "opt_1");
@@ -230,6 +280,9 @@ public final class ExamWorkbookParser {
                 && blank(ans) && blank(script) && blank(passage) && blank(audio);
     }
 
+    /**
+     * Dòng câu Viết chưa có nội dung → bỏ qua.
+     */
     private static boolean isWritingContentEmpty(Row row, Map<String, Integer> idx) {
         String prompt = cell(row, idx, "prompt_ko");
         String passage = cell(row, idx, "passage_ko");
@@ -241,6 +294,9 @@ public final class ExamWorkbookParser {
         return blank(prompt) && blank(passage) && blank(k1) && blank(k2) && blank(model) && blank(exp) && blank(rub);
     }
 
+    /**
+     * Đọc số nguyên, chấp nhận dạng "12.0" do Excel lưu số thực; không phải số → null.
+     */
     static Integer parseInt(String raw) {
         if (raw == null) return null;
         String s = raw.trim();
@@ -252,6 +308,9 @@ public final class ExamWorkbookParser {
         }
     }
 
+    /**
+     * Đọc sheet QUESTIONS: mỗi dòng → QuestionRow (số câu, kỹ năng, dạng, audio, lời thoại, đoạn văn, đề, 4 đáp án, đáp án đúng, giải thích…).
+     */
     private static void parseQuestions(Sheet sheet, Track track, ParsedWorkbook out) {
         Map<String, Integer> idx = headerIndex(sheet);
         if (!checkHeaders(sheet, idx, QUESTION_REQUIRED, out)) return;
@@ -311,6 +370,9 @@ public final class ExamWorkbookParser {
         propagateSharedResources(track, null, out);
     }
 
+    /**
+     * Đọc sheet theo kỹ năng (NGHE / DOC): như parseQuestions nhưng kỹ năng lấy theo sheet, sau đó chia sẻ audio / đoạn văn cho các câu cùng nhóm.
+     */
     private static void parseSkillQuestions(Sheet sheet, Track track, Skill targetSkill, ParsedWorkbook out) {
         Map<String, Integer> idx = headerIndex(sheet);
         if (!checkHeaders(sheet, idx, QUESTION_SKILL_REQUIRED, out)) return;
@@ -370,6 +432,9 @@ public final class ExamWorkbookParser {
         propagateSharedResources(track, targetSkill, out);
     }
 
+    /**
+     * Đổi ô "dạng" thành mã dạng câu chuẩn: khớp mã → khớp tên → chứa mã / tên (trong đúng track + kỹ năng); không nhận ra → giữ nguyên giá trị gốc để bộ kiểm báo lỗi.
+     */
     static String resolveTypeCode(Track track, Skill skill, String codeOrName) {
         if (codeOrName == null || codeOrName.isBlank()) return null;
         String raw = codeOrName.trim();
@@ -393,11 +458,17 @@ public final class ExamWorkbookParser {
         return raw;
     }
 
+    /**
+     * Chuẩn hóa chuỗi để so sánh tên dạng (chữ thường, bỏ khoảng trắng thừa).
+     */
     private static String clean(String s) {
         if (s == null) return "";
         return s.replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Câu cùng khối / cùng nhóm dùng chung audio, lời thoại, đoạn văn, ảnh: ô chỉ điền ở câu đầu thì chép sang các câu còn lại.
+     */
     private static void propagateSharedResources(Track track, Skill targetSkill, ParsedWorkbook out) {
         // 1. Lan truyền theo blocks chuẩn của đề TOPIK nếu khớp số câu chính thức
         for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(track)) {
@@ -537,6 +608,9 @@ public final class ExamWorkbookParser {
         }
     }
 
+    /**
+     * Đọc sheet WRITING: mỗi dòng → WritingRow (số câu 51–54, đề, gợi ý ㉠ ㉡, biểu đồ, bài mẫu, ghi chú chấm).
+     */
     private static void parseWriting(Sheet sheet, ParsedWorkbook out) {
         Map<String, Integer> idx = headerIndex(sheet);
         if (idx.isEmpty()) return;
@@ -566,6 +640,9 @@ public final class ExamWorkbookParser {
         }
     }
 
+    /**
+     * Đọc sheet VIET theo kỹ năng – như parseWriting.
+     */
     private static void parseSkillWriting(Sheet sheet, Track track, ParsedWorkbook out) {
         Map<String, Integer> idx = headerIndex(sheet);
         if (idx.isEmpty()) return;
@@ -595,6 +672,9 @@ public final class ExamWorkbookParser {
         }
     }
 
+    /**
+     * Đổi ô kỹ năng thành enum Skill theo đúng tên enum (LISTENING / READING / WRITING, không phân biệt hoa thường); khác → null.
+     */
     private static Skill parseSkill(String raw) {
         if (raw == null) return null;
         try {
@@ -604,10 +684,16 @@ public final class ExamWorkbookParser {
         }
     }
 
+    /**
+     * Chữ hoa (null an toàn).
+     */
     private static String upper(String s) {
         return s == null ? null : s.trim().toUpperCase(Locale.ROOT);
     }
 
+    /**
+     * Chuỗi null hoặc toàn khoảng trắng.
+     */
     private static boolean blank(String s) {
         return s == null || s.isBlank();
     }

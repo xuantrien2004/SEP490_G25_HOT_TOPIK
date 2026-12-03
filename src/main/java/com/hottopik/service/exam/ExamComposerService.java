@@ -152,6 +152,14 @@ public class ExamComposerService {
         return e;
     }
 
+    /**
+     * [UC-26, 3.8.7 kích hoạt] TẠO FULL MOCK NHÁP TỪ NGUỒN ĐỀ VỪA KÍCH HOẠT – gọi từ ExamImportService.activateCards().
+     *  1. newFullMock(): đề FULL mới, trạng thái DRAFT, số thứ tự = lớn nhất của track + 1, thời gian từng phần lấy theo QuestionTypeCatalog.
+     *  2. Gắn nguồn đề, lưu để có id rồi đặt mã thật "EX" + id 4 chữ số (ví dụ EX0012).
+     *  3. Mỗi câu trắc nghiệm vừa tạo → một ExamItem, GIỮ ĐÚNG thứ tự câu trong file (originalNo).
+     *  4. Đề Viết → đặt vào ô Viết tương ứng (setWritingSlot).
+     *  5. synchronizeMinis(): đồng bộ các Mini Test sinh từ đề này; ghi nhật ký CREATE_EXAM.
+     */
     @Transactional
     public Exam createFullMockFromSource(ExamSource source, List<Question> created, List<WritingPrompt> writing, Actor actor) {
         Exam e = newFullMock(source.getTrack(), actor);
