@@ -40,6 +40,9 @@ public class PracticeService {
     private final com.hottopik.repository.exam.WritingPromptRepository writingPrompts;
     private final WritingSubmissionService writingSubmissions;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CoinService coinService;
+
     public PracticeService(QuestionRepository questions,
                            PracticeAttemptRepository attempts,
                            com.hottopik.repository.exam.WritingPromptRepository writingPrompts,
@@ -334,8 +337,12 @@ public class PracticeService {
         return submit(userId, attemptId, submitted, 0);
     }
 
-    @Transactional
     public PracticeAttempt submit(Long userId, Long attemptId, Map<String, String> submitted, int elapsedSeconds) {
+        return submit(userId, attemptId, submitted, elapsedSeconds, false);
+    }
+
+    @Transactional
+    public PracticeAttempt submit(Long userId, Long attemptId, Map<String, String> submitted, int elapsedSeconds, boolean isRoadmap) {
         if (userId == null) userId = 1L;
         PracticeAttempt attempt = attempts.findOwnedForUpdate(attemptId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lượt luyện tập."));
@@ -363,7 +370,14 @@ public class PracticeService {
         if (elapsedSeconds > 0) {
             attempt.setElapsedSeconds(elapsedSeconds);
         }
-        return attempts.saveAndFlush(attempt);
+        PracticeAttempt saved = attempts.saveAndFlush(attempt);
+        if (coinService != null && !ids.isEmpty()) {
+            coinService.earnPracticeReward(userId, saved.getId(), isRoadmap, answers.size(), ids.size());
+            if (answers.size() * 2 >= ids.size()) {
+                coinService.earnDailyActiveReward(userId);
+            }
+        }
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -453,6 +467,13 @@ public class PracticeService {
         return attempts.findByIdAndUserId(attemptId, userId);
     }
 
+    /**
+     * Kiểm tra xem có lần làm nào đang làm dở hay không
+     *
+     * userId: Id của user đang thực hiện
+     * typeCode: mã của dạng câu hỏi
+     * return: trả về tất cả các lần làm đang làm dở
+     * */
     @Transactional
     public Optional<PracticeAttempt> findPendingAttempt(Long userId, String typeCode) {
         if (userId == null) userId = 1L;

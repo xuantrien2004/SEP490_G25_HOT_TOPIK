@@ -24,15 +24,19 @@ public class WritingController {
     private final WritingSubmissionService writingSubmissionService;
     private final UserService userService;
     private final WritingPromptRepository writingPromptRepository;
+    private final com.hottopik.service.LearnerQuotaService quotaService;
     @Autowired private com.hottopik.service.exam.ExamImportService imports;
+    @Autowired(required = false) private com.hottopik.service.CoinService coinService;
 
     @Autowired
     public WritingController(WritingSubmissionService writingSubmissionService,
                              UserService userService,
-                             WritingPromptRepository writingPromptRepository) {
+                             WritingPromptRepository writingPromptRepository,
+                             com.hottopik.service.LearnerQuotaService quotaService) {
         this.writingSubmissionService = writingSubmissionService;
         this.userService = userService;
         this.writingPromptRepository = writingPromptRepository;
+        this.quotaService = quotaService;
     }
 
     /**
@@ -43,16 +47,27 @@ public class WritingController {
      * Truyền currentPrompt/bankPrompts sang writing/index; không có đề thì template chỉ hiện cảnh báo.
      */
     @GetMapping("/writing")
-    public String writing(@RequestParam(value = "question", defaultValue = "53") int question,
+    public String writing(@RequestParam(value = "question", defaultValue = "51") int question,
                           @RequestParam(value = "promptId", required = false) Long promptId,
                           @RequestParam(value = "random", required = false, defaultValue = "false") boolean random,
                           @RequestParam(value = "newAttempt", required = false, defaultValue = "false") boolean newAttempt,
                           @RequestParam(value = "resume", required = false, defaultValue = "false") boolean resume,
                           Model model,
-                          HttpSession session) {
+                          HttpSession session,
+                          RedirectAttributes flash) {
 
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+
+        // Chặn người dùng Free truy cập câu 53, 54
+        if ((question == 53 || question == 54) && (currentUser == null || !currentUser.isVip())) {
+            flash.addFlashAttribute("errorMessage", "Luyện viết câu " + question + " là quyền lợi dành riêng cho học viên VIP. Vui lòng nâng cấp VIP để trải nghiệm!");
+            return "redirect:/writing?question=51";
+        }
+
         model.addAttribute("currentUser", currentUser);
+        model.addAttribute("isVip", currentUser != null && currentUser.isVip());
+        model.addAttribute("aiWritingQuota", quotaService.getAiWritingQuota(currentUser, question));
+        model.addAttribute("teacherReviewQuota", quotaService.getTeacherReviewQuota(currentUser));
         model.addAttribute("pageTitle", "Luyện Viết TOPIK II · Câu " + question);
         model.addAttribute("activePage", "writing");
         model.addAttribute("currentQuestion", question);
@@ -294,8 +309,24 @@ public class WritingController {
         UserDTO user=AuthHelper.getLoggedInUser(session);
         if(user==null) return "redirect:/login";
         boolean toTeacher=teacher || request.getRequestURI().endsWith("/submit-mentor");
+
+        if (toTeacher) {
+            if (!user.isVip()) {
+                flash.addFlashAttribute("errorMessage", "Gửi Giáo viên chấm là quyền lợi dành riêng cho học viên VIP.");
+                int no = writingPromptRepository.findById(promptId).map(WritingPrompt::getNo).orElse(51);
+                return "redirect:/writing?question=" + no + "&promptId=" + promptId;
+            }
+            var teacherQuota = quotaService.getTeacherReviewQuota(user);
+            if (!teacherQuota.canSubmit()) {
+                flash.addFlashAttribute("errorMessage", teacherQuota.message());
+                int no = writingPromptRepository.findById(promptId).map(WritingPrompt::getNo).orElse(51);
+                return "redirect:/writing?question=" + no + "&promptId=" + promptId;
+            }
+        }
+
         try {
             WritingSubmissionDTO sub=writingSubmissionService.submit(user,promptId,answer,toTeacher);
+            if (coinService != null) coinService.syncSessionBalance(session);
             flash.addFlashAttribute("successMessage",toTeacher ? "Đã gửi bài cho Giáo viên. Bạn sẽ nhận thông báo khi có kết quả; bài đã khóa chỉnh sửa." : "Đã nộp bài. Bạn có thể đối chiếu đáp án tham khảo; bài đã khóa chỉnh sửa.");
             // Nộp thường (không gửi GV) → trang chi tiết bài luyện; gửi GV → trang feedback GV
             if (toTeacher) return "redirect:/writing/feedback?id="+sub.getId();
@@ -307,9 +338,42 @@ public class WritingController {
             return "redirect:/writing?question="+no+"&promptId="+promptId;
         }
     }
+    @PostMapping("/writing/ai-grade")
+    public String regradeAi(@RequestParam String id, HttpSession session, RedirectAttributes flash) {
+        UserDTO user = AuthHelper.getLoggedInUser(session);
+        if (user == null) return "redirect:/login";
+        var subOpt = writingSubmissionService.getById(id);
+        if (subOpt.isEmpty()) {
+            flash.addFlashAttribute("errorMessage", "Không tìm thấy bài nộp.");
+            return "redirect:/writing";
+        }
+        int qNo = subOpt.get().getQuestionNo();
+        var aiQuota = quotaService.getAiWritingQuota(user, qNo);
+        if (!aiQuota.canGrade()) {
+            flash.addFlashAttribute("errorMessage", aiQuota.message());
+            return "redirect:/writing/history?id=" + id;
+        }
+        try {
+            writingSubmissionService.regradeWithAi(id, user.getId());
+            quotaService.consumeAiWritingQuota(user);
+            flash.addFlashAttribute("successMessage", "AI đã hoàn tất chấm điểm và nhận xét bài viết theo chuẩn tiêu chí NIIED.");
+        } catch (Exception ex) {
+            flash.addFlashAttribute("errorMessage", "Không thể chấm điểm AI: " + ex.getMessage());
+        }
+        return "redirect:/writing/history?id=" + id;
+    }
     @PostMapping("/writing/send-teacher")
     public String sendTeacher(@RequestParam String id,HttpSession session,RedirectAttributes flash) {
         UserDTO user=AuthHelper.getLoggedInUser(session);if(user==null)return "redirect:/login";
+        if (!user.isVip()) {
+            flash.addFlashAttribute("errorMessage", "Gửi Giáo viên chấm là quyền lợi dành riêng cho học viên VIP.");
+            return "redirect:/writing/feedback?id=" + id;
+        }
+        var teacherQuota = quotaService.getTeacherReviewQuota(user);
+        if (!teacherQuota.canSubmit()) {
+            flash.addFlashAttribute("errorMessage", teacherQuota.message());
+            return "redirect:/writing/feedback?id=" + id;
+        }
         try {
             writingSubmissionService.sendToTeacher(id,user);
             flash.addFlashAttribute("successMessage","Đã gửi bài cho Giáo viên. Vui lòng chờ thông báo kết quả.");

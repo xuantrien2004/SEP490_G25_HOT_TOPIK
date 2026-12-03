@@ -242,7 +242,10 @@
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 10px;">
-                        <div th:each="log : ${recentLogs}" style="padding: 12px 14px; background: #F8FAFC; border-radius: 12px; border: 1px solid var(--ssak-border); display: flex; flex-direction: column; gap: 4px;">
+                        <div th:each="log : ${recentLogs}"
+                             th:data-url="${log.targetUrl != null ? log.targetUrl : '/content?tab=audit'}"
+                             onclick="location.href=this.getAttribute('data-url')"
+                             style="padding: 12px 14px; background: #F8FAFC; border-radius: 12px; border: 1px solid var(--ssak-border); display: flex; flex-direction: column; gap: 4px; cursor: pointer;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
                                 <span class="ssak-badge badge-mint" style="font-size: 11px;" th:text="${log.action}">CREATE</span>
                                 <span style="font-size: 11px; color: var(--ssak-text-muted);" th:text="${log.timestamp}">2026-10-15 14:00</span>

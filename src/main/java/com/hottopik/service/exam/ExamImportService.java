@@ -203,7 +203,7 @@ public class ExamImportService {
         s.setNote(trim(f.note()));
         s.setCreatedBy(actor.name());
         sources.save(s);
-        log(actor, "CREATE_EXAM_SOURCE", "Tạo nguồn đề \"" + name + "\" (" + f.track().getLabel() + ", " + expected + " câu)");
+        log(actor, "CREATE_EXAM_SOURCE", "Tạo nguồn đề #" + s.getId() + " \"" + name + "\" (" + f.track().getLabel() + ", " + expected + " câu)", "/content/sources/" + s.getId());
         return s;
     }
 
@@ -246,7 +246,7 @@ public class ExamImportService {
         storeDraft(job, incoming);
         runValidation(job);
         log(actor, "UPLOAD_EXAM_EXCEL", "Tải file " + name + " cho nguồn đề #" + sourceId
-                + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo");
+                + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo", "/content/sources/" + sourceId + "#paper");
         return job;
     }
 
@@ -330,7 +330,7 @@ public class ExamImportService {
         runValidation(job);
 
         log(actor, "UPLOAD_SKILL_EXCEL", "Tải file " + name + " cho kỹ năng " + skill.getLabel() + " nguồn đề #" + sourceId
-                + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo");
+                + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo", "/content/sources/" + sourceId + "?skill=" + skill.name() + "#paper");
         return job;
     }
 
@@ -367,7 +367,7 @@ public class ExamImportService {
 
         cleanExpiredTempImports();
 
-        Path tempPath = Files.createTempFile("ht-precheck-" + sourceId + "-", ".xlsx");
+        Path tempPath = storage.createTempFile("ht-precheck-" + sourceId + "-", ".xlsx");
         try (InputStream in = file.getInputStream()) {
             Files.copy(in, tempPath, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -814,7 +814,8 @@ public class ExamImportService {
             int totalRows = job.getMcqRows() + job.getWritingRows();
             String logSkill = skill != null ? (" kỹ năng " + skill.getLabel()) : " toàn bộ đề";
             log(actor, "CONFIRM_EXCEL_IMPORT", "Xác nhận nạp file " + name + logSkill + " nguồn đề #" + sourceId
-                    + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo (đã import " + importedCount + " câu hợp lệ)");
+                    + " → " + job.getErrorCount() + " lỗi, " + job.getWarningCount() + " cảnh báo (đã import " + importedCount + " câu hợp lệ)",
+                    "/content/sources/" + sourceId + (skill != null ? "?skill=" + skill.name() : "") + "#paper");
             return new ConfirmResult(job, skill, importedCount > 0 ? importedCount : totalRows);
         } finally {
             try {
@@ -1594,7 +1595,7 @@ public class ExamImportService {
 
         cleanExpiredTempAudioBatches();
 
-        Path tempDir = Files.createTempDirectory("ht-bulk-audio-" + sourceId + "-");
+        Path tempDir = storage.createTempDirectory("ht-bulk-audio-" + sourceId + "-");
         List<BulkAudioIssue> issues = new ArrayList<>();
         Map<String, Path> extractedFiles = new LinkedHashMap<>();
 
@@ -1889,7 +1890,8 @@ public class ExamImportService {
             runValidation(job);
 
             log(actor, "BULK_UPLOAD_AUDIO", "Upload thành công " + storedCount + " file audio .mp3 từ file "
-                    + entry.originalFilename() + " cho kỹ năng Nghe nguồn đề #" + sourceId);
+                    + entry.originalFilename() + " cho kỹ năng Nghe nguồn đề #" + sourceId,
+                    "/content/sources/" + sourceId + "?skill=LISTENING#paper");
 
             String redirectUrl = "/content/sources/" + sourceId + "?skill=LISTENING#paper";
             return new BulkAudioConfirmResult(storedCount, validFiles.size(),
@@ -1940,7 +1942,8 @@ public class ExamImportService {
                     runValidation(job);
                 });
         log(actor, "UPLOAD_EXAM_MEDIA", "Tải " + stored + " file âm thanh/ảnh cho nguồn đề #" + sourceId
-                + (rejected.isEmpty() ? "" : ", từ chối " + rejected.size() + " file"));
+                + (rejected.isEmpty() ? "" : ", từ chối " + rejected.size() + " file"),
+                "/content/sources/" + sourceId + "#media");
         return new MediaUploadReport(stored, rejected);
     }
 
@@ -1997,7 +2000,7 @@ public class ExamImportService {
                 if (e.isDirectory()) continue;
                 String name = MediaStorageService.baseName(e.getName());
                 if (name.isEmpty() || name.startsWith(".") || e.getName().startsWith("__MACOSX")) continue;
-                Path tmp = Files.createTempFile("ht-zip", ".bin");
+                Path tmp = storage.createTempFile("ht-zip-", ".bin");
                 try {
                     long size = Files.copy(zin, tmp, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                     try (InputStream in = Files.newInputStream(tmp)) {
@@ -2066,7 +2069,7 @@ public class ExamImportService {
                     jobs.save(job);
                     runValidation(job);
                 });
-        log(actor, "DELETE_MEDIA", "Xoá file " + filename + " của nguồn đề #" + sourceId);
+        log(actor, "DELETE_MEDIA", "Xoá file " + filename + " của nguồn đề #" + sourceId, "/content/sources/" + sourceId + "#tools");
     }
 
     @Transactional
@@ -2099,7 +2102,7 @@ public class ExamImportService {
                     jobs.save(job);
                     runValidation(job);
                 });
-        log(actor, "DELETE_MEDIA_BATCH", "Xoá " + assets.size() + " file đính kèm nguồn đề #" + sourceId);
+        log(actor, "DELETE_MEDIA_BATCH", "Xoá " + assets.size() + " file đính kèm nguồn đề #" + sourceId, "/content/sources/" + sourceId + "#tools");
         return assets.size();
     }
 
@@ -2126,7 +2129,7 @@ public class ExamImportService {
                     jobs.save(job);
                     runValidation(job);
                 });
-        log(actor, "DELETE_ALL_MEDIA", "Xoá toàn bộ " + count + " file đính kèm nguồn đề #" + sourceId);
+        log(actor, "DELETE_ALL_MEDIA", "Xoá toàn bộ " + count + " file đính kèm nguồn đề #" + sourceId, "/content/sources/" + sourceId + "#tools");
         return count;
     }
 
@@ -2379,7 +2382,7 @@ public class ExamImportService {
         storeDraft(job, blank);
         jobs.save(job);
         runValidation(job);
-        log(actor, "MANUAL_EXAM_DRAFT", "Tạo bản nhập tay cho nguồn đề #" + sourceId);
+        log(actor, "MANUAL_EXAM_DRAFT", "Tạo bản nhập tay cho nguồn đề #" + sourceId, "/content/sources/" + sourceId);
         return job;
     }
 
@@ -2543,13 +2546,23 @@ public class ExamImportService {
             } else {
                 card.imageFile = null;
             }
+        } else {
+            String firstAskImg = card.asks.stream()
+                    .map(a -> a.chart != null ? a.chart.trim() : null)
+                    .filter(c -> !blank(c) && !c.startsWith("["))
+                    .findFirst().orElse(null);
+            if (firstAskImg != null && (blank(card.imageFile) || card.imageFile.startsWith("["))) {
+                card.imageFile = firstAskImg;
+            } else if (card.imageFile != null && card.imageFile.startsWith("[")) {
+                card.imageFile = null;
+            }
         }
         // Đồng bộ ngược lại vào wb.questions và wb.writings để các luồng khác (validate, activate, re-import) có đầy đủ ảnh và audio
         for (ParsedWorkbook.ManualAsk ask : card.asks) {
             if (ask.no != null) {
                 String img = !blank(ask.chart) ? ask.chart : card.imageFile;
                 for (ParsedWorkbook.QuestionRow q : wb.questions) {
-                    if (Objects.equals(q.no, ask.no)) {
+                    if (q.skill == template.getSkill() && Objects.equals(q.no, ask.no)) {
                         if (!blank(img) && !img.trim().startsWith("[")) {
                             q.imageFile = img.trim();
                         } else {
@@ -2574,7 +2587,8 @@ public class ExamImportService {
         storeDraft(job, wb);
         jobs.save(job);
         runValidation(job);
-        log(actor, "EDIT_EXAM_DRAFT", "Lưu bài " + card.id + " khuôn " + template.getCode() + " của nguồn đề #" + sourceId);
+        log(actor, "EDIT_EXAM_DRAFT", "Lưu bài " + card.id + " khuôn " + template.getCode() + " của nguồn đề #" + sourceId,
+                "/content/sources/" + sourceId + "?skill=" + template.getSkill().name() + "&card=" + card.id + "#paper");
         return card.id;
     }
 
@@ -2589,7 +2603,7 @@ public class ExamImportService {
         storeDraft(job, wb);
         jobs.save(job);
         runValidation(job);
-        log(actor, "EDIT_EXAM_DRAFT", "Xóa bài " + cardId + " của nguồn đề #" + sourceId);
+        log(actor, "EDIT_EXAM_DRAFT", "Xóa bài " + cardId + " của nguồn đề #" + sourceId, "/content/sources/" + sourceId + "#paper");
     }
 
     public List<CardView> cards(Long sourceId) {
@@ -2817,7 +2831,8 @@ public class ExamImportService {
         jobs.save(job);
         runValidation(job);
         log(actor, "EDIT_EXAM_DRAFT", "Sửa " + (form.writing() ? "Viết " : form.skill().getLabel() + " ") + form.no()
-                + " của nguồn đề #" + sourceId);
+                + " của nguồn đề #" + sourceId,
+                "/content/sources/" + sourceId + "?slot=" + (form.writing() ? "WRITING-" + form.no() : form.skill().name() + "-" + form.no()) + "#paper");
     }
 
     public List<PaperSlot> paper(Long sourceId) {
@@ -3212,8 +3227,9 @@ public class ExamImportService {
         if (source.isFullExam() && !source.isAssessment()) {
             examId = composer.createFullMockFromSource(source, created, createdWriting, actor).getId();
         }
-        log(actor, "ACTIVATE_EXAM_SOURCE", "Kích hoạt nguồn đề \"" + source.getName() + "\": " + created.size()
-                + " câu trắc nghiệm, " + createdWriting.size() + " đề Viết" + (examId != null ? ", tạo Full Mock nháp #" + examId : ""));
+        log(actor, "ACTIVATE_EXAM_SOURCE", "Kích hoạt nguồn đề #" + source.getId() + " \"" + source.getName() + "\": " + created.size()
+                + " câu trắc nghiệm, " + createdWriting.size() + " đề Viết" + (examId != null ? ", tạo Full Mock nháp #" + examId : ""),
+                examId != null ? "/content/exams/" + examId : "/content/sources/" + source.getId());
         return new ActivationResult(created.size(), createdWriting.size(), examId);
     }
 
@@ -3262,11 +3278,11 @@ public class ExamImportService {
             group.setPassageKo(card.passageKo);
             group.setAudioFile(card.audioFile);
             String groupImg = template.getImageScope() == ResourceScope.OPTIONS ? null : card.imageFile;
-            if (blank(groupImg) && !card.asks.isEmpty() && !blank(card.asks.get(0).chart)) {
-                String chart = card.asks.get(0).chart.trim();
-                if (!chart.startsWith("[")) {
-                    groupImg = chart;
-                }
+            if (blank(groupImg)) {
+                groupImg = card.asks.stream()
+                        .map(a -> a.chart != null ? a.chart.trim() : null)
+                        .filter(c -> !blank(c) && !c.startsWith("["))
+                        .findFirst().orElse(null);
             }
             group.setImageFile(groupImg);
             groups.save(group);
@@ -3304,8 +3320,9 @@ public class ExamImportService {
         job.setStatus(ImportJobStatus.ACTIVATED);
         Exam exam = composer.createFullMockFromSource(source, created, createdWriting, actor);
         exam.setName(source.getName());
-        log(actor, "ACTIVATE_EXAM_SOURCE", "Kích hoạt nguồn đề \"" + source.getName() + "\": " + created.size()
-                + " câu trắc nghiệm, " + createdWriting.size() + " đề Viết, mở trong thư viện đề");
+        log(actor, "ACTIVATE_EXAM_SOURCE", "Kích hoạt nguồn đề #" + source.getId() + " \"" + source.getName() + "\": " + created.size()
+                + " câu trắc nghiệm, " + createdWriting.size() + " đề Viết, mở trong thư viện đề",
+                "/content/exams/" + exam.getId());
         return new ActivationResult(created.size(), createdWriting.size(), exam.getId());
     }
 
@@ -3370,7 +3387,7 @@ public class ExamImportService {
         jobs.deleteAll(jobs.findBySourceIdOrderByIdDesc(sourceId));
         media.deleteAll(media.findBySourceIdOrderByFilenameAsc(sourceId));
         sources.delete(s);
-        log(actor, "DELETE_EXAM_SOURCE", "Xoá nguồn đề nháp \"" + s.getName() + "\"");
+        log(actor, "DELETE_EXAM_SOURCE", "Xoá nguồn đề nháp \"" + s.getName() + "\"", "/content/sources");
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -3528,7 +3545,7 @@ public class ExamImportService {
             source.setActivatedAt(LocalDateTime.now());
         }
         sources.save(source);
-        log(actor, "UPDATE_STATUS", "Cập nhật trạng thái nguồn đề " + source.getName() + " thành " + newStatus);
+        log(actor, "UPDATE_STATUS", "Cập nhật trạng thái nguồn đề #" + source.getId() + " " + source.getName() + " thành " + newStatus, "/content/sources/" + source.getId());
     }
 
     // ------------------------------------------------------------------ helpers
@@ -3548,8 +3565,12 @@ public class ExamImportService {
     }
 
     private void log(Actor actor, String action, String details) {
+        log(actor, action, details, null);
+    }
+
+    private void log(Actor actor, String action, String details, String targetUrl) {
         if (audit != null) {
-            audit.logAction(actor.name(), actor.role(), action, "EXAM_SOURCE", details, "127.0.0.1");
+            audit.logAction(actor.name(), actor.role(), action, "EXAM_SOURCE", details, "127.0.0.1", targetUrl);
         }
     }
 

@@ -319,7 +319,7 @@ public class PlacementController {
     @GetMapping("/placement/media/{sourceId}/{filename:.+}")
     public ResponseEntity<Resource> media(@PathVariable Long sourceId, @PathVariable String filename) throws IOException {
         ExamSource source = sources.findById(sourceId).orElse(null);
-        if (source == null || !source.isAssessment() || source.getStatus() != SourceStatus.ACTIVE) {
+        if (source == null || source.getStatus() != SourceStatus.ACTIVE) {
             return ResponseEntity.notFound().build();
         }
         Optional<com.hottopik.entity.exam.MediaAsset> asset = imports.findMedia(sourceId, filename);

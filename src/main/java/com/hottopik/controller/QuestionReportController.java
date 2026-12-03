@@ -39,6 +39,9 @@ public class QuestionReportController {
     private final com.hottopik.service.QuestionCorrectionService corrections;
     private final com.hottopik.service.ReportAttemptService reportAttempts;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hottopik.service.AdminSystemService adminSystemService;
+
     /* =========================================================================================
      * LUỒNG CHỨC NĂNG: BÁO LỖI CÂU HỎI & NHẬN THƯỞNG +5 XU (QUESTION REPORT - FUNC_EXAM_06)
      * -----------------------------------------------------------------------------------------
@@ -88,7 +91,7 @@ public class QuestionReportController {
                     "message", "Vui lòng mô tả chi tiết lỗi từ 3 đến 2000 ký tự để ban Quản lý nội dung kiểm tra."
             ));
         }
-
+        //
         reportAttempts.validate(userId, attemptId, attemptKind, questionId, questionKind, examId);
         QuestionReport report = reportService.createReport(
                 userId, name, email, questionId, questionCode, questionSummary,
@@ -217,9 +220,37 @@ public class QuestionReportController {
     public String saveWriting(@PathVariable Long id, @ModelAttribute("writing") WritingPrompt form,
                               @RequestParam String resolutionNote, HttpSession session, RedirectAttributes flash) {
         UserDTO user = contentEditor(session);
-        ownedReport(id, user);
+        QuestionReport report = ownedReport(id, user);
         try {
             reportService.updateWritingAndResolve(id, form, resolutionNote, user.getFullName());
+            if (adminSystemService != null) {
+                if (report.getQuestionId() != null) {
+                    String qCode = report.getQuestionCode() != null ? report.getQuestionCode() : ("ID #" + report.getQuestionId());
+                    String qUrl = "/content/questions?"
+                            + (report.getQuestionCode() != null
+                                ? "q=" + java.net.URLEncoder.encode(report.getQuestionCode(), java.nio.charset.StandardCharsets.UTF_8) + "&"
+                                : "")
+                            + "openWritingId=" + report.getQuestionId();
+                    adminSystemService.logAction(
+                            user.getFullName(),
+                            user.getRole(),
+                            "UPDATE_WRITING_QUESTION",
+                            "QUESTION",
+                            "Sửa câu Viết " + qCode + " theo báo lỗi #" + id,
+                            "127.0.0.1",
+                            qUrl
+                    );
+                }
+                adminSystemService.logAction(
+                        user.getFullName(),
+                        user.getRole(),
+                        "RESOLVE_CONTENT_REPORT",
+                        "CONTENT_REPORT",
+                        "Đã sửa câu Viết và giải quyết báo lỗi #" + id + " (+5 Xu cho học viên)",
+                        "127.0.0.1",
+                        "/content?tab=reports&reportId=" + id
+                );
+            }
             flash.addFlashAttribute("flashOk", "Đã lưu câu hỏi, xử lý báo lỗi và gửi thông báo cho người học.");
             return "redirect:/content?tab=reports";
         } catch (IllegalArgumentException ex) {

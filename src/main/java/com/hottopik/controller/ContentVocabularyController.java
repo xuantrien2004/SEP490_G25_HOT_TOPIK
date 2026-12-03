@@ -140,7 +140,8 @@ public class ContentVocabularyController {
                     "CREATE_TOPIC",
                     "VOCABULARY",
                     "Tạo chủ đề từ vựng mới: \"" + name + "\" cho TOPIK " + level,
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/vocabulary?level=" + level + "&topic=" + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8)
             );
             return ResponseEntity.ok(Map.of(
                     "success", true,
@@ -177,7 +178,8 @@ public class ContentVocabularyController {
                     "UPDATE_TOPIC",
                     "VOCABULARY",
                     "Đổi tên chủ đề từ vựng từ \"" + oldName + "\" thành \"" + newName + "\" (TOPIK " + level + ")",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/vocabulary?level=" + level + "&topic=" + java.net.URLEncoder.encode(newName, java.nio.charset.StandardCharsets.UTF_8)
             );
             return ResponseEntity.ok(Map.of(
                     "success", true,
@@ -208,7 +210,8 @@ public class ContentVocabularyController {
                     "DELETE_TOPIC",
                     "VOCABULARY",
                     "Xóa chủ đề từ vựng \"" + name + "\" (TOPIK " + level + ") và " + deletedWords + " từ liên quan",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/vocabulary?level=" + level
             );
             return ResponseEntity.ok(Map.of(
                     "success", true,
@@ -245,7 +248,8 @@ public class ContentVocabularyController {
                     "TOGGLE_TOPIC",
                     "VOCABULARY",
                     (active ? "Bật" : "Tắt") + " chủ đề từ vựng \"" + name + "\" (TOPIK " + level + ", " + affected + " từ)",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    "/content/vocabulary?level=" + level + "&topic=" + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8)
             );
             return ResponseEntity.ok(Map.of(
                     "success", true,
@@ -271,13 +275,17 @@ public class ContentVocabularyController {
             UserDTO currentUser = AuthHelper.getLoggedInUser(session);
             String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
             String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
+            String vUrl = existing != null && existing.getTopikLevel() != null && existing.getTopic() != null
+                    ? "/content/vocabulary?level=" + existing.getTopikLevel() + "&topic=" + java.net.URLEncoder.encode(existing.getTopic(), java.nio.charset.StandardCharsets.UTF_8)
+                    : "/content/vocabulary";
             adminSystemService.logAction(
                     actorName,
                     actorRole,
                     "DELETE_VOCAB",
                     "VOCABULARY",
                     "Xóa từ vựng " + wordInfo + " khỏi hệ thống",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    vUrl
             );
             return ResponseEntity.ok(Map.of("success", true, "message", "Đã xóa từ vựng thành công!"));
         } catch (Exception e) {
@@ -348,6 +356,10 @@ public class ContentVocabularyController {
         String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
         String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
 
+        String savedTopicUrl = "/content/vocabulary?level=" + saved.getTopikLevel()
+                + (saved.getTopic() != null ? "&topic=" + java.net.URLEncoder.encode(saved.getTopic(), java.nio.charset.StandardCharsets.UTF_8) : "")
+                + (saved.getWord() != null ? "&query=" + java.net.URLEncoder.encode(saved.getWord(), java.nio.charset.StandardCharsets.UTF_8) : "");
+
         if (isNew) {
             adminSystemService.logAction(
                     actorName,
@@ -355,7 +367,8 @@ public class ContentVocabularyController {
                     "CREATE_VOCAB",
                     "VOCABULARY",
                     "Thêm từ vựng mới: \"" + saved.getWord() + "\" (" + saved.getMeaning() + ") vào " + VocabularyDTO.formatTopikName(saved.getTopikLevel()) + " · Chủ đề: " + saved.getTopic(),
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    savedTopicUrl
             );
         } else {
             adminSystemService.logAction(
@@ -364,7 +377,8 @@ public class ContentVocabularyController {
                     "UPDATE_VOCAB",
                     "VOCABULARY",
                     "Cập nhật từ vựng ID #" + saved.getId() + ": \"" + saved.getWord() + "\" (" + saved.getMeaning() + ")",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    savedTopicUrl
             );
         }
 
@@ -388,13 +402,19 @@ public class ContentVocabularyController {
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
         String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
         String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
+        String toggleUrl = updated.getTopikLevel() != null
+                ? "/content/vocabulary?level=" + updated.getTopikLevel()
+                + (updated.getTopic() != null ? "&topic=" + java.net.URLEncoder.encode(updated.getTopic(), java.nio.charset.StandardCharsets.UTF_8) : "")
+                + (updated.getWord() != null ? "&query=" + java.net.URLEncoder.encode(updated.getWord(), java.nio.charset.StandardCharsets.UTF_8) : "")
+                : "/content/vocabulary";
         adminSystemService.logAction(
                 actorName,
                 actorRole,
                 "TOGGLE_VOCAB",
                 "VOCABULARY",
                 "Chuyển trạng thái từ vựng \"" + updated.getWord() + "\" sang " + ("ACTIVE".equalsIgnoreCase(updated.getStatus()) ? "Kích hoạt" : "Ẩn"),
-                "127.0.0.1"
+                "127.0.0.1",
+                toggleUrl
         );
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -426,7 +446,8 @@ public class ContentVocabularyController {
                         "BULK_TOGGLE_VOCAB",
                         "VOCABULARY",
                         "Đã " + actionVerb + " toàn bộ chủ đề " + VocabularyDTO.formatTopikName(level) + " (" + affected + " từ)",
-                        "127.0.0.1"
+                        "127.0.0.1",
+                        "/content/vocabulary?level=" + level
                 );
                 return ResponseEntity.ok(Map.of(
                         "success", true,
@@ -449,13 +470,17 @@ public class ContentVocabularyController {
                     affected = vocabularyService.toggleTopicStatus(topicName, request.isActive());
                 }
                 String actionVerb = request.isActive() ? "bật" : "tắt";
+                String bulkTopicUrl = level != null
+                        ? "/content/vocabulary?level=" + level + "&topic=" + java.net.URLEncoder.encode(topicName, java.nio.charset.StandardCharsets.UTF_8)
+                        : "/content/vocabulary";
                 adminSystemService.logAction(
                         actorName,
                         actorRole,
                         "BULK_TOGGLE_VOCAB",
                         "VOCABULARY",
                         "Đã " + actionVerb + " toàn bộ từ vựng thuộc chủ đề \"" + topicName + "\" (" + affected + " từ)",
-                        "127.0.0.1"
+                        "127.0.0.1",
+                        bulkTopicUrl
                 );
                 return ResponseEntity.ok(Map.of(
                         "success", true,
@@ -488,13 +513,18 @@ public class ContentVocabularyController {
         String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
 
         if (count > 0) {
+            VocabularyDTO first = created.get(0);
+            String bulkUrl = first.getTopikLevel() != null && first.getTopic() != null
+                    ? "/content/vocabulary?level=" + first.getTopikLevel() + "&topic=" + java.net.URLEncoder.encode(first.getTopic(), java.nio.charset.StandardCharsets.UTF_8)
+                    : "/content/vocabulary";
             adminSystemService.logAction(
                     actorName,
                     actorRole,
                     "BULK_CREATE_VOCAB",
                     "VOCABULARY",
                     "Thêm " + count + " từ vựng mới vào hệ thống",
-                    "127.0.0.1"
+                    "127.0.0.1",
+                    bulkUrl
             );
         }
 
@@ -559,6 +589,72 @@ public class ContentVocabularyController {
             }
         }
         return ResponseEntity.ok(Map.of("duplicates", duplicates));
+    }
+
+    @PostMapping("/check-import-preview")
+    @ResponseBody
+    public ResponseEntity<?> checkImportPreview(@RequestBody List<Map<String, Object>> items) {
+        return ResponseEntity.ok(vocabularyService.checkTopicAndVocabImportPreview(items));
+    }
+
+    @PostMapping("/import-with-topics")
+    @ResponseBody
+    public ResponseEntity<?> importWithTopics(@RequestBody Map<String, Object> body, HttpSession session) {
+        try {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> rawItems = body.get("items") instanceof List ? (List<Map<String, Object>>) body.get("items") : List.of();
+            @SuppressWarnings("unchecked")
+            Map<String, String> topicDescriptions = body.get("topicDescriptions") instanceof Map
+                    ? (Map<String, String>) body.get("topicDescriptions") : Map.of();
+            boolean confirmMergeExisting = Boolean.TRUE.equals(body.get("confirmMergeExisting"));
+            boolean skipExistingTopics = Boolean.TRUE.equals(body.get("skipExistingTopics"));
+
+            List<VocabularyDTO> items = new ArrayList<>();
+            for (Map<String, Object> m : rawItems) {
+                VocabularyDTO dto = new VocabularyDTO();
+                dto.setWord(m.get("word") != null ? m.get("word").toString() : null);
+                dto.setRomanization(m.get("romanization") != null ? m.get("romanization").toString() : null);
+                dto.setMeaning(m.get("meaning") != null ? m.get("meaning").toString() : null);
+                dto.setWordType(m.get("wordType") != null ? m.get("wordType").toString() : null);
+                if (m.get("topikLevel") instanceof Number n) dto.setTopikLevel(n.intValue());
+                else if (m.get("topikLevel") != null) {
+                    try { dto.setTopikLevel(Integer.parseInt(m.get("topikLevel").toString())); } catch (NumberFormatException ignored) {}
+                }
+                dto.setTopic(m.get("topic") != null ? m.get("topic").toString() : null);
+                dto.setExampleKr(m.get("exampleKr") != null ? m.get("exampleKr").toString() : null);
+                dto.setExampleVi(m.get("exampleVi") != null ? m.get("exampleVi").toString() : null);
+                items.add(dto);
+            }
+
+            Map<String, Object> result = vocabularyService.importTopicsAndVocabularies(
+                    items, topicDescriptions, confirmMergeExisting, skipExistingTopics);
+
+            int imported = (Integer) result.getOrDefault("importedWordsCount", 0);
+            int createdTopics = (Integer) result.getOrDefault("createdTopicsCount", 0);
+            int mergedTopics = (Integer) result.getOrDefault("mergedTopicsCount", 0);
+            int skipped = (Integer) result.getOrDefault("skippedDuplicateCount", 0);
+
+            UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+            String actorName = currentUser != null ? currentUser.getFullName() : "Lê Thu Hà";
+            String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
+            adminSystemService.logAction(actorName, actorRole, "BULK_CREATE_VOCAB", "VOCABULARY",
+                    "Import Excel Kho từ vựng: +" + imported + " từ mới, +" + createdTopics + " chủ đề mới, gộp "
+                            + mergedTopics + " chủ đề có sẵn, bỏ qua " + skipped + " từ trùng.",
+                    "127.0.0.1",
+                    "/content/vocabulary");
+
+            String msg = "Đã import " + imported + " từ vựng"
+                    + (createdTopics > 0 ? ", tạo mới " + createdTopics + " chủ đề" : "")
+                    + (mergedTopics > 0 ? ", gộp vào " + mergedTopics + " chủ đề đã có" : "")
+                    + (skipped > 0 ? " (bỏ qua " + skipped + " từ đã có/trùng)" : "") + ".";
+            result.put("message", msg);
+            return ResponseEntity.ok(result);
+        } catch (IllegalArgumentException e) {
+            boolean needConfirm = e.getMessage() != null && e.getMessage().contains("xác nhận");
+            return ResponseEntity.badRequest().body(Map.of("success", false, "needConfirmation", needConfirm, "message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Lỗi khi import Excel: " + e.getMessage()));
+        }
     }
 
     @GetMapping(value = "/sync/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

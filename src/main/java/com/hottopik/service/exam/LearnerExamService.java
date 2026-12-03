@@ -21,7 +21,7 @@ public class LearnerExamService {
     public record Card(Long id, String title, String badge, String badgeColor, String badgeTextColor,
                        String sub, String history, boolean isDone, boolean inProgress,
                        String btnOutline, String btnPrimary, String outlineUrl, String primaryUrl,
-                       boolean primaryPost) {}
+                       boolean primaryPost, boolean isVipOnly, boolean isFreeExam) {}
     // Answers/explanations are included only in the result DTO, never in the play model.
     public record Choice(String text, String image) {}
     public record QuestionView(Long questionId, int no, String key, Skill skill, String label, String instruction, String prompt, String passage,
@@ -50,12 +50,27 @@ public class LearnerExamService {
     private final ExamRepository exams;
     private final ExamAttemptRepository attempts;
     private final com.hottopik.service.WritingSubmissionService writingSubmissions;
+    private final com.hottopik.service.UserService userService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hottopik.repository.UserUnlockedExamRepository unlockedExamRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hottopik.service.CoinService coinService;
+
+    @org.springframework.beans.factory.annotation.Autowired
     public LearnerExamService(ExamRepository exams, ExamAttemptRepository attempts,
-                              com.hottopik.service.WritingSubmissionService writingSubmissions) {
+                              com.hottopik.service.WritingSubmissionService writingSubmissions,
+                              @org.springframework.beans.factory.annotation.Autowired(required = false) com.hottopik.service.UserService userService) {
         this.exams = exams;
         this.attempts = attempts;
         this.writingSubmissions = writingSubmissions;
+        this.userService = userService;
+    }
+
+    public LearnerExamService(ExamRepository exams, ExamAttemptRepository attempts,
+                              com.hottopik.service.WritingSubmissionService writingSubmissions) {
+        this(exams, attempts, writingSubmissions, null);
     }
 
     @Transactional(readOnly = true)
@@ -65,13 +80,35 @@ public class LearnerExamService {
      * Nhóm lịch sử theo exam.id: full mock và mini có ID khác nhau nên không chia sẻ trạng thái đang làm/đã làm.
      * Ưu tiên lượt còn tiếp tục được, sau đó kết quả đã nộp; Card chứa luôn nhãn/nút/URL cho giao diện.
      */
+    public Long getFreeMockExamId(Track track) {
+        for (Exam listed : exams.findAllForLibrary()) {
+            if (!published(listed)) continue;
+            Exam exam = exams.findForComposerById(listed.getId()).orElse(null);
+            if (exam != null && usable(exam) && exam.getKind() == ExamKind.FULL && exam.getTrack() == track) {
+                return exam.getId();
+            }
+        }
+        return null;
+    }
+
     public Map<String, Map<String, List<Card>>> library(Long userId) {
+        return library(userId, false);
+    }
+
+    public Map<String, Map<String, List<Card>>> library(Long userId, boolean isVip) {
         Map<String, Map<String, List<Card>>> data = new LinkedHashMap<>();
         for (String track : List.of("I", "II")) {
             Map<String, List<Card>> kinds = new LinkedHashMap<>();
             for (String kind : List.of("full", "listening", "reading", "writing")) kinds.put(kind, new ArrayList<>());
             data.put(track, kinds);
         }
+
+        Long freeMockIId = getFreeMockExamId(Track.TOPIK_I);
+        Long freeMockIIId = getFreeMockExamId(Track.TOPIK_II);
+        Set<Long> unlockedIds = (userId != null && !isVip && unlockedExamRepository != null)
+                ? unlockedExamRepository.findExamIdsByUserId(userId)
+                : Set.of();
+
         Map<Long, List<ExamAttempt>> history = userId == null ? Map.of()
                 : attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).stream()
                 .collect(Collectors.groupingBy(a -> a.getExam().getId()));
@@ -88,33 +125,69 @@ public class LearnerExamService {
                     + (done.getTotal() == 0 ? "Đã lưu bài Viết" : done.getCorrect() + "/" + done.getTotal() + " câu trắc nghiệm đúng")
                     + " · đã làm " + completed + " lần";
             if (pending != null) recent = "Đã lưu " + read(pending).size() + " câu trả lời · " + recent;
-            Card card = new Card(exam.getId(), exam.getName(), state,
-                    pending != null ? "#FEF3C7" : done != null ? "#E6F4EA" : "#ECEAE4",
-                    pending != null ? "#B45309" : done != null ? "#137333" : "#5F6368",
+
+            boolean isFreeExam = (exam.getId().equals(freeMockIId) || exam.getId().equals(freeMockIIId));
+            boolean isCoinUnlocked = unlockedIds.contains(exam.getId());
+            boolean hasAccess = isVip || isFreeExam || isCoinUnlocked;
+            boolean isVipOnly = !hasAccess;
+
+            String badge = state;
+            String badgeColor = pending != null ? "#FEF3C7" : done != null ? "#E6F4EA" : "#ECEAE4";
+            String badgeTextColor = pending != null ? "#B45309" : done != null ? "#137333" : "#5F6368";
+
+            if (!hasAccess) {
+                badge = "VIP 🔒";
+                badgeColor = "#FEF3C7";
+                badgeTextColor = "#B45309";
+            } else if (isCoinUnlocked && pending == null && done == null) {
+                badge = "ĐÃ MỞ XU";
+                badgeColor = "#FEF3C7";
+                badgeTextColor = "#B45309";
+            } else if (isFreeExam && pending == null && done == null) {
+                badge = "MIỄN PHÍ";
+                badgeColor = "#E3F2EA";
+                badgeTextColor = "#1F6B56";
+            }
+
+            String btnOutline = pending != null && done != null ? "Xem kết quả" : done != null ? "Làm lại" : null;
+            String btnPrimary = pending != null ? "Làm tiếp" : done != null ? "Xem kết quả" : (!hasAccess ? "Mở khóa VIP 👑" : "Bắt đầu");
+            String outlineUrl = pending != null && done != null ? "/ket-qua/" + done.getId() : "/exam/" + exam.getId() + "/retry";
+            String primaryUrl = pending != null ? "/lam-bai/" + pending.getId()
+                    : done != null ? "/ket-qua/" + done.getId()
+                    : (!hasAccess ? "/vip/pricing" : "/exam/" + exam.getId() + "/start");
+            boolean primaryPost = pending == null && done == null && hasAccess;
+
+            Card card = new Card(exam.getId(), exam.getName(), badge,
+                    badgeColor, badgeTextColor,
                     sectionLabels(exam) + " · " + exam.questionCount() + " câu · " + minutes(exam) + " phút",
                     recent, done != null && pending == null, pending != null,
-                    pending != null && done != null ? "Xem kết quả" : done != null ? "Làm lại" : null,
-                    pending != null ? "Làm tiếp" : done != null ? "Xem kết quả" : "Bắt đầu",
-                    pending != null && done != null ? "/ket-qua/" + done.getId() : "/exam/" + exam.getId() + "/retry",
-                    pending != null ? "/lam-bai/" + pending.getId() : done != null ? "/ket-qua/" + done.getId()
-                            : "/exam/" + exam.getId() + "/start",
-                    pending == null && done == null);
+                    btnOutline, btnPrimary, outlineUrl, primaryUrl,
+                    primaryPost, isVipOnly, isFreeExam || isCoinUnlocked);
             data.get(exam.getTrack() == Track.TOPIK_I ? "I" : "II")
                     .get(exam.getKind().name().toLowerCase(Locale.ROOT)).add(card);
         }
         return data;
     }
 
-    /*
-     * Khóa đề trong transaction, xác minh đề được phép làm và lấy đúng người dùng.
-     * Start thường nối lượt dở còn hợp lệ của cùng examId; retry luôn tạo ExamAttempt mới.
-     * Khởi tạo số giây từ thời lượng đề và total là số câu MC; câu Viết không được chấm đúng/sai tự động ở đây.
-     */
     public ExamAttempt start(Long userId, Long examId, boolean retry) {
+        return start(userId, examId, retry, false);
+    }
+
+    public ExamAttempt start(Long userId, Long examId, boolean retry, boolean isVip) {
         requireUser(userId);
         exams.lockById(examId).orElseThrow(this::notFound);
         Exam exam = exams.findForComposerById(examId).orElseThrow(this::notFound);
         if (!published(exam) || !usable(exam)) throw new ExamDomainException("Đề này hiện chưa được phát hành hoặc chưa đủ dữ liệu để làm bài.");
+        
+        // Kiểm tra quyền hạn đề thi Free vs VIP (hoặc đã mở khóa bằng Xu)
+        if (!isVip) {
+            Long freeExamId = getFreeMockExamId(exam.getTrack());
+            boolean unlocked = unlockedExamRepository != null
+                    && unlockedExamRepository.existsByUserIdAndExamId(userId, examId);
+            if (!Objects.equals(exam.getId(), freeExamId) && !unlocked) {
+                throw new ExamDomainException("Đề thi này yêu cầu tài khoản VIP hoặc mở khóa bằng Xu. Học viên miễn phí được làm 1 đề Full Mock TOPIK I và 1 đề Full Mock TOPIK II!");
+            }
+        }
         if (!retry) {
             Optional<ExamAttempt> pending = attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).stream()
                     .filter(a -> a.getExam().getId().equals(examId) && resumable(a)).findFirst();
@@ -326,6 +399,7 @@ public class LearnerExamService {
                 }
             }
             finish(attempt);
+            gradeWritingWithAiForAttempt(userId, attempt);
             return saved(attempt);
         } else {
             Exam ex = exam(attempt);
@@ -457,11 +531,23 @@ public class LearnerExamService {
                 ? exam.writingPrompts().stream().map(p -> {
                     var review = reviews.get(p.getId());
                     boolean graded = review != null && review.getTotalScore() != null;
-                    String model = graded ? review.getModelAnswer()
-                            : (result && p.getNo() <= 52 ? (p.getKeys1() != null && p.getKeys2() != null ? "㉠ " + p.getKeys1() + "\n㉡ " + p.getKeys2() : p.getModelAnswer()) : null);
+                    boolean hasAns = com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), answers.get("w" + p.getId()));
+                    String model;
+                    if (graded) {
+                        model = review.getModelAnswer();
+                    } else if (result) {
+                        if (p.getNo() <= 52) {
+                            model = (p.getKeys1() != null && p.getKeys2() != null ? "㉠ " + p.getKeys1() + "\n㉡ " + p.getKeys2() : p.getModelAnswer());
+                        } else {
+                            // Câu 53 & 54: nếu để trống thì KHÔNG CÓ đáp án tham khảo
+                            model = hasAns ? p.getModelAnswer() : null;
+                        }
+                    } else {
+                        model = null;
+                    }
                     return new WritingView(p.getId(), "w" + p.getId(), p.getNo(), p.getPromptKo(),
                             media(p.getSource(), p.getChartImage()), chart(p.getChartJson()), answers.get("w" + p.getId()),
-                            model, graded ? p.getRubricNote() : null, p.getKeys1(), p.getKeys2());
+                            model, (graded || (result && hasAns)) ? p.getRubricNote() : null, p.getKeys1(), p.getKeys2());
                 }).toList() : List.of();
         // Do not expose the entity's question associations (or their answer keys) to the browser.
         List<ExamAttempt> history = result ? attempts.findByUserIdOrderByStartedAtDescIdDesc(attempt.getUserId()).stream()
@@ -481,6 +567,38 @@ public class LearnerExamService {
         attempt.setCompletedAt(LocalDateTime.now());
         attempt.setLastActiveAt(null);
         attempts.saveAndFlush(attempt);
+        if (coinService != null && attempt.getUserId() != null) {
+            int mcAnswered = (int) exam.getItems().stream()
+                    .filter(i -> {
+                        String v = answers.get("q" + i.getId());
+                        return v != null && !v.isBlank();
+                    }).count();
+            int writingAnswered = (int) exam.writingPrompts().stream()
+                    .filter(p -> com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), answers.get("w" + p.getId())))
+                    .count();
+            int totalItems = exam.getItems().size() + exam.writingPrompts().size();
+            coinService.earnExamReward(attempt.getUserId(), exam, mcAnswered + writingAnswered, totalItems);
+            if (mcAnswered + writingAnswered > 0) {
+                coinService.earnDailyActiveReward(attempt.getUserId());
+            }
+        }
+    }
+
+    public void gradeWritingWithAiForAttempt(Long userId, ExamAttempt attempt) {
+        if (userId == null || attempt == null) return;
+        Exam ex = exam(attempt);
+        if (ex.writingPrompts().isEmpty()) return;
+        Map<String, String> answers = read(attempt);
+        com.hottopik.dto.UserDTO user = (userService != null) ? userService.findById(userId).orElse(null) : null;
+        if (user == null) return;
+        for (WritingPrompt p : ex.writingPrompts()) {
+            String ans = answers.get("w" + p.getId());
+            if (com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), ans)) {
+                try {
+                    writingSubmissions.submitExamWithAi(user, p.getId(), ans, attempt.getId(), ex.getName());
+                } catch (Exception ignored) {}
+            }
+        }
     }
 
     @Transactional(readOnly = true)

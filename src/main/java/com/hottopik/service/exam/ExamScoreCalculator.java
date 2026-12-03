@@ -118,6 +118,25 @@ public final class ExamScoreCalculator {
                         score = 0.0;
                         status = "REJECTED";
                         feedback = "Giáo viên từ chối chấm: " + sub.getRejectReason();
+                    } else if ("submitted".equalsIgnoreCase(sub.getStatus())) {
+                        if (sub.getAiScore() != null) {
+                            score = (double) sub.getAiScore();
+                            status = "AUTO";
+                            feedback = sub.getOverallFeedback();
+                            writingEarnedTotal += score;
+                            anyWritingGradedOrAuto = true;
+                        } else if (sub.getTotalScore() != null) {
+                            score = (double) sub.getTotalScore();
+                            status = "AUTO";
+                            feedback = sub.getOverallFeedback();
+                            writingEarnedTotal += score;
+                            anyWritingGradedOrAuto = true;
+                        } else {
+                            score = 0.0;
+                            status = "AUTO";
+                            feedback = "Đã nộp bài.";
+                            anyWritingGradedOrAuto = true;
+                        }
                     } else {
                         score = null;
                         status = "WAITING";

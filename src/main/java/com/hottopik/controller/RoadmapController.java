@@ -75,9 +75,12 @@ public class RoadmapController {
      */
     @GetMapping({ "/lo-trinh", "/roadmap" })
     public String roadmap(HttpSession session, Model model) {
-        if (AuthHelper.getLoggedInUser(session) == null) {
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        if (currentUser == null) {
             return "redirect:/login";
         }
+        model.addAttribute("currentUser", currentUser);
+        model.addAttribute("isVip", currentUser.isVip());
         StudyPlan plan;
         try {
             plan = roadmaps.ensure(owner(session), trackFor(session));

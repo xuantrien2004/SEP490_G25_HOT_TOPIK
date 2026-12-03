@@ -29,6 +29,9 @@ public class WritingSubmissionDTO implements Serializable {
     private Integer totalScore;
     private List<CriterionScore> criteriaScores = new ArrayList<>();
     private String overallFeedback;
+    private String aiFeedback;
+    public String getAiFeedback() { return aiFeedback; }
+    public void setAiFeedback(String aiFeedback) { this.aiFeedback = aiFeedback; }
     private String modelAnswer; // Optional
     private List<CorrectionAnnotation> annotations = new ArrayList<>();
     private String studentQuestion;

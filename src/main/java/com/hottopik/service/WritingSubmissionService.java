@@ -21,7 +21,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class WritingSubmissionService {
     private final WritingSubmissionRepository submissions;
@@ -29,7 +28,36 @@ public class WritingSubmissionService {
     private final com.hottopik.repository.UserRepository users;
     private final UserNotificationRepository notifications;
     private final ObjectMapper json;
+    private final com.hottopik.service.ai.AiGradingService aiGradingService;
+    private final com.hottopik.service.LearnerQuotaService quotaService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CoinService coinService;
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public WritingSubmissionService(WritingSubmissionRepository submissions,
+                                    WritingPromptRepository prompts,
+                                    com.hottopik.repository.UserRepository users,
+                                    UserNotificationRepository notifications,
+                                    ObjectMapper json,
+                                    @org.springframework.beans.factory.annotation.Autowired(required = false) com.hottopik.service.ai.AiGradingService aiGradingService,
+                                    @org.springframework.beans.factory.annotation.Autowired(required = false) com.hottopik.service.LearnerQuotaService quotaService) {
+        this.submissions = submissions;
+        this.prompts = prompts;
+        this.users = users;
+        this.notifications = notifications;
+        this.json = json;
+        this.aiGradingService = aiGradingService;
+        this.quotaService = quotaService;
+    }
+
+    public WritingSubmissionService(WritingSubmissionRepository submissions,
+                                    WritingPromptRepository prompts,
+                                    com.hottopik.repository.UserRepository users,
+                                    UserNotificationRepository notifications,
+                                    ObjectMapper json) {
+        this(submissions, prompts, users, notifications, json, null, null);
+    }
 
     @Transactional(readOnly = true)
     public List<WritingSubmissionDTO> getAllSubmissions() {
@@ -61,21 +89,71 @@ public class WritingSubmissionService {
     /** Caller khóa và xác minh lượt thi; chỉ nhận nội dung đã lưu của chính lượt đó. */
     public WritingSubmissionDTO submitExam(UserDTO user, Long promptId, String answer, Long attemptId, String title) {
         if (!user.isVip()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Gửi Giáo viên chấm là quyền lợi VIP.");
+        if (quotaService != null) {
+            var teacherQuota = quotaService.getTeacherReviewQuota(user);
+            if (!teacherQuota.canSubmit()) throw new IllegalArgumentException(teacherQuota.message());
+        }
         WritingPrompt p = prompts.findById(promptId).orElseThrow(() -> new IllegalArgumentException("Đề viết không còn khả dụng."));
-        String reason = examSendBlockReason(examSubmissions(user.getId(), attemptId).get(promptId),
+        WritingSubmissionDTO thisAttemptSub = examSubmissions(user.getId(), attemptId).get(promptId);
+        String reason = examSendBlockReason(thisAttemptSub,
                 sentToTeacherByPrompt(user.getId()).get(promptId), p.getNo(), answer);
         if (reason != null) throw new IllegalArgumentException(reason);
+        // Nếu bài trong lượt thi đã có (ví dụ đã chấm AI ở trạng thái "submitted"), chỉ cần chuyển sang "waiting" cho Giáo viên
+        if (thisAttemptSub != null && "submitted".equalsIgnoreCase(thisAttemptSub.getStatus())
+                && (thisAttemptSub.getRejectReason() == null || thisAttemptSub.getRejectReason().isBlank())) {
+            WritingSubmission e = locked(thisAttemptSub.getId());
+            WritingSubmissionDTO s = decode(e);
+            s.setStatus("waiting");
+            s.setDueDeadline("Đang chờ Giáo viên nhận chấm");
+            save(e, s);
+            return s;
+        }
         return submit(user, promptId, answer, true, attemptId, title);
+    }
+
+    public WritingSubmissionDTO submitExamWithAi(UserDTO user, Long promptId, String answer, Long attemptId, String title) {
+        WritingPrompt p = prompts.findById(promptId).filter(w -> w.getStatus() == QuestionStatus.ACTIVE)
+                .orElseThrow(() -> new IllegalArgumentException("Đề viết không còn khả dụng."));
+        if (!hasAnswer(p.getNo(), answer)) {
+            return null;
+        }
+        WritingSubmissionDTO thisAttemptSub = examSubmissions(user.getId(), attemptId).get(promptId);
+        if (thisAttemptSub != null) {
+            WritingSubmission e = locked(thisAttemptSub.getId());
+            WritingSubmissionDTO s = decode(e);
+            if (aiGradingService != null && s.getAiScore() == null) {
+                boolean canGrade = true;
+                if (quotaService != null) {
+                    var aiQuota = quotaService.getAiWritingQuota(user, p.getNo());
+                    canGrade = aiQuota.canGrade();
+                }
+                if (canGrade) {
+                    try {
+                        aiGradingService.gradeSubmission(s, p);
+                        if (quotaService != null) quotaService.consumeAiWritingQuota(user);
+                        save(e, s);
+                    } catch (Exception ignored) {}
+                }
+            }
+            return s;
+        }
+        return submit(user, promptId, answer, false, attemptId, title);
     }
 
     /**
      * Quy tắc gửi GV cho một câu Viết của một lượt thi. Trả về lý do bị chặn, hoặc null nếu được gửi.
      * - Bài của chính lượt này đã bị từ chối: phải làm lại đề (lượt mới) mới được gửi lại.
+     * - Bài đã chấm AI ("submitted", chưa bị từ chối): ĐƯỢC PHÉP gửi Giáo viên chấm tiếp.
      * - Câu đã gửi/đang chấm/đã chấm (ở bất kỳ lượt nào): không được gửi nữa.
      */
     public static String examSendBlockReason(WritingSubmissionDTO thisAttempt, WritingSubmissionDTO sentAny, int no, String answer) {
         if (isRejectedExamSubmission(thisAttempt))
             return "Giáo viên đã từ chối chấm câu này. Hãy làm lại đề để gửi lại Giáo viên chấm.";
+        if (thisAttempt != null && "submitted".equalsIgnoreCase(thisAttempt.getStatus())
+                && (thisAttempt.getRejectReason() == null || thisAttempt.getRejectReason().isBlank())) {
+            if (!hasAnswer(no, answer)) return "Câu này chưa có nội dung nên không thể gửi Giáo viên chấm.";
+            return null; // Cho phép gửi Giáo viên sau khi AI đã chấm!
+        }
         WritingSubmissionDTO sent = thisAttempt != null ? thisAttempt : sentAny;
         if (sent != null)
             return "graded".equalsIgnoreCase(sent.getStatus()) ? "Câu này đã được Giáo viên chấm, không thể gửi lại."
@@ -86,7 +164,8 @@ public class WritingSubmissionService {
 
     /** Bài đề thi chỉ ở trạng thái "submitted" sau khi GV từ chối (kể cả bản ghi cũ không lưu rejectReason). */
     public static boolean isRejectedExamSubmission(WritingSubmissionDTO s) {
-        return s != null && s.getExamAttemptId() != null && "submitted".equalsIgnoreCase(s.getStatus());
+        return s != null && s.getExamAttemptId() != null && "submitted".equalsIgnoreCase(s.getStatus())
+                && s.getRejectReason() != null && !s.getRejectReason().isBlank();
     }
     @Transactional(readOnly = true)
     public Map<Long, WritingSubmissionDTO> examSubmissions(Long userId, Long attemptId) {
@@ -123,6 +202,10 @@ public class WritingSubmissionService {
                 .filter(account -> account.getEmail().equalsIgnoreCase(Objects.toString(user.getEmail(), ""))).isEmpty())
             throw new IllegalArgumentException("Phiên đăng nhập không khớp tài khoản đã lưu trong hệ thống. Vui lòng đăng nhập bằng tài khoản đã đăng ký trước khi nộp bài.");
         if (teacher && !user.isVip()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Gửi Giáo viên chấm là quyền lợi VIP.");
+        if (teacher && quotaService != null) {
+            var teacherQuota = quotaService.getTeacherReviewQuota(user);
+            if (!teacherQuota.canSubmit()) throw new IllegalArgumentException(teacherQuota.message());
+        }
         WritingPrompt p = prompts.findById(promptId).filter(w -> w.getStatus() == QuestionStatus.ACTIVE)
                 .orElseThrow(() -> new IllegalArgumentException("Đề viết không còn khả dụng."));
         answer = Objects.toString(answer, "").trim();
@@ -130,6 +213,8 @@ public class WritingSubmissionService {
             throw new IllegalArgumentException("Bài viết tối đa 6000 ký tự.");
         if (teacher && attemptId == null && !hasAnswer(p.getNo(), answer))
             throw new IllegalArgumentException("Cần có nội dung bài làm để gửi Giáo viên chấm.");
+        if (attemptId == null && p.getNo() >= 53 && !hasAnswer(p.getNo(), answer))
+            throw new IllegalArgumentException("Câu " + p.getNo() + " không được để trống. Vui lòng viết bài trước khi nộp.");
         WritingSubmissionDTO s = new WritingSubmissionDTO();
         s.setExamAttemptId(attemptId);
         s.setLearnerId(user.getId()); s.setLearnerName(user.getFullName()); s.setLearnerEmail(user.getEmail());
@@ -141,22 +226,86 @@ public class WritingSubmissionService {
                 s.getChartItems().add(new WritingSubmissionDTO.ChartItem(row.isArray()?row.path(0).asText():row.path("label").asText(),row.isArray()?row.path(1).asDouble():row.path("value").asDouble(),"100%"));
             }s.setHasChart(!s.getChartItems().isEmpty());}catch(Exception ex){throw new IllegalArgumentException("Dữ liệu biểu đồ không hợp lệ.");}
         }
-        s.setStudentAnswer(answer.trim()); s.setWordCount(answer.trim().length());
+        boolean hasContent = hasAnswer(p.getNo(), answer);
+        if (!hasContent) {
+            s.setStudentAnswer("");
+            s.setWordCount(0);
+            s.setTotalScore(null);
+            s.setAiScore(null);
+            s.setCriteriaScores(new ArrayList<>());
+            s.setOverallFeedback(null);
+        } else {
+            s.setStudentAnswer(answer.trim());
+            s.setWordCount(countActualCharacters(p.getNo(), answer));
+        }
         s.setModelAnswer(p.getNo() <= 52 ? "㉠ " + Objects.toString(p.getKeys1(), "") + "\n㉡ " + Objects.toString(p.getKeys2(), "") : p.getModelAnswer());
         if (p.getNo() <= 52 && (p.getKeys1() == null || p.getKeys2() == null)) s.setModelAnswer(p.getModelAnswer());
         s.setMaxScore(p.getNo() == 54 ? 50 : p.getNo() == 53 ? 30 : 10);
-        if (p.getNo() <= 52) s.setCriteriaScores(new ArrayList<>(List.of(new CriterionScore("Chỗ trống ㉠", 0, 5), new CriterionScore("Chỗ trống ㉡", 0, 5))));
+        if (hasContent && p.getNo() <= 52 && s.getCriteriaScores().isEmpty()) {
+            s.setCriteriaScores(new ArrayList<>(List.of(new CriterionScore("Chỗ trống ㉠", 0, 5), new CriterionScore("Chỗ trống ㉡", 0, 5))));
+        }
         s.setTitle(attemptId == null ? "Luyện tập · Viết câu " + p.getNo() : title + " · Viết câu " + p.getNo());
         s.setSource(attemptId == null ? "Luyện tập" : "Đề thi");
         s.setSubmittedAt(LocalDateTime.now().format(FMT)); s.setStatus(teacher ? "waiting" : "submitted");
-        s.setDueDeadline(teacher ? "Đang chờ Giáo viên nhận chấm" : "Đã nộp");
+        s.setDueDeadline(teacher ? "Đang chờ Giáo viên nhận chấm" : (hasContent ? "Đã nộp" : "Đã nộp (đáp án tham khảo)"));
         deleteDraft(user.getId(), p.getNo());
-        save(new WritingSubmission(), s);
+        if (!teacher && hasContent) {
+            boolean canGrade = true;
+            if (quotaService != null) {
+                var aiQuota = quotaService.getAiWritingQuota(user, p.getNo());
+                canGrade = aiQuota.canGrade();
+                if (!canGrade) {
+                    if (!user.isVip() && p.getNo() > 52) {
+                        s.setOverallFeedback("Luyện viết và chấm AI câu " + p.getNo() + " yêu cầu gói VIP.");
+                    } else {
+                        s.setOverallFeedback("Bạn đã sử dụng hết hạn mức " + (user.isVip() ? 20 : 2) + " lượt AI chấm hôm nay.");
+                    }
+                }
+            }
+            if (canGrade) {
+                try {
+                    if (aiGradingService != null) {
+                        aiGradingService.gradeSubmission(s, p);
+                        if (quotaService != null) quotaService.consumeAiWritingQuota(user);
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        WritingSubmission entityToSave = new WritingSubmission();
+        if (attemptId != null) {
+            WritingSubmissionDTO thisAttemptSub = examSubmissions(user.getId(), attemptId).get(promptId);
+            if (thisAttemptSub != null) {
+                Long key = submissionKey(thisAttemptSub.getId());
+                if (key != null) {
+                    entityToSave = submissions.findById(key).orElse(new WritingSubmission());
+                }
+            }
+        }
+        save(entityToSave, s);
+        if (coinService != null && hasContent && user.getId() != null && attemptId == null) {
+            coinService.earnWritingDailyReward(user.getId());
+            coinService.earnDailyActiveReward(user.getId());
+        }
+        return s;
+    }
+    public WritingSubmissionDTO regradeWithAi(String id, Long userId) {
+        WritingSubmission e = locked(id);
+        WritingSubmissionDTO s = decode(e);
+        if (!Objects.equals(e.getLearnerId(), userId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        WritingPrompt p = prompts.findById(s.getPromptId()).orElse(null);
+        if (aiGradingService != null) {
+            aiGradingService.gradeSubmission(s, p);
+        }
+        save(e, s);
         return s;
     }
     /** Chỉ đổi trạng thái, tuyệt đối không nhận lại nội dung bài sau khi người học đã xem đáp án. */
     public void sendToTeacher(String id, UserDTO user) {
         if (!user.isVip()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (quotaService != null) {
+            var teacherQuota = quotaService.getTeacherReviewQuota(user);
+            if (!teacherQuota.canSubmit()) throw new IllegalArgumentException(teacherQuota.message());
+        }
         WritingSubmission e = locked(id); WritingSubmissionDTO s = decode(e);
         if (!Objects.equals(e.getLearnerId(), user.getId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (!"submitted".equals(s.getStatus())) throw new IllegalArgumentException("Bài đã được gửi chấm.");
@@ -171,6 +320,28 @@ public class WritingSubmissionService {
         String content = Objects.toString(answer, "");
         if (no <= 52) content = content.replace("㉠", "").replace("㉡", "");
         return !content.isBlank();
+    }
+
+    /**
+     * Đếm số ký tự thực tế của học viên viết.
+     * Với câu 51, 52: tách theo từng dòng và loại bỏ tiền tố định dạng "㉠", "㉡" để đếm chính xác số ký tự học viên nhập cho từng ô.
+     */
+    public static int countActualCharacters(int no, String answer) {
+        if (answer == null || answer.isBlank()) return 0;
+        if (no <= 52) {
+            int count = 0;
+            for (String line : answer.split("\\r?\\n")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("㉠")) {
+                    trimmed = trimmed.substring(1).trim();
+                } else if (trimmed.startsWith("㉡")) {
+                    trimmed = trimmed.substring(1).trim();
+                }
+                count += trimmed.length();
+            }
+            return count;
+        }
+        return answer.trim().length();
     }
     public boolean claimSubmission(String id, UserDTO teacher) {
         requireTeacher(teacher);
@@ -375,7 +546,7 @@ public class WritingSubmissionService {
             s.setTitle("Nhap · Viet cau " + p.getNo()); s.setSource("Luyen tap");
         }
         s.setStudentAnswer(cleanAnswer);
-        s.setWordCount(cleanAnswer.length());
+        s.setWordCount(countActualCharacters(p.getNo(), cleanAnswer));
         s.setStatus("draft");
         s.setSubmittedAt(LocalDateTime.now().format(FMT));
         s.setDueDeadline("Đang làm dở");

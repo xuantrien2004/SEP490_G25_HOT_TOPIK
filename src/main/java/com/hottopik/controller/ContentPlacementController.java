@@ -1,7 +1,9 @@
 package com.hottopik.controller;
 
 import com.hottopik.dto.UserDTO;
+import com.hottopik.service.AdminSystemService;
 import com.hottopik.service.PlacementService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.hottopik.service.exam.Actor;
 import com.hottopik.service.exam.ExamDomainException;
 import com.hottopik.util.AuthHelper;
@@ -24,6 +26,9 @@ import java.util.Map;
 public class ContentPlacementController {
 
     private final PlacementService placement;
+
+    @Autowired(required = false)
+    private AdminSystemService adminSystemService;
 
     public ContentPlacementController(PlacementService placement) {
         this.placement = placement;
@@ -59,6 +64,21 @@ public class ContentPlacementController {
         });
         try {
             placement.save(paper, counts);
+            if (adminSystemService != null) {
+                String summary = counts.entrySet().stream()
+                        .filter(e -> e.getValue() != null && e.getValue() > 0)
+                        .map(e -> e.getKey() + ": " + e.getValue())
+                        .collect(java.util.stream.Collectors.joining(", "));
+                adminSystemService.logAction(
+                        user.getFullName(),
+                        user.getRole(),
+                        "UPDATE_PLACEMENT",
+                        "PLACEMENT",
+                        "Cập nhật cấu trúc Đề kiểm tra trình độ (" + paper + ")" + (summary.isEmpty() ? "" : ": " + summary),
+                        "127.0.0.1",
+                        "/content/placement"
+                );
+            }
             flash.addFlashAttribute("flashOk", "Đã lưu cấu trúc 10 Nghe + 10 Đọc.");
         } catch (ExamDomainException e) {
             flash.addFlashAttribute("flashError", e.getMessage());

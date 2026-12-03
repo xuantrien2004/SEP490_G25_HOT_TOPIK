@@ -296,7 +296,7 @@
             <!-- VIEW MODE 1: LEVEL_LIST (6 CẤP TOPIK - Đọc động từ danh sách levels) -->
             <!-- ============================================================== -->
             <th:block th:if="${viewMode == 'LEVEL_LIST'}">
-                <div style="background: linear-gradient(135deg, #24363D 0%, #1F6B56 100%); border-radius: 20px; padding: 28px 32px; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center;">
+                <div style="background: linear-gradient(135deg, #24363D 0%, #1F6B56 100%); border-radius: 20px; padding: 28px 32px; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <span style="font-size: 13px; font-weight: 800; color: #6CC49F; text-transform: uppercase; letter-spacing: 0.5px;">Phân tầng theo 6 cấp TOPIK</span>
                         <h2 style="margin: 0; font-family: var(--font-heading); font-size: 26px; font-weight: 800;">
@@ -305,6 +305,14 @@
                         <span style="font-size: 14px; color: #CFE9DC;">
                             Ngữ pháp được hệ thống hóa chuẩn hóa theo từng Cấp độ và Dạng nhóm chuyên biệt.
                         </span>
+                    </div>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button type="button" class="btn-ssak-outline" style="height: 40px; padding: 0 16px; font-weight: 800; font-size: 13px; background: rgba(255,255,255,0.12); color: #FFFFFF; border-color: rgba(255,255,255,0.35);" onclick="downloadSampleGlobalGrammarExcel()">
+                            📥 Tải mẫu Excel
+                        </button>
+                        <button type="button" class="btn-ssak-primary" style="height: 40px; padding: 0 16px; font-weight: 800; font-size: 13px;" onclick="openGlobalGrammarImportModal()">
+                            📂 Import Excel (Dạng/Nhóm &amp; Ngữ pháp)
+                        </button>
                     </div>
                 </div>
 
@@ -353,7 +361,13 @@
                         </span>
                     </div>
 
-                    <div style="display: flex; gap: 10px;">
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <button type="button" class="btn-ssak-outline" style="height: 40px; padding: 0 14px; font-weight: 800; font-size: 13px;" onclick="downloadSampleGlobalGrammarExcel()">
+                            📥 Tải mẫu Excel
+                        </button>
+                        <button type="button" class="btn-ssak-light" style="height: 40px; padding: 0 14px; font-weight: 800; font-size: 13px;" onclick="openGlobalGrammarImportModal()">
+                            📂 Import Excel (Dạng/Nhóm &amp; Ngữ pháp)
+                        </button>
                         <button type="button" class="btn-ssak-primary" style="height: 40px; padding: 0 18px; font-weight: 800; font-size: 13px;" data-bs-toggle="modal" data-bs-target="#modalCreateGrammarType">
                             + Tạo Dạng/Nhóm mới
                         </button>
@@ -783,14 +797,14 @@
         <div class="modal-content" style="border-radius: 20px; border: 2px solid var(--ssak-border); padding: 8px;">
             <div class="modal-header" style="border-bottom: 2px solid var(--ssak-border); padding: 16px 20px;">
                 <div>
-                    <h5 class="modal-title" style="font-family: var(--font-heading); font-weight: 800; color: #1F6B56; margin: 0;">
+                    <h5 class="modal-title" id="grammarImportModalTitle" style="font-family: var(--font-heading); font-weight: 800; color: #1F6B56; margin: 0;">
                         📂 Nhập Ngữ pháp từ Excel (Bản nháp)
                     </h5>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
-                <div style="font-size: 13px; color: #24363D; background: #E3F2EA; border-radius: 12px; padding: 12px 16px;">
+                <div id="grammarImportInfoBanner" style="font-size: 13px; color: #24363D; background: #E3F2EA; border-radius: 12px; padding: 12px 16px;">
                     Dữ liệu sẽ được nhập vào nhóm <strong th:text="${currentGrammarType}">nhóm hiện tại</strong> ở trạng thái <strong>Bản nháp</strong>.
                     Dùng đúng file mẫu (bấm <a href="javascript:void(0)" onclick="downloadSampleGrammarExcel()">📥 Tải file mẫu Excel</a>), giữ nguyên dòng tiêu đề; cột có dấu (*) là bắt buộc.
                 </div>
@@ -809,11 +823,12 @@
                 <div id="grammarImportReportBox" style="display: none; flex-direction: column; gap: 12px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                         <div id="grammarImportSummary" style="font-size: 14px; font-weight: 800; color: #24363D;"></div>
-                        <button type="button" class="btn-ssak-outline" style="height: 34px; padding: 0 14px; font-size: 12px;" onclick="resetGrammarImport()">↺ Chọn file khác</button>
+                        <button type="button" class="btn-ssak-outline" style="height: 34px; padding: 0 14px; font-size: 12px;" onclick="resetGrammarImport(grammarImportMode)">↺ Chọn file khác</button>
                     </div>
-                    <div style="max-height: 340px; overflow: auto; border: 1px solid var(--ssak-border); border-radius: 12px;">
+                    <div id="grammarImportGroupsSummaryPanel" style="display: none; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; border: 2px solid #E6E1D3; background: #FAF9F5;"></div>
+                    <div style="max-height: 320px; overflow: auto; border: 1px solid var(--ssak-border); border-radius: 12px;">
                         <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                            <thead>
+                            <thead id="grammarImportPreviewThead">
                             <tr style="background: #FAFAF9; border-bottom: 2px solid var(--ssak-border); text-align: left; color: var(--ssak-text-muted); font-size: 11px; text-transform: uppercase; position: sticky; top: 0;">
                                 <th style="padding: 8px 10px;">Dòng</th>
                                 <th style="padding: 8px 10px;">Mẫu ngữ pháp</th>
@@ -827,11 +842,16 @@
                         </table>
                     </div>
                 </div>
+
+                <div id="grammarImportResultBox" style="display: none; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 14px; border: 2px solid #2E7D67; background: #F0FAF5;"></div>
             </div>
             <div class="modal-footer" style="border-top: 2px solid var(--ssak-border); padding: 14px 20px; justify-content: space-between;">
-                <button type="button" class="btn-ssak-outline" data-bs-dismiss="modal">Hủy bỏ</button>
+                <button type="button" id="btnCancelGrammarImport" class="btn-ssak-outline" data-bs-dismiss="modal">Hủy bỏ</button>
                 <button type="button" id="btnConfirmImportGrammar" class="btn-ssak-primary" style="height: 40px; padding: 0 20px; font-weight: 800; display: none;" onclick="executeBulkGrammarImport()">
                     🚀 Xác nhận Lưu Bản nháp
+                </button>
+                <button type="button" id="btnDoneGrammarImportReload" class="btn-ssak-primary" style="height: 40px; padding: 0 20px; font-weight: 800; display: none;" onclick="window.location.reload()">
+                    ✅ Hoàn tất &amp; Cập nhật danh sách
                 </button>
             </div>
         </div>
@@ -842,6 +862,8 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     let validatedGrammarRows = [];
+    let grammarImportMode = 'SINGLE_GROUP';
+    let globalGrammarPreviewMeta = { hasExistingGroups: false, existingGroupCount: 0, newGroupCount: 0, groups: [] };
 
     window.addEventListener('hottopik:grammar-sync', function(event) {
         const detail = event.detail || {};
@@ -1180,10 +1202,37 @@
         return v ? parseInt(v) : null;
     }
 
+    function currentGrammarLevel() {
+        const v = document.getElementById('currentViewLevel')?.value;
+        const parsed = v ? parseInt(v) : null;
+        return (parsed && parsed >= 1 && parsed <= 6) ? parsed : null;
+    }
+
+    function escGrammarHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function downloadSampleGrammarExcel() {
         const groupId = currentGrammarGroupId();
         if (!groupId) { showGrammarToast('Vui lòng mở một nhóm ngữ pháp trước khi tải file mẫu.'); return; }
         window.location.href = '/content/grammar/template?groupId=' + groupId;
+    }
+
+    function downloadSampleGlobalGrammarExcel() {
+        const lvl = currentGrammarLevel();
+        window.location.href = '/content/grammar/template-global' + (lvl ? ('?level=' + lvl) : '');
+    }
+
+    function openGlobalGrammarImportModal() {
+        resetGrammarImport('GLOBAL');
+        const modal = new bootstrap.Modal(document.getElementById('modalImportGrammarExcel'));
+        modal.show();
     }
 
     function setGrammarImportError(message) {
@@ -1193,25 +1242,80 @@
         el.style.display = message ? 'block' : 'none';
     }
 
-    function resetGrammarImport() {
+    function resetGrammarImport(mode) {
+        grammarImportMode = (mode === 'GLOBAL' || !currentGrammarGroupId()) ? 'GLOBAL' : 'SINGLE_GROUP';
         validatedGrammarRows = [];
+        globalGrammarPreviewMeta = { hasExistingGroups: false, existingGroupCount: 0, newGroupCount: 0, groups: [] };
+
+        const titleEl = document.getElementById('grammarImportModalTitle');
+        const bannerEl = document.getElementById('grammarImportInfoBanner');
+        const theadEl = document.getElementById('grammarImportPreviewThead');
+        if (grammarImportMode === 'GLOBAL') {
+            if (titleEl) titleEl.textContent = '📂 Import Excel Dạng/Nhóm & Ngữ pháp (TOPIK 1–6)';
+            if (bannerEl) {
+                bannerEl.innerHTML = 'Hệ thống kiểm tra <strong>Cấp TOPIK (1–6)</strong> và đối chiếu <strong>Dạng/Nhóm</strong>: nhóm chưa có sẽ được tạo mới; nhóm đã có sẽ báo cáo chờ Quản lý xác nhận gộp (không tạo nhóm trùng). Mẫu mới lưu ở trạng thái <strong>Bản nháp</strong>. <a href="javascript:void(0)" onclick="downloadSampleGlobalGrammarExcel()">📥 Tải file mẫu Excel Dạng/Nhóm &amp; Ngữ pháp</a>.';
+            }
+            if (theadEl) {
+                theadEl.innerHTML = `<tr style="background: #FAFAF9; border-bottom: 2px solid var(--ssak-border); text-align: left; color: var(--ssak-text-muted); font-size: 11px; text-transform: uppercase; position: sticky; top: 0;">
+                    <th style="padding: 8px 10px;">Dòng</th>
+                    <th style="padding: 8px 10px;">Cấp</th>
+                    <th style="padding: 8px 10px;">Dạng/Nhóm</th>
+                    <th style="padding: 8px 10px;">Mẫu ngữ pháp</th>
+                    <th style="padding: 8px 10px;">Bản dịch</th>
+                    <th style="padding: 8px 10px;">Quan trọng</th>
+                    <th style="padding: 8px 10px;">Kết quả kiểm tra</th>
+                </tr>`;
+            }
+        } else {
+            if (titleEl) titleEl.textContent = '📂 Nhập Ngữ pháp từ Excel (Bản nháp)';
+            if (bannerEl) {
+                const curGroupName = document.querySelector('#modalImportGrammarExcel')?.dataset?.groupName || '';
+                bannerEl.innerHTML = `Dữ liệu sẽ được nhập vào nhóm <strong>${escGrammarHtml(curGroupName || 'hiện tại')}</strong> ở trạng thái <strong>Bản nháp</strong>. Dùng đúng file mẫu (bấm <a href="javascript:void(0)" onclick="downloadSampleGrammarExcel()">📥 Tải file mẫu Excel</a>), giữ nguyên dòng tiêu đề; cột có dấu (*) là bắt buộc.`;
+            }
+            if (theadEl) {
+                theadEl.innerHTML = `<tr style="background: #FAFAF9; border-bottom: 2px solid var(--ssak-border); text-align: left; color: var(--ssak-text-muted); font-size: 11px; text-transform: uppercase; position: sticky; top: 0;">
+                    <th style="padding: 8px 10px;">Dòng</th>
+                    <th style="padding: 8px 10px;">Mẫu ngữ pháp</th>
+                    <th style="padding: 8px 10px;">Bản dịch</th>
+                    <th style="padding: 8px 10px;">Ví dụ</th>
+                    <th style="padding: 8px 10px;">Quan trọng</th>
+                    <th style="padding: 8px 10px;">Kết quả kiểm tra</th>
+                </tr>`;
+            }
+        }
+
         const input = document.getElementById('grammarExcelFileInput');
         if (input) input.value = '';
         setGrammarImportError('');
         document.getElementById('grammarImportPreviewTbody').innerHTML = '';
+        const grpPanel = document.getElementById('grammarImportGroupsSummaryPanel');
+        if (grpPanel) { grpPanel.style.display = 'none'; grpPanel.innerHTML = ''; }
+        const resBox = document.getElementById('grammarImportResultBox');
+        if (resBox) { resBox.style.display = 'none'; resBox.innerHTML = ''; }
         document.getElementById('grammarUploadZone').style.display = 'flex';
         document.getElementById('grammarImportReportBox').style.display = 'none';
         const btn = document.getElementById('btnConfirmImportGrammar');
         btn.style.display = 'none';
         btn.disabled = false;
+        const btnCancel = document.getElementById('btnCancelGrammarImport');
+        if (btnCancel) btnCancel.style.display = 'inline-block';
+        const btnDone = document.getElementById('btnDoneGrammarImportReload');
+        if (btnDone) btnDone.style.display = 'none';
     }
-    document.getElementById('modalImportGrammarExcel')?.addEventListener('show.bs.modal', resetGrammarImport);
+
+    document.getElementById('modalImportGrammarExcel')?.addEventListener('show.bs.modal', function (ev) {
+        if (ev.relatedTarget) {
+            // Mở trực tiếp từ nút trong GRAMMAR_LIST
+            const modalEl = this;
+            const headerName = document.querySelector('h3')?.textContent?.trim() || 'hiện tại';
+            modalEl.dataset.groupName = headerName;
+            resetGrammarImport('SINGLE_GROUP');
+        }
+    });
 
     function handleGrammarExcelFile(input) {
         const file = input.files[0];
         if (!file) return;
-        const groupId = currentGrammarGroupId();
-        if (!groupId) { setGrammarImportError('Không xác định được nhóm ngữ pháp đang mở.'); return; }
         setGrammarImportError('');
         const pickBtn = document.getElementById('btnPickGrammarExcel');
         pickBtn.disabled = true;
@@ -1219,6 +1323,28 @@
 
         const body = new FormData();
         body.append('file', file);
+
+        if (grammarImportMode === 'GLOBAL') {
+            const lvl = currentGrammarLevel();
+            const url = '/content/grammar/import/preview-global' + (lvl ? ('?level=' + lvl) : '');
+            fetch(url, { method: 'POST', body: body })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.success) { setGrammarImportError(data.message || 'Không đọc được file Excel.'); input.value = ''; return; }
+                    renderGlobalGrammarImportPreview(data.preview);
+                })
+                .catch(() => { setGrammarImportError('Không thể kết nối máy chủ để đọc file.'); input.value = ''; })
+                .finally(() => { pickBtn.disabled = false; pickBtn.textContent = 'Chọn file Excel từ máy'; });
+            return;
+        }
+
+        const groupId = currentGrammarGroupId();
+        if (!groupId) {
+            setGrammarImportError('Không xác định được nhóm ngữ pháp đang mở.');
+            pickBtn.disabled = false;
+            pickBtn.textContent = 'Chọn file Excel từ máy';
+            return;
+        }
         fetch('/content/grammar/import/preview?groupId=' + groupId, { method: 'POST', body: body })
             .then(res => res.json())
             .then(data => {
@@ -1227,6 +1353,146 @@
             })
             .catch(() => { setGrammarImportError('Không thể kết nối máy chủ để đọc file.'); input.value = ''; })
             .finally(() => { pickBtn.disabled = false; pickBtn.textContent = 'Chọn file Excel từ máy'; });
+    }
+
+    function renderGlobalGrammarImportPreview(preview) {
+        const tbody = document.getElementById('grammarImportPreviewTbody');
+        tbody.innerHTML = '';
+        preview.rows.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.style.borderBottom = '1px solid var(--ssak-border)';
+            if (!r.valid) tr.style.background = r.duplicate ? '#FFFDF2' : '#FFF7F3';
+            const statusText = r.valid
+                ? '✅ ' + r.message
+                : (r.duplicate ? '⚠️ ' + r.message : '❌ ' + r.message);
+            const cells = [
+                String(r.rowNo),
+                r.level >= 1 && r.level <= 6 ? ('Cấp ' + r.level) : 'Lỗi',
+                r.groupName || '—',
+                r.pattern || '—',
+                r.translation || '—',
+                r.frequent ? '⭐ Có' : 'Không',
+                statusText
+            ];
+            cells.forEach((text, i) => {
+                const td = document.createElement('td');
+                td.style.padding = '8px 10px';
+                td.textContent = text;
+                if (i === 3) { td.style.fontFamily = 'var(--font-korean)'; td.style.fontWeight = '800'; }
+                if (i === 6) {
+                    td.style.fontWeight = '700';
+                    td.style.color = r.valid ? '#1F6B56' : (r.duplicate ? '#B45309' : '#9C4A2E');
+                }
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+
+        validatedGrammarRows = preview.rows.filter(r => r.valid);
+        globalGrammarPreviewMeta = {
+            hasExistingGroups: Boolean(preview.hasExistingGroups),
+            existingGroupCount: preview.existingGroupCount || 0,
+            newGroupCount: preview.newGroupCount || 0,
+            groups: Array.isArray(preview.groups) ? preview.groups : []
+        };
+
+        document.getElementById('grammarImportSummary').textContent =
+            preview.rows.length + ' dòng · ✅ ' + preview.validCount + ' hợp lệ · ⚠️ '
+            + preview.duplicateCount + ' đã có/trùng (không import) · ❌ ' + preview.errorCount + ' lỗi';
+
+        renderGlobalGrammarGroupsPanel(globalGrammarPreviewMeta);
+        document.getElementById('grammarUploadZone').style.display = 'none';
+        document.getElementById('grammarImportReportBox').style.display = 'flex';
+        refreshGlobalGrammarConfirmBtn();
+    }
+
+    function renderGlobalGrammarGroupsPanel(meta) {
+        const panel = document.getElementById('grammarImportGroupsSummaryPanel');
+        if (!panel) return;
+        const groups = meta.groups || [];
+        if (groups.length === 0) {
+            panel.style.display = 'none';
+            return;
+        }
+        panel.style.display = 'flex';
+
+        const existing = groups.filter(g => g.existsInSystem);
+        const created = groups.filter(g => !g.existsInSystem);
+
+        let html = `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <strong style="color:#1F6B56; font-size:14px;">📁 Đối chiếu Dạng/Nhóm theo cấp TOPIK (${groups.length} nhóm trong file):</strong>
+            <div style="display:flex; gap:8px;">
+                <span class="ssak-badge badge-mint" style="font-size:11px;">✨ Dạng/Nhóm mới: ${created.length}</span>
+                <span class="ssak-badge" style="background:${existing.length > 0 ? '#FEF3C7' : '#E8F5EE'}; color:${existing.length > 0 ? '#92400E' : '#1F6B56'}; font-size:11px;">${existing.length > 0 ? '⚠️ Đã có trong hệ thống: ' + existing.length : '✓ Không trùng Dạng/Nhóm'}</span>
+            </div>
+        </div>`;
+
+        html += '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:8px; max-height:175px; overflow-y:auto;">';
+        groups.forEach(g => {
+            const border = g.existsInSystem ? '#F59E0B' : '#A7D7BE';
+            const bg = g.existsInSystem ? '#FFFBEB' : '#F0FAF5';
+            const badge = g.existsInSystem
+                ? `<span style="font-size:11px; font-weight:800; color:#B45309;">⚠️ Đã có (${g.existingGrammarCount} mẫu hiện tại)</span>`
+                : `<span style="font-size:11px; font-weight:800; color:#1F6B56;">✨ Nhóm mới (tạo luôn)</span>`;
+            const dupNote = (g.duplicatePatterns && g.duplicatePatterns.length > 0)
+                ? `<div style="font-size:11px; color:#B45309; margin-top:4px;">Đã có (không import): <strong>${escGrammarHtml(g.duplicatePatterns.slice(0, 5).join(', '))}${g.duplicatePatterns.length > 5 ? '…' : ''}</strong></div>`
+                : '';
+            html += `<div style="background:${bg}; border:1.5px solid ${border}; border-radius:10px; padding:8px 12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <strong style="font-size:13px; color:#1e293b;">TOPIK ${g.level} · ${escGrammarHtml(g.groupName)}</strong>
+                    ${badge}
+                </div>
+                <div style="font-size:11px; color:#475569; margin-top:3px;">Hợp lệ mới: <strong>+${g.validCount}</strong> · Đã có/trùng: <strong>${g.duplicateCount}</strong> · Lỗi: <strong>${g.errorCount}</strong></div>
+                ${dupNote}
+            </div>`;
+        });
+        html += '</div>';
+
+        if (meta.hasExistingGroups && validatedGrammarRows.length > 0) {
+            html += `<div style="background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:10px; padding:10px 14px; font-size:13px; color:#78350F;">
+                <div style="font-weight:800; margin-bottom:6px;">⚠️ Phát hiện ${existing.length} Dạng/Nhóm đã tồn tại trong cấp TOPIK tương ứng. Vui lòng Quản lý xác nhận:</div>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-bottom:4px;">
+                    <input type="radio" name="grammarExistingGroupPolicy" value="MERGE" onchange="refreshGlobalGrammarConfirmBtn()">
+                    <span><strong>Xác nhận import &amp; gộp ngữ pháp hợp lệ vào Dạng/Nhóm đã có</strong> (không tạo Dạng/Nhóm mới, bỏ qua mẫu đã tồn tại)</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="radio" name="grammarExistingGroupPolicy" value="SKIP_EXISTING" onchange="refreshGlobalGrammarConfirmBtn()">
+                    <span><strong>Chỉ tạo &amp; import các Dạng/Nhóm mới</strong> (bỏ qua toàn bộ Dạng/Nhóm đã có)</span>
+                </label>
+            </div>`;
+        }
+        panel.innerHTML = html;
+    }
+
+    function refreshGlobalGrammarConfirmBtn() {
+        const btn = document.getElementById('btnConfirmImportGrammar');
+        if (!btn) return;
+        if (!validatedGrammarRows || validatedGrammarRows.length === 0) {
+            btn.style.display = 'none';
+            return;
+        }
+        btn.style.display = 'block';
+
+        const policyEl = document.querySelector('input[name="grammarExistingGroupPolicy"]:checked');
+        const policy = policyEl ? policyEl.value : null;
+
+        if (globalGrammarPreviewMeta.hasExistingGroups && !policy) {
+            btn.disabled = true;
+            btn.textContent = '⏳ Chờ Quản lý xác nhận Dạng/Nhóm đã có ở trên';
+            return;
+        }
+
+        const effectiveRows = (policy === 'SKIP_EXISTING')
+            ? validatedGrammarRows.filter(r => !r.groupExists)
+            : validatedGrammarRows;
+
+        if (effectiveRows.length > 0) {
+            btn.disabled = false;
+            btn.textContent = '🚀 Xác nhận Import ' + effectiveRows.length + ' mẫu (Bản nháp)'
+                + (globalGrammarPreviewMeta.newGroupCount > 0 ? (' & tạo ' + globalGrammarPreviewMeta.newGroupCount + ' Dạng/Nhóm mới') : '');
+        } else {
+            btn.style.display = 'none';
+        }
     }
 
     function renderGrammarImportPreview(preview) {
@@ -1266,6 +1532,48 @@
     }
 
     function executeBulkGrammarImport() {
+        if (grammarImportMode === 'GLOBAL') {
+            if (!validatedGrammarRows || validatedGrammarRows.length === 0) return;
+            const policyEl = document.querySelector('input[name="grammarExistingGroupPolicy"]:checked');
+            const policy = policyEl ? policyEl.value : null;
+            if (globalGrammarPreviewMeta.hasExistingGroups && !policy) {
+                setGrammarImportError('Vui lòng chọn xác nhận gộp hoặc bỏ qua Dạng/Nhóm đã có trước khi import.');
+                return;
+            }
+            const confirmMergeExisting = !globalGrammarPreviewMeta.hasExistingGroups || policy === 'MERGE';
+            const skipExistingGroups = policy === 'SKIP_EXISTING';
+
+            const btn = document.getElementById('btnConfirmImportGrammar');
+            btn.disabled = true;
+            btn.textContent = 'Đang import...';
+            setGrammarImportError('');
+
+            fetch('/content/grammar/import/confirm-global', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    rows: validatedGrammarRows,
+                    confirmMergeExisting: confirmMergeExisting,
+                    skipExistingGroups: skipExistingGroups
+                })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.success) {
+                        setGrammarImportError(data.message || 'Không lưu được dữ liệu.');
+                        refreshGlobalGrammarConfirmBtn();
+                        return;
+                    }
+                    showGrammarToast(data.message);
+                    renderGlobalGrammarImportResult(data.message, data.result);
+                })
+                .catch(() => {
+                    setGrammarImportError('Không thể kết nối máy chủ để lưu dữ liệu.');
+                    refreshGlobalGrammarConfirmBtn();
+                });
+            return;
+        }
+
         const groupId = currentGrammarGroupId();
         if (!groupId || !validatedGrammarRows || validatedGrammarRows.length === 0) return;
         const btn = document.getElementById('btnConfirmImportGrammar');
@@ -1293,6 +1601,37 @@
                 setGrammarImportError('Không thể kết nối máy chủ để lưu dữ liệu.');
                 btn.disabled = false;
             });
+    }
+
+    function renderGlobalGrammarImportResult(summaryMessage, r) {
+        document.getElementById('grammarImportReportBox').style.display = 'none';
+        document.getElementById('btnConfirmImportGrammar').style.display = 'none';
+        const btnCancel = document.getElementById('btnCancelGrammarImport');
+        if (btnCancel) btnCancel.style.display = 'none';
+        const btnDone = document.getElementById('btnDoneGrammarImportReload');
+        if (btnDone) btnDone.style.display = 'block';
+
+        const box = document.getElementById('grammarImportResultBox');
+        if (!box) return;
+        box.style.display = 'flex';
+        const createdGroups = r?.createdGroupNames || [];
+        const mergedGroups = r?.mergedGroupNames || [];
+        const skipped = r?.skippedItems || [];
+        const errs = r?.errors || [];
+
+        box.innerHTML = `
+            <div style="font-size:16px; font-weight:800; color:#1F6B56;">🎉 ${escGrammarHtml(summaryMessage)}</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:13px;">
+                <span class="ssak-badge badge-mint">+${r?.createdGrammars || 0} mẫu ngữ pháp (Bản nháp)</span>
+                <span class="ssak-badge badge-sky">+${r?.createdGroups || 0} Dạng/Nhóm mới</span>
+                <span class="ssak-badge" style="background:#FEF3C7; color:#92400E;">${r?.mergedGroups || 0} Dạng/Nhóm đã gộp</span>
+                <span class="ssak-badge" style="background:#FFF8E1; color:#B78103;">${r?.skippedDuplicates || 0} mẫu trùng đã bỏ qua</span>
+            </div>
+            ${createdGroups.length ? `<div style="font-size:13px;"><strong>Dạng/Nhóm mới đã tạo:</strong> ${escGrammarHtml(createdGroups.join(', '))}</div>` : ''}
+            ${mergedGroups.length ? `<div style="font-size:13px;"><strong>Dạng/Nhóm có sẵn đã nhận thêm ngữ pháp (không tạo mới):</strong> ${escGrammarHtml(mergedGroups.join(', '))}</div>` : ''}
+            ${skipped.length ? `<div style="font-size:13px; color:#92400E;"><strong>Mẫu đã có / bỏ qua không import:</strong><ul style="margin:6px 0 0; padding-left:18px; max-height:130px; overflow-y:auto;">${skipped.map(s => `<li>${escGrammarHtml(s)}</li>`).join('')}</ul></div>` : ''}
+            ${errs.length ? `<div style="font-size:13px; color:#9C4A2E;"><strong>Lỗi:</strong> ${escGrammarHtml(errs.join(' · '))}</div>` : ''}
+        `;
     }
 
     // Mở Modal Sửa và đổ dữ liệu cũ (bao gồm ví dụ) vào form

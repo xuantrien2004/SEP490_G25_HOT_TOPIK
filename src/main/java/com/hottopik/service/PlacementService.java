@@ -58,7 +58,7 @@ public class PlacementService {
             saved.put(line.getPaperCode() + ":" + line.getTypeCode(), line.getQuestionCount());
         }
         Map<String, Integer> bank = new HashMap<>();
-        for (Object[] row : questions.countActiveAssessmentByType()) {
+        for (Object[] row : questions.countActivePlacementPoolByType()) {
             bank.put(String.valueOf(row[0]), ((Number) row[1]).intValue());
         }
         return List.of(sheet(PlacementRules.learnerPaper(), saved, bank));
@@ -107,10 +107,10 @@ public class PlacementService {
         for (PlacementLine line : plan) {
             QuestionTypeDef type = QuestionTypeCatalog.byCode(line.getTypeCode())
                     .orElseThrow(() -> new ExamDomainException("Dạng câu không còn trong danh mục."));
-            List<Question> pool = new ArrayList<>(questions.findAssessmentPool(type.code()));
+            List<Question> pool = new ArrayList<>(questions.findPlacementPool(type.code()));
             if (pool.size() < line.getQuestionCount()) {
                 throw new ExamDomainException("Dạng " + type.name() + " cần " + line.getQuestionCount()
-                        + " câu trong ngân hàng đánh giá, hiện có " + pool.size() + ".");
+                        + " câu đang kích hoạt trong ngân hàng, hiện có " + pool.size() + ".");
             }
             Collections.shuffle(pool);
             selected.addAll(pool.subList(0, line.getQuestionCount()));

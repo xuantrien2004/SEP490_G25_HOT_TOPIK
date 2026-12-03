@@ -65,6 +65,18 @@ public interface QuestionRepository extends JpaRepository<Question, Long>, JpaSp
             + "and q.source.status = com.hottopik.entity.exam.SourceStatus.ACTIVE")
     List<Question> findAssessmentPool(@org.springframework.data.repository.query.Param("typeCode") String typeCode);
 
+    @Query("select q.typeCode, count(q) from Question q "
+            + "where q.status = com.hottopik.entity.exam.QuestionStatus.ACTIVE "
+            + "and q.source.status = com.hottopik.entity.exam.SourceStatus.ACTIVE "
+            + "group by q.typeCode")
+    List<Object[]> countActivePlacementPoolByType();
+
+    @EntityGraph(attributePaths = {"source", "group", "group.source"})
+    @Query("select q from Question q where q.typeCode = :typeCode "
+            + "and q.status = com.hottopik.entity.exam.QuestionStatus.ACTIVE "
+            + "and q.source.status = com.hottopik.entity.exam.SourceStatus.ACTIVE")
+    List<Question> findPlacementPool(@org.springframework.data.repository.query.Param("typeCode") String typeCode);
+
     @EntityGraph(attributePaths = {"source", "group", "group.source"})
     @Query("select q from Question q where q.id in :ids")
     List<Question> findWithMediaByIdIn(@org.springframework.data.repository.query.Param("ids") Collection<Long> ids);

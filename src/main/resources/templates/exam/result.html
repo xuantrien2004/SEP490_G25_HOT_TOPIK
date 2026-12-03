@@ -101,6 +101,12 @@
                             </div>
                         </div>
 
+                        <!-- Thông báo kết quả AI chấm tham khảo -->
+                        <div class="alert alert-warning d-flex align-items-start gap-2 mb-2 py-2 px-3 border-0 rounded-3 text-warning-emphasis" style="background: #FFFBEB; font-size: 12.5px; line-height: 1.5;">
+                            <span style="font-size: 15px; line-height: 1.2;">⚠️</span>
+                            <div><strong>Lưu ý:</strong> Điểm số và nhận xét kỹ năng Viết tự động / AI chỉ mang tính chất <strong>tham khảo</strong>, bởi vì AI có thể có sai sót. Học viên VIP có thể gửi bài cho Giáo viên chấm chi tiết để có đánh giá chuẩn xác nhất.</div>
+                        </div>
+
                         <!-- Chi tiết từng câu Viết 51, 52, 53, 54 -->
                         <div class="d-flex flex-wrap gap-2 pt-2 border-top small">
                             <!-- Câu 51 -->
@@ -335,8 +341,142 @@
                             <p class="p-3 rounded-3 bg-light" style="white-space:pre-wrap"
                                th:text="${q.selected == null ? 'Chưa trả lời' : q.selected}"></p>
 
-                            <!-- Đánh giá tự động theo đáp án tham khảo (khi câu 51/52 nộp bài mà không gửi GV) -->
-                            <div th:if="${q.no == 51 and scoreSummary.writing51Auto}"
+                            <!-- 1. NẾU CÂU 53/54 ĐỂ TRỐNG: Cảnh báo không có đáp án tham khảo và yêu cầu làm lại đề -->
+                            <div th:if="${q.no > 52 and (q.selected == null or #strings.isEmpty(q.selected))}"
+                                 class="alert alert-warning border-0 rounded-3 p-3 mt-3 d-flex align-items-start gap-2"
+                                 style="background:#FFFBEB;border:1.5px solid #FDE68A !important;color:#92400E;">
+                                <span style="font-size: 18px; line-height: 1;">⚠️</span>
+                                <div>
+                                    <div class="fw-bold mb-1">Câu này để trống nên không có đáp án tham khảo</div>
+                                    <div class="small">Bạn cần bấm <strong>"Làm lại đề này"</strong> và viết bài thì mới có thể nộp AI chấm điểm hoặc gửi Giáo viên chấm.</div>
+                                </div>
+                            </div>
+
+                            <!-- 2. ĐÁP ÁN THAM KHẢO CHO CÂU 51/52 (luôn hiển thị sau khi nộp) -->
+                            <div th:if="${q.no <= 52 and q.modelAnswer != null and !#strings.isEmpty(q.modelAnswer)}"
+                                 class="mt-3 p-3 rounded-3" style="background:#E3F2EA;border:1.5px solid #A7D7BE;">
+                                <h4 class="h6 mb-2" style="color:#1F6B56;">🌟 Đáp án tham khảo</h4>
+                                <p style="white-space:pre-wrap;margin:0;font-size:14px;line-height:1.7;" th:text="${q.modelAnswer}"></p>
+                            </div>
+
+                            <!-- 3. ĐÁP ÁN THAM KHẢO CHO CÂU 53/54 (chỉ hiển thị khi có làm bài) -->
+                            <div th:if="${q.no > 52 and q.modelAnswer != null and !#strings.isEmpty(q.modelAnswer)}"
+                                 class="mt-3 p-3 rounded-3" style="background:#E3F2EA;border:1.5px solid #A7D7BE;">
+                                <h4 class="h6 mb-2" style="color:#1F6B56;">🌟 Đáp án tham khảo</h4>
+                                <p style="white-space:pre-wrap;margin:0;font-size:14px;line-height:1.7;" th:text="${q.modelAnswer}"></p>
+                                <div th:if="${q.rubric != null}"><h4 class="h6 mt-2">Tiêu chí</h4><p style="white-space:pre-wrap" th:text="${q.rubric}"></p></div>
+                            </div>
+
+                            <!-- 4. KHI GIÁO VIÊN ĐÃ CHẤM (và có kết quả AI): HIỂN THỊ KHỐI SO SÁNH SONG SONG -->
+                            <div th:if="${writingReviews.containsKey(q.id) and 'graded'.equalsIgnoreCase(writingReviews[q.id].status) and writingReviews[q.id].aiScore != null}" class="mt-4">
+                                <div class="p-3 rounded-4 border shadow-sm" style="background: linear-gradient(135deg, #F0FDF4 0%, #F8FAFC 100%); border-color: #86EFAC !important;">
+                                    <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                                        <h4 class="h6 fw-bold mb-0 text-success d-flex align-items-center gap-2">
+                                            <span>⚖️</span> SO SÁNH KẾT QUẢ AI CHẤM VÀ GIÁO VIÊN CHẤM
+                                        </h4>
+                                        <span class="badge bg-success-subtle text-success-emphasis border border-success">Đã đối chiếu</span>
+                                    </div>
+                                    <div class="row g-3">
+                                        <!-- Cột AI Chấm -->
+                                        <div class="col-12 col-md-6 border-end">
+                                            <div class="p-3 bg-white rounded-3 border h-100">
+                                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                                    <span class="fw-bold text-dark" style="font-size: 14px;">🤖 Kết quả AI chấm</span>
+                                                    <span class="badge bg-primary text-white" th:text="${writingReviews[q.id].aiScore + ' / ' + writingReviews[q.id].maxScore + ' đ'}"></span>
+                                                </div>
+                                                <div class="small text-muted mb-2">Nhận xét AI:</div>
+                                                <div class="small text-dark p-2 rounded bg-light" style="white-space:pre-wrap; max-height: 200px; overflow-y: auto;"
+                                                     th:text="${writingReviews[q.id].aiFeedback != null ? writingReviews[q.id].aiFeedback : writingReviews[q.id].overallFeedback}"></div>
+                                                <div class="text-muted mt-2" style="font-size: 11px;">⚠️ Kết quả AI mang tính chất tham khảo.</div>
+                                            </div>
+                                        </div>
+                                        <!-- Cột Giáo viên Chấm -->
+                                        <div class="col-12 col-md-6">
+                                            <div class="p-3 bg-white rounded-3 border h-100">
+                                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                                    <span class="fw-bold text-dark" style="font-size: 14px;">👩‍🏫 Kết quả Giáo viên chấm</span>
+                                                    <span class="badge bg-success text-white" th:text="${writingReviews[q.id].totalScore + ' / ' + writingReviews[q.id].maxScore + ' đ'}"></span>
+                                                </div>
+                                                <div class="small text-muted mb-1">
+                                                    Giáo viên: <strong class="text-dark" th:text="${writingReviews[q.id].mentorName}"></strong> · <span th:text="${writingReviews[q.id].gradedAt}"></span>
+                                                </div>
+                                                <div class="small text-dark p-2 rounded bg-light" style="white-space:pre-wrap; max-height: 200px; overflow-y: auto;"
+                                                     th:text="${writingReviews[q.id].overallFeedback}"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 5. KHI GIÁO VIÊN ĐÃ CHẤM (nhưng không có AI score trước đó) -->
+                            <div th:if="${writingReviews.containsKey(q.id) and 'graded'.equalsIgnoreCase(writingReviews[q.id].status) and writingReviews[q.id].aiScore == null}" class="mt-3 p-3 rounded-3 bg-white border">
+                                <h4 class="h6 text-success fw-bold">👩‍🏫 Kết quả Giáo viên chấm</h4>
+                                <p class="mb-1">Điểm: <strong class="text-success" th:text="${writingReviews[q.id].totalScore + '/' + writingReviews[q.id].maxScore + ' đ'}"></strong>
+                                   · Giáo viên: <span th:text="${writingReviews[q.id].mentorName}"></span>
+                                   · Ngày chấm: <span th:text="${writingReviews[q.id].gradedAt}"></span></p>
+                                <div class="small text-dark p-2 rounded bg-light" style="white-space:pre-wrap" th:text="${writingReviews[q.id].overallFeedback}"></div>
+                            </div>
+
+                            <!-- 6. KHI AI ĐÃ CHẤM VÀ ĐANG CHỜ GIÁO VIÊN CHẤM (status == waiting) -->
+                            <div th:if="${writingReviews.containsKey(q.id) and 'waiting'.equalsIgnoreCase(writingReviews[q.id].status)}" class="mt-3 p-3 rounded-3" style="background:#FFFBEB;border:1.5px solid #FDE68A;">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <h4 class="h6 mb-0 text-warning-emphasis fw-bold">⏳ Đang chờ Giáo viên nhận chấm</h4>
+                                    <span th:if="${writingReviews[q.id].aiScore != null}" class="badge bg-primary text-white" th:text="'AI tham khảo: ' + ${writingReviews[q.id].aiScore} + '/' + ${writingReviews[q.id].maxScore} + ' đ'"></span>
+                                </div>
+                                <div class="small text-muted mb-2">
+                                    Bài viết của bạn đã được gửi tới hội đồng Giáo viên. Bạn sẽ nhận được thông báo ngay khi có kết quả chấm chính thức để đối chiếu cùng kết quả AI.
+                                </div>
+                                <div th:if="${writingReviews[q.id].aiFeedback != null}" class="small text-secondary p-2 rounded bg-white border mb-2" style="white-space:pre-wrap;" th:text="${writingReviews[q.id].aiFeedback}"></div>
+                                <a class="btn btn-outline-warning btn-sm fw-bold" th:href="@{/writing/feedback(id=${writingReviews[q.id].id})}">Xem bài gửi Giáo viên chấm</a>
+                            </div>
+
+                            <!-- 7. KHI AI ĐÃ CHẤM TỨC THÌ (status == submitted, chưa gửi Giáo viên) -->
+                            <div th:if="${writingReviews.containsKey(q.id) and 'submitted'.equalsIgnoreCase(writingReviews[q.id].status) and (writingReviews[q.id].rejectReason == null or #strings.isEmpty(writingReviews[q.id].rejectReason))}" class="mt-3">
+                                <div class="p-3 rounded-3" style="background:#F0FDF4;border:1.5px solid #BBF7D0;">
+                                    <div class="d-flex align-items-center justify-content-between mb-2">
+                                        <h4 class="h6 mb-0 text-success fw-bold">🤖 KẾT QUẢ AI CHẤM ĐIỂM (NIIED)</h4>
+                                        <span class="badge bg-success text-white" th:text="${(writingReviews[q.id].aiScore != null ? writingReviews[q.id].aiScore : (writingReviews[q.id].totalScore != null ? writingReviews[q.id].totalScore : 0)) + ' / ' + writingReviews[q.id].maxScore + ' điểm'}"></span>
+                                    </div>
+                                    <!-- Chi tiết tiêu chí AI nếu có -->
+                                    <div th:if="${writingReviews[q.id].criteriaScores != null and !writingReviews[q.id].criteriaScores.isEmpty()}" class="d-flex flex-wrap gap-2 mb-2">
+                                        <div th:each="crit : ${writingReviews[q.id].criteriaScores}" class="px-2 py-1 bg-white border rounded small">
+                                            <strong th:text="${crit.name}"></strong>: <span class="text-success fw-bold" th:text="${crit.score + '/' + crit.max + 'đ'}"></span>
+                                        </div>
+                                    </div>
+                                    <div class="small text-dark mb-2 p-2 rounded bg-white border" style="white-space:pre-wrap;" th:text="${writingReviews[q.id].overallFeedback}"></div>
+                                    <div class="small text-muted" style="font-size: 12px;">
+                                        ⚠️ <strong>Lưu ý:</strong> Kết quả AI chấm điểm chỉ mang tính chất <strong>tham khảo</strong> (AI có thể có sai sót).
+                                    </div>
+                                </div>
+
+                                <!-- Nút gửi câu này cho Giáo viên chấm tiếp từ trang kết quả -->
+                                <div class="mt-2 pt-2 border-top d-flex align-items-center gap-2 flex-wrap">
+                                    <form th:if="${currentUser.vip and canSendByPrompt[q.id]}"
+                                          method="post" th:action="@{/exam/attempt/{id}/send-teacher-q(id=${paper.attempt.id})}"
+                                          class="d-inline">
+                                        <input type="hidden" name="promptId" th:value="${q.id}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success fw-bold">
+                                            👩‍🏫 Gửi câu này cho Giáo viên chấm (VIP)
+                                        </button>
+                                    </form>
+                                    <span th:unless="${currentUser.vip}" onclick="showVipTeacherNotice()" style="display:inline-block;cursor:pointer;">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="font-weight:700;">
+                                            👑 Gửi Giáo viên chấm câu này <span class="badge bg-warning text-dark ms-1">VIP</span>
+                                        </button>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- 8. BỊ GIÁO VIÊN TỪ CHỐI -->
+                            <div th:if="${writingReviews.containsKey(q.id) and 'submitted'.equalsIgnoreCase(writingReviews[q.id].status) and writingReviews[q.id].rejectReason != null and !#strings.isEmpty(writingReviews[q.id].rejectReason)}"
+                                 class="alert alert-danger mt-2 mb-0 py-2 small">
+                                <strong>Giáo viên đã từ chối chấm câu này.</strong>
+                                <span th:text="${' Lý do: ' + writingReviews[q.id].rejectReason}"></span>
+                                <div>Hãy làm lại đề để gửi lại Giáo viên chấm.</div>
+                            </div>
+
+                            <!-- 9. CÂU 51/52 CHẤM ĐÁP ÁN THAM KHẢO TỰ ĐỘNG (nếu chưa có AI/GV review) -->
+                            <div th:if="${!writingReviews.containsKey(q.id) and q.no == 51 and scoreSummary.writing51Auto}"
                                  class="mt-3 p-3 rounded-3" style="background:#F0F9FF;border:1.5px solid #BAE6FD;">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <h4 class="h6 mb-0 text-primary-emphasis fw-bold">🎯 Điểm đánh giá theo đáp án tham khảo</h4>
@@ -344,11 +484,24 @@
                                 </div>
                                 <div class="small text-dark mb-1" th:text="${scoreSummary.writing51Feedback}"></div>
                                 <div class="small text-muted" style="font-size: 12px;">
-                                    (Tiêu chí: 1. Nội dung & bối cảnh 2.5đ/ý · 2. Sử dụng ngôn ngữ & đúng đuôi kính ngữ trang trọng 2.5đ/ý. Điểm này sẽ được cập nhật lại nếu bạn gửi Giáo viên chấm).
+                                    ⚠️ Kết quả chỉ mang tính chất tham khảo (hệ thống/AI có thể có sai sót).
+                                </div>
+                                <div class="mt-2 pt-2 border-top">
+                                    <form th:if="${currentUser.vip and canSendByPrompt[q.id]}"
+                                          method="post" th:action="@{/exam/attempt/{id}/send-teacher-q(id=${paper.attempt.id})}"
+                                          class="d-inline">
+                                        <input type="hidden" name="promptId" th:value="${q.id}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success fw-bold">Gửi câu này cho Giáo viên chấm (VIP)</button>
+                                    </form>
+                                    <span th:unless="${currentUser.vip}" onclick="showVipTeacherNotice()" style="display:inline-block;cursor:pointer;">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="font-weight:700;">
+                                            👑 Gửi Giáo viên chấm câu này <span class="badge bg-warning text-dark ms-1">VIP</span>
+                                        </button>
+                                    </span>
                                 </div>
                             </div>
 
-                            <div th:if="${q.no == 52 and scoreSummary.writing52Auto}"
+                            <div th:if="${!writingReviews.containsKey(q.id) and q.no == 52 and scoreSummary.writing52Auto}"
                                  class="mt-3 p-3 rounded-3" style="background:#F0F9FF;border:1.5px solid #BAE6FD;">
                                 <div class="d-flex align-items-center justify-content-between mb-2">
                                     <h4 class="h6 mb-0 text-primary-emphasis fw-bold">🎯 Điểm đánh giá theo đáp án tham khảo</h4>
@@ -356,56 +509,22 @@
                                 </div>
                                 <div class="small text-dark mb-1" th:text="${scoreSummary.writing52Feedback}"></div>
                                 <div class="small text-muted" style="font-size: 12px;">
-                                    (Tiêu chí: 1. Nội dung & logic 2.5đ/ý · 2. Sử dụng ngôn ngữ & đúng đuôi văn viết -ㄴ/는다 2.5đ/ý. Điểm này sẽ được cập nhật lại nếu bạn gửi Giáo viên chấm).
+                                    ⚠️ Kết quả chỉ mang tính chất tham khảo (hệ thống/AI có thể có sai sót).
+                                </div>
+                                <div class="mt-2 pt-2 border-top">
+                                    <form th:if="${currentUser.vip and canSendByPrompt[q.id]}"
+                                          method="post" th:action="@{/exam/attempt/{id}/send-teacher-q(id=${paper.attempt.id})}"
+                                          class="d-inline">
+                                        <input type="hidden" name="promptId" th:value="${q.id}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success fw-bold">Gửi câu này cho Giáo viên chấm (VIP)</button>
+                                    </form>
+                                    <span th:unless="${currentUser.vip}" onclick="showVipTeacherNotice()" style="display:inline-block;cursor:pointer;">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" style="font-weight:700;">
+                                            👑 Gửi Giáo viên chấm câu này <span class="badge bg-warning text-dark ms-1">VIP</span>
+                                        </button>
+                                    </span>
                                 </div>
                             </div>
-
-                            <!-- Đáp án tham khảo câu 51/52: hiển thị ngay sau khi nộp -->
-                            <div th:if="${q.no <= 52 and q.modelAnswer != null and !#strings.isEmpty(q.modelAnswer)}"
-                                 class="mt-3 p-3 rounded-3" style="background:#E3F2EA;border:1.5px solid #A7D7BE;">
-                                <h4 class="h6 mb-2" style="color:#1F6B56;">🌟 Đáp án tham khảo</h4>
-                                <p style="white-space:pre-wrap;margin:0;font-size:14px;line-height:1.7;" th:text="${q.modelAnswer}"></p>
-                            </div>
-
-                            <!-- Kết quả Giáo viên chấm -->
-                            <div th:if="${writingReviews.containsKey(q.id) and writingReviews[q.id].totalScore != null}" class="mt-3">
-                                <h4 class="h6">Kết quả Giáo viên chấm</h4>
-                                <p>Điểm: <strong th:text="${writingReviews[q.id].totalScore + '/' + writingReviews[q.id].maxScore}"></strong>
-                                   · Giáo viên: <span th:text="${writingReviews[q.id].mentorName}"></span>
-                                   · Ngày chấm: <span th:text="${writingReviews[q.id].gradedAt}"></span></p>
-                                <!-- Đáp án tham khảo câu 53/54 chỉ hiện sau khi GV chấm -->
-                                <div th:if="${q.no > 52 and q.modelAnswer != null and !#strings.isEmpty(q.modelAnswer)}"
-                                     class="p-3 rounded-3" style="background:#E3F2EA;border:1.5px solid #A7D7BE;">
-                                    <h4 class="h6 mb-2" style="color:#1F6B56;">🌟 Đáp án tham khảo</h4>
-                                    <p style="white-space:pre-wrap;margin:0;font-size:14px;line-height:1.7;" th:text="${q.modelAnswer}"></p>
-                                </div>
-                                <div th:if="${q.rubric != null}"><h4 class="h6 mt-2">Tiêu chí</h4><p style="white-space:pre-wrap" th:text="${q.rubric}"></p></div>
-                            </div>
-
-                            <!-- Thông báo trạng thái gửi GV chấm -->
-                            <th:block th:with="rejectedHere=${writingReviews.containsKey(q.id) and writingReviews[q.id].status == 'submitted'}">
-                            <p th:if="${!writingReviews.containsKey(q.id) and q.no > 52}" class="text-muted mt-2">Chưa có kết quả: bài chưa gửi Giáo viên chấm.</p>
-                            <!-- Bị GV từ chối: không cho gửi lại ở lượt này, phải làm lại đề -->
-                            <div th:if="${rejectedHere}" class="alert alert-danger mt-2 mb-0 py-2 small">
-                                <strong>Giáo viên đã từ chối chấm câu này.</strong>
-                                <span th:if="${writingReviews[q.id].rejectReason != null}" th:text="${' Lý do: ' + writingReviews[q.id].rejectReason}"></span>
-                                <div>Hãy làm lại đề để gửi lại Giáo viên chấm.</div>
-                            </div>
-                            <p th:if="${writingReviews.containsKey(q.id) and !rejectedHere and writingReviews[q.id].totalScore == null}" class="text-muted mt-2">
-                                ⏳ Đã gửi Giáo viên, đang chờ kết quả chấm (chưa hiển thị điểm).
-                                · <a th:href="@{/writing/feedback(id=${writingReviews[q.id].id})}">Xem tiến độ</a>
-                            </p>
-                            </th:block>
-
-                            <!-- Nút gửi GV per-câu: canSendByPrompt dùng cùng quy tắc với lúc gửi (examSendBlockReason) -->
-                            <form th:if="${currentUser.vip and canSendByPrompt[q.id]}"
-                                  method="post" th:action="@{/exam/attempt/{id}/send-teacher-q(id=${paper.attempt.id})}"
-                                  class="mt-2 d-inline">
-                                <input type="hidden" name="promptId" th:value="${q.id}">
-                                <button type="submit" class="btn btn-sm btn-outline-success">Gửi câu này cho Giáo viên chấm</button>
-                            </form>
-                            <a th:if="${writingReviews.containsKey(q.id)}" class="btn btn-outline-success mt-2 btn-sm"
-                               th:href="@{/writing/feedback(id=${writingReviews[q.id].id})}">Xem bài gửi Giáo viên chấm</a>
                         </article>
                         <th:block th:replace="~{fragments/result-review :: pager}"></th:block>
                     </div>

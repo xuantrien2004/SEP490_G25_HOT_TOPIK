@@ -28,6 +28,9 @@ public class LearnerExamController {
     private final LearnerExamService service;
     private final ExamImportService imports;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.hottopik.service.CoinService coinService;
+
     public LearnerExamController(LearnerExamService service, ExamImportService imports) {
         this.service = service;
         this.imports = imports;
@@ -39,8 +42,10 @@ public class LearnerExamController {
     @GetMapping({"/de-thi", "/exam"})
     public String library(Model model, HttpSession session) {
         UserDTO user = AuthHelper.getLoggedInUser(session);
-        model.addAttribute("examData", service.library(user == null ? null : user.getId()));
+        boolean isVip = user != null && user.isVip();
+        model.addAttribute("examData", service.library(user == null ? null : user.getId(), isVip));
         model.addAttribute("currentUser", user);
+        model.addAttribute("isVip", isVip);
         model.addAttribute("pageTitle", "Đề thi TOPIK · HOT TOPIK");
         model.addAttribute("activePage", "exam");
         return "exam/index";
@@ -55,7 +60,8 @@ public class LearnerExamController {
         UserDTO user = AuthHelper.getLoggedInUser(session);
         if (user == null) return "redirect:/login";
         try {
-            ExamAttempt attempt = service.start(user.getId(), id, request.getRequestURI().endsWith("/retry"));
+            boolean isVip = user.isVip();
+            ExamAttempt attempt = service.start(user.getId(), id, request.getRequestURI().endsWith("/retry"), isVip);
             return "redirect:/lam-bai/" + attempt.getId();
         } catch (ExamDomainException e) {
             flash.addFlashAttribute("examError", e.getMessage());
@@ -146,7 +152,10 @@ public class LearnerExamController {
         if (AuthHelper.getLoggedInUser(session) == null) return "redirect:/login";
         boolean submit = request.getRequestURI().endsWith("/submit");
         LearnerExamService.SaveResult result = service.save(userId(session), id, extractAnswers(request), !submit, submit);
-        if (result.completed()) return "redirect:/ket-qua/" + id;
+        if (result.completed()) {
+            if (coinService != null) coinService.syncSessionBalance(session);
+            return "redirect:/ket-qua/" + id;
+        }
         if (result.noProgress()) {
             flash.addFlashAttribute("examMessage", "Bạn chưa làm câu nào nên tiến độ sẽ không được lưu.");
         } else if (submit && !result.completed()) {
@@ -164,6 +173,7 @@ public class LearnerExamController {
         boolean submit = request.getRequestURI().endsWith("/submit-teacher");
         try {
             service.sendWritingToTeacher(user, id, extractAnswers(request), submit);
+            if (submit && coinService != null) coinService.syncSessionBalance(session);
             flash.addFlashAttribute("successMessage", "Đã gửi bài viết cho Giáo viên. Bạn sẽ nhận thông báo khi có kết quả.");
             return "redirect:/ket-qua/" + id;
         } catch (ExamDomainException | IllegalArgumentException ex) {

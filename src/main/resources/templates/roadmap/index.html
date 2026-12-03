@@ -144,6 +144,7 @@
 <script th:if="${plan != null}" th:inline="javascript">
 (function () {
     var PLAN = /*[[${plan}]]*/ {};
+    var IS_VIP = /*[[${isVip}]]*/ false;
     var selectedDay = PLAN.today || 1;
     var selectedSlot = 0;
     var week = weekOf(selectedDay);
@@ -211,6 +212,11 @@
         var data = dayAt(d);
         var card = document.createElement("article");
         card.className = "day-card";
+        var isLocked = !IS_VIP && d > 7;
+        if (isLocked) {
+            card.classList.add("locked");
+            card.style.opacity = "0.85";
+        }
         var allDone = data.slots.length > 0 && data.slots.every(function (_, i) { return isDone(d, i); });
         if (allDone) card.classList.add("done");
         if (hasWeekly(data)) card.classList.add("weekly");
@@ -219,7 +225,7 @@
         var head = document.createElement("button");
         head.type = "button";
         head.className = "day-card-header";
-        head.textContent = "Ngày " + d;
+        head.innerHTML = isLocked ? "Ngày " + d + ' <span style="color:#D97706;font-size:11px;font-weight:800;">🔒 VIP</span>' : "Ngày " + d;
         head.onclick = function () { choose(d, firstOpen(d)); };
         card.appendChild(head);
 
@@ -330,6 +336,22 @@
             caps.innerHTML = "";
             start.style.display = "none";
             return;
+        }
+        if (selectedDay > 7 && !IS_VIP) {
+            title.textContent = slot.name || slot.title;
+            sessions.textContent = "NỘI DUNG TỪ TUẦN 2 CHỈ DÀNH CHO HỌC VIÊN VIP";
+            caps.innerHTML = '<span style="color:#D97706;font-size:12px;font-weight:800;">🔒 Vui lòng nâng cấp VIP để mở khóa</span>';
+            start.style.display = "block";
+            start.href = "/vip";
+            start.textContent = "Nâng cấp VIP để mở khóa 🔒";
+            start.style.background = "#D97706";
+            start.style.color = "#FFFFFF";
+            start.style.borderColor = "#B45309";
+            return;
+        } else {
+            start.style.background = "";
+            start.style.color = "";
+            start.style.borderColor = "";
         }
         start.style.display = "block";
         title.textContent = slot.name || slot.title;
