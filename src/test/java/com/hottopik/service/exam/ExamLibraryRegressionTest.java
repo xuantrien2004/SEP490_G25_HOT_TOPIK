@@ -73,7 +73,7 @@ class ExamLibraryRegressionTest {
 
     private void publish(Exam exam) {
         composer.submitForPublish(exam.getId(), CM);
-        assertTrue(approvals.decideRequest(composer.get(exam.getId()).getApprovalRequestId(), true, "Đồng ý", "Admin"));
+        assertEquals(ExamStatus.PUBLISHED, composer.get(exam.getId()).getStatus());
     }
 
     @Test

@@ -2,7 +2,16 @@ package com.hottopik.service;
 
 import com.hottopik.dto.*;
 import com.hottopik.entity.Review;
+import com.hottopik.entity.User;
+import com.hottopik.entity.subscription.SubscriptionHistory;
+import com.hottopik.entity.subscription.SubscriptionOrder;
+import com.hottopik.entity.subscription.VipCompensation;
 import com.hottopik.repository.ReviewRepository;
+import com.hottopik.repository.UserRepository;
+import com.hottopik.repository.subscription.SubscriptionOrderRepository;
+import com.hottopik.repository.subscription.VipCompensationRepository;
+import com.hottopik.service.subscription.BillingActor;
+import com.hottopik.service.subscription.UserSubscriptionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,16 +27,10 @@ import java.util.stream.Collectors;
 @Service
 public class OperationService {
 
-    private final Map<Long, OrderDTO> orders = new ConcurrentHashMap<>();
     private final Map<Long, PackagePriceDTO> packagePrices = new ConcurrentHashMap<>();
     private final Map<Long, AnnouncementDTO> announcements = new ConcurrentHashMap<>();
-    private final List<VipCompensationRecordDTO> compensationHistory = Collections.synchronizedList(new ArrayList<>());
     private final AtomicLong annIdGen = new AtomicLong(10);
-    private final AtomicLong compIdGen = new AtomicLong(10);
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
-    @Autowired(required = false)
-    private ApprovalService approvalService;
 
     @Autowired
     private UserService userService;
@@ -38,16 +41,27 @@ public class OperationService {
     @Autowired(required = false)
     private ReviewRepository reviewRepository;
 
+    @Autowired(required = false)
+    private SubscriptionOrderRepository orderRepository;
+
+    @Autowired(required = false)
+    private VipCompensationRepository compensationRepository;
+
+    @Autowired(required = false)
+    private UserSubscriptionService userSubscriptionService;
+
+    @Autowired(required = false)
+    private UserRepository userRepository;
+
+    @Autowired(required = false)
+    private CoinService coinService;
+
     /**
-     * Khởi tạo dữ liệu mẫu ban đầu cho đơn hàng, bảng giá gói VIP, thông báo và lịch sử cấp bù.
+     * Khởi tạo dữ liệu mẫu ban đầu cho bảng giá gói VIP và thông báo.
+     * Đơn hàng và lịch sử cấp bù đọc trực tiếp từ database (đơn VNPay Sandbox thật), không sinh dữ liệu mẫu.
      */
     @PostConstruct
     public void init() {
-        // Seed Orders matching SEP490.sql
-        orders.put(1L, new OrderDTO(1L, "HT-10088", "Nguyễn Hoàng Nam", "viplearner@hottopik.com", "VIP Trọn đời (Lifetime)", 499000.0, "VNPAY", "PAID", "2026-10-06 10:15"));
-        orders.put(2L, new OrderDTO(2L, "HT-10089", "Phạm Minh Anh", "learner@hottopik.com", "VIP 3 Tháng", 299000.0, "MOMO", "PAID", "2026-10-06 16:40"));
-        orders.put(3L, new OrderDTO(3L, "HT-10090", "Lê Văn Cường", "cuong.le@gmail.com", "VIP 1 Tháng", 129000.0, "BANK_TRANSFER", "PENDING", "2026-10-07 09:30"));
-
         // Seed Package Prices
         packagePrices.put(1L, new PackagePriceDTO(1L, "PKG-1M", "Gói VIP 1 Tháng", 30, 129000.0, 129000.0, "ACTIVE", "Truy cập mọi tính năng luyện đề & AI 30 ngày"));
         packagePrices.put(2L, new PackagePriceDTO(2L, "PKG-3M", "Gói VIP 3 Tháng", 90, 279000.0, 279000.0, "ACTIVE", "Tiết kiệm 25%, tặng kèm lộ trình bứt tốc TOPIK"));
@@ -56,24 +70,52 @@ public class OperationService {
         // Seed Announcements
         announcements.put(1L, new AnnouncementDTO(1L, "Cập nhật kho từ vựng TOPIK 1-6 chuẩn mới", "Hệ thống vừa cập nhật 800+ từ vựng bám sát đề thi thật tháng 10/2026.", "ALL", "Trần Quốc Tuấn", "2026-10-06 09:00"));
         announcements.put(2L, new AnnouncementDTO(2L, "Ưu đãi gói VIP Mùa thi", "Giảm ngay 20% khi nâng cấp gói VIP 3 tháng cho tất cả học viên.", "ALL", "Trần Quốc Tuấn", "2026-10-07 08:30"));
-
-        // Seed Compensation Records
-        compensationHistory.add(new VipCompensationRecordDTO(1L, 9005L, "Phạm Minh Anh", "learner@hottopik.com", 7, 50, "Bồi thường gián đoạn kết nối máy chủ ngày 05/10", "Trần Quốc Tuấn", "Operation Manager", "2026-10-06 15:30"));
-        compensationHistory.add(new VipCompensationRecordDTO(2L, 9006L, "Nguyễn Hoàng Nam", "viplearner@hottopik.com", 30, 100, "Tri ân học viên VIP tích cực đạt mốc 100 giờ học", "Vũ Minh Quân", "Admin", "2026-10-07 10:00"));
     }
 
     /**
-     * Lấy danh sách toàn bộ đơn hàng.
+     * Danh sách đơn mua gói Premium thanh toán qua VNPay Sandbox (bảng subscription_orders), mới nhất trước.
+     * Chưa có đơn nào thì trả về danh sách rỗng.
      */
+    @Transactional(readOnly = true)
     public List<OrderDTO> getOrders() {
-        return new ArrayList<>(orders.values());
+        if (orderRepository == null) return Collections.emptyList();
+        return toOrderDtos(orderRepository.findTop500ByOrderByCreatedAtDescIdDesc());
     }
 
     /**
-     * Tìm thông tin đơn hàng theo ID.
+     * Tìm đơn hàng VNPay theo ID.
      */
+    @Transactional(readOnly = true)
     public Optional<OrderDTO> getOrderById(Long id) {
-        return Optional.ofNullable(orders.get(id));
+        if (orderRepository == null || id == null) return Optional.empty();
+        return orderRepository.findById(id).map(o -> toOrderDtos(List.of(o)).get(0));
+    }
+
+    private List<OrderDTO> toOrderDtos(List<SubscriptionOrder> list) {
+        Map<Long, User> users = new HashMap<>();
+        if (userRepository != null && !list.isEmpty()) {
+            userRepository.findAllById(list.stream().map(SubscriptionOrder::getUserId).distinct().toList())
+                    .forEach(u -> users.put(u.getId(), u));
+        }
+        List<OrderDTO> result = new ArrayList<>();
+        for (SubscriptionOrder o : list) {
+            User u = users.get(o.getUserId());
+            OrderDTO dto = new OrderDTO(o.getId(), o.getOrderCode(),
+                    u != null && u.getDisplayName() != null ? u.getDisplayName() : "Học viên #" + o.getUserId(),
+                    u != null ? u.getEmail() : null,
+                    o.getPlanNameSnapshot(), o.getTotalAmount() == null ? 0 : o.getTotalAmount(),
+                    "VNPay Sandbox", o.getStatus().name(), format(o.getCreatedAt()));
+            dto.setStatusLabel(o.getStatus().getLabel());
+            dto.setRefundReason(o.getRefundReason());
+            dto.setRefundedAt(format(o.getRefundedAt()));
+            dto.setRefundedBy(o.getRefundedBy());
+            result.add(dto);
+        }
+        return result;
+    }
+
+    private static String format(LocalDateTime time) {
+        return time == null ? null : time.format(FORMATTER);
     }
 
     /**
@@ -121,90 +163,37 @@ public class OperationService {
     /**
      * Lấy lịch sử cấp bù / gia hạn quyền lợi VIP, sắp xếp mới nhất trước.
      */
+    @Transactional(readOnly = true)
     public List<VipCompensationRecordDTO> getCompensationHistory() {
-        List<VipCompensationRecordDTO> list = new ArrayList<>(compensationHistory);
-        list.sort(Comparator.comparing(VipCompensationRecordDTO::getId).reversed());
-        return list;
+        if (compensationRepository == null) return Collections.emptyList();
+        List<VipCompensation> list = compensationRepository.findTop200ByOrderByCreatedAtDescIdDesc();
+        Map<Long, User> users = new HashMap<>();
+        if (userRepository != null && !list.isEmpty()) {
+            userRepository.findAllById(list.stream().map(VipCompensation::getUserId).distinct().toList())
+                    .forEach(u -> users.put(u.getId(), u));
+        }
+        return list.stream().map(c -> toRecord(c, users.get(c.getUserId()))).collect(Collectors.toList());
+    }
+
+    private VipCompensationRecordDTO toRecord(VipCompensation c, User u) {
+        return new VipCompensationRecordDTO(c.getId(), c.getUserId(),
+                u != null && u.getDisplayName() != null ? u.getDisplayName() : "Học viên #" + c.getUserId(),
+                u != null ? u.getEmail() : null,
+                c.getDaysGranted(), c.getCoinsGranted(), c.getReason(), c.getActorName(), c.getActorRole(),
+                format(c.getCreatedAt()));
     }
 
     /**
-     * Operation Manager: Gửi đề nghị hoàn tiền lên Admin để phê duyệt
+     * Hoàn tiền trực tiếp đơn VNPay Sandbox đã thanh toán (Operation Manager toàn quyền, không chờ Admin duyệt):
+     * đơn chuyển REFUNDED, thu hồi số ngày Premium mà đơn đã cấp, ghi audit log và thông báo cho học viên.
+     * @return false nếu không tìm thấy đơn.
+     * @throws IllegalStateException nếu đơn chưa ở trạng thái đã thanh toán.
      */
-    public boolean requestRefundApproval(Long orderId, String requesterName, String reason) {
-        OrderDTO order = orders.get(orderId); // Tìm đơn hàng theo ID
-        if (order == null) return false;
-
-        order.setStatus("REFUND_REQUESTED"); // Đánh dấu đơn hàng đang chờ duyệt hoàn tiền
-        order.setRefundReason(reason != null && !reason.trim().isEmpty() ? reason.trim() : "Operation Manager yêu cầu hoàn tiền");
-
-        if (approvalService != null) {
-            // Đẩy yêu cầu hoàn tiền sang ApprovalService để Admin phê duyệt
-            approvalService.submitTargetedRequest(
-                    requesterName != null ? requesterName : "Operation Manager",
-                    "Operation Manager",
-                    "REFUND_ORDER",
-                    "Đề nghị hoàn tiền đơn hàng #" + order.getOrderCode(),
-                    "Khách hàng: " + order.getCustomerName() + " (" + order.getCustomerEmail() + "). Gói: " + order.getPackageName() + " (" + (int)order.getAmount() + "đ). Lý do hoàn tiền: " + order.getRefundReason(),
-                    "ORDER",
-                    orderId,
-                    order.getOrderCode()
-            );
-        }
-        return true;
-    }
-
-    /**
-     * Phê duyệt hoàn tiền trực tiếp (Admin duyệt hoặc khi kích hoạt trực tiếp)
-     */
-    public boolean directRefundOrder(Long orderId, String reason, String actorName) {
-        OrderDTO order = orders.get(orderId);
-        if (order != null) {
-            order.setStatus("REFUNDED");
-            order.setRefundReason(reason != null && !reason.trim().isEmpty() ? reason.trim() : "Đã hoàn tiền theo quyết định phê duyệt");
-            order.setRefundedAt(LocalDateTime.now().format(FORMATTER));
-            order.setRefundedBy(actorName != null ? actorName : "Hệ thống");
-
-            // Tìm học viên theo email và điều chỉnh / thu hồi quyền VIP nếu phù hợp
-            if (order.getCustomerEmail() != null) {
-                userService.findByEmail(order.getCustomerEmail()).ifPresent(user -> {
-                    userService.revokeOrDowngradeVip(user.getId(), "Hoàn tiền đơn #" + order.getOrderCode());
-                    if (notificationService != null) {
-                        notificationService.createPersonalNotification(
-                                user.getId(), user.getEmail(),
-                                "Xác nhận hoàn tiền đơn hàng #" + order.getOrderCode(),
-                                "Đơn hàng " + order.getPackageName() + " (" + (int)order.getAmount() + "đ) đã được phê duyệt hoàn tiền. Quyền lợi VIP tương ứng đã được cập nhật.",
-                                "VIP", "💳", "/goi-cua-toi"
-                        );
-                    }
-                });
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Operation Manager: Gửi đề xuất điều chỉnh giá gói lên Admin
-     */
-    public boolean proposePackagePrice(Long packageId, double proposedPrice, String requesterName, String reason) {
-        PackagePriceDTO pkg = packagePrices.get(packageId);
-        if (pkg == null || proposedPrice <= 0) return false;
-
-        pkg.setProposedPrice(proposedPrice);
-        pkg.setProposalStatus("PROPOSAL_PENDING");
-
-        if (approvalService != null) {
-            approvalService.submitTargetedRequest(
-                    requesterName != null ? requesterName : "Operation Manager",
-                    "Operation Manager",
-                    "CHANGE_PACKAGE_PRICE",
-                    "Đề xuất điều chỉnh giá gói: " + pkg.getName(),
-                    "Gói: " + pkg.getName() + " (" + pkg.getPackageCode() + "). Giá hiện tại: " + (int)pkg.getCurrentPrice() + "đ -> Đề xuất giá mới: " + (int)proposedPrice + "đ. Lý do: " + (reason != null ? reason : "Điều chỉnh chính sách kinh doanh"),
-                    "PACKAGE",
-                    packageId,
-                    String.valueOf(proposedPrice)
-            );
-        }
+    @Transactional
+    public boolean directRefundOrder(Long orderId, String reason, UserDTO actor) {
+        if (userSubscriptionService == null || orderRepository == null || orderId == null) return false;
+        if (orderRepository.findById(orderId).isEmpty()) return false;
+        userSubscriptionService.refundOrder(orderId, reason, BillingActor.of(actor));
         return true;
     }
 
@@ -223,71 +212,51 @@ public class OperationService {
     }
 
     /**
-     * Operation Manager: Gửi đề xuất cấp bù hoặc gia hạn quyền lợi VIP lên Admin phê duyệt
+     * Cấp bù ngày VIP trực tiếp (Operation Manager / Admin, không chờ duyệt) và lưu vào database:
+     * cộng ngày vào subscriptions + subscription_history, ghi bản ghi vip_compensations,
+     * Xu tặng kèm ghi vào coin_transactions; gửi thông báo cá nhân cho học viên.
      */
-    public boolean proposeVipCompensation(Long userId, String userName, String userEmail,
-                                          int days, int bonusCoins, String packageName,
-                                          String reason, String requesterName) {
-        if (userId == null || days <= 0) return false;
-
-        String rsn = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "Cấp bù quyền lợi học viên";
-        String payload = days + ";" + bonusCoins + ";" + (packageName != null ? packageName : "VIP") + ";" + rsn;
-
-        if (approvalService != null) {
-            approvalService.submitTargetedRequest(
-                    requesterName != null ? requesterName : "Operation Manager",
-                    "Operation Manager",
-                    "VIP_COMPENSATION",
-                    "Đề xuất cấp bù " + days + " ngày VIP (" + bonusCoins + " Xu) cho " + userName,
-                    "Học viên: " + userName + " (" + userEmail + " - ID #" + userId + "). Cấp bù " + days + " ngày VIP, tặng kèm " + bonusCoins + " Xu. Lý do: " + rsn,
-                    "USER",
-                    userId,
-                    payload
-            );
+    @Transactional
+    public VipCompensationRecordDTO compensateVip(Long userId, int days, int bonusCoins, String reason, UserDTO actor) {
+        if (userSubscriptionService == null || compensationRepository == null) {
+            throw new IllegalStateException("Chức năng cấp bù cần kết nối database.");
         }
-        return true;
-    }
+        String rsn = reason != null && !reason.trim().isEmpty() ? reason.trim() : "Cấp bù quyền lợi VIP";
+        if (rsn.length() > 500) rsn = rsn.substring(0, 500);
+        BillingActor billingActor = BillingActor.of(actor);
+        SubscriptionHistory h = userSubscriptionService.grantCompensation(userId, days, rsn, billingActor);
 
-    /**
-     * Áp dụng cấp bù hoặc gia hạn quyền lợi VIP sau khi Admin phê duyệt
-     */
-    public VipCompensationRecordDTO applyApprovedVipCompensation(Long userId, String userName, String userEmail,
-                                                                 int days, int bonusCoins, String packageName,
-                                                                 String reason, String actorName, String actorRole) {
-        // 1. Áp dụng quyền lợi cho học viên
-        userService.applyVipCompensation(userId, days, bonusCoins, packageName, reason);
+        int coins = 0;
+        if (bonusCoins > 0 && coinService != null) {
+            coins = coinService.earnCoins(userId, bonusCoins, "VIP_COMPENSATION", "VIP_COMPENSATION:" + h.getId(),
+                    "Xu tặng kèm cấp bù " + days + " ngày VIP");
+        }
 
-        // 2. Ghi nhận lịch sử cấp bù
-        VipCompensationRecordDTO rec = addCompensationRecord(userId, userName, userEmail, days, bonusCoins, reason, actorName, actorRole);
+        VipCompensation c = new VipCompensation();
+        c.setUserId(userId);
+        c.setSubscriptionId(h.getSubscriptionId());
+        c.setHistoryId(h.getId());
+        c.setDaysGranted(days);
+        c.setCoinsGranted(coins);
+        c.setOldEndDate(h.getOldEndDate());
+        c.setNewEndDate(h.getNewEndDate());
+        c.setReason(rsn);
+        c.setActorName(billingActor.name());
+        c.setActorRole(actor.isAdmin() ? "Admin" : "Operation Manager");
+        c = compensationRepository.save(c);
 
-        // 3. Gửi thông báo trực tiếp đến hộp thư cá nhân của học viên
         if (notificationService != null) {
+            UserDTO target = userService.findById(userId).orElse(null);
             notificationService.createPersonalNotification(
-                    userId, userEmail,
-                    "🎁 Bạn được cấp bù " + days + " ngày VIP và tặng " + bonusCoins + " Xu!",
-                    "HOT TOPIK đã kích hoạt gia hạn " + days + " ngày quyền lợi gói " + (packageName != null ? packageName : "VIP") +
-                            (bonusCoins > 0 ? " cùng " + bonusCoins + " Xu thưởng." : ".") + " Lý do: " + reason,
-                    "VIP", "🎁", "/goi-cua-toi"
+                    userId, target != null ? target.getEmail() : null,
+                    "🎁 Bạn được cấp bù " + days + " ngày VIP" + (coins > 0 ? " và tặng " + coins + " Xu!" : "!"),
+                    "HOT TOPIK đã gia hạn " + days + " ngày quyền lợi Premium, hiệu lực đến " + format(h.getNewEndDate())
+                            + (coins > 0 ? ", kèm " + coins + " Xu thưởng." : ".") + " Lý do: " + rsn,
+                    "VIP", "🎁", "/subscription/my-plan"
             );
         }
-
-        return rec;
-    }
-
-    /**
-     * Ghi nhận lịch sử cấp bù / gia hạn quyền lợi VIP
-     */
-    public VipCompensationRecordDTO addCompensationRecord(Long userId, String userName, String userEmail,
-                                                          int days, int coins, String reason,
-                                                          String actorName, String actorRole) {
-        long id = compIdGen.incrementAndGet();
-        VipCompensationRecordDTO rec = new VipCompensationRecordDTO(
-                id, userId, userName, userEmail, days, coins,
-                reason != null && !reason.trim().isEmpty() ? reason.trim() : "Cấp bù quyền lợi VIP",
-                actorName, actorRole, LocalDateTime.now().format(FORMATTER)
-        );
-        compensationHistory.add(0, rec);
-        return rec;
+        User u = userRepository == null ? null : userRepository.findById(userId).orElse(null);
+        return toRecord(c, u);
     }
 
     /**

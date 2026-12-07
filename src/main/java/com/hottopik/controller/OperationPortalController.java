@@ -1,11 +1,9 @@
 package com.hottopik.controller;
 
 import com.hottopik.dto.AnnouncementDTO;
-import com.hottopik.dto.ApprovalRequestDTO;
 import com.hottopik.dto.OrderDTO;
 import com.hottopik.dto.UserDTO;
 import com.hottopik.service.AdminSystemService;
-import com.hottopik.service.ApprovalService;
 import com.hottopik.service.OperationService;
 import com.hottopik.service.UserService;
 import com.hottopik.util.AuthHelper;
@@ -28,17 +26,14 @@ public class OperationPortalController {
     private final UserService userService;
     private final OperationService operationService;
     private final AdminSystemService adminSystemService;
-    private final ApprovalService approvalService;
 
     @Autowired
     public OperationPortalController(UserService userService,
                                      OperationService operationService,
-                                     AdminSystemService adminSystemService,
-                                     ApprovalService approvalService) {
+                                     AdminSystemService adminSystemService) {
         this.userService = userService;
         this.operationService = operationService;
         this.adminSystemService = adminSystemService;
-        this.approvalService = approvalService;
     }
 
     /**
@@ -62,15 +57,12 @@ public class OperationPortalController {
         model.addAttribute("currentUser", currentUser);
         model.addAttribute("pageTitle", "Cổng Operation Manager · HOT TOPIK");
 
-        // Lấy danh sách học viên và đánh dấu nếu đang có yêu cầu khóa vĩnh viễn chờ duyệt
-        java.util.List<UserDTO> learners = userService.getLearners();
-        for (UserDTO l : learners) {
-            l.setPendingPermanentLock(approvalService.hasPendingPermanentLockRequest(l.getId()));
-        }
-        model.addAttribute("learners", learners);
+        // Danh sách học viên (khóa tạm thời / vĩnh viễn do Operation Manager thực hiện trực tiếp)
+        model.addAttribute("learners", userService.getLearners());
 
-        // Nạp dữ liệu đơn hàng, bảng giá, lịch sử cấp bù, đánh giá, thông báo, ngân sách AI và log
-        model.addAttribute("orders", operationService.getOrders());
+        // Nạp dữ liệu đơn hàng VNPay thật, bảng giá, lịch sử cấp bù, đánh giá, thông báo, ngân sách AI và log
+        java.util.List<OrderDTO> orders = operationService.getOrders();
+        model.addAttribute("orders", orders);
         model.addAttribute("packagePrices", operationService.getPackagePrices());
         model.addAttribute("compensationHistory", operationService.getCompensationHistory());
         model.addAttribute("reviews", operationService.getReviews());
@@ -80,11 +72,11 @@ public class OperationPortalController {
 
         // Thông số cho khối "Tác vụ cần xử lý (Urgent Tasks)"
         long pendingReviewCount = operationService.getReviews().stream().filter(r -> !r.isApproved()).count();
-        long pendingRefundCount = operationService.getOrders().stream().filter(o -> "REFUND_REQUESTED".equalsIgnoreCase(o.getStatus())).count();
+        long paidOrderCount = orders.stream().filter(o -> "PAID".equalsIgnoreCase(o.getStatus())).count();
         long proposedPriceCount = operationService.getPackagePrices().stream().filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())).count();
 
         model.addAttribute("pendingReviewCount", pendingReviewCount > 0 ? pendingReviewCount : 1);
-        model.addAttribute("pendingRefundCount", pendingRefundCount > 0 ? pendingRefundCount : 1);
+        model.addAttribute("paidOrderCount", paidOrderCount);
         model.addAttribute("proposedPriceCount", proposedPriceCount > 0 ? proposedPriceCount : 1);
 
         operationService.getReviews().stream()
@@ -101,21 +93,15 @@ public class OperationPortalController {
                         }
                 );
 
-        operationService.getOrders().stream()
-                .filter(o -> "REFUND_REQUESTED".equalsIgnoreCase(o.getStatus()))
+        // Đơn VNPay đã thanh toán gần nhất (chưa có đơn thật thì không hiển thị dữ liệu giả)
+        orders.stream()
+                .filter(o -> "PAID".equalsIgnoreCase(o.getStatus()))
                 .findFirst()
-                .ifPresentOrElse(
-                        o -> {
-                            model.addAttribute("urgentRefundCode", o.getOrderCode());
-                            model.addAttribute("urgentRefundCustomer", o.getCustomerName());
-                            model.addAttribute("urgentRefundAmount", String.format("%,.0f đ", o.getAmount()));
-                        },
-                        () -> {
-                            model.addAttribute("urgentRefundCode", "HT-10089");
-                            model.addAttribute("urgentRefundCustomer", "Pham Minh Anh");
-                            model.addAttribute("urgentRefundAmount", "299,000 đ");
-                        }
-                );
+                .ifPresent(o -> {
+                    model.addAttribute("latestPaidOrderCode", o.getOrderCode());
+                    model.addAttribute("latestPaidOrderCustomer", o.getCustomerName());
+                    model.addAttribute("latestPaidOrderAmount", String.format("%,.0f đ", o.getAmount()));
+                });
 
         operationService.getPackagePrices().stream()
                 .filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus()))
@@ -143,15 +129,14 @@ public class OperationPortalController {
      *    - Controller: com.hottopik.controller.OperationPortalController.lockLearner()
      *    - Kiểm tra quyền: Phải là ROLE_OPERATION_MANAGER hoặc ROLE_ADMIN.
      *    - Triệu gọi Service:
-     *      + com.hottopik.service.UserService.lockUser(): Cập nhật trạng thái LOCKED và lockUntil đối với khóa tạm thời.
-     *      + com.hottopik.service.ApprovalService.createPermanentLockRequest(): Nếu là PERMANENT, tạo đơn phê duyệt gửi Admin.
+     *      + com.hottopik.service.UserService.lockUserTemporarily(): Cập nhật trạng thái LOCKED và lockUntil đối với khóa tạm thời.
+     *      + com.hottopik.service.UserService.lockUserPermanently(): Khóa vĩnh viễn trực tiếp (không cần Admin duyệt).
      *      + com.hottopik.service.AdminSystemService.logAction(): Ghi nhật ký kiểm toán (Audit Log).
      * 4. TRUY VẤN CSDL:
      *    - UPDATE dbo.users SET status = 'LOCKED', lock_until = :lockUntil, lock_reason = :reason WHERE id = :userId
-     *    - INSERT INTO dbo.approval_requests (target_id, request_type, requester, reason, status...)
      *    - INSERT INTO dbo.audit_logs (...)
      * 5. HIỂN THỊ KẾT QUẢ CHO QUẢN LÝ:
-     *    - Trả về JSON: {"success": true, "message": "...", "pendingApproval": false/true}
+     *    - Trả về JSON: {"success": true, "message": "...", "pendingApproval": false}
      *    - JavaScript tại operation.js nhận phản hồi, cập nhật nhãn trạng thái badge trên bảng danh sách,
      *      đóng Modal và hiển thị thông báo toast thành công.
      * ========================================================================================= */
@@ -315,31 +300,29 @@ public class OperationPortalController {
     }
 
     /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: ĐỀ NGHỊ HOÀN TIỀN ĐƠN HÀNG VIP GỬI ADMIN DUYỆT (FUNC_OPER_02)
+     * LUỒNG CHỨC NĂNG: OPERATION MANAGER HOÀN TIỀN ĐƠN HÀNG VIP TRỰC TIẾP (FUNC_OPER_02)
      * -----------------------------------------------------------------------------------------
      * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Operation Manager tại tab "Quản lý Đơn hàng & Doanh thu" (/operation).
-     *    - Tại đơn hàng VIP có khiếu nại hoặc lỗi thanh toán, nhấn nút "Hoàn tiền".
-     *    - Nhập lý do hoàn tiền trong hộp thoại rồi bấm "Xác nhận gửi duyệt".
+     *    - Operation Manager tại tab "Quản lý Đơn hàng & Hoàn tiền" (/operation).
+     *    - Tại đơn hàng VIP đã thanh toán, nhấn "Hoàn tiền ngay", nhập lý do rồi xác nhận.
      * 2. HTTP REQUEST & ENDPOINT:
      *    - URL: POST /operation/orders/refund (hoặc /orders/request-refund)
      *    - Params: orderId, reason
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
+     * 3. CONTROLLER & SERVICE XỬ LÝ (không qua Admin phê duyệt):
      *    - Controller: com.hottopik.controller.OperationPortalController.refundOrder()
+     *    - Chỉ cho phép đơn ở trạng thái PAID.
      *    - Triệu gọi Service:
-     *      + com.hottopik.service.OperationService.requestRefundApproval(orderId, requester, reason):
-     *        * Đổi trạng thái đơn hàng sang REFUND_REQUESTED.
-     *        * Tạo bản ghi yêu cầu duyệt trong dbo.approval_requests cho Quản trị viên (Admin).
-     *      + com.hottopik.service.AdminSystemService.logAction(): Ghi log kiểm toán SUBMIT_REFUND_PROPOSAL.
-     * 4. TRUY VẤN CSDL:
-     *    - UPDATE dbo.orders SET status = 'REFUND_REQUESTED' WHERE id = :orderId
-     *    - INSERT INTO dbo.approval_requests (target_id, request_type = 'ORDER_REFUND', requester...)
-     * 5. HIỂN THỊ KẾT QUẢ CHO QUẢN LÝ:
-     *    - Trả về JSON: {"success": true, "pendingApproval": true, "status": "REFUND_REQUESTED", "message": "..."}
-     *    - UI cập nhật huy hiệu đơn hàng sang "Chờ Admin duyệt hoàn tiền" mà không reload lại toàn trang.
+     *      + com.hottopik.service.OperationService.directRefundOrder(orderId, reason, actor)
+     *        -> UserSubscriptionService.refundOrder():
+     *        * Đơn VNPay (subscription_orders) chuyển REFUNDED, lưu lý do, thời điểm và người hoàn tiền.
+     *        * Thu hồi số ngày Premium mà đơn đã cấp (subscriptions + subscription_history),
+     *          ghi audit log ORDER_REFUNDED và gửi thông báo cho học viên.
+     * 4. HIỂN THỊ KẾT QUẢ CHO QUẢN LÝ:
+     *    - Trả về JSON: {"success": true, "pendingApproval": false, "status": "REFUNDED", "message": "..."}
+     *    - UI hiển thị thông báo rồi tải lại danh sách đơn hàng.
      * ========================================================================================= */
     /**
-     * Operation Manager gửi đề nghị hoàn tiền đơn hàng lên Admin để phê duyệt.
+     * Operation Manager hoàn tiền đơn hàng trực tiếp (toàn quyền, không cần Admin phê duyệt).
      */
     @PostMapping({"/orders/refund", "/orders/request-refund"})
     @ResponseBody
@@ -363,24 +346,29 @@ public class OperationPortalController {
             return ResponseEntity.ok(resp);
         }
 
+        if (!"PAID".equalsIgnoreCase(order.getStatus())) {
+            resp.put("success", false);
+            resp.put("message", "Chỉ hoàn tiền được đơn hàng đã thanh toán.");
+            return ResponseEntity.badRequest().body(resp);
+        }
+
         String refundRsn = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "Khách hàng yêu cầu hoàn tiền";
-        boolean ok = operationService.requestRefundApproval(orderId, currentUser.getFullName(), refundRsn); // Gửi yêu cầu hoàn tiền lên Admin duyệt
+        boolean ok;
+        try {
+            ok = operationService.directRefundOrder(orderId, refundRsn, currentUser); // Hoàn tiền trực tiếp, ghi audit log trong service
+        } catch (RuntimeException e) {
+            resp.put("success", false);
+            resp.put("message", "Không thể hoàn tiền đơn hàng: " + e.getMessage());
+            return ResponseEntity.badRequest().body(resp);
+        }
         if (ok) {
-            adminSystemService.logAction( // Ghi nhật ký đề xuất hoàn tiền
-                    currentUser.getFullName(),
-                    currentUser.getRole(),
-                    "SUBMIT_REFUND_PROPOSAL",
-                    "ORDER",
-                    "Operation Manager gửi đề nghị hoàn tiền đơn #" + order.getOrderCode() + " lên Admin để phê duyệt. Lý do: " + refundRsn,
-                    "127.0.0.1"
-            );
             resp.put("success", true);
-            resp.put("pendingApproval", true);
-            resp.put("status", "REFUND_REQUESTED");
-            resp.put("message", "Đã gửi đề nghị hoàn tiền đơn hàng #" + order.getOrderCode() + " lên Admin để phê duyệt!");
+            resp.put("pendingApproval", false);
+            resp.put("status", "REFUNDED");
+            resp.put("message", "Đã hoàn tiền đơn hàng #" + order.getOrderCode() + " thành công!");
         } else {
             resp.put("success", false);
-            resp.put("message", "Không thể gửi yêu cầu hoàn tiền.");
+            resp.put("message", "Không thể hoàn tiền đơn hàng.");
         }
         return ResponseEntity.ok(resp);
     }
@@ -434,7 +422,7 @@ public class OperationPortalController {
     }
 
     /**
-     * Operation Manager gửi đề xuất cấp bù ngày VIP và Xu thưởng cho học viên lên Admin phê duyệt.
+     * Operation Manager cấp bù ngày VIP và Xu thưởng cho học viên trực tiếp (toàn quyền, không cần Admin phê duyệt).
      */
     @PostMapping({"/vip/compensate", "/vip/propose-compensation"})
     @ResponseBody
@@ -442,7 +430,6 @@ public class OperationPortalController {
             @RequestParam("userId") Long userId,
             @RequestParam("days") int days,
             @RequestParam(value = "bonusCoins", required = false, defaultValue = "0") int bonusCoins,
-            @RequestParam(value = "packageName", required = false) String packageName,
             @RequestParam("reason") String reason,
             HttpSession session) {
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
@@ -473,27 +460,34 @@ public class OperationPortalController {
             return ResponseEntity.ok(resp);
         }
 
-        boolean ok = operationService.proposeVipCompensation(
-                userId, target.getFullName(), target.getEmail(),
-                days, bonusCoins, packageName, reason.trim(), currentUser.getFullName()
-        );
-
-        if (ok) {
-            adminSystemService.logAction(
-                    currentUser.getFullName(),
-                    currentUser.getRole(),
-                    "SUBMIT_VIP_COMPENSATION_PROPOSAL",
-                    "LEARNER_VIP",
-                    "Operation Manager gửi đề xuất cấp bù " + days + " ngày VIP (" + bonusCoins + " Xu) cho " + target.getEmail() + " lên Admin để phê duyệt. Lý do: " + reason.trim(),
-                    "127.0.0.1"
-            );
-            resp.put("success", true);
-            resp.put("pendingApproval", true);
-            resp.put("message", "Đã gửi đề xuất cấp bù " + days + " ngày VIP (" + bonusCoins + " Xu) cho học viên " + target.getFullName() + " lên Admin để phê duyệt!");
-        } else {
+        if (bonusCoins < 0) {
             resp.put("success", false);
-            resp.put("message", "Không thể gửi đề xuất cấp bù quyền lợi.");
+            resp.put("message", "Số Xu tặng kèm không được âm.");
+            return ResponseEntity.badRequest().body(resp);
         }
+
+        com.hottopik.dto.VipCompensationRecordDTO rec;
+        try {
+            // Cấp bù trực tiếp: cộng ngày Premium vào database, Xu vào coin_transactions, lưu lịch sử cấp bù và báo cho học viên
+            rec = operationService.compensateVip(userId, days, bonusCoins, reason.trim(), currentUser);
+        } catch (RuntimeException e) {
+            resp.put("success", false);
+            resp.put("message", "Không thể cấp bù quyền lợi: " + e.getMessage());
+            return ResponseEntity.ok(resp);
+        }
+
+        adminSystemService.logAction(
+                currentUser.getFullName(),
+                currentUser.getRole(),
+                "VIP_COMPENSATION",
+                "LEARNER_VIP",
+                "Operation Manager cấp bù " + days + " ngày VIP (" + rec.getCoinsGranted() + " Xu) cho " + target.getEmail() + ". Lý do: " + reason.trim(),
+                "127.0.0.1"
+        );
+        resp.put("success", true);
+        resp.put("pendingApproval", false);
+        resp.put("compensationId", rec.getId());
+        resp.put("message", "Đã cấp bù " + days + " ngày VIP (" + rec.getCoinsGranted() + " Xu) cho học viên " + target.getFullName() + " thành công!");
         return ResponseEntity.ok(resp);
     }
 

@@ -61,7 +61,7 @@
                             </label>
                         </form>
                         <form th:if="${editable}" th:action="@{/content/sources/{id}/activate(id=${source.id})}" method="post"
-                              onsubmit="return confirm('Đưa các câu đã nhập vào ngân hàng và mở đề trong thư viện để gửi duyệt phát hành?');">
+                              onsubmit="return confirm('Đưa các câu đã nhập vào ngân hàng và mở đề trong thư viện để kích hoạt phát hành?');">
                             <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${!clean}"
                                             th:title="${clean} ? 'Đưa vào ngân hàng và thư viện đề' : 'Mỗi câu cần đủ đề bài, đáp án và file bắt buộc. Giải thích điền sau cũng được.'">Đưa vào ngân hàng và thư viện đề</button>
                         </form>
@@ -368,7 +368,7 @@
                         </label>
                     </form>
                     <form th:if="${editable}" th:action="@{/content/sources/{id}/activate(id=${source.id})}" method="post"
-                          onsubmit="return confirm('Đưa các câu đã nhập vào ngân hàng? Học viên chưa thấy đề. Admin duyệt Full Mock thì đề mới được phát hành.');">
+                          onsubmit="return confirm('Đưa các câu đã nhập vào ngân hàng? Học viên chưa thấy đề cho tới khi Content Manager kích hoạt Full Mock.');">
                         <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${!clean}"
                                 th:title="${clean} ? 'Đưa vào ngân hàng' : 'Nhập đủ câu hỏi, đáp án và file nghe. Thiếu giải thích không chặn.'">Đưa vào ngân hàng</button>
                     </form>

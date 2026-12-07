@@ -52,6 +52,8 @@ public class SubscriptionSchemaPatch {
         }
         // Bản ghi Premium cũ chưa có giá trị version (optimistic locking) -> gán 0.
         run("UPDATE dbo.subscriptions SET version = 0 WHERE version IS NULL");
+        // Thêm trạng thái đơn REFUNDED: bỏ CHECK enum cũ (Hibernate sinh khi tạo bảng) chưa có giá trị này.
+        dropStaleOrderStatusCheck(sqlServer);
         if (!sqlServer) return;
         String[] statements = {
                 // CHECK constraints
@@ -88,6 +90,23 @@ public class SubscriptionSchemaPatch {
                         + "ALTER TABLE dbo.subscription_orders WITH NOCHECK ADD CONSTRAINT FK_subscription_orders_user FOREIGN KEY (user_id) REFERENCES dbo.users(id)"
         };
         for (String sql : statements) run(sql);
+    }
+
+    private void dropStaleOrderStatusCheck(boolean sqlServer) {
+        String sql = sqlServer
+                ? "SELECT cc.name FROM sys.check_constraints cc WHERE cc.parent_object_id = OBJECT_ID('dbo.subscription_orders') "
+                  + "AND cc.definition LIKE '%PENDING_PAYMENT%' AND cc.definition NOT LIKE '%REFUNDED%'"
+                : "SELECT tc.CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc "
+                  + "JOIN INFORMATION_SCHEMA.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME "
+                  + "WHERE tc.TABLE_SCHEMA = 'dbo' AND tc.TABLE_NAME = 'subscription_orders' AND tc.CONSTRAINT_TYPE = 'CHECK' "
+                  + "AND cc.CHECK_CLAUSE LIKE '%PENDING_PAYMENT%' AND cc.CHECK_CLAUSE NOT LIKE '%REFUNDED%'";
+        try {
+            for (String name : jdbc.queryForList(sql, String.class)) {
+                run("ALTER TABLE dbo.subscription_orders DROP CONSTRAINT " + (sqlServer ? "[" + name + "]" : "\"" + name + "\""));
+            }
+        } catch (Exception e) {
+            log.debug("Bỏ qua kiểm tra CHECK trạng thái đơn hàng: {}", e.getMessage());
+        }
     }
 
     private static String check(String table, String name, String condition) {

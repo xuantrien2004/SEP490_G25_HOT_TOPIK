@@ -499,22 +499,10 @@ public class ExamComposerService {
 
     // ------------------------------------------------------------------ duyệt, phát hành, lưu trữ
 
+    /** Giữ cho route cũ /submit: Content Manager phát hành trực tiếp, không gửi Hộp duyệt Admin. */
     @Transactional
     public void submitForPublish(Long examId, Actor actor) {
-        requireContent(actor);
-        Exam e = editable(examId);
-        if (e.getKind() != ExamKind.FULL) throw new ExamDomainException("Chỉ Full Mock được gửi duyệt phát hành.");
-        ExamFrame f = frame(examId);
-        if (!f.check().isOk()) {
-            throw new ExamDomainException("Khung đề chưa đạt, chưa gửi duyệt được. Xem mục Kiểm tra khung đề.");
-        }
-        ApprovalRequestDTO req = submitApproval(actor, REQ_PUBLISH, "Phát hành " + e.getName(),
-                "Đề " + e.getCode() + " gồm " + e.questionCount() + " câu, " + e.totalMinutes() + " phút. Khi duyệt, hệ thống tự sinh Mini "
-                        + (e.getTrack() == Track.TOPIK_II ? "Nghe, Viết và Đọc." : "Nghe và Đọc."), e);
-        e.setStatus(ExamStatus.PENDING_APPROVAL);
-        e.setPendingAction("PUBLISH");
-        e.setApprovalRequestId(req.getId());
-        log(actor, "SUBMIT_EXAM_PUBLISH", "Gửi duyệt phát hành " + e.getName() + " (yêu cầu #" + req.getId() + ")", "/content/exams/" + e.getId());
+        publishDirectly(examId, actor);
     }
 
     /**
@@ -543,21 +531,9 @@ public class ExamComposerService {
         }
         if (e.getStatus() != ExamStatus.PUBLISHED) throw new ExamDomainException("Chỉ lưu trữ được đề đang phát hành.");
         if (reason == null || reason.trim().length() < 5) throw new ExamDomainException("Nhập lý do lưu trữ (ít nhất 5 ký tự).");
-        ApprovalRequestDTO req = submitApproval(actor, REQ_ARCHIVE, "Lưu trữ " + e.getName(),
-                "Lý do: " + reason.trim() + ". Các Mini Test con cũng được lưu trữ theo.", e);
-        e.setStatus(ExamStatus.PENDING_APPROVAL);
-        e.setPendingAction("ARCHIVE");
-        e.setApprovalRequestId(req.getId());
-        log(actor, "SUBMIT_EXAM_ARCHIVE", "Gửi duyệt lưu trữ " + e.getName() + " — " + reason.trim(), "/content/exams/" + e.getId());
-    }
-
-    private ApprovalRequestDTO submitApproval(Actor actor, String type, String title, String desc, Exam e) {
-        try {
-            return approvals.submitTargetedRequest(actor.name(), "Content Manager", type, title, desc,
-                    APPROVAL_TARGET, e.getId(), null);
-        } catch (IllegalStateException ex) {
-            throw new ExamDomainException(ex.getMessage());
-        }
+        // Content Manager lưu trữ trực tiếp (không chờ Admin duyệt); các Mini Test con lưu trữ theo.
+        archive(e, actor);
+        log(actor, "CM_ARCHIVE_EXAM", "Content Manager lưu trữ " + e.getName() + " — " + reason.trim(), "/content/exams/" + e.getId());
     }
 
     @EventListener

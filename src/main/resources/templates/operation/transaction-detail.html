@@ -32,11 +32,6 @@
                     <dt>Ngày tạo</dt><dd th:text="${txn.createdAtText}">--</dd>
                     <dt>Ngày thanh toán</dt><dd th:text="${txn.paidAtText}">--</dd>
                 </dl>
-                <form th:if="${portal == 'admin'}" method="post" th:action="@{/admin/transactions/{id}/reconcile(id=${txn.id})}" class="js-confirm"
-                      data-confirm="Đối soát giao dịch này với VNPay Sandbox (QueryDR)? Hệ thống chỉ ghi nhận kết quả đã được VNPay xác thực.">
-                    <input type="hidden" name="_csrf" th:value="${csrfToken}">
-                    <button type="submit" class="bl-btn primary">🔄 Đối soát với VNPay Sandbox</button>
-                </form>
             </div>
 
             <div class="bl-card">

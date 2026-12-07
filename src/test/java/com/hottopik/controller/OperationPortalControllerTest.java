@@ -1,6 +1,18 @@
 package com.hottopik.controller;
 
 import com.hottopik.dto.UserDTO;
+import com.hottopik.entity.subscription.OrderStatus;
+import com.hottopik.entity.subscription.SubscriptionOrder;
+import com.hottopik.entity.subscription.SubscriptionPlan;
+import com.hottopik.entity.subscription.VipCompensation;
+import com.hottopik.repository.subscription.SubscriptionOrderRepository;
+import com.hottopik.repository.subscription.SubscriptionPlanRepository;
+import com.hottopik.repository.subscription.VipCompensationRepository;
+import com.hottopik.service.subscription.BillingActor;
+import com.hottopik.service.subscription.SubscriptionAccessService;
+import com.hottopik.service.subscription.SubscriptionOrderService;
+import com.hottopik.service.subscription.UserSubscriptionService;
+import com.hottopik.util.PaymentDateTimeUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +24,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -21,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * - Bảo mật phân quyền: RoleSecurityInterceptor chặn các truy cập không phải OPERATION_MANAGER (hoặc ADMIN) sang /login?unauthorized=1.
  * - Dashboard: hiển thị danh sách học viên, đơn hàng, bảng giá, lịch sử cấp bù VIP, đánh giá, thông báo.
  * - Quản lý học viên: tạm khóa (TEMPORARY), khóa vĩnh viễn (PERMANENT), mở khóa, toggle lock.
- * - Hoàn tiền đơn hàng: gửi đề xuất hoàn tiền (requestRefundApproval).
+ * - Hoàn tiền đơn hàng: Operation Manager hoàn tiền trực tiếp đơn VNPay thật (subscription_orders), thu hồi ngày Premium.
+ * - Cấp bù VIP: lưu vào database (subscriptions, subscription_history, vip_compensations).
  * - Quản lý giá gói VIP: đề xuất/cập nhật giá gói học.
  * - Cấp bù quyền lợi VIP: gửi đề xuất cấp bù ngày học và xu cho học viên.
  * - Kiểm duyệt đánh giá (Reviews): toggle hiển thị đánh giá của học viên.
@@ -37,6 +53,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OperationPortalControllerTest {
 
     @Autowired MockMvc mvc;
+    @Autowired SubscriptionPlanRepository planRepository;
+    @Autowired SubscriptionOrderService orderService;
+    @Autowired SubscriptionOrderRepository orderRepository;
+    @Autowired UserSubscriptionService userSubscriptionService;
+    @Autowired SubscriptionAccessService accessService;
+    @Autowired VipCompensationRepository compensationRepository;
+
+    /** Tạo đơn VNPay Sandbox thật cho học viên (giống luồng mua gói), tùy chọn đánh dấu đã thanh toán và cấp Premium. */
+    private SubscriptionOrder vnpayOrder(Long userId, boolean paid) {
+        SubscriptionPlan plan = planRepository.findAll().stream().filter(SubscriptionPlan::isPurchasable)
+                .findFirst().orElseThrow();
+        SubscriptionOrder order = orderService.createOrder(userId, plan.getId(), plan.getPrice(), BillingActor.SYSTEM);
+        if (paid) {
+            order.setStatus(OrderStatus.PAID);
+            order.setPaidAt(PaymentDateTimeUtil.now());
+            orderRepository.saveAndFlush(order);
+            userSubscriptionService.activateOrRenew(order);
+        }
+        return order;
+    }
 
     private MockHttpSession sessionWith(UserDTO user) {
         MockHttpSession s = new MockHttpSession();
@@ -296,15 +332,49 @@ class OperationPortalControllerTest {
     }
 
     @Test
-    @DisplayName("POST /operation/orders/refund – gửi đề xuất hoàn tiền lên Admin phê duyệt → success=true")
-    void refundOrder_operationManager_validOrder_returnsTrueWithPendingApproval() throws Exception {
+    @DisplayName("POST /operation/orders/refund – Operation Manager hoàn tiền trực tiếp, không cần Admin duyệt → status=REFUNDED")
+    void refundOrder_operationManager_validOrder_refundsDirectly() throws Exception {
+        SubscriptionOrder order = vnpayOrder(9004L, true);
+        assertTrue(accessService.hasActiveSubscription(9004L));
+
         mvc.perform(post("/operation/orders/refund")
                         .session(sessionWith(operationUser()))
-                        .param("orderId", "1")
+                        .param("orderId", String.valueOf(order.getId()))
                         .param("reason", "Khách hàng yêu cầu hoàn tiền do trùng đơn"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.pendingApproval").value(true));
+                .andExpect(jsonPath("$.pendingApproval").value(false))
+                .andExpect(jsonPath("$.status").value("REFUNDED"));
+
+        SubscriptionOrder saved = orderRepository.findById(order.getId()).orElseThrow();
+        assertEquals(OrderStatus.REFUNDED, saved.getStatus());
+        assertNotNull(saved.getRefundedAt());
+        assertEquals("Trần Quốc Tuấn", saved.getRefundedBy());
+        assertFalse(accessService.hasActiveSubscription(9004L), "Premium từ đơn đã hoàn tiền phải bị thu hồi");
+    }
+
+    @Test
+    @DisplayName("GET /operation – danh sách đơn hàng là đơn VNPay thật trong database, không có dữ liệu mẫu")
+    void dashboard_ordersComeFromDatabase() throws Exception {
+        SubscriptionOrder order = vnpayOrder(9004L, false);
+        long total = orderRepository.count();
+        mvc.perform(get("/operation").session(sessionWith(operationUser())))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("orders", org.hamcrest.Matchers.hasSize((int) total)))
+                .andExpect(model().attribute("orders", org.hamcrest.Matchers.hasItem(
+                        org.hamcrest.Matchers.hasProperty("orderCode", org.hamcrest.Matchers.is(order.getOrderCode())))));
+    }
+
+    @Test
+    @DisplayName("POST /operation/orders/refund – đơn chưa thanh toán → 400 Bad Request")
+    void refundOrder_unpaidOrder_returns400() throws Exception {
+        SubscriptionOrder order = vnpayOrder(9004L, false);
+        mvc.perform(post("/operation/orders/refund")
+                        .session(sessionWith(operationUser()))
+                        .param("orderId", String.valueOf(order.getId()))
+                        .param("reason", "Thử hoàn tiền đơn chưa thanh toán"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     // ══════════════════════════════════════════
@@ -362,7 +432,7 @@ class OperationPortalControllerTest {
     }
 
     @Test
-    @DisplayName("POST /operation/vip/compensate – gửi đề xuất cấp bù lên Admin phê duyệt → success=true")
+    @DisplayName("POST /operation/vip/compensate – Operation Manager cấp bù trực tiếp, không cần Admin duyệt → success=true")
     void compensateVip_operationManager_valid_returnsTrue() throws Exception {
         mvc.perform(post("/operation/vip/compensate")
                         .session(sessionWith(operationUser()))
@@ -372,7 +442,31 @@ class OperationPortalControllerTest {
                         .param("reason", "Bồi thường gián đoạn kết nối máy chủ"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.pendingApproval").value(true));
+                .andExpect(jsonPath("$.pendingApproval").value(false));
+
+        // Ngày VIP cấp bù được lưu vào database: Premium hợp lệ + bản ghi vip_compensations
+        assertTrue(accessService.hasActiveSubscription(9004L));
+        List<VipCompensation> records = compensationRepository.findTop200ByOrderByCreatedAtDescIdDesc();
+        VipCompensation rec = records.stream().filter(c -> c.getUserId() == 9004L).findFirst().orElseThrow();
+        assertEquals(7, rec.getDaysGranted());
+        assertEquals("Bồi thường gián đoạn kết nối máy chủ", rec.getReason());
+        assertNotNull(rec.getNewEndDate());
+        assertTrue(rec.getNewEndDate().isAfter(PaymentDateTimeUtil.now().plusDays(6)));
+    }
+
+    @Test
+    @DisplayName("POST /operation/vip/compensate – đang có Premium thì cộng thêm số ngày vào ngày hết hạn hiện tại")
+    void compensateVip_extendsCurrentPremium() throws Exception {
+        vnpayOrder(9004L, true);
+        java.time.LocalDateTime before = accessService.getValidSubscription(9004L).orElseThrow().getEndsAt();
+        mvc.perform(post("/operation/vip/compensate")
+                        .session(sessionWith(operationUser()))
+                        .param("userId", "9004")
+                        .param("days", "10")
+                        .param("reason", "Cấp bù sự cố"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        assertEquals(before.plusDays(10), accessService.getValidSubscription(9004L).orElseThrow().getEndsAt());
     }
 
     // ══════════════════════════════════════════

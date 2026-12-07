@@ -22,7 +22,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Lộ trình học: Content Manager sắp thứ tự dạng và gửi Admin duyệt phát hành. */
+/** Lộ trình học: Content Manager sắp thứ tự dạng và kích hoạt phát hành trực tiếp. */
 @Controller
 @RequestMapping("/content/roadmap")
 public class ContentRoadmapController {

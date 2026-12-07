@@ -6,7 +6,7 @@
 <div class="cm-shell">
     <aside th:replace="~{fragments/content-shell :: sidebar('roadmap')}"></aside>
     <div class="cm-main">
-        <header th:replace="~{fragments/content-shell :: header(${program.versionCode}, 'Sắp thứ tự dạng. Học viên chỉ đổi lịch khi Admin duyệt bản này.')}"></header>
+        <header th:replace="~{fragments/content-shell :: header(${program.versionCode}, 'Sắp thứ tự dạng. Học viên đổi lịch khi Content Manager kích hoạt bản này.')}"></header>
         <main class="cm-body">
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
@@ -14,7 +14,7 @@
                 <span>i</span><span>Đây là bản học viên đang dùng. Muốn đổi thứ tự, hãy tạo bản nháp.</span>
             </div>
             <div class="cm-flash info" th:if="${program.status.name() == 'PENDING_APPROVAL'}">
-                <span>i</span><span>Bản này đang chờ Admin duyệt. Học viên vẫn học theo bản đang phát hành.</span>
+                <span>i</span><span>Bản này còn trạng thái chờ duyệt từ luồng cũ; khi sửa hoặc kích hoạt, hệ thống tự đưa về bản nháp. Học viên vẫn học theo bản đang phát hành.</span>
             </div>
             <div class="cm-flash info" th:if="${program.status.name() == 'ARCHIVED'}">
                 <span>i</span><span>Bản đã lưu trữ, chỉ để xem lại.</span>

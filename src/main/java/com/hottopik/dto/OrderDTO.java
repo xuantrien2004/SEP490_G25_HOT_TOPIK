@@ -15,7 +15,8 @@ public class OrderDTO implements Serializable {
     private String packageName;
     private double amount;
     private String paymentMethod;
-    private String status; // PAID, PENDING, REFUND_REQUESTED, REFUNDED
+    private String status; // Trạng thái đơn VNPay: PENDING_PAYMENT, PAID, FAILED, CANCELLED, EXPIRED, REQUIRES_REVIEW, REFUNDED
+    private String statusLabel;
     private String createdAt;
     private String refundReason;
     private String refundedAt;
@@ -54,6 +55,9 @@ public class OrderDTO implements Serializable {
 
     public double getAmount() { return amount; }
     public void setAmount(double amount) { this.amount = amount; }
+
+    public String getStatusLabel() { return statusLabel != null ? statusLabel : status; }
+    public void setStatusLabel(String statusLabel) { this.statusLabel = statusLabel; }
 
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }

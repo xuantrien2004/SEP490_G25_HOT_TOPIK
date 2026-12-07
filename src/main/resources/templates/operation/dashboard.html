@@ -233,7 +233,7 @@
                         </div>
                     </div>
                     <span class="ssak-badge badge-honey" style="font-size: 11.5px; font-weight: 800; padding: 4px 10px;"
-                          th:text="${(pendingReviewCount + pendingRefundCount + proposedPriceCount) + ' tác vụ chờ'}">
+                          th:text="${(pendingReviewCount + proposedPriceCount) + ' tác vụ chờ'}">
                         3 tác vụ chờ
                     </span>
                 </div>
@@ -264,8 +264,8 @@
                         </div>
                     </div>
 
-                    <!-- Row 2: Yêu cầu Hoàn tiền Đơn hàng -->
-                    <div style="background: #FFFFFF; border: 1.5px solid var(--ssak-border); border-left: 5px solid #E11D48; border-radius: 14px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; transition: all 0.18s ease; cursor: pointer;" onclick="switchOperationTab('orders')"
+                    <!-- Row 2: Đơn VNPay đã thanh toán gần nhất (chỉ hiện khi có đơn thật) -->
+                    <div th:if="${latestPaidOrderCode != null}" style="background: #FFFFFF; border: 1.5px solid var(--ssak-border); border-left: 5px solid #E11D48; border-radius: 14px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; transition: all 0.18s ease; cursor: pointer;" onclick="switchOperationTab('orders')"
                          onmouseover="this.style.boxShadow='0 4px 14px rgba(225,29,72,0.12)'; this.style.borderColor='#FECDD3';"
                          onmouseout="this.style.boxShadow='none'; this.style.borderColor='var(--ssak-border)';">
                         <div style="display: flex; align-items: center; gap: 14px; min-width: 0; flex-grow: 1;">
@@ -274,10 +274,9 @@
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
                                 <div style="font-weight: 800; font-size: 13.5px; color: #24363D;">
-                                    Yêu cầu Hoàn tiền Đơn hàng (<span th:text="${pendingRefundCount < 10 ? '0' + pendingRefundCount : pendingRefundCount}">01</span> đơn) – #<span th:text="${urgentRefundCode}">HT-10089</span> - <span th:text="${urgentRefundCustomer}">Pham Minh Anh</span>
+                                    Đơn VNPay đã thanh toán (<span th:text="${paidOrderCount}">0</span> đơn) – mới nhất #<span th:text="${latestPaidOrderCode}"></span> - <span th:text="${latestPaidOrderCustomer}"></span>
                                 </div>
-                                <div style="font-size: 12.5px; font-weight: 800; color: #C25E3E;" th:text="${urgentRefundAmount}">
-                                    299,000 đ
+                                <div style="font-size: 12.5px; font-weight: 800; color: #C25E3E;" th:text="${latestPaidOrderAmount}">
                                 </div>
                             </div>
                         </div>
@@ -380,7 +379,6 @@
                                 th:data-role="${u.role}"
                                 th:data-level="${u.targetLevel}"
                                 th:data-status="${u.status}"
-                                th:data-pending-lock="${u.pendingPermanentLock}"
                                 style="border-bottom: 1px solid var(--ssak-border); transition: background 0.15s;" onmouseover="this.style.background='#F8FAFC'" onmouseout="this.style.background='transparent'">
                                 <td style="padding: 14px 10px; font-weight: 800;" th:text="${u.id}">4</td>
                                 <td style="padding: 14px 10px; font-weight: 700; color: #24363D;">
@@ -401,11 +399,11 @@
                                 </td>
                                 <td style="padding: 14px 10px;">
                                     <span th:id="${'learner-status-' + u.id}" class="ssak-badge"
-                                          th:classappend="${u.pendingPermanentLock ? 'badge-honey' : (u.status == 'ACTIVE' ? 'badge-mint' : (u.status == 'PENDING_VERIFY' ? 'badge-honey' : 'badge-terracotta'))}"
-                                          th:text="${u.pendingPermanentLock ? '⏳ Chờ Admin duyệt khóa' : (u.status == 'ACTIVE' ? 'Đang hoạt động' : (u.status == 'PENDING_VERIFY' ? 'Chờ kích hoạt' : (u.permanentlyLocked ? 'Khóa vĩnh viễn' : 'Tạm khóa')))}">
+                                          th:classappend="${u.status == 'ACTIVE' ? 'badge-mint' : (u.status == 'PENDING_VERIFY' ? 'badge-honey' : 'badge-terracotta')}"
+                                          th:text="${u.status == 'ACTIVE' ? 'Đang hoạt động' : (u.status == 'PENDING_VERIFY' ? 'Chờ kích hoạt' : (u.permanentlyLocked ? 'Khóa vĩnh viễn' : 'Tạm khóa'))}">
                                         Hoạt động
                                     </span>
-                                    <div th:if="${!u.pendingPermanentLock && u.status == 'LOCKED' && u.formattedLockedUntil != null && !u.permanentlyLocked}" style="font-size: 11px; color: #9C4A2E; margin-top: 3px;" th:text="${'Đến: ' + u.formattedLockedUntil}"></div>
+                                    <div th:if="${u.status == 'LOCKED' && u.formattedLockedUntil != null && !u.permanentlyLocked}" style="font-size: 11px; color: #9C4A2E; margin-top: 3px;" th:text="${'Đến: ' + u.formattedLockedUntil}"></div>
                                 </td>
                                 <td style="padding: 14px 10px; text-align: right;" th:id="${'learner-action-cell-' + u.id}">
                                     <button type="button" class="btn-ssak-primary" style="height: 34px; padding: 0 12px; font-size: 12px; margin-right: 6px;"
@@ -415,8 +413,7 @@
                                             onclick="openQuickOpCompensation(this.getAttribute('data-id'), this.getAttribute('data-name'), this.getAttribute('data-email'))">
                                         🎁 Cấp bù VIP
                                     </button>
-                                    <span th:if="${u.pendingPermanentLock}" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; background: #FFFBE6; border: 1px solid #FFE58F; font-size: 12px; font-weight: 700; color: #D48806;">⏳ Đang chờ duyệt</span>
-                                    <button th:if="${!u.pendingPermanentLock}" type="button" class="btn-ssak-light" style="height: 34px; padding: 0 14px; font-size: 12.5px; font-weight: 800; border-radius: 10px; cursor: pointer; transition: all 0.15s ease;"
+                                    <button type="button" class="btn-ssak-light" style="height: 34px; padding: 0 14px; font-size: 12.5px; font-weight: 800; border-radius: 10px; cursor: pointer; transition: all 0.15s ease;"
                                             th:id="${'btn-toggle-learner-' + u.id}"
                                             th:data-id="${u.id}"
                                             th:data-name="${u.fullName}"
@@ -438,7 +435,7 @@
                 </div>
             </section>
 
-            <!-- TAB 2: MANAGE ORDERS & REFUNDS (extends Submit Approval Request) -->
+            <!-- TAB 2: MANAGE ORDERS & REFUNDS (Operation Manager refunds directly) -->
             <section id="pane-orders" class="ssak-card" style="padding: 26px; background: #FFFFFF; border-radius: 24px; border: 2px solid var(--ssak-border); display: none; flex-direction: column; gap: 18px;">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
@@ -446,7 +443,7 @@
                             💳 Quản lý Đơn hàng & Hoàn tiền (Manage Orders & Refunds)
                         </h3>
                         <p style="margin: 4px 0 0 0; font-size: 13px; color: var(--ssak-text-muted);">
-                            Theo dõi giao dịch mua gói VIP. Khi có đơn cần hoàn tiền, gửi yêu cầu phê duyệt lên Administrator.
+                            Đơn mua gói Premium thanh toán qua VNPay Sandbox (dữ liệu thật trong hệ thống). Operation Manager hoàn tiền trực tiếp đơn đã thanh toán; thời hạn Premium từ đơn đó được thu hồi.
                         </p>
                     </div>
                 </div>
@@ -461,10 +458,13 @@
                                 <th style="padding: 12px 10px;">Số tiền</th>
                                 <th style="padding: 12px 10px;">Phương thức</th>
                                 <th style="padding: 12px 10px;">Trạng thái</th>
-                                <th style="padding: 12px 10px; text-align: right;">Quy trình gửi duyệt (Approval)</th>
+                                <th style="padding: 12px 10px; text-align: right;">Thao tác</th>
                             </tr>
                         </thead>
                         <tbody>
+                            <tr th:if="${#lists.isEmpty(orders)}">
+                                <td colspan="7" style="padding: 22px 10px; text-align: center; color: var(--ssak-text-muted);">Chưa có đơn hàng VNPay nào trong hệ thống.</td>
+                            </tr>
                             <tr th:each="ord : ${orders}" style="border-bottom: 1px solid var(--ssak-border); transition: background 0.15s;" onmouseover="this.style.background='#F8FAFC'" onmouseout="this.style.background='transparent'">
                                 <td style="padding: 14px 10px; font-weight: 800;" th:text="${'#' + ord.orderCode}">#HT-10088</td>
                                 <td style="padding: 14px 10px;">
@@ -475,9 +475,9 @@
                                 <td style="padding: 14px 10px; font-weight: 800; color: #1F6B56;" th:text="${#numbers.formatDecimal(ord.amount, 0, 'POINT', 0, 'COMMA') + 'đ'}">499.000đ</td>
                                 <td style="padding: 14px 10px;" th:text="${ord.paymentMethod}">VNPAY</td>
                                 <td style="padding: 14px 10px;">
-                                    <span class="ssak-badge badge-mint" th:if="${ord.status == 'PAID'}">✅ Đã thanh toán</span>
-                                    <span class="ssak-badge badge-terracotta" th:if="${ord.status == 'REFUNDED'}">↩️ Đã hoàn tiền</span>
-                                    <span class="ssak-badge badge-honey" th:if="${ord.status == 'PENDING'}">⏳ Chờ thanh toán</span>
+                                    <span class="ssak-badge"
+                                          th:classappend="${ord.status == 'PAID' ? 'badge-mint' : (ord.status == 'PENDING_PAYMENT' or ord.status == 'REQUIRES_REVIEW' ? 'badge-honey' : 'badge-terracotta')}"
+                                          th:text="${ord.statusLabel}">Đã thanh toán</span>
                                     <div th:if="${ord.refundReason != null}" style="font-size: 11px; color: #9C4A2E; margin-top: 3px;" th:text="${'Lý do: ' + ord.refundReason}"></div>
                                 </td>
                                 <td style="padding: 14px 10px; text-align: right;">
@@ -490,10 +490,11 @@
                                         💸 Hoàn tiền ngay
                                     </button>
                                     <span th:if="${ord.status == 'REFUNDED'}" style="font-size: 12px; color: var(--ssak-text-muted);">
-                                        Hoàn tất lúc <span th:text="${ord.refundedAt != null ? ord.refundedAt : 'Gần đây'}"></span>
+                                        Hoàn tất lúc <span th:text="${ord.refundedAt}"></span>
+                                        <span th:if="${ord.refundedBy != null}" th:text="${' · ' + ord.refundedBy}"></span>
                                     </span>
-                                    <span th:if="${ord.status == 'PENDING'}" style="font-size: 12px; color: var(--ssak-text-muted);">
-                                        Chưa thanh toán
+                                    <span th:if="${ord.status != 'PAID' and ord.status != 'REFUNDED'}" style="font-size: 12px; color: var(--ssak-text-muted);">
+                                        Không thể hoàn tiền
                                     </span>
                                 </td>
                             </tr>
@@ -1175,7 +1176,7 @@
                     showSsakToast('Có lỗi: ' + e);
                 });
             } else {
-                // PERMANENT: Gửi yêu cầu Admin duyệt
+                // PERMANENT: Operation Manager khóa vĩnh viễn trực tiếp
                 const reason = document.getElementById('permLockReason').value.trim();
                 if (!reason) {
                     alert('Vui lòng nêu rõ lý do khóa vĩnh viễn để ghi vào nhật ký hoạt động hệ thống!');
@@ -1304,7 +1305,7 @@
         const formData = new FormData();
         formData.append('userId', userId);
         formData.append('days', days);
-        formData.append('coins', coins);
+        formData.append('bonusCoins', coins);
         formData.append('reason', reason);
 
         fetch('/operation/vip/compensate', {
@@ -1461,7 +1462,6 @@
             const rowRole = row.getAttribute('data-role') || '';
             const rowLevel = row.getAttribute('data-level') || '';
             const rowStatus = row.getAttribute('data-status') || '';
-            const isPendingLock = (row.getAttribute('data-pending-lock') === 'true');
 
             // Text matching
             let matchText = true;
@@ -1483,11 +1483,9 @@
             // Status matching
             let matchStatus = true;
             if (status === 'ACTIVE') {
-                matchStatus = (rowStatus === 'ACTIVE' && !isPendingLock);
+                matchStatus = (rowStatus === 'ACTIVE');
             } else if (status === 'LOCKED') {
                 matchStatus = (rowStatus === 'LOCKED');
-            } else if (status === 'PENDING_LOCK') {
-                matchStatus = isPendingLock;
             }
 
             if (matchText && matchRole && matchLevel && matchStatus) {

@@ -23,7 +23,7 @@
             <div class="cm-toolbar">
                 <span class="pill"
                       th:classappend="${exam.status.name() == 'PUBLISHED'} ? 'pill-mint' : (${exam.status.name() == 'PENDING_APPROVAL'} ? 'pill-honey' : 'pill-gray')"
-                      th:text="${exam.status.name() == 'PENDING_APPROVAL' ? (exam.pendingAction == 'ARCHIVE' ? 'Chờ duyệt lưu trữ' : 'Chờ duyệt phát hành') : exam.status.label}">Nháp</span>
+                      th:text="${exam.status.label}">Nháp</span>
                 <th:block th:if="${canEdit and isFull}">
                     <form th:if="${exam.editable}" th:action="@{/content/exams/{id}/publish(id=${exam.id})}" method="post">
                         <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${!chk.isOk()}"
@@ -48,9 +48,9 @@
             <div th:if="${exam.auto}" class="cm-flash info"><span>i</span>
                 <span>Mini Test tự sinh khi phát hành Full Mock gốc: giữ nguyên câu và thời gian của phần tương ứng, không sửa riêng được.</span></div>
             <div th:if="${exam.status.name() == 'PENDING_APPROVAL'}" class="cm-flash info"><span>i</span>
-                <span th:text="${'Đang chờ Admin xử lý yêu cầu #' + exam.approvalRequestId + ' trong Hộp duyệt. Đề bị khoá cho tới khi có quyết định.'}"></span></div>
+                <span>Đề đang bị khoá từ luồng duyệt cũ; hệ thống tự đưa về trạng thái trước đó khi khởi động lại.</span></div>
             <div th:if="${exam.status.name() == 'PUBLISHED' and !exam.auto}" class="cm-flash info"><span>i</span>
-                <span>Đề đã phát hành bị khoá danh sách câu và thời gian. Muốn thay đổi: Nhân bản, sửa bản nháp rồi gửi duyệt.</span></div>
+                <span>Đề đã phát hành bị khoá danh sách câu và thời gian. Muốn thay đổi: Nhân bản, sửa bản nháp rồi kích hoạt lại.</span></div>
 
             <!-- Tổng quan + kiểm tra khung -->
             <div class="cm-grid-2">
@@ -234,7 +234,7 @@
                 <div class="cm-card">
                     <th:block th:if="${isFull}">
                         <h2>Mini Test tự sinh</h2>
-                        <div th:if="${#lists.isEmpty(children)}" class="cm-muted" style="margin-top: 6px;">Chưa đủ các dạng để tạo Mini Test. Mỗi Mini lấy một câu độc lập hoặc một nhóm câu của từng dạng trong kỹ năng; phát hành cùng đề gốc sau khi Admin duyệt.</div>
+                        <div th:if="${#lists.isEmpty(children)}" class="cm-muted" style="margin-top: 6px;">Chưa đủ các dạng để tạo Mini Test. Mỗi Mini lấy một câu độc lập hoặc một nhóm câu của từng dạng trong kỹ năng; phát hành cùng đề gốc khi Content Manager kích hoạt đề.</div>
                         <table th:unless="${#lists.isEmpty(children)}" class="cm-table" style="margin-top: 8px;">
                             <tr th:each="c : ${children}">
                                 <td class="code" th:text="${c.code}">EX0001-L</td>
@@ -297,16 +297,16 @@
 <div class="modal fade" id="archiveModal" tabindex="-1" aria-labelledby="archiveTitle" aria-hidden="true" th:if="${canEdit and exam.kind.name() == 'FULL'}">
     <div class="modal-dialog">
         <form class="modal-content" style="border-radius: 18px;" method="post" th:action="@{/content/exams/{id}/archive(id=${exam.id})}">
-            <div class="modal-header"><h5 class="modal-title" id="archiveTitle">Gửi yêu cầu lưu trữ</h5>
+            <div class="modal-header"><h5 class="modal-title" id="archiveTitle">Lưu trữ đề</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
             <div class="modal-body">
-                <p class="cm-muted">Khi Admin duyệt, đề và các Mini Test con ngừng hiện với học viên. Kết quả đã làm vẫn giữ nguyên.</p>
+                <p class="cm-muted">Đề và các Mini Test con ngừng hiện với học viên ngay lập tức. Kết quả đã làm vẫn giữ nguyên.</p>
                 <label for="reason" style="font-weight: 800; font-size: 13px;">Lý do (ít nhất 5 ký tự)</label>
                 <textarea id="reason" name="reason" class="form-control ssak-input" rows="3" minlength="5" required></textarea>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-ssak-light" data-bs-dismiss="modal">Huỷ</button>
-                <button type="submit" class="btn btn-ssak-primary">Gửi duyệt</button>
+                <button type="submit" class="btn btn-ssak-primary">Lưu trữ</button>
             </div>
         </form>
     </div>

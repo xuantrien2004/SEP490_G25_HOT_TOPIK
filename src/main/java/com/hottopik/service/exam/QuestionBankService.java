@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /** Ngân hàng câu hỏi (BRD 10.2). Không xoá cứng: chỉ Ẩn / Hiện lại. */
 @Service
@@ -27,7 +26,6 @@ public class QuestionBankService {
     public static final int PAGE_SIZE = 12;
     public static final String APPROVAL_TARGET = "QUESTION_BULK";
     public static final String REQ_BULK_HIDE = "BULK_HIDE_QUESTIONS";
-    static final int BULK_HIDE_APPROVAL_OVER = 20;
 
     public record Filter(Track track, Skill skill, String typeCode, Integer zone, Long sourceId,
                          QuestionPurpose purpose, String difficulty, QuestionStatus status, String q) {
@@ -314,19 +312,7 @@ public class QuestionBankService {
         switch (action) {
             case "hide" -> {
                 requireReason(reason);
-                if (list.size() > BULK_HIDE_APPROVAL_OVER) {
-                    String payload = list.stream().map(q -> String.valueOf(q.getId())).collect(Collectors.joining(","));
-                    ApprovalRequestDTO req;
-                    try {
-                        req = approvals.submitTargetedRequest(actor.name(), "Content Manager", REQ_BULK_HIDE,
-                                "Ẩn hàng loạt " + list.size() + " câu hỏi", "Lý do: " + reason.trim(),
-                                APPROVAL_TARGET, System.currentTimeMillis(), payload + "|" + reason.trim());
-                    } catch (IllegalStateException e) {
-                        throw new ExamDomainException(e.getMessage());
-                    }
-                    log(actor, "SUBMIT_BULK_HIDE", "Gửi duyệt ẩn " + list.size() + " câu (yêu cầu #" + req.getId() + ")", "/content/questions");
-                    return new BulkResult(0, req.getId());
-                }
+                // Content Manager ẩn trực tiếp mọi số lượng câu, không gửi Hộp duyệt Admin.
                 list.forEach(q -> {
                     q.setStatus(QuestionStatus.HIDDEN);
                     q.setHiddenReason(reason.trim());

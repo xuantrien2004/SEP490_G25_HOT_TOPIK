@@ -127,10 +127,6 @@ public class ContentManagementService {
         return testId != null;
     }
 
-    public boolean submitMockTestApproval(Long testId, String submitterName) {
-        return testId != null;
-    }
-
     public int importExamsMock(String fileName, int questionCount) {
         return questionCount;
     }

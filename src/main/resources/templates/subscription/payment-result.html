@@ -22,9 +22,9 @@
 
         <div th:if="${status != null}" id="resultCard" class="bl-card bl-result" th:attr="data-order=${status.orderCode},data-final=${status.finalState}">
             <div class="icon" id="rIcon"
-                 th:text="${status.state == 'SUCCESS'} ? '✅' : (${status.state == 'VERIFYING'} ? '⏳' : (${status.state == 'REQUIRES_REVIEW'} ? '🔎' : (${status.state == 'PENDING'} ? '🕒' : '❌')))">⏳</div>
+                 th:text="${status.state == 'SUCCESS'} ? '✅' : (${status.state == 'VERIFYING'} ? '⏳' : (${status.state == 'REQUIRES_REVIEW'} ? '🔎' : (${status.state == 'PENDING'} ? '🕒' : (${status.state == 'REFUNDED'} ? '↩️' : '❌'))))">⏳</div>
             <h1 class="bl-title" style="font-size:24px;margin-top:10px;" id="rTitle"
-                th:text="${status.state == 'SUCCESS'} ? 'Thanh toán thử nghiệm thành công' : (${status.state == 'VERIFYING'} ? 'Giao dịch đang được xác minh' : (${status.state == 'REQUIRES_REVIEW'} ? 'Giao dịch cần đối soát' : (${status.state == 'CANCELLED'} ? 'Thanh toán đã bị hủy' : (${status.state == 'EXPIRED'} ? 'Giao dịch hết hạn' : (${status.state == 'PENDING'} ? 'Đơn hàng chờ thanh toán' : 'Thanh toán thất bại')))))">Kết quả</h1>
+                th:text="${status.state == 'SUCCESS'} ? 'Thanh toán thử nghiệm thành công' : (${status.state == 'VERIFYING'} ? 'Giao dịch đang được xác minh' : (${status.state == 'REQUIRES_REVIEW'} ? 'Giao dịch cần đối soát' : (${status.state == 'CANCELLED'} ? 'Thanh toán đã bị hủy' : (${status.state == 'EXPIRED'} ? 'Giao dịch hết hạn' : (${status.state == 'PENDING'} ? 'Đơn hàng chờ thanh toán' : (${status.state == 'REFUNDED'} ? 'Đơn hàng đã được hoàn tiền' : 'Thanh toán thất bại'))))))">Kết quả</h1>
             <p class="bl-subtitle" id="rMessage" th:text="${status.message}"></p>
             <div id="rSpinner" class="bl-spinner" style="margin-top:14px;" th:style="${status.state == 'VERIFYING'} ? '' : 'display:none'"></div>
 
@@ -65,8 +65,8 @@
         var orderCode = card.getAttribute('data-order');
         var tries = 0, timer = null;
         var titles = { SUCCESS: 'Thanh toán thử nghiệm thành công', VERIFYING: 'Giao dịch đang được xác minh', REQUIRES_REVIEW: 'Giao dịch cần đối soát',
-            CANCELLED: 'Thanh toán đã bị hủy', EXPIRED: 'Giao dịch hết hạn', PENDING: 'Đơn hàng chờ thanh toán', FAILED: 'Thanh toán thất bại' };
-        var icons = { SUCCESS: '✅', VERIFYING: '⏳', REQUIRES_REVIEW: '🔎', PENDING: '🕒' };
+            CANCELLED: 'Thanh toán đã bị hủy', EXPIRED: 'Giao dịch hết hạn', PENDING: 'Đơn hàng chờ thanh toán', FAILED: 'Thanh toán thất bại', REFUNDED: 'Đơn hàng đã được hoàn tiền' };
+        var icons = { SUCCESS: '✅', VERIFYING: '⏳', REQUIRES_REVIEW: '🔎', PENDING: '🕒', REFUNDED: '↩️' };
         function set(id, value) { var el = document.getElementById(id); if (el) el.textContent = value || '—'; }
         function show(id, visible) { var el = document.getElementById(id); if (el) el.style.display = visible ? '' : 'none'; }
         function render(s) {

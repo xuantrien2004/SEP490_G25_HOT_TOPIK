@@ -329,7 +329,7 @@ public class PaymentService {
                 txn.setFailureReason(order.getStatus() == OrderStatus.PAID
                         ? "Đơn đã được thanh toán bởi một giao dịch khác – cần Admin đối soát."
                         : "VNPay báo thanh toán thành công sau khi đơn đã " + order.getStatus().getLabel().toLowerCase() + " – cần Admin đối soát.");
-                if (order.getStatus() != OrderStatus.PAID) {
+                if (order.getStatus() != OrderStatus.PAID && order.getStatus() != OrderStatus.REFUNDED) {
                     order.setStatus(OrderStatus.REQUIRES_REVIEW);
                     orders.save(order);
                 }
@@ -427,6 +427,10 @@ public class PaymentService {
             case CANCELLED -> {
                 state = "CANCELLED";
                 message = "Đơn hàng đã được hủy.";
+            }
+            case REFUNDED -> {
+                state = "REFUNDED";
+                message = "Đơn hàng đã được hoàn tiền. Thời hạn Premium từ đơn này đã được thu hồi.";
             }
             case EXPIRED -> {
                 state = "EXPIRED";

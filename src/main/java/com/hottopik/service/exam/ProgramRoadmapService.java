@@ -287,7 +287,10 @@ public class ProgramRoadmapService {
         requireContent(actor);
         ProgramVersion program = get(id);
         if (program.getStatus() == ProgramStatus.PENDING_APPROVAL) {
-            throw new ExamDomainException("Bản này đang chờ duyệt, chưa sửa được.");
+            // Đã bỏ luồng Admin duyệt: bản "chờ duyệt" cũ được đưa về nháp để Content Manager sửa / kích hoạt trực tiếp.
+            program.setStatus(ProgramStatus.DRAFT);
+            program.setPendingAction(null);
+            program.setApprovalRequestId(null);
         }
         if (program.getStatus() != ProgramStatus.DRAFT) {
             throw new ExamDomainException("Chỉ sửa được bản nháp. Hãy tạo bản nháp từ bản đang phát hành.");
