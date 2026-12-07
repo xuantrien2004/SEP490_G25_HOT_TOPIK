@@ -81,6 +81,18 @@ public class SubscriptionOrder {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    /** Hoàn tiền do Operation Manager / Admin thực hiện trực tiếp (Sandbox: chỉ ghi nhận, không gọi API hoàn tiền VNPay). */
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
+    @Nationalized
+    @Column(name = "refund_reason", length = 500)
+    private String refundReason;
+
+    @Nationalized
+    @Column(name = "refunded_by", length = 150)
+    private String refundedBy;
+
     @Version
     @Column(nullable = false)
     private Long version;
@@ -109,4 +121,5 @@ public class SubscriptionOrder {
     public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); }
     public String getExpiresAtText() { return PaymentDateTimeUtil.display(expiresAt); }
     public String getPaidAtText() { return PaymentDateTimeUtil.display(paidAt); }
+    public String getRefundedAtText() { return PaymentDateTimeUtil.display(refundedAt); }
 }

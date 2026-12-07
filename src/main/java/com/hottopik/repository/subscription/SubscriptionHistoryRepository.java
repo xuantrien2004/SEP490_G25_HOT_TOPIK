@@ -12,4 +12,6 @@ public interface SubscriptionHistoryRepository extends JpaRepository<Subscriptio
     boolean existsByOrderIdAndActionTypeIn(Long orderId, Collection<SubscriptionAction> actions);
 
     List<SubscriptionHistory> findByUserIdOrderByCreatedAtDescIdDesc(Long userId);
+
+    List<SubscriptionHistory> findByOrderIdAndActionTypeIn(Long orderId, Collection<SubscriptionAction> actions);
 }

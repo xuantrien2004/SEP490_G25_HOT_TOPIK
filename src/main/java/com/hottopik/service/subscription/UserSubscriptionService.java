@@ -6,6 +6,7 @@ import com.hottopik.entity.User;
 import com.hottopik.entity.subscription.*;
 import com.hottopik.repository.UserRepository;
 import com.hottopik.repository.subscription.SubscriptionHistoryRepository;
+import com.hottopik.repository.subscription.SubscriptionOrderRepository;
 import com.hottopik.repository.subscription.SubscriptionPlanFeatureRepository;
 import com.hottopik.repository.subscription.UserSubscriptionRepository;
 import com.hottopik.util.PaymentDateTimeUtil;
@@ -42,11 +43,13 @@ public class UserSubscriptionService {
     private final UserRepository userRepository;
     private final BillingAuditService audit;
     private final SubscriptionNotifier notifier;
+    private final SubscriptionOrderRepository orders;
 
     public UserSubscriptionService(UserSubscriptionRepository subscriptions, SubscriptionHistoryRepository history,
                                    SubscriptionPlanFeatureRepository planFeatures, SubscriptionAccessService access,
                                    SubscriptionPlanService planService, UserRepository userRepository,
-                                   BillingAuditService audit, SubscriptionNotifier notifier) {
+                                   BillingAuditService audit, SubscriptionNotifier notifier,
+                                   SubscriptionOrderRepository orders) {
         this.subscriptions = subscriptions;
         this.history = history;
         this.planFeatures = planFeatures;
@@ -55,6 +58,7 @@ public class UserSubscriptionService {
         this.userRepository = userRepository;
         this.audit = audit;
         this.notifier = notifier;
+        this.orders = orders;
     }
 
     /**
@@ -69,23 +73,7 @@ public class UserSubscriptionService {
         }
         LocalDateTime now = PaymentDateTimeUtil.now();
         int days = order.getDurationDaysSnapshot();
-        List<UserSubscription> active = subscriptions.findActiveForUpdate(order.getUserId());
-
-        UserSubscription current = null;
-        for (UserSubscription s : active) {
-            if (s.isValidAt(now) && (current == null || later(s.getEndsAt(), current.getEndsAt()))) {
-                current = s;
-            }
-        }
-        // Bản ghi ACTIVE nhưng đã quá hạn (Scheduler chưa chạy): chuyển EXPIRED trước khi tạo mới.
-        for (UserSubscription s : active) {
-            if (s != current) {
-                LocalDateTime oldEnd = s.getEndsAt();
-                s.setStatus(SubscriptionStatus.EXPIRED);
-                addHistory(s, null, SubscriptionAction.EXPIRED, oldEnd, oldEnd, null, "Hết hạn trước khi kích hoạt gói mới");
-            }
-        }
-        subscriptions.flush();
+        UserSubscription current = lockCurrent(order.getUserId(), now);
 
         SubscriptionAction action;
         LocalDateTime oldEnd;
@@ -125,8 +113,116 @@ public class UserSubscriptionService {
         return current;
     }
 
-    private void addHistory(UserSubscription s, SubscriptionOrder order, SubscriptionAction action,
-                            LocalDateTime oldEnd, LocalDateTime newEnd, Integer days, String description) {
+    /**
+     * Khóa các bản ghi ACTIVE của học viên, trả về Premium còn hiệu lực xa nhất (nếu có).
+     * Bản ghi ACTIVE nhưng đã quá hạn (Scheduler chưa chạy) được chuyển EXPIRED trước khi tạo mới.
+     */
+    private UserSubscription lockCurrent(Long userId, LocalDateTime now) {
+        List<UserSubscription> active = subscriptions.findActiveForUpdate(userId);
+        UserSubscription current = null;
+        for (UserSubscription s : active) {
+            if (s.isValidAt(now) && (current == null || later(s.getEndsAt(), current.getEndsAt()))) {
+                current = s;
+            }
+        }
+        for (UserSubscription s : active) {
+            if (s != current) {
+                LocalDateTime oldEnd = s.getEndsAt();
+                s.setStatus(SubscriptionStatus.EXPIRED);
+                addHistory(s, null, SubscriptionAction.EXPIRED, oldEnd, oldEnd, null, "Hết hạn trước khi kích hoạt gói mới");
+            }
+        }
+        subscriptions.flush();
+        return current;
+    }
+
+    // ------------------------------------------------------------------ hoàn tiền / cấp bù (Operation Manager toàn quyền, không chờ Admin duyệt)
+
+    /**
+     * Hoàn tiền đơn VNPay Sandbox đã thanh toán: chuyển đơn sang REFUNDED và thu hồi đúng số ngày Premium mà đơn đã cấp
+     * (nếu gói đó còn hiệu lực). Sandbox không phát sinh tiền thật nên hệ thống chỉ ghi nhận hoàn tiền, không gọi API VNPay.
+     */
+    @Transactional
+    public SubscriptionOrder refundOrder(Long orderId, String reason, BillingActor actor) {
+        SubscriptionOrder order = orders.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng."));
+        if (order.getStatus() != OrderStatus.PAID) {
+            throw new IllegalStateException("Chỉ hoàn tiền được đơn hàng đã thanh toán.");
+        }
+        LocalDateTime now = PaymentDateTimeUtil.now();
+        String rsn = clip(reason == null || reason.isBlank() ? "Hoàn tiền đơn hàng" : reason.trim(), 500);
+        order.setStatus(OrderStatus.REFUNDED);
+        order.setRefundedAt(now);
+        order.setRefundReason(rsn);
+        order.setRefundedBy(clip(actor.name(), 150));
+        orders.save(order);
+
+        String premiumNote = "";
+        List<SubscriptionHistory> grants = history.findByOrderIdAndActionTypeIn(order.getId(), GRANT_ACTIONS);
+        UserSubscription s = grants.isEmpty() ? null : subscriptions.findById(grants.get(0).getSubscriptionId()).orElse(null);
+        if (s != null && s.isValidAt(now)) {
+            int days = order.getDurationDaysSnapshot();
+            LocalDateTime oldEnd = s.getEndsAt();
+            LocalDateTime shortened = oldEnd == null ? null : oldEnd.minusDays(days);
+            if (shortened != null && shortened.isAfter(now)) {
+                s.setEndsAt(shortened);
+                premiumNote = " Premium bị trừ " + days + " ngày, còn hiệu lực đến " + fmt(shortened) + ".";
+            } else {
+                s.setStatus(SubscriptionStatus.CANCELLED);
+                if (now.isAfter(s.getStartsAt())) s.setEndsAt(now);
+                premiumNote = " Premium từ đơn này đã bị thu hồi.";
+            }
+            subscriptions.saveAndFlush(s);
+            addHistory(s, order, SubscriptionAction.CANCELLED, oldEnd, s.getEndsAt(), days,
+                    clip("Hoàn tiền đơn " + order.getOrderCode() + " – thu hồi " + days + " ngày Premium. Lý do: " + rsn, 500));
+        }
+        audit.log(actor, "ORDER_REFUNDED", "SUBSCRIPTION_ORDER", order.getId(), OrderStatus.PAID.name(), OrderStatus.REFUNDED.name(),
+                "Hoàn tiền đơn " + order.getOrderCode() + " (" + order.getTotalAmountText() + ")." + premiumNote + " Lý do: " + rsn);
+
+        Long userId = order.getUserId();
+        String message = "Đơn " + order.getOrderCode() + " – " + order.getPlanNameSnapshot() + " (" + order.getTotalAmountText()
+                + ") đã được hoàn tiền." + premiumNote + " Lý do: " + rsn;
+        notifier.afterCommit(() -> notifier.notifyUser(userId, "ORDER_REFUNDED", "Đơn hàng đã được hoàn tiền", message,
+                "/subscription/payment/result?orderCode=" + order.getOrderCode()));
+        return order;
+    }
+
+    /**
+     * Cấp bù ngày Premium: còn Premium hợp lệ thì cộng thêm vào ngày hết hạn, chưa có thì kích hoạt mới từ bây giờ.
+     * Lưu vào subscriptions + subscription_history (order_id = NULL vì không gắn với đơn hàng).
+     */
+    @Transactional
+    public SubscriptionHistory grantCompensation(Long userId, int days, String reason, BillingActor actor) {
+        if (userId == null || days <= 0) throw new IllegalArgumentException("Số ngày cấp bù phải lớn hơn 0.");
+        LocalDateTime now = PaymentDateTimeUtil.now();
+        UserSubscription current = lockCurrent(userId, now);
+        SubscriptionAction action;
+        LocalDateTime oldEnd;
+        if (current != null) {
+            action = SubscriptionAction.RENEWED;
+            oldEnd = current.getEndsAt();
+            if (oldEnd != null) current.setEndsAt(oldEnd.plusDays(days));
+        } else {
+            action = SubscriptionAction.ACTIVATED;
+            oldEnd = null;
+            current = new UserSubscription();
+            current.setUserId(userId);
+            current.setStatus(SubscriptionStatus.ACTIVE);
+            current.setStartsAt(now);
+            current.setEndsAt(now.plusDays(days));
+        }
+        current = subscriptions.saveAndFlush(current);
+        SubscriptionHistory h = addHistory(current, null, action, oldEnd, current.getEndsAt(), days,
+                clip("Cấp bù " + days + " ngày Premium bởi " + actor.name() + ". Lý do: " + reason, 500));
+        return h;
+    }
+
+    private static String clip(String text, int max) {
+        return text == null || text.length() <= max ? text : text.substring(0, max);
+    }
+
+    private SubscriptionHistory addHistory(UserSubscription s, SubscriptionOrder order, SubscriptionAction action,
+                                           LocalDateTime oldEnd, LocalDateTime newEnd, Integer days, String description) {
         SubscriptionHistory h = new SubscriptionHistory();
         h.setSubscriptionId(s.getId());
         h.setUserId(s.getUserId());
@@ -138,7 +234,7 @@ public class UserSubscriptionService {
         h.setNewEndDate(newEnd);
         h.setDurationDays(days);
         h.setDescription(description);
-        history.save(h);
+        return history.save(h);
     }
 
     // ------------------------------------------------------------------ đọc dữ liệu

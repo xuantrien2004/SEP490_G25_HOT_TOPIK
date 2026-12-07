@@ -946,7 +946,7 @@ public class ContentExamController {
      *    - UPDATE dbo.exam_sources SET status = 'ACTIVE' WHERE id = :id
      *    - INSERT INTO dbo.exams (...)
      * 5. HIỂN THỊ KẾT QUẢ CHO QUẢN LÝ:
-     *    - Nếu tạo bài thi: Redirect sang /content/exams/{examId} để xem trước và gửi duyệt phát hành.
+     *    - Nếu tạo bài thi: Redirect sang /content/exams/{examId} để xem trước và kích hoạt phát hành.
      *    - Nếu nạp câu lẻ vào ngân hàng: Redirect về /content/sources/{id} với thông báo thành công:
      *      "Đã đưa X câu và Y đề Viết vào ngân hàng."
      * ========================================================================================= */
@@ -956,7 +956,7 @@ public class ContentExamController {
         return mutate(session, ra, back, actor -> {
             ExamImportService.ActivationResult r = importService.activate(id, actor);
             ra.addFlashAttribute("flashOk", "Đã đưa " + r.questionCount() + " câu và " + r.writingCount()
-                    + " đề Viết vào ngân hàng" + (r.examId() != null ? ". Đề đã mở trong thư viện, gửi duyệt để phát hành." : "."));
+                    + " đề Viết vào ngân hàng" + (r.examId() != null ? ". Đề đã mở trong thư viện, kích hoạt để phát hành." : "."));
             return r.examId() != null ? "redirect:/content/exams/" + r.examId() : "redirect:" + back;
         });
     }
@@ -1225,7 +1225,7 @@ public class ContentExamController {
         String back = "/content/exams/" + id;
         return mutate(session, ra, back, actor -> {
             composer.submitForPublish(id, actor);
-            ra.addFlashAttribute("flashOk", "Đã gửi duyệt phát hành. Khi Admin duyệt, đề hiện trong Thư viện đề của học viên và hệ thống tự sinh Mini Test.");
+            ra.addFlashAttribute("flashOk", "Đã phát hành đề. Đề hiện trong Thư viện đề của học viên và hệ thống tự sinh Mini Test.");
             return "redirect:" + back;
         });
     }
@@ -1254,7 +1254,7 @@ public class ContentExamController {
         String back = "/content/exams/" + id;
         return mutate(session, ra, back, actor -> {
             composer.requestArchive(id, reason, actor);
-            ra.addFlashAttribute("flashOk", "Đã gửi yêu cầu lưu trữ tới Hộp duyệt.");
+            ra.addFlashAttribute("flashOk", "Đã lưu trữ đề và các Mini Test con. Học viên không còn thấy đề này.");
             return "redirect:" + back;
         });
     }
@@ -1463,9 +1463,7 @@ public class ContentExamController {
         String target = safeBack(back);
         return mutate(session, ra, target, actor -> {
             QuestionBankService.BulkResult r = bank.bulk(ids, action, reason, actor);
-            ra.addFlashAttribute("flashOk", r.approvalRequestId() != null
-                    ? "Ẩn hơn 20 câu cần Admin duyệt: đã tạo yêu cầu #" + r.approvalRequestId() + " trong Hộp duyệt."
-                    : "Đã áp dụng cho " + r.applied() + " câu.");
+            ra.addFlashAttribute("flashOk", "Đã áp dụng cho " + r.applied() + " câu.");
             return "redirect:" + target;
         });
     }

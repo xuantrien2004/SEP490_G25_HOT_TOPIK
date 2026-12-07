@@ -144,40 +144,6 @@ public class ContentPortalController {
         return ResponseEntity.ok(resp);
     }
 
-    @PostMapping("/mock-test/submit-approval")
-    @ResponseBody
-    public ResponseEntity<Map<String, Object>> submitApproval(
-            @RequestParam("testId") Long testId,
-            HttpSession session) {
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
-        Map<String, Object> resp = new HashMap<>();
-
-        if (currentUser == null || (!currentUser.isContentManager() && !currentUser.isAdmin())) {
-            resp.put("success", false);
-            resp.put("message", "Từ chối quyền truy cập.");
-            return ResponseEntity.status(403).body(resp);
-        }
-
-        boolean ok = contentService.submitMockTestApproval(testId, currentUser.getFullName());
-        if (ok) {
-            adminSystemService.logAction(
-                    currentUser.getFullName(),
-                    currentUser.getRole(),
-                    "SUBMIT_APPROVAL",
-                    "MOCK_TEST",
-                    "Gửi yêu cầu duyệt phát hành đề thi ID #" + testId + " lên Admin",
-                    "127.0.0.1",
-                    "/content/exams/" + testId
-            );
-            resp.put("success", true);
-            resp.put("message", "Đã gửi yêu cầu phê duyệt đề thi thử lên Admin thành công!");
-        } else {
-            resp.put("success", false);
-            resp.put("message", "Không tìm thấy đề thi.");
-        }
-        return ResponseEntity.ok(resp);
-    }
-
     /*
      * Xác minh CM/Admin, nhận reportId + note từ FormData, gọi resolveReport rồi ghi audit khi thành công; response JSON cho dashboard.
      */

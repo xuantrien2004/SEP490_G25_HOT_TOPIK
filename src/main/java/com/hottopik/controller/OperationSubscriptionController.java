@@ -75,7 +75,7 @@ public class OperationSubscriptionController {
         return "operation/subscription-form";
     }
 
-    /** POST /operation/subscriptions/create – lưu bản nháp (chưa bán cho đến khi Admin duyệt). */
+    /** POST /operation/subscriptions/create – lưu bản nháp (chưa bán cho đến khi Operation Manager kích hoạt). */
     @PostMapping("/subscriptions/create")
     public String create(@Valid @ModelAttribute("form") CreatePlanRequest form, BindingResult binding,
                          @RequestParam(value = CsrfGuard.PARAM, required = false) String csrf,

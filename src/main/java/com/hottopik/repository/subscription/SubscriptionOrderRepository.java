@@ -36,4 +36,7 @@ public interface SubscriptionOrderRepository extends JpaRepository<SubscriptionO
     List<SubscriptionOrder> findTop100ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(OrderStatus status, LocalDateTime now);
 
     long countByStatus(OrderStatus status);
+
+    /** Đơn hàng mới nhất trước (Operation Manager theo dõi / hoàn tiền). */
+    List<SubscriptionOrder> findTop500ByOrderByCreatedAtDescIdDesc();
 }

@@ -153,14 +153,12 @@ class ExamModuleFlowTest {
         assertTrue(frame.check().isOk(), () -> frame.check().toString());
         assertEquals(ExamStatus.DRAFT, frame.exam().getStatus());
 
+        // Content Manager phát hành trực tiếp, không qua Hộp duyệt Admin.
         composer.submitForPublish(r.examId(), CM);
-        Exam pending = composer.get(r.examId());
-        assertEquals(ExamStatus.PENDING_APPROVAL, pending.getStatus());
-        assertThrows(ExamDomainException.class, () -> composer.autofillAll(r.examId(), CM));
-
-        assertTrue(approvals.decideRequest(pending.getApprovalRequestId(), true, "Đồng ý", "Admin"));
         Exam published = composer.get(r.examId());
         assertEquals(ExamStatus.PUBLISHED, published.getStatus());
+        assertNull(published.getApprovalRequestId());
+        assertThrows(ExamDomainException.class, () -> composer.autofillAll(r.examId(), CM));
 
         List<Exam> minis = composer.children(r.examId());
         assertEquals(3, minis.size());
@@ -460,7 +458,7 @@ class ExamModuleFlowTest {
         assertNotNull(result.examId());
         assertTrue(composer.frame(result.examId()).check().isOk());
         composer.submitForPublish(result.examId(), CM);
-        assertEquals(ExamStatus.PENDING_APPROVAL, composer.get(result.examId()).getStatus());
+        assertEquals(ExamStatus.PUBLISHED, composer.get(result.examId()).getStatus());
         List<Question> saved = questions.findBySourceIdOrderBySkillAscOriginalNoAsc(src.getId());
         assertEquals(2, saved.size());
         assertEquals(21, saved.get(0).getOriginalNo());
@@ -573,21 +571,25 @@ class ExamModuleFlowTest {
     }
 
     @Test
-    void rejectReturnsExamToDraft() throws Exception {
+    void contentManagerArchivesPublishedExamDirectly() throws Exception {
         ExamImportService.ActivationResult r = importFull(Track.TOPIK_I, 2);
         assertEquals(70, r.questionCount());
         composer.submitForPublish(r.examId(), CM);
-        Long req = composer.get(r.examId()).getApprovalRequestId();
-        approvals.decideRequest(req, false, "Thiếu giải thích", "Admin");
-        assertEquals(ExamStatus.DRAFT, composer.get(r.examId()).getStatus());
-        assertTrue(composer.children(r.examId()).stream().allMatch(e -> e.getStatus() == ExamStatus.DRAFT));
+        assertEquals(ExamStatus.PUBLISHED, composer.get(r.examId()).getStatus());
+        composer.requestArchive(r.examId(), "Đề cũ, thay bằng đề mới", CM);
+        assertEquals(ExamStatus.ARCHIVED, composer.get(r.examId()).getStatus());
+        assertTrue(composer.children(r.examId()).stream().allMatch(e -> e.getStatus() == ExamStatus.ARCHIVED));
+        assertTrue(approvals.getPendingRequests().isEmpty(), "Không còn tạo yêu cầu chờ Admin duyệt");
     }
 
     @Test
     void pendingExamWithLostApprovalRequestIsReleasedOnStartup() throws Exception {
+        // Dữ liệu cũ: đề còn kẹt "chờ duyệt" từ luồng Admin duyệt đã bỏ.
         ExamImportService.ActivationResult r = importFull(Track.TOPIK_I, 5);
-        composer.submitForPublish(r.examId(), CM);
-        composer.get(r.examId()).setApprovalRequestId(999_999L);
+        Exam legacy = composer.get(r.examId());
+        legacy.setStatus(ExamStatus.PENDING_APPROVAL);
+        legacy.setPendingAction("PUBLISH");
+        legacy.setApprovalRequestId(999_999L);
         composer.releaseOrphanedApprovals();
         Exam e = composer.get(r.examId());
         assertEquals(ExamStatus.DRAFT, e.getStatus());
@@ -617,13 +619,12 @@ class ExamModuleFlowTest {
     }
 
     @Test
-    void bulkHideOver20NeedsApproval() throws Exception {
+    void bulkHideOver20AppliesDirectly() throws Exception {
         importFull(Track.TOPIK_I, 4);
         List<Long> ids = questions.findAll().stream().limit(25).map(Question::getId).toList();
         QuestionBankService.BulkResult r = bank.bulk(ids, "hide", "Rà soát bản quyền", CM);
-        assertNotNull(r.approvalRequestId());
-        assertTrue(questions.findAllById(ids).stream().allMatch(q -> q.getStatus() == QuestionStatus.ACTIVE));
-        approvals.decideRequest(r.approvalRequestId(), true, "OK", "Admin");
+        assertNull(r.approvalRequestId());
+        assertEquals(ids.size(), r.applied());
         assertTrue(questions.findAllById(ids).stream().allMatch(q -> q.getStatus() == QuestionStatus.HIDDEN));
     }
 

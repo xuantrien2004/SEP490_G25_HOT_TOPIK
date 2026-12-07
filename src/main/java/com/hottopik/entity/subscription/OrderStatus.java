@@ -7,7 +7,8 @@ public enum OrderStatus {
     FAILED("Thất bại"),
     CANCELLED("Đã hủy"),
     EXPIRED("Hết hạn"),
-    REQUIRES_REVIEW("Cần đối soát");
+    REQUIRES_REVIEW("Cần đối soát"),
+    REFUNDED("Đã hoàn tiền");
 
     private final String label;
 

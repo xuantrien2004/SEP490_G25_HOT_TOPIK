@@ -19,12 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Integration Tests cho {@link AdminController}.
  * Kiểm thử toàn diện:
  * - Bảo mật phân quyền: RoleSecurityInterceptor chặn các request chưa đăng nhập hoặc không phải ADMIN sang /login?unauthorized=1.
- * - Dashboard: hiển thị thông tin, danh sách phê duyệt, nhân sự, audit log.
- * - Quản lý học viên: khóa tạm thời, khóa vĩnh viễn, mở khóa, toggle lock.
+ * - Dashboard: hiển thị thông tin, nhân sự, audit log.
  * - Quản lý nhân sự: toggle lock tài khoản nhân viên.
- * - Phê duyệt yêu cầu (Approval): quyết định approve/reject (kèm lý do).
- * - Quản lý tài chính & vận hành: hoàn tiền đơn hàng, cập nhật giá gói, cấp bù ngày VIP.
- * - Cấu hình hệ thống: cập nhật AI budget, bật/tắt chế độ Break-glass.
  * - Hồ sơ Admin: xem profile, cập nhật thông tin, xóa trường thông tin, đổi mật khẩu.
  */
 @SpringBootTest
@@ -124,7 +120,8 @@ class AdminControllerTest {
         mvc.perform(get("/admin").session(sessionWith(adminUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/dashboard"))
-                .andExpect(model().attributeExists("currentUser", "pendingRequests", "allRequests", "staffUsers", "auditLogs"));
+                .andExpect(model().attributeExists("currentUser", "staffUsers", "auditLogs"))
+                .andExpect(model().attributeDoesNotExist("pendingRequests", "allRequests", "breakGlassActive"));
     }
 
     // ══════════════════════════════════════════
@@ -146,106 +143,6 @@ class AdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/profile"))
                 .andExpect(model().attributeExists("currentUser", "recentLogs"));
-    }
-
-    // ══════════════════════════════════════════
-    // 3. Quản lý khóa / mở khóa học viên
-    // ══════════════════════════════════════════
-
-    @Test
-    @DisplayName("POST /admin/learners/lock – chưa đăng nhập → chuyển hướng unauthorized")
-    void lockLearner_noSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/admin/learners/lock")
-                        .param("userId", "9004")
-                        .param("lockType", "TEMPORARY"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?unauthorized=1"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/lock – học viên không có quyền → chuyển hướng unauthorized")
-    void lockLearner_studentSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/admin/learners/lock")
-                        .session(sessionWith(studentUser()))
-                        .param("userId", "9004")
-                        .param("lockType", "TEMPORARY"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?unauthorized=1"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/lock – Admin khóa tạm thời học viên → success=true, status=LOCKED")
-    void lockLearner_adminSession_tempLock_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/learners/lock")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004")
-                        .param("lockType", "TEMPORARY")
-                        .param("days", "7")
-                        .param("reason", "Vi phạm nội quy"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.status").value("LOCKED"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/lock – Admin khóa vĩnh viễn học viên → success=true, status=LOCKED")
-    void lockLearner_adminSession_permanentLock_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/learners/lock")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004")
-                        .param("lockType", "PERMANENT")
-                        .param("reason", "Vi phạm nghiêm trọng"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.status").value("LOCKED"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/lock – Admin khóa tài khoản không tồn tại → success=false")
-    void lockLearner_adminSession_userNotFound_returnsFalse() throws Exception {
-        mvc.perform(post("/admin/learners/lock")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "999999")
-                        .param("lockType", "TEMPORARY"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/unlock – chưa đăng nhập → chuyển hướng unauthorized")
-    void unlockLearner_noSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/admin/learners/unlock").param("userId", "9004"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?unauthorized=1"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/unlock – Admin mở khóa học viên → success=true, status=ACTIVE")
-    void unlockLearner_adminSession_validUser_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/learners/unlock")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/toggle-lock – chưa đăng nhập → chuyển hướng unauthorized")
-    void toggleLearnerLock_noSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/admin/learners/toggle-lock").param("userId", "9004"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?unauthorized=1"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/learners/toggle-lock – Admin đổi trạng thái khóa học viên → success=true")
-    void toggleLearnerLock_adminSession_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/learners/toggle-lock")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
     }
 
     // ══════════════════════════════════════════
@@ -327,156 +224,6 @@ class AdminControllerTest {
                         .param("email", "vinhth_" + System.currentTimeMillis() + "@fpt.edu.vn")
                         .param("password", "123456")
                         .param("role", "CONTENT_MANAGER"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-    }
-
-    // ══════════════════════════════════════════
-    // 5. Phê duyệt yêu cầu (Approval Service)
-    // ══════════════════════════════════════════
-
-    @Test
-    @DisplayName("POST /admin/approval/decide – chưa đăng nhập → chuyển hướng unauthorized")
-    void decideApproval_noSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/admin/approval/decide")
-                        .param("requestId", "1")
-                        .param("decision", "approve"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/login?unauthorized=1"));
-    }
-
-    @Test
-    @DisplayName("POST /admin/approval/decide – từ chối không có lý do (<5 ký tự) → 400 Bad Request")
-    void decideApproval_rejectWithoutNote_returns400() throws Exception {
-        mvc.perform(post("/admin/approval/decide")
-                        .session(sessionWith(adminUser()))
-                        .param("requestId", "1")
-                        .param("decision", "reject")
-                        .param("note", "ab"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    @Test
-    @DisplayName("POST /admin/approval/decide – Admin phê duyệt yêu cầu thành công → success=true")
-    void decideApproval_adminApproves_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/approval/decide")
-                        .session(sessionWith(adminUser()))
-                        .param("requestId", "1")
-                        .param("decision", "approve"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-    }
-
-    @Test
-    @DisplayName("POST /admin/approval/decide – Admin từ chối kèm lý do hợp lệ → success=true")
-    void decideApproval_adminRejectsWithNote_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/approval/decide")
-                        .session(sessionWith(adminUser()))
-                        .param("requestId", "2")
-                        .param("decision", "reject")
-                        .param("note", "Lý do từ chối cụ thể và chi tiết"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-    }
-
-    // ══════════════════════════════════════════
-    // 6. Cập nhật giá & Cấp bù VIP & Hoàn tiền
-    // ══════════════════════════════════════════
-
-    @Test
-    @DisplayName("POST /admin/prices/update – newPrice <= 0 → 400 Bad Request")
-    void updatePrice_invalidPrice_returns400() throws Exception {
-        mvc.perform(post("/admin/prices/update")
-                        .session(sessionWith(adminUser()))
-                        .param("packageId", "1")
-                        .param("newPrice", "0"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    @Test
-    @DisplayName("POST /admin/prices/update – Admin cập nhật giá hợp lệ → success=true")
-    void updatePrice_adminSession_validPrice_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/prices/update")
-                        .session(sessionWith(adminUser()))
-                        .param("packageId", "1")
-                        .param("newPrice", "199000"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-    }
-
-    @Test
-    @DisplayName("POST /admin/vip/compensate – số ngày <= 0 → 400 Bad Request")
-    void compensateVip_invalidDays_returns400() throws Exception {
-        mvc.perform(post("/admin/vip/compensate")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004")
-                        .param("days", "0")
-                        .param("reason", "Lý do hợp lệ"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    @Test
-    @DisplayName("POST /admin/vip/compensate – lý do rỗng → 400 Bad Request")
-    void compensateVip_emptyReason_returns400() throws Exception {
-        mvc.perform(post("/admin/vip/compensate")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004")
-                        .param("days", "7")
-                        .param("reason", "   "))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.success").value(false));
-    }
-
-    @Test
-    @DisplayName("POST /admin/vip/compensate – Admin cấp bù ngày VIP thành công → success=true")
-    void compensateVip_adminSession_valid_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/vip/compensate")
-                        .session(sessionWith(adminUser()))
-                        .param("userId", "9004")
-                        .param("days", "30")
-                        .param("bonusCoins", "100")
-                        .param("reason", "Bồi thường sự cố bảo trì server"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-    }
-
-    @Test
-    @DisplayName("POST /admin/orders/refund – Admin hoàn tiền đơn hàng hợp lệ → success=true")
-    void refundOrder_adminSession_validOrder_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/orders/refund")
-                        .session(sessionWith(adminUser()))
-                        .param("orderId", "1")
-                        .param("reason", "Khách hàng yêu cầu huỷ đơn"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
-    }
-
-    // ══════════════════════════════════════════
-    // 7. Cấu hình hệ thống & Break-glass
-    // ══════════════════════════════════════════
-
-    @Test
-    @DisplayName("POST /admin/break-glass/toggle – Admin chuyển đổi chế độ Break-glass → success=true")
-    void toggleBreakGlass_adminSession_returnsSuccess() throws Exception {
-        mvc.perform(post("/admin/break-glass/toggle")
-                        .session(sessionWith(adminUser()))
-                        .param("reason", "Kiểm tra khẩn cấp hệ thống"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.active").exists());
-    }
-
-    @Test
-    @DisplayName("POST /admin/ai-budget/update – Admin cập nhật ngân sách AI → success=true")
-    void updateAiBudget_adminSession_validId_returnsTrue() throws Exception {
-        mvc.perform(post("/admin/ai-budget/update")
-                        .session(sessionWith(adminUser()))
-                        .param("budgetId", "1")
-                        .param("monthlyLimit", "350")
-                        .param("threshold", "85"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }

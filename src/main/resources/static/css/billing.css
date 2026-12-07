@@ -55,7 +55,7 @@
 .st-SUCCESS, .st-PAID, .st-ACTIVE, .st-APPROVED { background: var(--ssak-primary-light); color: var(--ssak-primary-dark); }
 .st-PENDING, .st-PENDING_PAYMENT, .st-VERIFYING, .st-PENDING_APPROVAL, .st-DRAFT { background: var(--ssak-sky); color: var(--ssak-sky-text); }
 .st-FAILED, .st-REJECTED, .st-REQUIRES_REVIEW { background: var(--ssak-peach); color: var(--ssak-terracotta); }
-.st-CANCELLED, .st-EXPIRED, .st-INACTIVE, .st-ARCHIVED, .st-FREE { background: var(--ssak-bg-muted); color: var(--ssak-text-muted); }
+.st-CANCELLED, .st-EXPIRED, .st-REFUNDED, .st-INACTIVE, .st-ARCHIVED, .st-FREE { background: var(--ssak-bg-muted); color: var(--ssak-text-muted); }
 
 /* Thông báo */
 .bl-alert { border-radius: var(--radius-md); padding: 12px 16px; font-weight: 700; font-size: 14px; margin: 12px 0; }
