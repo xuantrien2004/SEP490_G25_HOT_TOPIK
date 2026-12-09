@@ -1,48 +1,50 @@
-package com.hottopik.entity;
+package com.hottopik.entity; // gói com.hottopik.entity
 
-import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.Nationalized;
+import jakarta.persistence.*; // các class trong gói jakarta.persistence
+import lombok.Getter; // Lombok tạo getter
+import lombok.NoArgsConstructor; // Lombok tạo constructor rỗng
+import lombok.Setter; // Lombok tạo setter
+import org.hibernate.annotations.CreationTimestamp; // tự gán ngày tạo
+import org.hibernate.annotations.Nationalized; // cột Unicode (NVARCHAR)
 
-import java.time.LocalDateTime;
+import java.time.LocalDateTime; // ngày giờ
 
-@Entity
-@Table(name = "user_notifications", schema = "dbo", indexes = {
-        @Index(name = "ix_notifications_user", columnList = "user_id, is_read, created_at")
-})
-@Getter
-@Setter
-@NoArgsConstructor
-public class UserNotification {
+// ===== UserNotification: BẢNG user_notifications (THÔNG BÁO IN-APP) =====
+// Ghi ở SubscriptionNotifier, QuestionReportService, WritingSubmissionService...; hiển thị ở chuông thông báo
+@Entity // entity JPA: class này ánh xạ 1 bảng trong DB
+@Table(name = "user_notifications", schema = "dbo", indexes = { // ánh xạ tới bảng user_notifications
+        @Index(name = "ix_notifications_user", columnList = "user_id, is_read, created_at") // chỉ mục trên cột user_id, is_read, created_at
+}) // kết thúc chỉ mục
+@Getter // Lombok tạo getter
+@Setter // Lombok tạo setter
+@NoArgsConstructor // Lombok tạo constructor rỗng (JPA / Spring cần)
+public class UserNotification { // khai báo entity
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Id // khoá chính
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // id tự tăng do DB sinh (IDENTITY)
+    private Long id; // id (khoá chính)
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    @Column(name = "user_id", nullable = false) // cột user_id, bắt buộc
+    private Long userId; // id học viên / người dùng
 
-    @Column(nullable = false, length = 200)
-    @Nationalized
-    private String title;
+    @Column(nullable = false, length = 200) // cấu hình cột, bắt buộc, tối đa 200 ký tự
+    @Nationalized // lưu Unicode (NVARCHAR) cho tiếng Hàn / Việt
+    private String title; // tiêu đề
 
-    @Column(nullable = false, length = 1000)
-    @Nationalized
-    private String message;
+    @Column(nullable = false, length = 1000) // cấu hình cột, bắt buộc, tối đa 1000 ký tự
+    @Nationalized // lưu Unicode (NVARCHAR) cho tiếng Hàn / Việt
+    private String message; // nội dung thông báo
 
-    @Column(length = 50)
+    @Column(length = 50) // cấu hình cột, tối đa 50 ký tự
     private String type; // REPORT_RESOLVED, REPORT_REJECTED, SYSTEM
 
-    @Column(length = 500)
-    private String link;
+    @Column(length = 500) // cấu hình cột, tối đa 500 ký tự
+    private String link; // đường dẫn
 
-    @Column(name = "is_read", nullable = false)
-    private boolean read = false;
+    @Column(name = "is_read", nullable = false) // cột is_read, bắt buộc
+    private boolean read = false; // đã đọc (mặc định false)
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @CreationTimestamp // Hibernate tự gán thời điểm tạo
+    @Column(name = "created_at", nullable = false, updatable = false) // cột created_at, bắt buộc, không cho sửa
+    private LocalDateTime createdAt; // thời điểm tạo
 }

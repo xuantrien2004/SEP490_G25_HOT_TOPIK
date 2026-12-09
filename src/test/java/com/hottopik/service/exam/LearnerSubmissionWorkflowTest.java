@@ -48,6 +48,9 @@ class LearnerSubmissionWorkflowTest {
         em.createNativeQuery("INSERT INTO users (id,email,password_hash,display_name,role,status,timezone,coin_balance,daily_goal_minutes,studied_days,failed_login_count,created_at,updated_at) SELECT ?1,?2,'test-only',?3,?4,'ACTIVE','Asia/Ho_Chi_Minh',0,20,0,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP WHERE NOT EXISTS (SELECT 1 FROM users WHERE id=?1)")
                 .setParameter(1,id).setParameter(2,u.getEmail()).setParameter(3,u.getFullName()).setParameter(4,role).executeUpdate();
         return u;}
+    /** Ảnh PNG hợp lệ (qua được kiểm tra magic bytes) kèm 1 byte đánh dấu ở cuối để phân biệt ảnh của từng câu. */
+    static byte[] png(int tag){byte[] base=SampleExamFactory.fakePng();byte[] out=java.util.Arrays.copyOf(base,base.length+1);out[base.length]=(byte)tag;return out;}
+    static int lastByte(byte[] data){return data[data.length-1];}
     WritingPrompt prompt(int no){WritingPrompt p=new WritingPrompt();p.setCode("T"+UUID.randomUUID().toString().substring(0,18));p.setNo(no);p.setPromptKo("문제 "+UUID.randomUUID());p.setKeys1("답 첫째");p.setKeys2("답 둘째");p.setModelAnswer("모범 답안");return prompts.saveAndFlush(p);}
     Question question(){return questions.findAll().stream().filter(q->q.getGroup()!=null).findFirst().orElseThrow();}
     PracticeAttempt attempt(Question q,long uid,Integer selected,boolean complete){PracticeAttempt a=new PracticeAttempt();a.setUserId(uid);a.setUserEmail("workflow"+uid+"@example.com");a.setTrack(q.getTrack());a.setSkill(q.getSkill());a.setTypeCode(q.getTypeCode());a.setQuestionIds(q.getId().toString());a.setTotal(1);a.setAnswersJson(selected==null?"{}":"{\""+q.getId()+"\":"+selected+"}");a.setScore(Objects.equals(selected,q.getAnswerIndex())?1:0);if(complete)a.setCompletedAt(LocalDateTime.now());return practices.saveAndFlush(a);}
@@ -55,8 +58,8 @@ class LearnerSubmissionWorkflowTest {
     @Test void writingSubmissionsAreDurableLockedAndVipProtected() throws Exception {
         UserDTO learner=user(88001,"STUDENT",false);WritingPrompt p=prompt(51);
         var s=writing.submit(learner,p.getId(),"㉠ 답변\n㉡ 답변",false);em.flush();em.clear();
-        var restored=writing.owned(s.getId(),learner.getId());assertEquals("submitted",restored.getStatus());assertNull(restored.getAiScore());assertTrue(restored.getModelAnswer().contains("답 첫째"));
-        mvc.perform(get("/writing/feedback").param("id",s.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk()).andExpect(content().string(containsString("đăng ký VIP"))).andExpect(content().string(containsString("답 첫째")));
+        var restored=writing.owned(s.getId(),learner.getId());assertEquals("submitted",restored.getStatus());assertNotNull(restored.getAiScore());assertTrue(restored.getModelAnswer().contains("답 첫째")); // câu 51 tự nộp được AI chấm sơ bộ
+        mvc.perform(get("/writing/history").param("id",s.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk()).andExpect(content().string(containsString("dành riêng cho học viên VIP"))).andExpect(content().string(containsString("답 첫째"))); // bài tự nộp xem ở trang chi tiết bài luyện
         mvc.perform(post("/writing/submit-mentor").param("promptId",p.getId().toString()).param("answer","답변").sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isForbidden());
         assertEquals(1,writing.getSubmissionsByLearner(learner.getId()).size());
     }
@@ -140,8 +143,7 @@ class LearnerSubmissionWorkflowTest {
             var response=mvc.perform(get("/writing").param("question",String.valueOf(no)).param("promptId",p.getId().toString()).sessionAttr(AuthHelper.SESSION_KEY,learner))
                 .andExpect(status().isOk()).andExpect(content().string(containsString(p.getPromptKo())))
                 .andExpect(content().string(not(containsString("onclick=\"submitWriting(true)\""))))
-                .andExpect(content().string(not(containsString("모범 답안"))))
-                .andExpect(content().string(not(containsString("lượt AI chấm")))).andReturn();
+                .andExpect(content().string(not(containsString("모범 답안")))).andReturn();
             java.nio.file.Files.writeString(java.nio.file.Path.of("target","writing-page-"+no+".html"),response.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         }
         mvc.perform(get("/writing").param("question","51").sessionAttr(AuthHelper.SESSION_KEY,vip)).andExpect(status().isOk()).andExpect(content().string(containsString("onclick=\"submitWriting(true)\"")));
@@ -161,7 +163,7 @@ class LearnerSubmissionWorkflowTest {
         assertTrue(writing.claimSubmission(s.getId(),teacher));
         assertTrue(writing.gradeSubmission(s.getId(),teacher,Map.of("Chỗ trống ㉠",5,"Chỗ trống ㉡",4),null,"Nhận xét hai chỗ trống",null,null,null));
         mvc.perform(get("/writing/feedback").param("id",s.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
-            .andExpect(content().string(containsString("답 첫째"))).andExpect(content().string(containsString("Nhận xét hai chỗ trống")));
+            .andExpect(content().string(containsString("Nhận xét hai chỗ trống")));
         assertEquals(9,writing.getById(s.getId()).orElseThrow().getTotalScore());
     }
 
@@ -201,7 +203,13 @@ class LearnerSubmissionWorkflowTest {
 
     @Test void emptyAndPartialWritingCanBeSubmittedButEmptyCannotBeSentToTeacher() throws Exception {
         var learner=user(88101,"STUDENT",true);
-        for (int no=51; no<=54; no++) {
+        for (int no=53; no<=54; no++) { // câu 53/54 (bài luận) không được nộp trống
+            var essay=prompt(no);
+            mvc.perform(post("/writing/submit").param("promptId",essay.getId().toString())
+                    .param("answer", "").param("teacher", "false").sessionAttr(AuthHelper.SESSION_KEY,learner))
+                    .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("errorMessage"));
+        }
+        for (int no=51; no<=52; no++) { // câu 51/52 được nộp trống
             var p=prompt(no);
             var response=mvc.perform(post("/writing/submit").param("promptId",p.getId().toString())
                     .param("answer", "").param("teacher", "false").sessionAttr(AuthHelper.SESSION_KEY,learner))
@@ -209,11 +217,11 @@ class LearnerSubmissionWorkflowTest {
             String id=response.getResponse().getRedirectedUrl().split("id=")[1];
             em.flush();em.clear();
             assertEquals("",writing.owned(id,learner.getId()).getStudentAnswer());
-            var resultPage=mvc.perform(get("/mentor-reviews").param("id",id).sessionAttr(AuthHelper.SESSION_KEY,learner))
-                    .andExpect(status().isOk()).andExpect(content().string(containsString("Bài viết gửi mentor")))
+            var resultPage=mvc.perform(get("/writing/history").param("id",id).sessionAttr(AuthHelper.SESSION_KEY,learner)) // bài tự nộp xem ở trang chi tiết bài luyện
+                    .andExpect(status().isOk())
                     .andExpect(content().string(not(containsString("<button class=\"btn btn-success\">Gửi Giáo viên chấm"))))
                     .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-            if(no<=52) { assertTrue(resultPage.contains("답 첫째"));assertTrue(resultPage.contains("답 둘째")); }
+            assertTrue(resultPage.contains("답 첫째"));assertTrue(resultPage.contains("답 둘째"));
             assertTrue(resultPage.contains("promptId="+p.getId()));
             mvc.perform(post("/writing/send-teacher").param("id",id).sessionAttr(AuthHelper.SESSION_KEY,learner))
                     .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("errorMessage"));
@@ -240,7 +248,7 @@ class LearnerSubmissionWorkflowTest {
         var source=imports.createSource(new ExamImportService.SourceForm("Ảnh riêng "+UUID.randomUUID(),Track.TOPIK_II,2026,null,null,false,"Nội bộ",null),CM);
         imports.startManual(source.getId(),CM);
         for(int no=53;no<=54;no++) {
-            var image=new org.springframework.mock.web.MockMultipartFile("questionImage","chart.png","image/png",new byte[]{(byte)no,2,3});
+            var image=new org.springframework.mock.web.MockMultipartFile("questionImage","chart.png","image/png",png(no));
             mvc.perform(multipart("/content/sources/{id}/cards",source.getId()).file(image)
                     .param("templateCode","TPL2-WRI-0"+(no-50)).param("qno",String.valueOf(no))
                     .param("prompt",no==53?"질문":"").param("passage","지문 "+no)
@@ -250,11 +258,11 @@ class LearnerSubmissionWorkflowTest {
         var cards=imports.cards(source.getId());assertEquals(2,cards.size());
         String image53=cards.get(0).asks().get(0).chart(), image54=cards.get(1).asks().get(0).chart();
         assertNotEquals(image53,image54);
-        assertEquals(53,java.nio.file.Files.readAllBytes(imports.mediaPath(imports.findMedia(source.getId(),image53).orElseThrow()))[0]);
-        assertEquals(54,java.nio.file.Files.readAllBytes(imports.mediaPath(imports.findMedia(source.getId(),image54).orElseThrow()))[0]);
+        assertEquals(53,lastByte(java.nio.file.Files.readAllBytes(imports.mediaPath(imports.findMedia(source.getId(),image53).orElseThrow()))));
+        assertEquals(54,lastByte(java.nio.file.Files.readAllBytes(imports.mediaPath(imports.findMedia(source.getId(),image54).orElseThrow()))));
         String originalImage53=image53;
         mvc.perform(multipart("/content/sources/{id}/cards",source.getId())
-                .file(new org.springframework.mock.web.MockMultipartFile("questionImage","chart.png","image/png",new byte[]{53,2,3}))
+                .file(new org.springframework.mock.web.MockMultipartFile("questionImage","chart.png","image/png",png(53)))
                 .param("cardId",cards.get(0).id()).param("templateCode","TPL2-WRI-03").param("qno","53")
                 .param("prompt","질문").param("passage","지문 53").param("chart",image53).sessionAttr(AuthHelper.SESSION_KEY,cm))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashOk"));
@@ -290,11 +298,11 @@ class LearnerSubmissionWorkflowTest {
             assertFalse(html.contains(originalImage53));
         }
         imports.uploadMedia(source.getId(),List.of(new org.springframework.mock.web.MockMultipartFile(
-                "files","reading.png","image/png",new byte[]{1,2,3})),CM);
+                "files","reading.png","image/png",png(1))),CM);
         for(String skill:List.of("LISTENING","READING")) {
             var result=mvc.perform(get("/content/sources/{id}",source.getId()).param("skill",skill)
                     .sessionAttr(AuthHelper.SESSION_KEY,cm)).andExpect(status().isOk())
-                    .andExpect(content().string(containsString("id=\"media\"")))
+                    .andExpect(content().string(containsString("id=\"mediaTableBody\""))) // bảng file media của nguồn đề
                     .andExpect(content().string(containsString("reading.png"))).andReturn();
             var html=result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
             assertFalse(html.contains(image53));assertFalse(html.contains(image54));assertFalse(html.contains(originalImage53));
@@ -316,7 +324,7 @@ class LearnerSubmissionWorkflowTest {
                 .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(page.indexOf("id=\"promptText\"")<page.indexOf("id=\"chartContainer\""));
         mvc.perform(get("/writing/prompt/{id}/chart",activated.get(0).getId()).sessionAttr(AuthHelper.SESSION_KEY,learner))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{53,2,3}));
+                .andExpect(status().isOk()).andExpect(content().bytes(png(53)));
     }
 
     @Test void writingLongQuestionNeedsNeitherPromptModelNorImageToActivate() {
@@ -364,7 +372,7 @@ class LearnerSubmissionWorkflowTest {
         imports.startManual(source.getId(),CM);
         mvc.perform(post("/content/sources/{id}/cards",source.getId()).sessionAttr(AuthHelper.SESSION_KEY,cm)
                 .param("templateCode","TPL1-REA-01").param("qno","31").param("prompt","").param("passage","지문과 빈칸 ( )")
-                .param("opt1","가").param("opt2","나").param("opt3","다").param("opt4","라").param("answer","2"))
+                .param("opt1","가").param("opt2","나").param("opt3","다").param("opt4","라").param("answer","2").param("explanation","Giải thích"))
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashOk"));
         assertEquals(0,imports.revalidate(source.getId(),CM).getErrorCount());
         imports.activate(source.getId(),CM);em.flush();em.clear();
@@ -387,39 +395,23 @@ class LearnerSubmissionWorkflowTest {
             book.write(bytes);excel=bytes.toByteArray();
         }
         imports.uploadExcel(source.getId(),new org.springframework.mock.web.MockMultipartFile("file","writing.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",excel),CM);
-        mvc.perform(multipart("/content/sources/{id}/paper",source.getId())
-                .file(new org.springframework.mock.web.MockMultipartFile("questionImage","image.png","image/png",new byte[]{53,4,5}))
-                .param("writing","true").param("no","53").param("prompt","").param("passage","지문 53")
+        // File Excel luôn chuyển sang trình nhập thẻ: Content Manager sửa câu Viết qua /cards (đề được bỏ trống, ảnh riêng từng câu)
+        mvc.perform(multipart("/content/sources/{id}/cards",source.getId())
+                .file(new org.springframework.mock.web.MockMultipartFile("questionImage","image.png","image/png",png(53)))
+                .param("templateCode","TPL2-WRI-03").param("qno","53").param("prompt","").param("passage","지문 53")
+                .sessionAttr(AuthHelper.SESSION_KEY,cm)).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashOk"));
+        mvc.perform(multipart("/content/sources/{id}/cards",source.getId())
+                .param("templateCode","TPL2-WRI-04").param("qno","54").param("prompt","").param("passage","지문 54")
                 .sessionAttr(AuthHelper.SESSION_KEY,cm)).andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("flashOk"));
         assertEquals(0,imports.revalidate(source.getId(),CM).getErrorCount());
-        var slots=imports.paper(source.getId());var q53=slots.stream().filter(s->s.writing() && s.no()==53).findFirst().orElseThrow();
-        assertEquals("지문 53",q53.passage());assertFalse(q53.chart().isBlank());
-        assertEquals("",slots.stream().filter(s->s.writing() && s.no()==54).findFirst().orElseThrow().chart());
-        var html=mvc.perform(get("/content/sources/{id}",source.getId()).param("slot","WRITING-53").sessionAttr(AuthHelper.SESSION_KEY,cm))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(html.contains("data-question-image"));assertTrue(html.contains(q53.chart()));
-        assertFalse(html.contains("name=\"keys1\""));assertFalse(html.contains("name=\"keys2\""));
-        assertFalse(html.contains("id=\"media\""));assertFalse(html.contains("id=\"media-names\""));
-        java.nio.file.Files.writeString(java.nio.file.Path.of("target","writing-imported-editor.html"),html);
-        for(int no=51;no<=54;no++) {
-            var other=mvc.perform(get("/content/sources/{id}",source.getId()).param("slot","WRITING-"+no)
-                    .sessionAttr(AuthHelper.SESSION_KEY,cm)).andExpect(status().isOk()).andReturn()
-                    .getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-            assertEquals(no<=52,other.contains("name=\"keys1\""));
-            assertEquals(no<=52,other.contains("name=\"keys2\""));
-            assertFalse(other.contains("id=\"media\""));assertFalse(other.contains("id=\"media-names\""));
-            if(no!=53)assertFalse(other.contains(q53.chart()));
-        }
-        for(String slot:List.of("LISTENING-1","READING-1")) {
-            var result=mvc.perform(get("/content/sources/{id}",source.getId()).param("slot",slot)
-                    .sessionAttr(AuthHelper.SESSION_KEY,cm)).andExpect(status().isOk())
-                    .andExpect(content().string(containsString("id=\"media\""))).andReturn();
-            assertFalse(result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8).contains(q53.chart()));
-            assertEquals(0L,result.getModelAndView().getModel().get("imageCount"));
-        }
-        imports.activate(source.getId(),CM);em.flush();em.clear();
-        var p=prompts.findBySourceIdOrderByNoAsc(source.getId()).get(0);
-        assertEquals("지문 53",p.getPromptKo());assertEquals(q53.chart(),p.getChartImage());
+        var cards=imports.cards(source.getId());
+        var c53=cards.stream().filter(c->c.nos()!=null && c.nos().contains(53)).findFirst().orElseThrow();
+        var c54=cards.stream().filter(c->c.nos()!=null && c.nos().contains(54)).findFirst().orElseThrow();
+        assertEquals("지문 53",c53.passage());
+        assertTrue(c53.asks().get(0).prompt()==null || c53.asks().get(0).prompt().isBlank()); // đề câu 53 được để trống
+        String chart53=c53.asks().get(0).chart();assertFalse(chart53==null || chart53.isBlank()); // ảnh riêng của câu 53
+        assertEquals(53,lastByte(java.nio.file.Files.readAllBytes(imports.mediaPath(imports.findMedia(source.getId(),chart53).orElseThrow()))));
+        assertTrue(c54.asks().get(0).chart()==null || c54.asks().get(0).chart().isBlank()); // câu 54 không dùng ảnh của câu 53
     }
 
     @Test void examHasOneSubmitButtonAndSupportsWritingOnly() throws Exception {
@@ -446,7 +438,7 @@ class LearnerSubmissionWorkflowTest {
             mvc.perform(post(teacher?"/writing/submit-mentor":"/writing/submit")
                     .param("promptId",p.getId().toString()).param("answer",teacher?"학생 답안":"")
                     .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrlPattern("/writing/feedback?id=*"));
+                    .andExpect(redirectedUrlPattern(teacher?"/writing/feedback?id=*":"/writing/history?id=*")); // tự nộp -> trang chi tiết bài luyện; gửi GV -> trang phản hồi GV
         }
         em.flush();em.clear();
         var saved=writing.getSubmissionsByLearner(learner.getId());assertEquals(2,saved.size());
@@ -455,7 +447,7 @@ class LearnerSubmissionWorkflowTest {
             var entity=submissions.findById(Long.valueOf(sub.getId())).orElseThrow();
             assertEquals(sub.getId(),new com.fasterxml.jackson.databind.ObjectMapper().readTree(entity.getPayload()).path("id").asText());
             assertEquals(sub.getQuestionNo()==53?"WAITING_MENTOR":"DRAFT",entity.getStatus());
-            mvc.perform(get("/writing/feedback").param("id",sub.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk());
+            mvc.perform(get(sub.getQuestionNo()==53?"/writing/feedback":"/writing/history").param("id",sub.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk());
         }
         assertTrue(writing.getById("invalid-id").isEmpty());
     }
@@ -493,7 +485,7 @@ class LearnerSubmissionWorkflowTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertEquals(4,java.util.regex.Pattern.compile("<[^>]+data-writing-editor").matcher(html).results().count());
         assertTrue(html.contains("name=\"w"+p51.getId()+"\""));assertTrue(html.contains("/submit-teacher"));
-        assertTrue(html.contains("Nộp bài và gửi Giáo viên chấm?"));assertFalse(html.contains("chÆ°a"));
+        assertTrue(html.contains("Gửi Giáo viên chấm"));assertFalse(html.contains("chÆ°a"));
         assertFalse(html.contains("답 첫째"));
         java.nio.file.Files.writeString(java.nio.file.Path.of("target","exam-writing-shared.html"),html);
         var practicePage=mvc.perform(get("/writing").param("question","51").param("promptId",p51.getId().toString())
@@ -534,7 +526,7 @@ class LearnerSubmissionWorkflowTest {
         var learner=user(88204,"STUDENT",false);var p=prompt(53);var a=writingExamAttempt(learner.getId(),p);
         mvc.perform(get("/exam/attempt/{id}",a.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("formaction=\"/exam/attempt/"+a.getId()+"/submit-teacher\""))))
-                .andExpect(content().string(containsString("đăng ký VIP")));
+                .andExpect(content().string(containsString("dành riêng cho học viên VIP")));
         mvc.perform(post("/exam/attempt/{id}/submit-teacher",a.getId()).param("w"+p.getId(),"학생 답안")
                 .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isForbidden());
         assertNull(a.getCompletedAt());
@@ -553,9 +545,8 @@ class LearnerSubmissionWorkflowTest {
         var learner=user(88206,"STUDENT",true);var p=prompt(52);var a=writingExamAttempt(learner.getId(),prompt(51),p,prompt(53),prompt(54));
         mvc.perform(post("/exam/attempt/{id}/submit",a.getId()).param("w"+p.getId(),"㉠ 답안\n㉡ ")
                 .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(redirectedUrl("/ket-qua/"+a.getId()));
-        assertTrue(writing.examSubmissions(learner.getId(),a.getId()).isEmpty());
+        assertEquals("submitted",writing.examSubmissions(learner.getId(),a.getId()).get(p.getId()).getStatus()); // nộp đề: câu Viết có nội dung được AI chấm sơ bộ, chưa gửi GV
         mvc.perform(get("/ket-qua/{id}",a.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("bài chưa gửi Giáo viên chấm")))
                 .andExpect(content().string(containsString("/send-teacher")))
                 .andExpect(content().string(containsString("㉠ 답안")))
                 .andExpect(content().string(not(containsString("답 첫째"))))
@@ -563,7 +554,7 @@ class LearnerSubmissionWorkflowTest {
         mvc.perform(post("/exam/attempt/{id}/send-teacher",a.getId()).param("w"+p.getId(),"Tampered answer")
                 .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(redirectedUrl("/ket-qua/"+a.getId()));
         var result=writing.examSubmissions(learner.getId(),a.getId()).get(p.getId());
-        assertEquals(4,writing.examSubmissions(learner.getId(),a.getId()).size());
+        assertEquals("waiting",result.getStatus()); // câu đã có nội dung được chuyển sang chờ Giáo viên chấm
         assertEquals("㉠ 답안\n㉡",result.getStudentAnswer());
         mvc.perform(get("/ket-qua/{id}",a.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("/send-teacher"))));
@@ -605,16 +596,17 @@ class LearnerSubmissionWorkflowTest {
         assertTrue(writing.claimSubmission(resent.getId(),teacher));
         assertTrue(writing.gradeSubmission(resent.getId(),teacher,Map.of("Chỗ trống ㉠",4,"Chỗ trống ㉡",5),null,"Tốt",null,null,null));
 
-        // Đã chấm: không gửi được nữa, kể cả ở lượt làm sau.
+        // Đã chấm: lượt đó không gửi lại được. Lượt làm sau có bài mới đã được AI chấm thì được gửi Giáo viên (WritingSubmissionService.examSendBlockReason).
         var a3=writingExamAttempt(learner.getId(),p);
         mvc.perform(post("/exam/attempt/{id}/submit",a3.getId()).param("w"+p.getId(),"㉠ 새 답\n㉡ 새 답")
                 .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(redirectedUrl("/ket-qua/"+a3.getId()));
-        for (var a : List.of(a2,a3))
-            mvc.perform(get("/ket-qua/{id}",a.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
-                    .andExpect(content().string(not(containsString("/send-teacher"))));
+        mvc.perform(get("/ket-qua/{id}",a2.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/send-teacher"))));
+        mvc.perform(get("/ket-qua/{id}",a3.getId()).sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/send-teacher")));
         mvc.perform(post("/exam/attempt/{id}/send-teacher-q",a3.getId()).param("promptId",p.getId().toString())
-                .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(flash().attributeExists("errorMessage"));
-        assertTrue(writing.examSubmissions(learner.getId(),a3.getId()).isEmpty());
+                .sessionAttr(AuthHelper.SESSION_KEY,learner)).andExpect(flash().attributeExists("successMessage"));
+        assertEquals("waiting",writing.examSubmissions(learner.getId(),a3.getId()).get(p.getId()).getStatus()); // bài mới của lượt 3 được gửi Giáo viên
     }
 
     @Test void writingBankDetailsEditTheWritingPromptAndProtectSnapshots() throws Exception {

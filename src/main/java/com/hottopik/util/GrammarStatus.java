@@ -1,50 +1,52 @@
 
-package com.hottopik.util;
+package com.hottopik.util; // gói tiện ích
 
-public enum GrammarStatus {
+// ===== GrammarStatus: TRẠNG THÁI NGỮ PHÁP =====
+// Gọi từ ContentPortalController (hiển thị / kiểm tra trạng thái ngữ pháp)
+public enum GrammarStatus { // enum
 
-    DRAFT("Bản nháp"),
-    ACTIVE("Đang hoạt động"),
-    HIDDEN("Đã ẩn");
+    DRAFT("Bản nháp"), // bản nháp
+    ACTIVE("Đang hoạt động"), // đang hiển thị cho học viên
+    HIDDEN("Đã ẩn"); // đã ẩn
 
-    private final String displayName;
+    private final String displayName; // tên hiển thị tiếng Việt
 
-    GrammarStatus(String displayName) {
-        this.displayName = displayName;
+    GrammarStatus(String displayName) { // constructor enum
+        this.displayName = displayName; // gán tên hiển thị
     }
 
-    public String getDisplayName() {
-        return displayName;
+    public String getDisplayName() { // getter tên hiển thị
+        return displayName; // trả tên
     }
 
     // Lấy tên hiển thị theo mã trạng thái
-    public static String getDisplayName(String status) {
-        if (status == null || status.isBlank()) {
-            return "Không xác định";
+    public static String getDisplayName(String status) { // status = mã trạng thái dạng chuỗi
+        if (status == null || status.isBlank()) { // trống
+            return "Không xác định"; // không xác định
         }
 
-        try {
-            return GrammarStatus.valueOf(
-                    status.trim().toUpperCase()
-            ).getDisplayName();
-        } catch (IllegalArgumentException e) {
-            return "Không xác định";
+        try { // thử
+            return GrammarStatus.valueOf( // đổi chuỗi sang enum
+                    status.trim().toUpperCase() // trim + viết hoa
+            ).getDisplayName(); // lấy tên hiển thị
+        } catch (IllegalArgumentException e) { // mã lạ
+            return "Không xác định"; // không xác định
         }
     }
 
     // Kiểm tra trạng thái có hợp lệ không
-    public static boolean isValid(String status) {
-        if (status == null || status.isBlank()) {
-            return false;
+    public static boolean isValid(String status) { // status = mã trạng thái
+        if (status == null || status.isBlank()) { // trống
+            return false; // không hợp lệ
         }
 
-        try {
-            GrammarStatus.valueOf(
-                    status.trim().toUpperCase()
+        try { // thử
+            GrammarStatus.valueOf( // đổi sang enum
+                    status.trim().toUpperCase() // trim + viết hoa
             );
-            return true;
-        } catch (IllegalArgumentException e) {
-            return false;
+            return true; // hợp lệ
+        } catch (IllegalArgumentException e) { // mã lạ
+            return false; // không hợp lệ
         }
     }
 }

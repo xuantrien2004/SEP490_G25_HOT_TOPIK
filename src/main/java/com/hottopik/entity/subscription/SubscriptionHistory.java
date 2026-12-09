@@ -1,72 +1,72 @@
-package com.hottopik.entity.subscription;
+package com.hottopik.entity.subscription; // gói com.hottopik.entity.subscription
 
-import com.hottopik.util.PaymentDateTimeUtil;
-import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.hibernate.annotations.Nationalized;
+import com.hottopik.util.PaymentDateTimeUtil; // thời điểm hiện tại (giờ VN)
+import jakarta.persistence.*; // các class trong gói jakarta.persistence
+import lombok.Getter; // Lombok tạo getter
+import lombok.NoArgsConstructor; // Lombok tạo constructor rỗng
+import lombok.Setter; // Lombok tạo setter
+import org.hibernate.annotations.Nationalized; // cột Unicode (NVARCHAR)
 
-import java.time.LocalDateTime;
+import java.time.LocalDateTime; // ngày giờ
 
-/**
- * Lịch sử kích hoạt / gia hạn / hết hạn Premium. Unique index lọc (order_id, action ACTIVATED/RENEWED)
- * đảm bảo một đơn hàng chỉ cấp hoặc gia hạn Premium một lần.
- */
-@Entity
-@Table(name = "subscription_history", schema = "dbo",
-        indexes = {
-                @Index(name = "IX_subscription_history_user", columnList = "user_id, created_at"),
-                @Index(name = "IX_subscription_history_order", columnList = "order_id")
+// Lịch sử kích hoạt / gia hạn / hết hạn Premium. Unique index lọc (order_id, action ACTIVATED/RENEWED)
+// đảm bảo một đơn hàng chỉ cấp hoặc gia hạn Premium một lần.
+// ===== SubscriptionHistory: BẢNG subscription_history (LỊCH SỬ PREMIUM) =====
+// Ghi ở UserSubscriptionService.addHistory(); hiển thị ở trang Gói của tôi
+@Entity // entity JPA: class này ánh xạ 1 bảng trong DB
+@Table(name = "subscription_history", schema = "dbo", // ánh xạ tới bảng subscription_history
+        indexes = { // các chỉ mục
+                @Index(name = "IX_subscription_history_user", columnList = "user_id, created_at"), // chỉ mục trên cột user_id, created_at
+                @Index(name = "IX_subscription_history_order", columnList = "order_id") // chỉ mục trên cột order_id
         })
-@Getter
-@Setter
-@NoArgsConstructor
-public class SubscriptionHistory {
+@Getter // Lombok tạo getter
+@Setter // Lombok tạo setter
+@NoArgsConstructor // Lombok tạo constructor rỗng (JPA / Spring cần)
+public class SubscriptionHistory { // khai báo entity
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Id // khoá chính
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // id tự tăng do DB sinh (IDENTITY)
+    private Long id; // id (khoá chính)
 
-    @Column(name = "subscription_id", nullable = false, updatable = false)
-    private Long subscriptionId;
+    @Column(name = "subscription_id", nullable = false, updatable = false) // cột subscription_id, bắt buộc, không cho sửa
+    private Long subscriptionId; // id bản ghi Premium (subscriptions)
 
-    @Column(name = "user_id", nullable = false, updatable = false)
-    private Long userId;
+    @Column(name = "user_id", nullable = false, updatable = false) // cột user_id, bắt buộc, không cho sửa
+    private Long userId; // id học viên / người dùng
 
-    @Column(name = "order_id", updatable = false)
-    private Long orderId;
+    @Column(name = "order_id", updatable = false) // cột order_id, không cho sửa
+    private Long orderId; // đơn đã cấp quyền (null = cấp bù / hết hạn)
 
-    @Column(name = "plan_version_id", updatable = false)
-    private Long planVersionId;
+    @Column(name = "plan_version_id", updatable = false) // cột plan_version_id, không cho sửa
+    private Long planVersionId; // id phiên bản gói
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "action_type", nullable = false, length = 20, updatable = false)
-    private SubscriptionAction actionType;
+    @Enumerated(EnumType.STRING) // lưu enum dạng chuỗi (tên hằng)
+    @Column(name = "action_type", nullable = false, length = 20, updatable = false) // cột action_type, bắt buộc, tối đa 20 ký tự, không cho sửa
+    private SubscriptionAction actionType; // kích hoạt / gia hạn / hết hạn / huỷ
 
-    @Column(name = "old_end_date", updatable = false)
-    private LocalDateTime oldEndDate;
+    @Column(name = "old_end_date", updatable = false) // cột old_end_date, không cho sửa
+    private LocalDateTime oldEndDate; // ngày hết hạn trước sự kiện
 
-    @Column(name = "new_end_date", updatable = false)
-    private LocalDateTime newEndDate;
+    @Column(name = "new_end_date", updatable = false) // cột new_end_date, không cho sửa
+    private LocalDateTime newEndDate; // ngày hết hạn sau sự kiện
 
-    @Column(name = "duration_days", updatable = false)
-    private Integer durationDays;
+    @Column(name = "duration_days", updatable = false) // cột duration_days, không cho sửa
+    private Integer durationDays; // số ngày được cộng / trừ
 
-    @Nationalized
-    @Column(length = 500, updatable = false)
-    private String description;
+    @Nationalized // lưu Unicode (NVARCHAR) cho tiếng Hàn / Việt
+    @Column(length = 500, updatable = false) // cấu hình cột, tối đa 500 ký tự, không cho sửa
+    private String description; // mô tả
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false) // cột created_at, bắt buộc, không cho sửa
+    private LocalDateTime createdAt; // thời điểm tạo
 
-    @PrePersist
-    void onCreate() {
-        createdAt = PaymentDateTimeUtil.now();
+    @PrePersist // JPA tự gọi trước khi INSERT
+    void onCreate() { // gán giá trị mặc định trước khi INSERT
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
     }
 
     // ---- Hiển thị (không ánh xạ cột)
-    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); }
-    public String getOldEndDateText() { return PaymentDateTimeUtil.display(oldEndDate); }
-    public String getNewEndDateText() { return PaymentDateTimeUtil.display(newEndDate); }
+    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng chữ
+    public String getOldEndDateText() { return PaymentDateTimeUtil.display(oldEndDate); } // ngày hết hạn cũ dạng chữ
+    public String getNewEndDateText() { return PaymentDateTimeUtil.display(newEndDate); } // ngày hết hạn mới dạng chữ
 }

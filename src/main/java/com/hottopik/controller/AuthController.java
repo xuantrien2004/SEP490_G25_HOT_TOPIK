@@ -1,549 +1,635 @@
+// Gói chứa các Controller của hệ thống
 package com.hottopik.controller;
 
+// DTO người dùng đang đăng nhập
 import com.hottopik.dto.UserDTO;
+// Service người dùng: xác thực, đăng ký, OTP, đặt lại mật khẩu, đăng nhập Google
 import com.hottopik.service.UserService;
+// Ghi log
 import org.slf4j.Logger;
+// Tạo logger
 import org.slf4j.LoggerFactory;
+// Annotation tiêm phụ thuộc
 import org.springframework.beans.factory.annotation.Autowired;
+// Đọc giá trị cấu hình từ application.properties
 import org.springframework.beans.factory.annotation.Value;
+// Response có mã HTTP + body
 import org.springframework.http.ResponseEntity;
+// Đánh dấu lớp là Spring MVC Controller
 import org.springframework.stereotype.Controller;
+// Model truyền dữ liệu sang template
 import org.springframework.ui.Model;
+// @GetMapping, @PostMapping, @RequestParam, @RequestBody, @ResponseBody
 import org.springframework.web.bind.annotation.*;
+// Gửi thông báo flash sang trang sau redirect
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+// Phiên đăng nhập
 import jakarta.servlet.http.HttpSession;
+// Mã hóa chuỗi để đặt vào URL
 import java.net.URLEncoder;
+// Địa chỉ URL
 import java.net.URI;
+// HTTP client của Java (gọi Google xác thực token)
 import java.net.http.HttpClient;
+// Request gửi đi
 import java.net.http.HttpRequest;
+// Response nhận về
 import java.net.http.HttpResponse;
+// Bảng mã UTF-8
 import java.nio.charset.StandardCharsets;
+// Kiểu map key-value
 import java.util.Map;
+// Kiểu "có thể rỗng"
 import java.util.Optional;
 
+// Controller xác thực: đăng nhập, đăng ký + OTP email, quên mật khẩu bằng OTP, xác thực email cũ, đăng xuất, đăng nhập Google.
+// Đăng nhập thành công -> lưu UserDTO vào session với khóa "LOGGED_IN_USER" (AuthHelper đọc khóa này ở mọi Controller)
 @Controller
-public class AuthController {
+public class AuthController { // khai báo class AuthController
 
+    // Logger
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
+    // Service người dùng
     private final UserService userService;
 
+    // Google Client ID đọc từ cấu hình google.client-id (rỗng nếu chưa cấu hình)
     @Value("${google.client-id:}")
-    private String googleClientId;
+    private String googleClientId; // google Client id
 
+    // Constructor: Spring truyền UserService vào
     @Autowired
-    public AuthController(UserService userService) {
+    public AuthController(UserService userService) { // constructor AuthController
+        // Gán service
         this.userService = userService;
     }
 
 
-    // Đăng nhập và đăng ký
-    /**
-     * Hiển thị trang đăng nhập / đăng ký kèm các thông báo trạng thái từ query param.
-     */
+    // ===== TRANG ĐĂNG NHẬP / ĐĂNG KÝ =====
+    // URL: GET /login?tab=login|register&error=&unauthorized=&logout=&verified=&verifyError=&resetSuccess=
+    // Các tham số trạng thái do các luồng khác gắn vào khi chuyển về (vd RoleSecurityInterceptor gắn unauthorized=1)
+    // Trả về view auth/login.html
     @GetMapping("/login")
-    public String login(@RequestParam(value = "tab", defaultValue = "login") String tab,
-                        @RequestParam(value = "error", required = false) String error,
-                        @RequestParam(value = "unauthorized", required = false) String unauthorized,
-                        @RequestParam(value = "logout", required = false) String logout,
-                        @RequestParam(value = "verified", required = false) String verified,
-                        @RequestParam(value = "verifyError", required = false) String verifyError,
-                        @RequestParam(value = "resetSuccess", required = false) String resetSuccess,
-                        Model model,
-                        HttpSession session) {
+    public String login(@RequestParam(value = "tab", defaultValue = "login") String tab, // hàm login: đăng nhập (trả String)
+                        @RequestParam(value = "error", required = false) String error, // error = tham số query / form (không bắt buộc)
+                        @RequestParam(value = "unauthorized", required = false) String unauthorized, // unauthorized = tham số query / form (không bắt buộc)
+                        @RequestParam(value = "logout", required = false) String logout, // logout = tham số query / form (không bắt buộc)
+                        @RequestParam(value = "verified", required = false) String verified, // verified = tham số query / form (không bắt buộc)
+                        @RequestParam(value = "verifyError", required = false) String verifyError, // verifyError = tham số query / form (không bắt buộc)
+                        @RequestParam(value = "resetSuccess", required = false) String resetSuccess, // resetSuccess = tham số query / form (không bắt buộc)
+                        Model model, // model = dữ liệu đưa sang view
+                        HttpSession session) { // session = phiên đăng nhập (session)
+        // Tiêu đề tab trình duyệt
         model.addAttribute("pageTitle", "Đăng nhập · Đăng ký · HOT TOPIK"); // Tiêu đề trang
+        // Tab đang chọn (login hoặc register)
         model.addAttribute("activeTab", tab); // Tab đang chọn (login hoặc register)
 
         // Gắn thông báo lỗi hoặc thành công tương ứng với query param truyền vào
+        // Sai tài khoản/mật khẩu
         if (error != null) {
-            model.addAttribute("errorMessage", "Tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.");
+            model.addAttribute("errorMessage", "Tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại."); // đưa "errorMessage" sang view
+        // Bị chặn vì không đủ quyền (từ RoleSecurityInterceptor)
         } else if (unauthorized != null) {
-            model.addAttribute("errorMessage", "Bạn không có quyền truy cập vào khu vực này. Vui lòng đăng nhập với tài khoản phù hợp.");
+            model.addAttribute("errorMessage", "Bạn không có quyền truy cập vào khu vực này. Vui lòng đăng nhập với tài khoản phù hợp."); // đưa "errorMessage" sang view
+        // Vừa đăng xuất (từ logout())
         } else if (logout != null) {
-            model.addAttribute("successMessage", "Bạn đã đăng xuất thành công khỏi hệ thống.");
+            model.addAttribute("successMessage", "Bạn đã đăng xuất thành công khỏi hệ thống."); // đưa "successMessage" sang view
+        // Xác thực email thành công (từ verifyEmail())
         } else if (verified != null) {
-            model.addAttribute("successMessage", "Chúc mừng! Tài khoản của bạn đã được kích hoạt thành công.");
+            model.addAttribute("successMessage", "Chúc mừng! Tài khoản của bạn đã được kích hoạt thành công."); // đưa "successMessage" sang view
+        // Link xác thực sai/hết hạn
         } else if (verifyError != null) {
-            model.addAttribute("errorMessage", "Liên kết xác thực không hợp lệ hoặc đã hết hạn.");
+            model.addAttribute("errorMessage", "Liên kết xác thực không hợp lệ hoặc đã hết hạn."); // đưa "errorMessage" sang view
+        // Đặt lại mật khẩu thành công (từ handleResetPasswordOtp())
         } else if (resetSuccess != null) {
-            model.addAttribute("successMessage", "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay.");
+            model.addAttribute("successMessage", "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay."); // đưa "successMessage" sang view
         }
 
+        // Kiểm tra nếu đã đăng nhập sẵn trong session
         UserDTO loggedIn = (UserDTO) session.getAttribute("LOGGED_IN_USER"); // Kiểm tra nếu đã đăng nhập sẵn trong session
+        // Đã đăng nhập -> đưa vào model để navbar hiện đúng
         if (loggedIn != null) {
-            model.addAttribute("currentUser", loggedIn);
+            model.addAttribute("currentUser", loggedIn); // đưa "currentUser" sang view
         }
 
+        // Trả về template src/main/resources/templates/auth/login.html
         return "auth/login"; // Trả về template auth/login.html
     }
     // ================= 2. XỬ LÝ ĐĂNG NHẬP PHÂN QUYỀN =================
-    /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: ĐĂNG NHẬP HỆ THỐNG & ĐIỀU HƯỚNG PHÂN QUYỀN (LOGIN - FUNC_AUTH_04)
-     * -----------------------------------------------------------------------------------------
-     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Người dùng vào trang đăng nhập (src/main/resources/templates/auth/login.html).
-     *    - Nhập Email và Mật khẩu -> Bấm nút submit: <button type="submit" class="btn-ssak-primary">Đăng nhập</button>.
-     * 2. HTTP REQUEST & ENDPOINT:
-     *    - URL: POST /login (Form Data: email, password)
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
-     *    - Controller: com.hottopik.controller.AuthController.handleLogin()
-     *    - Triệu gọi Service: com.hottopik.service.UserService.authenticate(email, password):
-     *      + Truy vấn User từ UserRepository.findByEmail().
-     *      + Kiểm tra tài khoản: tồn tại, đã kích hoạt, không bị khóa (LOCKED).
-     *      + Đối soát mật khẩu qua passwordEncoder.matches(raw, hash).
-     *      + Lưu thông tin phiên: session.setAttribute("LOGGED_IN_USER", user).
-     * 4. TRUY VẤN CSDL:
-     *    - Bảng dbo.users (SELECT theo email, UPDATE last_login_at nếu thành công).
-     * 5. ĐIỀU HƯỚNG THEO ROLE (PHÂN QUYỀN HIỂN THỊ):
-     *    - ADMIN: redirect:/admin (Cổng Quản trị viên).
-     *    - CONTENT_MANAGER: redirect:/content (Cổng Quản lý nội dung).
-     *    - OPERATION_MANAGER: redirect:/operation (Cổng Vận hành).
-     *    - MENTOR: redirect:/teacher (Bàn chấm Giáo viên).
-     *    - LEARNER: redirect:/today (Học viên vào thẳng bảng việc học Hôm nay hoặc /onboarding nếu chưa chọn lộ trình).
-     * ========================================================================================= */
-    /**
-     * Xác thực đăng nhập bằng Email/Mật khẩu, kiểm tra trạng thái OTP/khóa tài khoản, lưu session và điều hướng theo role.
-     */
+    // ===== ĐĂNG NHẬP & ĐIỀU HƯỚNG THEO VAI TRÒ =====
+    // URL: POST /login (form ở auth/login.html; gửi email, password)
+    // UserService.authenticate(): tìm user theo email (dbo.users), so mật khẩu với bản mã hóa
+    // Điều hướng: Admin -> /admin; Content Manager -> /content (hoặc trang trước khi đăng nhập);
+    // Operation Manager -> /operation; Giáo viên -> /teacher; Học viên -> /today (hoặc /onboarding nếu chưa chọn mục tiêu)
     @PostMapping("/login")
-    public String handleLogin(@RequestParam(value = "email", required = false) String email,
-                              @RequestParam(value = "password", required = false) String password,
-                              HttpSession session,
-                              Model model) {
+    public String handleLogin(@RequestParam(value = "email", required = false) String email, // hàm handleLogin: handle đăng nhập (trả String)
+                              @RequestParam(value = "password", required = false) String password, // password = tham số query / form (không bắt buộc)
+                              HttpSession session, // session = phiên đăng nhập (session)
+                              Model model) { // model = dữ liệu đưa sang view
         // Kiểm tra dữ liệu đầu vào rỗng
         if (email == null || password == null || email.trim().isEmpty() || password.trim().isEmpty()) {
+            // Thông báo lỗi
             model.addAttribute("errorMessage", "Vui lòng nhập đầy đủ thông tin đăng nhập.");
+            // Giữ tab đăng nhập
             model.addAttribute("activeTab", "login");
+            // Hiện lại form
             return "auth/login";
         }
 
+        // Gọi UserService.authenticate(): đúng email + mật khẩu thì trả UserDTO, sai thì rỗng
         Optional<UserDTO> authResult = userService.authenticate(email, password); // Gọi service xác thực email & mật khẩu
 
         // Sai email hoặc sai mật khẩu -> trả về form kèm email đã nhập
         if (!authResult.isPresent()) {
+            // Thông báo lỗi
             model.addAttribute("errorMessage", "Tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.");
+            // Giữ tab đăng nhập
             model.addAttribute("activeTab", "login");
+            // Giữ email đã nhập
             model.addAttribute("inputEmail", email);
+            // Hiện lại form
             return "auth/login";
         }
 
+        // Lấy thông tin user đã xác thực
         UserDTO user = authResult.get(); // Lấy thông tin user đã xác thực
 
         // Kiểm tra nếu tài khoản chưa xác thực OTP
         if ("PENDING_VERIFY".equalsIgnoreCase(user.getStatus())) {
+            // Chuyển sang trang nhập OTP (verifyOtpPage)
             return "redirect:/verify-otp?email=" + URLEncoder.encode(user.getEmail(), StandardCharsets.UTF_8); // Chuyển sang trang nhập OTP
         }
 
         // Kiểm tra nếu tài khoản đang bị khóa (tạm thời hoặc vĩnh viễn)
         if ("LOCKED".equalsIgnoreCase(user.getStatus())) {
+            // Thông báo bị khóa
             model.addAttribute("errorMessage", "Tài khoản " + user.getEmail() + " đang bị tạm khóa (do sai mật khẩu 5 lần hoặc vi phạm). Vui lòng thử lại sau.");
+            // Giữ tab đăng nhập
             model.addAttribute("activeTab", "login");
+            // Hiện lại form
             return "auth/login";
         }
 
-        // Lưu thông tin người dùng vào Session
+        // Lưu thông tin người dùng vào Session (khóa "LOGGED_IN_USER")
         session.setAttribute("LOGGED_IN_USER", user);
 
-        // PHÂN QUYỀN VÀ ĐIỀU HƯỚNG CHUẨN XÁC THEO ROLE
+        // Phân quyền và điều hướng theo vai trò
         if (user.isAdmin()) {
+            // Cổng Quản trị viên (AdminController)
             return "redirect:/admin"; // Cổng Quản trị viên
         } else if (user.isContentManager()) {
+            // Cổng Quản lý nội dung (hoặc URL trước khi đăng nhập, hàm redirectContent bên dưới)
             return redirectContent(session); // Cổng Quản lý nội dung (hoặc URL trước khi login)
-        } else if (user.isOperationManager()) {
+        } else if (user.isOperationManager()) { // ngược lại, nếu user.isOperationManager()
+            // Cổng Quản lý vận hành (OperationPortalController)
             return "redirect:/operation"; // Cổng Quản lý vận hành
         } else if (user.isMentor()) {
+            // Khu Giáo viên chấm bài (TeacherPortalController)
             return "redirect:/teacher"; // Cổng Giảng viên chấm bài
         } else {
             // Học viên: nếu chưa chọn mục tiêu thì sang Onboarding, ngược lại vào trang học hôm nay
             if (user.getTargetLevel() == null || "TOPIK_0".equals(user.getTargetLevel())) {
+                // Màn chọn mục tiêu (OnboardingController)
                 return "redirect:/onboarding";
             }
+            // Trang Hôm nay (LearnerController.today)
             return "redirect:/today";
         }
     }
 
     // ================= 3. ĐIỀU HƯỚNG TAB ĐĂNG KÝ =================
-    /**
-     * Lấy đường dẫn RETURN_AFTER_LOGIN hợp lệ trong session để đưa Content Manager quay lại trang trước đó.
-     */
+    // Hàm phụ: lấy đường dẫn RETURN_AFTER_LOGIN trong session (RoleSecurityInterceptor lưu khi chặn chưa đăng nhập)
+    // để đưa Content Manager quay lại đúng trang trước đó; chỉ chấp nhận đường dẫn nội bộ bắt đầu bằng "/content/"
     private String redirectContent(HttpSession session) {
+        // Đọc đường dẫn đã lưu
         Object back = session.getAttribute("RETURN_AFTER_LOGIN");
+        // Xóa khỏi session (chỉ dùng 1 lần)
         session.removeAttribute("RETURN_AFTER_LOGIN");
+        // Là chuỗi, bắt đầu bằng /content/, không phải URL ngoài (chống chuyển hướng sang trang lạ)
         if (back instanceof String path && path.startsWith("/content/") && !path.contains("://") && !path.startsWith("//")) {
+            // Quay lại trang cũ
             return "redirect:" + path;
         }
+        // Mặc định -> cổng Content
         return "redirect:/content";
     }
 
-    /**
-     * Hiển thị trang đăng nhập ở tab đăng ký tài khoản mới.
-     */
+    // ===== TRANG ĐĂNG KÝ =====
+    // URL: GET /register -> dùng chung template auth/login.html, mở sẵn tab đăng ký
     @GetMapping("/register")
-    public String register(Model model) {
+    public String register(Model model) { // hàm register: đăng ký (trả String)
+        // Tiêu đề tab
         model.addAttribute("pageTitle", "Đăng ký tài khoản · HOT TOPIK");
+        // Mở tab đăng ký
         model.addAttribute("activeTab", "register");
+        // Trả về template auth/login.html
         return "auth/login";
     }
 
-    // ================= 4. XỬ LÝ ĐĂNG KÝ & GỬI MÃ OTP THẬT =================
-    /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: ĐĂNG KÝ TÀI KHOẢN & GỬI OTP EMAIL (REGISTER - FUNC_AUTH_01)
-     * -----------------------------------------------------------------------------------------
-     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Người học mở tab Đăng ký tại trang login.html (src/main/resources/templates/auth/login.html).
-     *    - Điền Tên hiển thị, Email, Mật khẩu, Xác nhận mật khẩu -> Bấm "Tạo tài khoản".
-     * 2. HTTP REQUEST & ENDPOINT:
-     *    - URL: POST /register (Form Data: displayName, email, password, confirmPassword)
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
-     *    - Controller: com.hottopik.controller.AuthController.handleRegister()
-     *    - Triệu gọi Service: com.hottopik.service.UserService.registerStudent():
-     *      + Kiểm tra email chưa tồn tại hoặc chưa kích hoạt.
-     *      + Mã hóa mật khẩu bằng BCryptPasswordEncoder.
-     *      + Tạo bản ghi User (status = PENDING_VERIFY, role = LEARNER).
-     *      + Sinh ngẫu nhiên mã OTP 6 chữ số, lưu vào bảng dbo.auth_tokens (hạn 5 phút).
-     *      + Triệu gọi com.hottopik.service.EmailService.sendOtpEmail() gửi email qua SMTP Gmail.
-     * 4. TRUY VẤN CSDL:
-     *    - Bảng dbo.users (INSERT/UPDATE email, password, role = 'LEARNER', status = 'PENDING_VERIFY').
-     *    - Bảng dbo.auth_tokens (INSERT email, otp, expired_at).
-     * 5. HIỂN THỊ KẾT QUẢ CHO NGƯỜI DÙNG:
-     *    - Controller trả về: redirect:/verify-otp?email={encodedEmail}
-     *    - Giao diện chuyển hướng đến màn hình nhập OTP 6 ô số (src/main/resources/templates/auth/verify-otp.html).
-     * ========================================================================================= */
-    /**
-     * Kiểm tra dữ liệu đăng ký học viên mới, tạo tài khoản chờ xác thực và gửi mã OTP qua email.
-     */
+    // ================= 4. XỬ LÝ ĐĂNG KÝ & GỬI MÃ OTP =================
+    // ===== ĐĂNG KÝ TÀI KHOẢN & GỬI OTP EMAIL =====
+    // URL: POST /register (tab Đăng ký ở auth/login.html; gửi displayName, email, password, confirmPassword)
+    // UserService.registerStudent(): mã hóa mật khẩu, tạo user PENDING_VERIFY vai trò học viên,
+    // sinh OTP 6 số (hạn 5 phút, bảng dbo.auth_tokens) và gửi email qua EmailService
+    // Thành công -> màn hình nhập OTP (auth/verify-otp.html)
     @PostMapping("/register")
-    public String handleRegister(@RequestParam("displayName") String displayName,
-                                 @RequestParam("email") String email,
-                                 @RequestParam("password") String password,
-                                 @RequestParam("confirmPassword") String confirmPassword,
-                                 RedirectAttributes redirectAttributes) {
+    public String handleRegister(@RequestParam(value = "displayName", required = false) String displayName, // hàm handleRegister: handle đăng ký (trả String)
+                                 @RequestParam(value = "email", required = false) String email, // email = tham số query / form
+                                 @RequestParam(value = "password", required = false) String password, // password = tham số query / form
+                                 @RequestParam(value = "confirmPassword", required = false) String confirmPassword, // confirmPassword = tham số query / form
+                                 RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
         // Kiểm tra các trường bắt buộc
         if (displayName == null || email == null || password == null || confirmPassword == null) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng điền đầy đủ các trường thông tin!");
+            // Về tab đăng ký
             return "redirect:/login?tab=register";
         }
 
         // Mật khẩu tối thiểu 6 ký tự
         if (password.length() < 6) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Mật khẩu phải có tối thiểu 6 ký tự!");
+            // Về tab đăng ký
             return "redirect:/login?tab=register";
         }
 
         // Kiểm tra mật khẩu xác nhận phải trùng khớp
         if (!password.equals(confirmPassword)) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Mật khẩu xác nhận không khớp! Vui lòng nhập lại.");
+            // Về tab đăng ký
             return "redirect:/login?tab=register";
         }
 
+        // Gọi UserService.registerStudent(): lưu user PENDING_VERIFY và gửi OTP; false nếu email đã kích hoạt
         boolean registered = userService.registerStudent(displayName, email, password); // Lưu user PENDING_VERIFY và gửi OTP
+        // Email đã được dùng
         if (!registered) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Email " + email + " đã được đăng ký và kích hoạt trước đó!");
+            // Về tab đăng nhập
             return "redirect:/login?tab=login";
         }
 
-        // Chuyển hướng sang màn hình nhập mã OTP 6 số
+        // Chuyển hướng sang màn hình nhập mã OTP 6 số (email viết thường, mã hóa URL)
         return "redirect:/verify-otp?email=" + URLEncoder.encode(email.trim().toLowerCase(), StandardCharsets.UTF_8);
     }
 
     // ================= 5. MÀN HÌNH & XỬ LÝ XÁC THỰC OTP ĐĂNG KÝ =================
-    /**
-     * Hiển thị màn hình nhập mã OTP 6 số để kích hoạt tài khoản.
-     */
+    // ===== TRANG NHẬP OTP KÍCH HOẠT =====
+    // URL: GET /verify-otp?email=...
     @GetMapping("/verify-otp")
-    public String verifyOtpPage(@RequestParam("email") String email, Model model) {
+    public String verifyOtpPage(@RequestParam("email") String email, Model model) { // hàm verifyOtpPage: verify Otp trang (trả String)
+        // Tiêu đề tab
         model.addAttribute("pageTitle", "Nhập mã OTP kích hoạt tài khoản · HOT TOPIK");
+        // Email để gửi kèm form xác thực
         model.addAttribute("email", email);
+        // Trả về template src/main/resources/templates/auth/verify-otp.html
         return "auth/verify-otp";
     }
 
-    /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: XÁC THỰC MÃ OTP & KÍCH HOẠT TÀI KHOẢN (VERIFY OTP - FUNC_AUTH_02)
-     * -----------------------------------------------------------------------------------------
-     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Người học nhận mã OTP 6 số trong email, nhập vào 6 ô số trên màn hình auth/verify-otp.html.
-     *    - Bấm nút: <button type="submit" class="btn-ssak-primary">Xác nhận kích hoạt</button>.
-     * 2. HTTP REQUEST & ENDPOINT:
-     *    - URL: POST /verify-otp (Form Data: email, otpCode)
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
-     *    - Controller: com.hottopik.controller.AuthController.handleVerifyOtp()
-     *    - Triệu gọi Service: com.hottopik.service.UserService.verifyRegistrationOtp(email, otpCode):
-     *      + Đối soát mã OTP trong bảng dbo.auth_tokens (chưa dùng is_used = 0, chưa hết hạn expired_at > now).
-     *      + Cập nhật status của User sang 'ACTIVE'.
-     *      + Đánh dấu token is_used = true.
-     *      + Tự động đăng nhập: session.setAttribute("LOGGED_IN_USER", activeUser).
-     * 4. TRUY VẤN CSDL:
-     *    - Bảng dbo.auth_tokens (SELECT token, UPDATE is_used = 1).
-     *    - Bảng dbo.users (UPDATE status = 'ACTIVE').
-     * 5. HIỂN THỊ KẾT QUẢ CHO NGƯỜI DÙNG:
-     *    - Controller trả về: redirect:/onboarding
-     *    - Học viên được đưa ngay vào màn hình Chào mừng & Hướng dẫn bắt đầu học (src/main/resources/templates/onboarding/index.html).
-     * ========================================================================================= */
-    /**
-     * Xác thực mã OTP đăng ký; nếu hợp lệ thì kích hoạt tài khoản, lưu session và chuyển sang /onboarding.
-     */
+    // ===== XÁC THỰC OTP & KÍCH HOẠT TÀI KHOẢN =====
+    // URL: POST /verify-otp (form 6 ô số ở auth/verify-otp.html; gửi email, otpCode)
+    // UserService.verifyRegistrationOtp(): OTP đúng, chưa dùng, chưa hết hạn -> user ACTIVE, token đánh dấu đã dùng
+    // Thành công -> tự đăng nhập và sang /onboarding
     @PostMapping("/verify-otp")
-    public String handleVerifyOtp(@RequestParam("email") String email,
-                                  @RequestParam("otpCode") String otpCode,
-                                  HttpSession session,
-                                  Model model) {
+    public String handleVerifyOtp(@RequestParam("email") String email, // hàm handleVerifyOtp: handle Verify Otp (trả String)
+                                  @RequestParam("otpCode") String otpCode, // otpCode = tham số query / form
+                                  HttpSession session, // session = phiên đăng nhập (session)
+                                  Model model) { // model = dữ liệu đưa sang view
+        // Gọi UserService.verifyRegistrationOtp(): kiểm tra mã OTP
         Optional<UserDTO> userOpt = userService.verifyRegistrationOtp(email, otpCode); // Kiểm tra mã OTP trong DB/RAM
 
+        // OTP hợp lệ
         if (userOpt.isPresent()) {
+            // Lấy user vừa được kích hoạt (ACTIVE)
             UserDTO activeUser = userOpt.get(); // Lấy user vừa được kích hoạt (ACTIVE)
+            // Đăng nhập tự động vào session
             session.setAttribute("LOGGED_IN_USER", activeUser); // Đăng nhập tự động vào session
             // Kích hoạt thành công -> chuyển ngay sang Onboarding để học viên chọn mục tiêu
             return "redirect:/onboarding";
-        } else {
+        } else { // trường hợp còn lại
             // Sai hoặc hết hạn OTP -> giữ lại trang nhập OTP và báo lỗi
             model.addAttribute("errorMessage", "Mã OTP không chính xác hoặc đã hết hạn (quá 5 phút). Vui lòng thử lại!");
+            // Email
             model.addAttribute("email", email);
+            // Tiêu đề tab
             model.addAttribute("pageTitle", "Nhập mã OTP kích hoạt tài khoản · HOT TOPIK");
+            // Hiện lại trang nhập OTP
             return "auth/verify-otp";
         }
     }
 
-    /**
-     * Gửi lại mã OTP kích hoạt tài khoản mới đến email người dùng.
-     */
+    // ===== GỬI LẠI OTP KÍCH HOẠT =====
+    // URL: GET /resend-verify-otp?email=... (link "Gửi lại mã" ở auth/verify-otp.html)
     @GetMapping("/resend-verify-otp")
-    public String resendVerifyOtp(@RequestParam("email") String email, RedirectAttributes redirectAttributes) {
+    public String resendVerifyOtp(@RequestParam("email") String email, RedirectAttributes redirectAttributes) { // hàm resendVerifyOtp: resend Verify Otp (trả String)
+        // Gọi UserService.resendRegistrationOtp(): sinh OTP mới và gửi email
         userService.resendRegistrationOtp(email);
+        // Thông báo đã gửi
         redirectAttributes.addFlashAttribute("successMessage", "Đã gửi lại mã OTP mới đến email của bạn. Vui lòng kiểm tra hộp thư!");
+        // Quay lại trang nhập OTP
         return "redirect:/verify-otp?email=" + URLEncoder.encode(email, StandardCharsets.UTF_8);
     }
 
-    // ================= 6. LUỒNG QUÊN MẬT KHẨU BẰNG MÃ OTP THẬT =================
-    /**
-     * Xử lý yêu cầu quên mật khẩu: gửi mã OTP khôi phục tới email và chuyển sang trang đặt lại mật khẩu.
-     */
+    // ================= 6. LUỒNG QUÊN MẬT KHẨU BẰNG MÃ OTP =================
+    // ===== YÊU CẦU QUÊN MẬT KHẨU =====
+    // URL: POST /forgot-password (form "Quên mật khẩu" ở auth/login.html; gửi email)
+    // Gửi OTP khôi phục tới email rồi chuyển sang trang đặt lại mật khẩu
     @PostMapping("/forgot-password")
-    public String handleForgotPassword(@RequestParam("email") String email, RedirectAttributes redirectAttributes) {
+    public String handleForgotPassword(@RequestParam("email") String email, RedirectAttributes redirectAttributes) { // hàm handleForgotPassword: handle Forgot mật khẩu (trả String)
+        // Không nhập email
         if (email == null || email.trim().isEmpty()) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Vui lòng nhập địa chỉ email của bạn!");
+            // Về tab đăng nhập
             return "redirect:/login?tab=login";
         }
 
+        // Gọi UserService.sendPasswordResetOtp(): sinh OTP khôi phục và gửi email
         userService.sendPasswordResetOtp(email.trim());
         // Chuyển hướng sang trang nhập OTP và mật khẩu mới
         return "redirect:/reset-password-otp?email=" + URLEncoder.encode(email.trim().toLowerCase(), StandardCharsets.UTF_8);
     }
 
-    /**
-     * Hiển thị màn hình nhập mã OTP và mật khẩu mới để đặt lại mật khẩu.
-     */
+    // ===== TRANG ĐẶT LẠI MẬT KHẨU BẰNG OTP =====
+    // URL: GET /reset-password-otp?email=...
     @GetMapping("/reset-password-otp")
-    public String resetPasswordOtpPage(@RequestParam("email") String email, Model model) {
+    public String resetPasswordOtpPage(@RequestParam("email") String email, Model model) { // hàm resetPasswordOtpPage: đặt lại mật khẩu Otp trang (trả String)
+        // Tiêu đề tab
         model.addAttribute("pageTitle", "Đặt lại mật khẩu bằng mã OTP · HOT TOPIK");
+        // Email
         model.addAttribute("email", email);
+        // Trả về template src/main/resources/templates/auth/reset-password-otp.html
         return "auth/reset-password-otp";
     }
 
-    /**
-     * Kiểm tra mật khẩu mới và xác thực OTP để cập nhật lại mật khẩu cho tài khoản.
-     */
+    // ===== ĐẶT LẠI MẬT KHẨU =====
+    // URL: POST /reset-password-otp (gửi email, otpCode, newPassword, confirmPassword)
+    // Kiểm tra mật khẩu mới rồi xác thực OTP và cập nhật mật khẩu
     @PostMapping("/reset-password-otp")
-    public String handleResetPasswordOtp(@RequestParam("email") String email,
-                                         @RequestParam("otpCode") String otpCode,
-                                         @RequestParam("newPassword") String newPassword,
-                                         @RequestParam("confirmPassword") String confirmPassword,
-                                         Model model,
-                                         RedirectAttributes redirectAttributes) {
+    public String handleResetPasswordOtp(@RequestParam("email") String email, // hàm handleResetPasswordOtp: handle đặt lại mật khẩu Otp (trả String)
+                                         @RequestParam("otpCode") String otpCode, // otpCode = tham số query / form
+                                         @RequestParam("newPassword") String newPassword, // newPassword = tham số query / form
+                                         @RequestParam("confirmPassword") String confirmPassword, // confirmPassword = tham số query / form
+                                         Model model, // model = dữ liệu đưa sang view
+                                         RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
         // Kiểm tra độ dài mật khẩu mới
         if (newPassword == null || newPassword.length() < 6) {
+            // Thông báo lỗi
             model.addAttribute("errorMessage", "Mật khẩu mới phải có tối thiểu 6 ký tự!");
+            // Email
             model.addAttribute("email", email);
+            // Hiện lại form
             return "auth/reset-password-otp";
         }
 
         // Kiểm tra xác nhận mật khẩu mới
         if (!newPassword.equals(confirmPassword)) {
+            // Thông báo lỗi
             model.addAttribute("errorMessage", "Mật khẩu xác nhận không khớp!");
+            // Email
             model.addAttribute("email", email);
+            // Hiện lại form
             return "auth/reset-password-otp";
         }
 
+        // Gọi UserService.resetPasswordWithOtp(): xác thực OTP và cập nhật mật khẩu mới (đã mã hóa)
         boolean success = userService.resetPasswordWithOtp(email, otpCode, newPassword); // Xác thực OTP và cập nhật mật khẩu mới
+        // Thành công
         if (success) {
+            // Báo thành công ở trang login (tham số resetSuccess)
             redirectAttributes.addFlashAttribute("resetSuccess", "1"); // Báo thành công ở trang login
+            // Về tab đăng nhập
             return "redirect:/login?tab=login";
-        } else {
+        } else { // trường hợp còn lại
+            // OTP sai/hết hạn
             model.addAttribute("errorMessage", "Mã OTP không đúng hoặc đã hết hạn (quá 5 phút). Vui lòng thử lại!");
+            // Email
             model.addAttribute("email", email);
+            // Hiện lại form
             return "auth/reset-password-otp";
         }
     }
 
-    /**
-     * Gửi lại mã OTP khôi phục mật khẩu đến email người dùng.
-     */
+    // ===== GỬI LẠI OTP KHÔI PHỤC MẬT KHẨU =====
+    // URL: GET /resend-reset-otp?email=...
     @GetMapping("/resend-reset-otp")
-    public String resendResetOtp(@RequestParam("email") String email, RedirectAttributes redirectAttributes) {
+    public String resendResetOtp(@RequestParam("email") String email, RedirectAttributes redirectAttributes) { // hàm resendResetOtp: resend đặt lại Otp (trả String)
+        // Gọi UserService.sendPasswordResetOtp(): sinh OTP mới và gửi email
         userService.sendPasswordResetOtp(email);
+        // Thông báo đã gửi
         redirectAttributes.addFlashAttribute("successMessage", "Đã gửi lại mã OTP khôi phục mật khẩu đến email của bạn!");
+        // Quay lại trang đặt lại mật khẩu
         return "redirect:/reset-password-otp?email=" + URLEncoder.encode(email, StandardCharsets.UTF_8);
     }
 
     // ================= 7. HỖ TRỢ LINK XÁC THỰC EMAIL CŨ =================
-    /**
-     * Hỗ trợ kích hoạt tài khoản thông qua liên kết chứa token xác thực email cũ.
-     */
+    // ===== KÍCH HOẠT BẰNG LINK TOKEN (CÁCH CŨ) =====
+    // URL: GET /verify-email?token=... (link trong email kiểu cũ)
     @GetMapping("/verify-email")
-    public String verifyEmail(@RequestParam(value = "token", required = false) String token,
-                              RedirectAttributes redirectAttributes) {
+    public String verifyEmail(@RequestParam(value = "token", required = false) String token, // hàm verifyEmail: verify email (trả String)
+                              RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
+        // Thiếu token -> báo lỗi xác thực
         if (token == null || token.trim().isEmpty()) {
-            return "redirect:/login?verifyError=1";
+            return "redirect:/login?verifyError=1"; // chuyển hướng về /login?verifyError=1
         }
+        // Gọi UserService.verifyEmailByToken(): kích hoạt tài khoản nếu token hợp lệ
         boolean success = userService.verifyEmailByToken(token);
+        // Thành công -> verified=1; thất bại -> verifyError=1 (login() hiện thông báo tương ứng)
         return success ? "redirect:/login?verified=1" : "redirect:/login?verifyError=1";
     }
 
     // ================= 8. ĐĂNG XUẤT =================
-    /**
-     * Xóa thông tin người dùng khỏi session, hủy phiên làm việc và chuyển hướng về trang đăng nhập.
-     */
+    // ===== ĐĂNG XUẤT =====
+    // URL: GET /logout (menu tài khoản)
     @GetMapping("/logout")
-    public String logout(HttpSession session) {
+    public String logout(HttpSession session) { // hàm logout: đăng xuất (trả String)
+        // Xóa người dùng khỏi session
         session.removeAttribute("LOGGED_IN_USER");
+        // Hủy toàn bộ phiên
         session.invalidate();
+        // Về trang đăng nhập kèm thông báo đã đăng xuất
         return "redirect:/login?logout=1";
     }
 
     // ================= 9. ĐĂNG NHẬP BẰNG GOOGLE (OAuth2 Sign-In) =================
 
-    /**
-     * Trả về Google Client ID cho frontend
-     */
+    // ===== API: LẤY GOOGLE CLIENT ID =====
+    // URL: GET /auth/google-client-id (JS ở auth/login.html gọi để khởi tạo nút "Đăng nhập với Google")
     @GetMapping("/auth/google-client-id")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<Map<String, String>> getGoogleClientId() {
+    public ResponseEntity<Map<String, String>> getGoogleClientId() { // hàm getGoogleClientId: lấy Google Client id (trả ResponseEntity<Map<String, St…)
+        // Chưa cấu hình -> configured = false (JS ẩn nút Google)
         if (googleClientId == null || googleClientId.isEmpty()) {
-            return ResponseEntity.ok(Map.of("clientId", "", "configured", "false"));
+            return ResponseEntity.ok(Map.of("clientId", "", "configured", "false")); // HTTP 200 kèm dữ liệu
         }
+        // Có cấu hình -> trả Client ID
         return ResponseEntity.ok(Map.of("clientId", googleClientId, "configured", "true"));
     }
 
-    /**
-     * Nhận credential token từ Google Sign-In JavaScript, xác thực server-side,
-     * tìm hoặc tạo user, lưu session, trả về URL redirect.
-     */
+    // ===== ĐĂNG NHẬP BẰNG GOOGLE =====
+    // URL: POST /auth/google (JS Google Sign-In gửi body JSON {credential: <ID token>})
+    // Server gọi Google tokeninfo để xác thực token, kiểm tra aud khớp Client ID, tìm/tạo user, lưu session
+    // Trả JSON {redirect: URL theo vai trò, success}
     @PostMapping("/auth/google")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<Map<String, String>> handleGoogleSignIn(
-            @RequestBody Map<String, String> payload,
-            HttpSession session) {
+    public ResponseEntity<Map<String, String>> handleGoogleSignIn( // hàm handleGoogleSignIn: handle Google Sign In (trả ResponseEntity<Map<String, St…)
+            @RequestBody Map<String, String> payload, // payload = JSON gửi lên trong body
+            HttpSession session) { // session = phiên đăng nhập (session)
 
+        // Lấy ID token Google từ request JSON
         String credential = payload.get("credential"); // Lấy ID token Google từ request JSON
+        // Thiếu token -> HTTP 400
         if (credential == null || credential.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Thiếu credential token từ Google."));
+            return ResponseEntity.badRequest().body(Map.of("error", "Thiếu credential token từ Google.")); // trả HTTP 400
         }
 
-        try {
+        try { // bắt lỗi cho khối lệnh bên dưới
             // Xác thực ID token qua Google OAuth2 tokeninfo API
+            // Tạo HTTP client
             HttpClient client = HttpClient.newHttpClient();
+            // Request GET tới tokeninfo kèm id_token
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://oauth2.googleapis.com/tokeninfo?id_token=" + credential))
-                    .GET()
-                    .build();
+                    .uri(URI.create("https://oauth2.googleapis.com/tokeninfo?id_token=" + credential)) // gọi tiếp uri()
+                    .GET() // gọi tiếp GET()
+                    .build(); // tạo đối tượng
 
+            // Gửi HTTP GET tới Google, nhận chuỗi JSON
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString()); // Gửi HTTP GET tới Google
 
+            // Google trả lỗi -> token không hợp lệ/hết hạn
             if (response.statusCode() != 200) {
+                // Ghi log cảnh báo
                 log.warn("Google token verification failed: HTTP {}", response.statusCode());
+                // HTTP 400
                 return ResponseEntity.badRequest().body(Map.of("error", "Token Google không hợp lệ hoặc đã hết hạn."));
             }
 
+            // Chuỗi JSON Google trả về
             String body = response.body(); // Chuỗi JSON Google trả về
 
-            // Parse JSON response thủ công (tránh dependency thêm)
+            // Đọc JSON thủ công bằng hàm extractJsonValue (tránh thêm thư viện)
+            // Email tài khoản Google
             String email = extractJsonValue(body, "email"); // Email tài khoản Google
+            // Tên hiển thị
             String name = extractJsonValue(body, "name"); // Tên hiển thị
+            // Ảnh đại diện
             String picture = extractJsonValue(body, "picture"); // Ảnh đại diện
+            // Trạng thái xác thực email (đọc nhưng chưa dùng)
             String emailVerified = extractJsonValue(body, "email_verified"); // Trạng thái xác thực email
+            // Client ID mà token được cấp cho
             String aud = extractJsonValue(body, "aud"); // Client ID nhận token
 
+            // Không có email -> HTTP 400
             if (email == null || email.isEmpty()) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Không lấy được email từ tài khoản Google."));
+                return ResponseEntity.badRequest().body(Map.of("error", "Không lấy được email từ tài khoản Google.")); // trả HTTP 400
             }
 
-            // Kiểm tra audience khớp với client ID đã cấu hình
+            // Kiểm tra audience khớp với client ID đã cấu hình (chống dùng token của ứng dụng khác)
             if (googleClientId != null && !googleClientId.isEmpty() && !googleClientId.equals(aud)) {
+                // Ghi log cảnh báo
                 log.warn("Google token audience mismatch: expected={}, got={}", googleClientId, aud);
+                // HTTP 400
                 return ResponseEntity.badRequest().body(Map.of("error", "Token Google không khớp với ứng dụng."));
             }
 
-            // Tìm hoặc tạo user từ thông tin Google
+            // Gọi UserService.findOrCreateGoogleUser(): tìm user theo email, chưa có thì tạo học viên mới
             UserDTO user = userService.findOrCreateGoogleUser(email, name, picture);
+            // Không tạo/tìm được -> HTTP 400
             if (user == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Không thể tạo hoặc tìm tài khoản."));
+                return ResponseEntity.badRequest().body(Map.of("error", "Không thể tạo hoặc tìm tài khoản.")); // trả HTTP 400
             }
 
             // Chặn đăng nhập nếu tài khoản đang bị khóa
             if ("LOCKED".equalsIgnoreCase(user.getStatus())) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Tài khoản " + email + " đang bị tạm khóa."));
+                return ResponseEntity.badRequest().body(Map.of("error", "Tài khoản " + email + " đang bị tạm khóa.")); // trả HTTP 400
             }
 
             // Lưu vào session
             session.setAttribute("LOGGED_IN_USER", user);
+            // Ghi log đăng nhập thành công
             log.info(">>> [HOT TOPIK] Đăng nhập Google thành công: {} ({})", user.getDisplayName(), email);
 
-            // Xác định redirect URL theo role
+            // Xác định URL chuyển hướng theo vai trò (giống handleLogin)
             String redirectUrl;
+            // Admin
             if (user.isAdmin()) {
-                redirectUrl = "/admin";
+                redirectUrl = "/admin"; // cập nhật redirectUrl
+            // Content Manager
             } else if (user.isContentManager()) {
-                redirectUrl = "/content";
+                redirectUrl = "/content"; // cập nhật redirectUrl
+            // Operation Manager
             } else if (user.isOperationManager()) {
-                redirectUrl = "/operation";
+                redirectUrl = "/operation"; // cập nhật redirectUrl
+            // Giáo viên
             } else if (user.isMentor()) {
-                redirectUrl = "/teacher";
-            } else {
+                redirectUrl = "/teacher"; // cập nhật redirectUrl
+            } else { // trường hợp còn lại
                 // Học viên - kiểm tra nếu chưa chọn mục tiêu
                 if (user.getTargetLevel() == null || "TOPIK_0".equals(user.getTargetLevel())) {
-                    redirectUrl = "/onboarding";
-                } else {
-                    redirectUrl = "/today";
+                    redirectUrl = "/onboarding"; // cập nhật redirectUrl
+                } else { // trường hợp còn lại
+                    redirectUrl = "/today"; // cập nhật redirectUrl
                 }
             }
 
+            // Trả URL điều hướng cho JS frontend
             return ResponseEntity.ok(Map.of("redirect", redirectUrl, "success", "true")); // Trả URL điều hướng cho JS frontend
 
         } catch (Exception ex) {
+            // Lỗi mạng/khác -> ghi log lỗi
             log.error("Lỗi xử lý Google Sign-In: {}", ex.getMessage(), ex);
+            // HTTP 500
             return ResponseEntity.internalServerError().body(Map.of("error", "Lỗi hệ thống khi xử lý đăng nhập Google."));
         }
     }
 
-    /**
-     * Helper: trích xuất giá trị từ JSON string đơn giản (tránh dependency Jackson/Gson)
-     */
+    // Hàm phụ: lấy giá trị của khóa key trong chuỗi JSON phẳng đơn giản (tránh thêm thư viện Jackson/Gson)
+    // Hỗ trợ giá trị chuỗi "..." và giá trị không phải chuỗi (true/false/số); không có khóa -> null
     private String extractJsonValue(String json, String key) {
+        // Chuỗi cần tìm, vd "email"
         String searchKey = "\"" + key + "\"";
+        // Vị trí khóa
         int keyIdx = json.indexOf(searchKey);
+        // Không có khóa -> null
         if (keyIdx == -1) return null;
 
+        // Vị trí dấu ":" sau khóa
         int colonIdx = json.indexOf(":", keyIdx + searchKey.length());
+        // Không có -> null
         if (colonIdx == -1) return null;
 
         // Tìm giá trị sau dấu :
         int start = colonIdx + 1;
+        // Bỏ qua khoảng trắng và tab
         while (start < json.length() && (json.charAt(start) == ' ' || json.charAt(start) == '\t')) {
-            start++;
+            start++; // cập nhật start
         }
 
+        // Hết chuỗi -> null
         if (start >= json.length()) return null;
 
+        // Giá trị bắt đầu bằng dấu nháy kép
         if (json.charAt(start) == '"') {
-            // Giá trị chuỗi
+            // Giá trị chuỗi: tìm dấu nháy đóng
             int end = json.indexOf('"', start + 1);
+            // Không có dấu đóng -> null
             if (end == -1) return null;
+            // Phần giữa 2 dấu nháy
             return json.substring(start + 1, end);
-        } else {
-            // Giá trị không phải chuỗi (boolean, number)
+        } else { // trường hợp còn lại
+            // Giá trị không phải chuỗi (boolean, number): đọc tới dấu "," hoặc "}"
             int end = start;
+            // Tiến tới khi gặp , hoặc }
             while (end < json.length() && json.charAt(end) != ',' && json.charAt(end) != '}') {
-                end++;
+                end++; // cập nhật end
             }
+            // Cắt và bỏ khoảng trắng
             return json.substring(start, end).trim();
         }
     }

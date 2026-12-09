@@ -210,7 +210,9 @@
     <!-- User Profile Card -->
     <a th:href="@{/content/profile}" class="profile-card">
         <div class="profile-avatar">
-            <span th:text="${currentUser != null ? #strings.substring(currentUser.fullName, 0, 1) : 'U'}">H</span>
+            <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+            <img th:if="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+            <span th:unless="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${currentUser != null ? #strings.substring(currentUser.fullName, 0, 1) : 'U'}">H</span>
         </div>
         <div class="profile-info">
             <span class="profile-name" th:text="${currentUser != null ? currentUser.fullName : 'Người dùng'}">Lê Thu Hà</span>

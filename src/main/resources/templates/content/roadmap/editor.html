@@ -48,10 +48,6 @@
                         <label for="questions">Số câu mỗi bài</label>
                         <input id="questions" class="form-control ssak-input" type="number" min="5" max="30" name="questions" th:value="${program.questionsPerSession}" th:readonly="${!editable}" required>
                     </div>
-                    <div>
-                        <label for="weekly">Số câu ôn tuần</label>
-                        <input id="weekly" class="form-control ssak-input" type="number" min="5" max="40" name="weekly" th:value="${program.weeklyReviewQuestions}" th:readonly="${!editable}" required>
-                    </div>
                     <div class="full">
                         <label for="note">Ghi chú</label>
                         <input id="note" class="form-control ssak-input" name="note" maxlength="500" th:value="${program.note}" th:readonly="${!editable}">
@@ -168,13 +164,12 @@
                             <div class="cm-muted" th:text="${day.phase}">Làm quen</div>
                             <div th:if="${#lists.isEmpty(day.slots)}" class="rd-slot">Trống, chờ mốc</div>
                             <div th:each="slot : ${day.slots}" class="rd-slot"
-                                 th:classappend="${slot.kind == 'NEW'} ? 'new' : (${slot.kind == 'WEEKLY'} ? 'weekly' : (${slot.kind == 'MINI' or slot.kind == 'FULL'} ? 'weekly' : 'review'))">
-                                <span th:if="${slot.kind == 'WEEKLY'}">Ôn tuần</span>
+                                 th:classappend="${slot.kind == 'NEW'} ? 'new' : (${slot.kind == 'MINI' or slot.kind == 'FULL'} ? 'test' : 'review')">
                                 <span th:if="${slot.kind == 'NEW'}">Bài mới</span>
                                 <span th:if="${slot.kind == 'REVIEW'}" th:text="${'Ôn lần ' + slot.repetition}">Ôn</span>
                                 <span th:if="${slot.kind == 'MINI'}">Mini test</span>
                                 <span th:if="${slot.kind == 'FULL'}">Full test</span>
-                                <div th:if="${slot.name != null and slot.kind != 'WEEKLY'}" th:text="${slot.name}">Tên dạng</div>
+                                <div th:if="${slot.name != null}" th:text="${slot.name}">Tên dạng</div>
                             </div>
                         </article>
                     </div>

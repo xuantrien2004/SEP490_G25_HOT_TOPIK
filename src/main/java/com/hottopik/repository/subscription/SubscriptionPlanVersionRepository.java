@@ -1,21 +1,23 @@
-package com.hottopik.repository.subscription;
+package com.hottopik.repository.subscription; // gói com.hottopik.repository.subscription
 
-import com.hottopik.entity.subscription.SubscriptionPlanVersion;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import com.hottopik.entity.subscription.SubscriptionPlanVersion; // entity SubscriptionPlanVersion
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
+import java.util.Collection; // kiểu Collection
+import java.util.List; // kiểu List
+import java.util.Optional; // kiểu Optional
 
-public interface SubscriptionPlanVersionRepository extends JpaRepository<SubscriptionPlanVersion, Long> {
+// ===== SubscriptionPlanVersionRepository: PHIÊN BẢN GÓI =====
+// Dùng ở SubscriptionPlanService, SubscriptionOrderService, PlanVersionService
+public interface SubscriptionPlanVersionRepository extends JpaRepository<SubscriptionPlanVersion, Long> { // kế thừa CRUD sẵn
 
-    /** Phiên bản hiện hành của nhiều gói trong một truy vấn. */
-    @Query("SELECT v FROM SubscriptionPlanVersion v JOIN FETCH v.plan p WHERE p.id IN :planIds AND v.versionNumber = p.currentVersionNo")
-    List<SubscriptionPlanVersion> findCurrentByPlanIds(@Param("planIds") Collection<Long> planIds);
+    // Phiên bản hiện hành của nhiều gói trong một truy vấn.
+    @Query("SELECT v FROM SubscriptionPlanVersion v JOIN FETCH v.plan p WHERE p.id IN :planIds AND v.versionNumber = p.currentVersionNo") // câu JPQL tự viết
+    List<SubscriptionPlanVersion> findCurrentByPlanIds(@Param("planIds") Collection<Long> planIds); // planIds
 
-    Optional<SubscriptionPlanVersion> findByPlan_IdAndVersionNumber(Long planId, int versionNumber);
+    Optional<SubscriptionPlanVersion> findByPlan_IdAndVersionNumber(Long planId, int versionNumber); // SELECT theo plan.id và versionNumber
 
-    List<SubscriptionPlanVersion> findByPlan_IdOrderByVersionNumberDesc(Long planId);
+    List<SubscriptionPlanVersion> findByPlan_IdOrderByVersionNumberDesc(Long planId); // SELECT theo plan.id, sắp versionNumber giảm
 }

@@ -1,42 +1,47 @@
-package com.hottopik.repository.subscription;
+package com.hottopik.repository.subscription; // gói com.hottopik.repository.subscription
 
-import com.hottopik.entity.subscription.SubscriptionStatus;
-import com.hottopik.entity.subscription.UserSubscription;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import com.hottopik.entity.subscription.SubscriptionStatus; // entity SubscriptionStatus
+import com.hottopik.entity.subscription.UserSubscription; // entity UserSubscription
+import jakarta.persistence.LockModeType; // kiểu khoá
+import org.springframework.data.domain.Page; // trang kết quả
+import org.springframework.data.domain.Pageable; // tham số phân trang
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Lock; // khoá bản ghi khi đọc
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
 
-import java.time.LocalDateTime;
-import java.util.List;
+import java.time.LocalDateTime; // ngày giờ
+import java.util.List; // kiểu List
 
-public interface UserSubscriptionRepository extends JpaRepository<UserSubscription, Long> {
+// ===== UserSubscriptionRepository: PREMIUM CỦA HỌC VIÊN (BẢNG subscriptions) =====
+// Dùng ở SubscriptionAccessService, UserSubscriptionService, RevenueService
+public interface UserSubscriptionRepository extends JpaRepository<UserSubscription, Long> { // kế thừa CRUD sẵn
 
-    /** Premium hợp lệ tại thời điểm now (không phụ thuộc Scheduler đã cập nhật EXPIRED hay chưa). */
-    @Query("SELECT s FROM UserSubscription s WHERE s.userId = :userId AND s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE "
-            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now) ORDER BY s.endsAt DESC")
-    List<UserSubscription> findValid(@Param("userId") Long userId, @Param("now") LocalDateTime now);
+    // Premium hợp lệ tại thời điểm now (không phụ thuộc Scheduler đã cập nhật EXPIRED hay chưa).
+    @Query("SELECT s FROM UserSubscription s WHERE s.userId = :userId AND s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE " // của học viên, ACTIVE
+            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now) ORDER BY s.endsAt DESC") // đã bắt đầu, chưa hết hạn
+    List<UserSubscription> findValid(@Param("userId") Long userId, @Param("now") LocalDateTime now); // userId, now
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT s FROM UserSubscription s WHERE s.userId = :userId AND s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE")
-    List<UserSubscription> findActiveForUpdate(@Param("userId") Long userId);
+    // Khoá ghi các bản ghi ACTIVE của học viên
+    @Lock(LockModeType.PESSIMISTIC_WRITE) // khoá ghi bản ghi khi đọc (SELECT ... WITH UPDLOCK) chống xử lý trùng
+    @Query("SELECT s FROM UserSubscription s WHERE s.userId = :userId AND s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE") // câu JPQL tự viết
+    List<UserSubscription> findActiveForUpdate(@Param("userId") Long userId); // userId
 
-    List<UserSubscription> findTop200ByStatusAndEndsAtLessThanEqual(SubscriptionStatus status, LocalDateTime now);
+    List<UserSubscription> findTop200ByStatusAndEndsAtLessThanEqual(SubscriptionStatus status, LocalDateTime now); // SELECT tối đa 200 bản theo status và endsAt <=
 
-    @Query("SELECT s FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE "
-            + "AND s.endsAt > :now AND s.endsAt <= :until")
-    List<UserSubscription> findEndingBetween(@Param("now") LocalDateTime now, @Param("until") LocalDateTime until);
+    // Premium sắp hết hạn trong khoảng (nhắc gia hạn)
+    @Query("SELECT s FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE " // ACTIVE
+            + "AND s.endsAt > :now AND s.endsAt <= :until") // hết hạn trong (now, until]
+    List<UserSubscription> findEndingBetween(@Param("now") LocalDateTime now, @Param("until") LocalDateTime until); // now, until
 
-    @Query(value = "SELECT s FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE "
-            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now)",
-            countQuery = "SELECT COUNT(s) FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE "
-            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now)")
-    Page<UserSubscription> findAllValid(@Param("now") LocalDateTime now, Pageable pageable);
+    @Query(value = "SELECT s FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE " // mọi Premium còn hiệu lực
+            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now)", // đã bắt đầu, chưa hết hạn
+            countQuery = "SELECT COUNT(s) FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE " // câu đếm
+            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now)") // cùng điều kiện
+    Page<UserSubscription> findAllValid(@Param("now") LocalDateTime now, Pageable pageable); // now, phân trang
 
-    @Query("SELECT COUNT(DISTINCT s.userId) FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE "
-            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now)")
-    long countValidUsers(@Param("now") LocalDateTime now);
+    // Số học viên đang có Premium
+    @Query("SELECT COUNT(DISTINCT s.userId) FROM UserSubscription s WHERE s.status = com.hottopik.entity.subscription.SubscriptionStatus.ACTIVE " // đếm user khác nhau
+            + "AND s.startsAt <= :now AND (s.endsAt IS NULL OR s.endsAt > :now)") // còn hiệu lực
+    long countValidUsers(@Param("now") LocalDateTime now); // now
 }

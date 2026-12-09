@@ -282,6 +282,11 @@
             btn.style.borderColor = '#2E7D67';
             score++;
             document.getElementById('correctScore').innerText = score;
+            // Quiz ôn tập Sổ từ chưa thuộc: trả lời đúng thì gỡ từ khỏi sổ (sổ không tự xoá theo thời gian).
+            if (mode === 'unlearned' && q.vocabItem && q.vocabItem.id != null
+                    && window.HotTopikSync && window.HotTopikSync.unlearned) {
+                window.HotTopikSync.unlearned.remove(q.vocabItem.id);
+            }
         } else {
             btn.className = 'btn btn-danger p-3 rounded-4 text-start fw-bold fs-6 text-white shadow-sm';
             // Tự động lưu vào Sổ từ chưa thuộc khi trả lời sai

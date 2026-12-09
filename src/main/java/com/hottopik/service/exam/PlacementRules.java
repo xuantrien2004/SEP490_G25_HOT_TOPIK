@@ -1,277 +1,301 @@
-package com.hottopik.service.exam;
+package com.hottopik.service.exam; // Gói service/exam
 
-import com.hottopik.entity.exam.Skill;
-import com.hottopik.entity.exam.Track;
+import com.hottopik.entity.exam.Skill; // Enum kỹ năng
+import com.hottopik.entity.exam.Track; // Enum TOPIK I/II
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.ArrayList; // Danh sách động
+import java.util.LinkedHashMap; // Map giữ thứ tự
+import java.util.List; // List
+import java.util.Map; // Map
 
-/**
- * Đề kiểm tra trình độ: 10 câu Nghe + 10 câu Đọc, mỗi câu 10 điểm.
- * Chỉ nhận dạng một câu cho một audio hoặc một đoạn ngắn.
- */
-public final class PlacementRules {
+// Lớp PlacementRules: quy tắc đề kiểm tra trình độ: 10 câu Nghe + 10 câu Đọc, mỗi câu 10 điểm.
+// Chỉ nhận dạng một câu cho một audio hoặc một đoạn ngắn.
+// Ngoài ra chứa các hàm gợi ý cấp/track/mục tiêu cho trang kết quả và trang chọn lộ trình. Dùng bởi PlacementService, PlacementController, LearnerRoadmapService.
+public final class PlacementRules { // Lớp tiện ích tĩnh
 
-    public static final int SKILL_QUOTA = 10;
-    public static final int POINT = 10;
-    public static final int MAX_POINTS = SKILL_QUOTA * 2 * POINT;
-    public static final int MIN_DAYS = 31;
-    public static final int MAX_DAYS = 200;
+    public static final int SKILL_QUOTA = 10; // Mỗi kỹ năng 10 câu
+    public static final int POINT = 10; // Mỗi câu 10 điểm
+    public static final int MAX_POINTS = SKILL_QUOTA * 2 * POINT; // Điểm tối đa = 10 x 2 x 10 = 200
+    public static final int MIN_DAYS = 31; // Lộ trình tối thiểu 31 ngày
+    public static final int MAX_DAYS = 200; // Lộ trình tối đa 200 ngày
 
-    public enum Paper {
-        TOPIK_I(Track.TOPIK_I, "Bài kiểm tra trình độ"),
-        TOPIK_II(Track.TOPIK_II, "Bài kiểm tra trình độ");
+    public enum Paper { // Loại đề kiểm tra
+        TOPIK_I(Track.TOPIK_I, "Bài kiểm tra trình độ"), // Đề theo TOPIK I
+        TOPIK_II(Track.TOPIK_II, "Bài kiểm tra trình độ"); // Đề theo TOPIK II
 
-        private final Track track;
-        private final String title;
+        private final Track track; // Track của đề
+        private final String title; // Tiêu đề
 
+        // Constructor của enum
         Paper(Track track, String title) {
-            this.track = track;
-            this.title = title;
+            this.track = track; // Gán track
+            this.title = title; // Gán tiêu đề
         }
 
+        // Getter track
         public Track track() {
-            return track;
+            return track; // trả track
         }
 
+        // Getter tiêu đề
         public String title() {
-            return title;
+            return title; // trả title
         }
 
+        // Tổng số câu = 20
         public int questions() {
-            return SKILL_QUOTA * 2;
+            return SKILL_QUOTA * 2; // trả SKILL_QUOTA * 2
         }
 
+        // Đổi mã chuỗi -> Paper
         public static Paper fromCode(String code) {
-            if (code == null) throw new ExamDomainException("Chưa chọn bài kiểm tra.");
+            if (code == null) throw new ExamDomainException("Chưa chọn bài kiểm tra."); // Thiếu mã
             try {
-                return Paper.valueOf(code.trim().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                throw new ExamDomainException("Bài kiểm tra không hợp lệ.");
+                return Paper.valueOf(code.trim().toUpperCase()); // Tra enum theo tên viết hoa
+            } catch (IllegalArgumentException e) { // Sai mã
+                throw new ExamDomainException("Bài kiểm tra không hợp lệ."); // báo lỗi: Bài kiểm tra không hợp lệ.
             }
         }
     }
 
-    /** Học viên chỉ làm một bài. Câu lấy từ các dạng một câu sơ cấp. */
+    // Học viên chỉ làm một bài (TOPIK I). Câu lấy từ các dạng một câu sơ cấp.
     public static Paper learnerPaper() {
-        return Paper.TOPIK_I;
+        return Paper.TOPIK_I; // trả Paper.TOPIK_I
     }
 
-    private PlacementRules() {
+    private PlacementRules() { // Không cho tạo đối tượng
     }
 
+    // Dạng được dùng cho kiểm tra trình độ: không phải Viết và không phải dạng nhóm
     public static boolean singleQuestion(QuestionTypeDef type) {
-        return type != null && !type.isWriting() && !type.isGrouped();
+        return type != null && !type.isWriting() && !type.isGrouped(); // Kiểm tra
     }
 
+    // Các dạng được phép cho 1 loại đề
     public static List<QuestionTypeDef> allowed(Paper paper) {
-        return QuestionTypeCatalog.all().stream()
-                .filter(PlacementRules::singleQuestion)
-                .filter(type -> type.track() == paper.track())
+        return QuestionTypeCatalog.all().stream() // Duyệt mọi dạng
+                .filter(PlacementRules::singleQuestion) // Chỉ dạng 1 câu
+                .filter(type -> type.track() == paper.track()) // Đúng track
                 .toList();
     }
 
-    /** Cấu trúc demo: 10 Nghe + 10 Đọc, bám các dạng một câu của đề chuẩn. */
+    // Cấu trúc demo: 10 Nghe + 10 Đọc, bám các dạng một câu của đề chuẩn (mã dạng -> số câu).
     public static Map<String, Integer> demo(Paper paper) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        if (paper == Paper.TOPIK_I) {
-            counts.put("I-N1", 2);
-            counts.put("I-N2", 2);
-            counts.put("I-N3", 2);
-            counts.put("I-N4", 2);
-            counts.put("I-N6", 2);
-            counts.put("I-D1", 2);
-            counts.put("I-D2", 2);
-            counts.put("I-D3", 2);
-            counts.put("I-D4", 2);
-            counts.put("I-D5", 2);
-        } else {
-            counts.put("II-N1", 2);
-            counts.put("II-N2", 2);
-            counts.put("II-N3", 2);
-            counts.put("II-N4", 2);
-            counts.put("II-N5", 2);
-            counts.put("II-D1", 2);
-            counts.put("II-D2", 2);
-            counts.put("II-D3", 2);
-            counts.put("II-D4", 2);
-            counts.put("II-D5", 2);
+        Map<String, Integer> counts = new LinkedHashMap<>(); // Map giữ thứ tự
+        if (paper == Paper.TOPIK_I) { // Đề TOPIK I: 5 dạng Nghe + 5 dạng Đọc, mỗi dạng 2 câu
+            counts.put("I-N1", 2); // gọi counts.put()
+            counts.put("I-N2", 2); // gọi counts.put()
+            counts.put("I-N3", 2); // gọi counts.put()
+            counts.put("I-N4", 2); // gọi counts.put()
+            counts.put("I-N6", 2); // gọi counts.put()
+            counts.put("I-D1", 2); // gọi counts.put()
+            counts.put("I-D2", 2); // gọi counts.put()
+            counts.put("I-D3", 2); // gọi counts.put()
+            counts.put("I-D4", 2); // gọi counts.put()
+            counts.put("I-D5", 2); // gọi counts.put()
+        } else { // Đề TOPIK II
+            counts.put("II-N1", 2); // gọi counts.put()
+            counts.put("II-N2", 2); // gọi counts.put()
+            counts.put("II-N3", 2); // gọi counts.put()
+            counts.put("II-N4", 2); // gọi counts.put()
+            counts.put("II-N5", 2); // gọi counts.put()
+            counts.put("II-D1", 2); // gọi counts.put()
+            counts.put("II-D2", 2); // gọi counts.put()
+            counts.put("II-D3", 2); // gọi counts.put()
+            counts.put("II-D4", 2); // gọi counts.put()
+            counts.put("II-D5", 2); // gọi counts.put()
         }
-        return counts;
+        return counts; // Trả cấu trúc
     }
 
+    // Kho câu có đủ cho cấu trúc không (mỗi dạng: số câu có sẵn >= số câu cần)
     public static boolean covered(Map<String, Integer> plan, Map<String, Integer> available) {
-        for (Map.Entry<String, Integer> entry : plan.entrySet()) {
-            if (available.getOrDefault(entry.getKey(), 0) < entry.getValue()) return false;
+        for (Map.Entry<String, Integer> entry : plan.entrySet()) { // Duyệt từng dạng
+            if (available.getOrDefault(entry.getKey(), 0) < entry.getValue()) return false; // Thiếu -> false
         }
-        return true;
+        return true; // Đủ
     }
 
+    // Kiểm tra cấu trúc do Content Manager chọn: phải đúng 10 Nghe và 10 Đọc
     public static void check(Paper paper, Map<String, Integer> counts) {
-        Map<String, Integer> chosen = normalize(paper, counts);
-        int listening = 0;
-        int reading = 0;
-        for (Map.Entry<String, Integer> entry : chosen.entrySet()) {
-            QuestionTypeDef type = QuestionTypeCatalog.byCode(entry.getKey()).orElseThrow();
-            if (type.skill() == Skill.LISTENING) listening += entry.getValue();
-            else reading += entry.getValue();
+        Map<String, Integer> chosen = normalize(paper, counts); // Chuẩn hóa và kiểm tra từng dạng
+        int listening = 0; // Tổng câu Nghe
+        int reading = 0; // Tổng câu Đọc
+        for (Map.Entry<String, Integer> entry : chosen.entrySet()) { // Duyệt
+            QuestionTypeDef type = QuestionTypeCatalog.byCode(entry.getKey()).orElseThrow(); // Định nghĩa dạng
+            if (type.skill() == Skill.LISTENING) listening += entry.getValue(); // Cộng vào Nghe
+            else reading += entry.getValue(); // Cộng vào Đọc
         }
-        if (listening != SKILL_QUOTA) {
-            throw new ExamDomainException("Phần Nghe của " + paper.title() + " phải đủ đúng 10 câu. Đang chọn " + listening + " câu.");
+        if (listening != SKILL_QUOTA) { // Nghe khác 10
+            throw new ExamDomainException("Phần Nghe của " + paper.title() + " phải đủ đúng 10 câu. Đang chọn " + listening + " câu."); // báo lỗi: Phần Nghe của
         }
-        if (reading != SKILL_QUOTA) {
-            throw new ExamDomainException("Phần Đọc của " + paper.title() + " phải đủ đúng 10 câu. Đang chọn " + reading + " câu.");
+        if (reading != SKILL_QUOTA) { // Đọc khác 10
+            throw new ExamDomainException("Phần Đọc của " + paper.title() + " phải đủ đúng 10 câu. Đang chọn " + reading + " câu."); // báo lỗi: Phần Đọc của
         }
     }
 
+    // Chuẩn hóa cấu trúc: chỉ giữ dạng được phép, số câu 0..20, bỏ dạng 0 câu
     public static Map<String, Integer> normalize(Paper paper, Map<String, Integer> counts) {
-        Map<String, Integer> chosen = new LinkedHashMap<>();
-        if (counts == null) return chosen;
-        for (QuestionTypeDef type : allowed(paper)) {
-            Integer raw = counts.get(type.code());
-            int count = raw == null ? 0 : raw;
-            if (count < 0 || count > paper.questions()) {
-                throw new ExamDomainException("Số câu của dạng " + type.name() + " phải từ 0 đến " + paper.questions() + ".");
+        Map<String, Integer> chosen = new LinkedHashMap<>(); // Kết quả
+        if (counts == null) return chosen; // Null -> rỗng
+        for (QuestionTypeDef type : allowed(paper)) { // Duyệt dạng được phép
+            Integer raw = counts.get(type.code()); // Số câu đã chọn
+            int count = raw == null ? 0 : raw; // Null -> 0
+            if (count < 0 || count > paper.questions()) { // Ngoài khoảng -> lỗi
+                throw new ExamDomainException("Số câu của dạng " + type.name() + " phải từ 0 đến " + paper.questions() + "."); // báo lỗi: Số câu của dạng
             }
-            if (count > 0) chosen.put(type.code(), count);
+            if (count > 0) chosen.put(type.code(), count); // Giữ dạng > 0 câu
         }
-        return chosen;
+        return chosen; // Trả kết quả
     }
 
+    // Số câu đúng -> điểm
     public static int points(int correct) {
-        return Math.max(0, correct) * POINT;
+        return Math.max(0, correct) * POINT; // Đúng x 10 (không âm)
     }
 
+    // Điểm -> phần trăm
     public static int percent(int scorePoints) {
-        return Math.max(0, scorePoints) * 100 / MAX_POINTS;
+        return Math.max(0, scorePoints) * 100 / MAX_POINTS; // Điểm x 100 / 200
     }
 
-    /** Dưới 80 là 0, từ 80 đến 139 là 1, từ 140 là 2. Điểm chỉ để khuyên. */
+    // Dưới 80 là 0, từ 80 đến 139 là 1, từ 140 là 2. Điểm chỉ để khuyên.
     public static int suggestedLevel(Paper paper, int scorePoints) {
-        if (scorePoints >= 140) return 2;
-        if (scorePoints >= 80) return 1;
-        return 0;
+        if (scorePoints >= 140) return 2; // >= 140 -> mức 2
+        if (scorePoints >= 80) return 1; // >= 80 -> mức 1
+        return 0; // Còn lại mức 0
     }
 
-    /** Mức 0 và 1 gợi ý lộ trình TOPIK I. Mức 2 gợi ý lộ trình TOPIK II. */
+    // Mức 0 và 1 gợi ý lộ trình TOPIK I. Mức 2 gợi ý lộ trình TOPIK II.
     public static Track suggestedTrack(int level) {
-        return level >= 2 ? Track.TOPIK_II : Track.TOPIK_I;
+        return level >= 2 ? Track.TOPIK_II : Track.TOPIK_I; // So mức
     }
 
+    // Câu khuyên hiển thị ở trang kết quả
     public static String advice(int scorePoints) {
-        Track track = suggestedTrack(suggestedLevel(Paper.TOPIK_I, scorePoints));
-        return "Hệ thống gợi ý lộ trình " + track.getLabel();
+        Track track = suggestedTrack(suggestedLevel(Paper.TOPIK_I, scorePoints)); // Track gợi ý theo điểm
+        return "Hệ thống gợi ý lộ trình " + track.getLabel(); // Ghép câu
     }
 
-    /** Tên ngắn để người học phân biệt cấp 1–6 khi chọn mục tiêu. */
+    // Tên ngắn để người học phân biệt cấp 1–6 khi chọn mục tiêu.
     public static String levelName(int level) {
-        return switch (level) {
-            case 1 -> "Sơ cấp 1";
-            case 2 -> "Sơ cấp 2";
-            case 3 -> "Trung cấp 1";
-            case 4 -> "Trung cấp 2";
-            case 5 -> "Cao cấp 1";
-            case 6 -> "Cao cấp 2";
-            default -> "";
+        return switch (level) { // Theo cấp
+            case 1 -> "Sơ cấp 1"; // trường hợp 1
+            case 2 -> "Sơ cấp 2"; // trường hợp 2
+            case 3 -> "Trung cấp 1"; // trường hợp 3
+            case 4 -> "Trung cấp 2"; // trường hợp 4
+            case 5 -> "Cao cấp 1"; // trường hợp 5
+            case 6 -> "Cao cấp 2"; // trường hợp 6
+            default -> ""; // các trường hợp khác
         };
     }
 
+    // Nhãn lựa chọn cấp, VD "TOPIK 3 · Trung cấp 1"
     public static String levelOption(int level) {
-        String name = levelName(level);
-        return name.isEmpty() ? "TOPIK " + level : "TOPIK " + level + " · " + name;
+        String name = levelName(level); // Tên cấp
+        return name.isEmpty() ? "TOPIK " + level : "TOPIK " + level + " · " + name; // Ghép nhãn
     }
 
-    /** Việc người đạt cấp đó làm được, một dòng, để chọn mục tiêu. */
+    // Việc người đạt cấp đó làm được, một dòng, để chọn mục tiêu.
     public static String levelDetail(int level) {
-        return switch (level) {
-            case 1 -> "Chào hỏi, mua bán, giới thiệu bản thân";
-            case 2 -> "Sinh hoạt hàng ngày: gọi điện, nhờ vả";
-            case 3 -> "Đọc đoạn văn quen, dùng dịch vụ công";
-            case 4 -> "Tin tức và chủ đề xã hội thông thường";
-            case 5 -> "Công việc, nghiên cứu, chủ đề chưa quen";
-            case 6 -> "Diễn đạt chính xác, gần như thành thạo";
-            default -> "";
+        return switch (level) { // Theo cấp
+            case 1 -> "Chào hỏi, mua bán, giới thiệu bản thân"; // trường hợp 1
+            case 2 -> "Sinh hoạt hàng ngày: gọi điện, nhờ vả"; // trường hợp 2
+            case 3 -> "Đọc đoạn văn quen, dùng dịch vụ công"; // trường hợp 3
+            case 4 -> "Tin tức và chủ đề xã hội thông thường"; // trường hợp 4
+            case 5 -> "Công việc, nghiên cứu, chủ đề chưa quen"; // trường hợp 5
+            case 6 -> "Diễn đạt chính xác, gần như thành thạo"; // trường hợp 6
+            default -> ""; // các trường hợp khác
         };
     }
 
+    // Nhãn gợi ý cho từng track trên trang chọn lộ trình
     public static String choiceLabel(Track track, int level) {
-        if (track == suggestedTrack(level)) return "Nên chọn";
-        if (level >= 2 && track == Track.TOPIK_I) return "Học lại";
-        return "Vượt trình độ";
+        if (track == suggestedTrack(level)) return "Nên chọn"; // Đúng track gợi ý
+        if (level >= 2 && track == Track.TOPIK_I) return "Học lại"; // Đã đạt mức 2 mà chọn TOPIK I
+        return "Vượt trình độ"; // Còn lại
     }
 
-    /** Dropdown của lộ trình: TOPIK I là cấp 1–2, TOPIK II là cấp 3–6. */
+    // Dropdown của lộ trình: TOPIK I là cấp 1–2, TOPIK II là cấp 3–6.
     public static List<Integer> roadmapTargets(Track track) {
-        return track == Track.TOPIK_I ? List.of(1, 2) : List.of(3, 4, 5, 6);
+        return track == Track.TOPIK_I ? List.of(1, 2) : List.of(3, 4, 5, 6); // Danh sách cấp theo track
     }
 
+    // Mục tiêu mặc định của track
     public static int defaultTarget(Track track) {
-        return track == Track.TOPIK_I ? 2 : 3;
+        return track == Track.TOPIK_I ? 2 : 3; // TOPIK I -> 2, TOPIK II -> 3
     }
 
+    // Thứ tự hiển thị 2 track (track gợi ý trước)
     public static List<Track> choiceOrder(int level) {
-        Track suggested = suggestedTrack(level);
-        Track other = suggested == Track.TOPIK_I ? Track.TOPIK_II : Track.TOPIK_I;
-        return List.of(suggested, other);
+        Track suggested = suggestedTrack(level); // Track gợi ý
+        Track other = suggested == Track.TOPIK_I ? Track.TOPIK_II : Track.TOPIK_I; // Track còn lại
+        return List.of(suggested, other); // Trả danh sách
     }
 
+    // Record 1 lựa chọn cấp (cấp, nhãn, mô tả)
     public record LevelChoice(int level, String option, String detail) {
     }
 
+    // Danh sách 6 cấp để chọn
     public static List<LevelChoice> levelChoices() {
-        List<LevelChoice> rows = new ArrayList<>();
-        for (int level = 1; level <= 6; level++) {
-            rows.add(new LevelChoice(level, levelOption(level), levelDetail(level)));
+        List<LevelChoice> rows = new ArrayList<>(); // Kết quả
+        for (int level = 1; level <= 6; level++) { // Duyệt cấp 1..6
+            rows.add(new LevelChoice(level, levelOption(level), levelDetail(level))); // Tạo lựa chọn
         }
-        return rows;
+        return rows; // Trả danh sách
     }
 
+    // Các cấp lựa chọn thuộc 1 track
     public static List<LevelChoice> levelChoices(Track track) {
-        return levelChoices().stream().filter(item -> roadmapTargets(track).contains(item.level())).toList();
+        return levelChoices().stream().filter(item -> roadmapTargets(track).contains(item.level())).toList(); // Lọc theo roadmapTargets
     }
 
-    /** Mốc gợi ý. 1 tháng lấy 31 ngày vì lịch nhận từ 31 đến 200. */
+    // Mốc gợi ý số ngày. 1 tháng lấy 31 ngày vì lịch nhận từ 31 đến 200.
     public record DayMark(int days, String label) {
     }
 
+    // Các mốc số ngày gợi ý
     public static List<DayMark> dayMarks() {
-        return List.of(
-                new DayMark(31, "1 tháng"),
-                new DayMark(60, "2 tháng"),
-                new DayMark(90, "3 tháng"),
-                new DayMark(180, "6 tháng"));
+        return List.of( // trả List.of(
+                new DayMark(31, "1 tháng"), // tạo mới DayMark
+                new DayMark(60, "2 tháng"), // tạo mới DayMark
+                new DayMark(90, "3 tháng"), // tạo mới DayMark
+                new DayMark(180, "6 tháng")); // tạo mới DayMark
     }
 
+    // Số ngày mặc định
     public static int defaultSpan() {
-        return 90;
+        return 90; // 90 ngày
     }
 
+    // Nhãn cấp hiển thị
     public static String levelLabel(int level) {
-        return level <= 0 ? "Chưa đạt cấp 1" : "TOPIK " + level;
+        return level <= 0 ? "Chưa đạt cấp 1" : "TOPIK " + level; // <= 0 -> chưa đạt cấp 1
     }
 
+    // Dòng tóm tắt điểm
     public static String scoreLine(int correct, int total, int scorePoints) {
-        return "Bạn đúng " + correct + "/" + total + " câu → " + scorePoints + "/" + MAX_POINTS
+        return "Bạn đúng " + correct + "/" + total + " câu → " + scorePoints + "/" + MAX_POINTS // Ghép câu
                 + " điểm (" + percent(scorePoints) + "%).";
     }
 
-    /** Mục tiêu được chọn sau khi đã biết trình hiện tại, trong đúng track. */
+    // Mục tiêu được chọn sau khi đã biết trình hiện tại, trong đúng track.
     public static List<Integer> targets(int current, Track track) {
-        int low = track == Track.TOPIK_I ? 1 : 3;
-        int high = track == Track.TOPIK_I ? 2 : 6;
-        int start = Math.max(low, current <= 0 ? low : current);
-        List<Integer> levels = new ArrayList<>();
-        for (int level = start; level <= high; level++) {
-            if (level > current || (current >= high && level == high)) levels.add(level);
+        int low = track == Track.TOPIK_I ? 1 : 3; // Cấp thấp nhất của track
+        int high = track == Track.TOPIK_I ? 2 : 6; // Cấp cao nhất của track
+        int start = Math.max(low, current <= 0 ? low : current); // Bắt đầu từ cấp hiện tại (không thấp hơn cấp thấp nhất)
+        List<Integer> levels = new ArrayList<>(); // Kết quả
+        for (int level = start; level <= high; level++) { // Duyệt
+            if (level > current || (current >= high && level == high)) levels.add(level); // Lấy cấp cao hơn hiện tại (hoặc cấp cao nhất nếu đã đạt)
         }
-        if (levels.isEmpty()) levels.add(high);
-        return levels;
+        if (levels.isEmpty()) levels.add(high); // Rỗng -> cấp cao nhất
+        return levels; // Trả danh sách
     }
 
+    // Track của mục tiêu: 1-2 -> TOPIK I, 3-6 -> TOPIK II
     public static Track trackForTarget(int target) {
-        if (target < 1 || target > 6) throw new ExamDomainException("Mục tiêu phải từ TOPIK 1 đến TOPIK 6.");
-        return target <= 2 ? Track.TOPIK_I : Track.TOPIK_II;
+        if (target < 1 || target > 6) throw new ExamDomainException("Mục tiêu phải từ TOPIK 1 đến TOPIK 6."); // Ngoài 1..6 -> lỗi
+        return target <= 2 ? Track.TOPIK_I : Track.TOPIK_II; // Chọn track
     }
 }

@@ -1,68 +1,68 @@
-package com.hottopik.dto;
+package com.hottopik.dto; // gói com.hottopik.dto
 
-import java.io.Serializable;
+import java.io.Serializable; // cho phép tuần tự hoá
 
-/**
- * DTO ghi nhận lịch sử cấp bù ngày VIP và Xu thưởng cho học viên (Operation & Admin).
- */
-public class VipCompensationRecordDTO implements Serializable {
-    private static final long serialVersionUID = 1L;
+// DTO ghi nhận lịch sử cấp bù ngày VIP và Xu thưởng cho học viên (Operation & Admin).
+// ===== VipCompensationRecordDTO: 1 LẦN CẤP BÙ VIP CHO TRANG OPERATION =====
+// Tạo ở OperationService; hiển thị ở OperationPortalController
+public class VipCompensationRecordDTO implements Serializable { // class DTO
+    private static final long serialVersionUID = 1L; // phiên bản tuần tự hoá (DTO có thể lưu trong session)
 
-    private Long id;
-    private Long userId;
-    private String userName;
-    private String userEmail;
-    private int daysGranted;
-    private int coinsGranted;
-    private String reason;
-    private String actorName;
-    private String actorRole;
-    private String createdAt;
+    private Long id; // id (khoá chính)
+    private Long userId; // id học viên / người dùng
+    private String userName; // tên người dùng
+    private String userEmail; // email người dùng
+    private int daysGranted; // cấp số ngày
+    private int coinsGranted; // cấp xu
+    private String reason; // lý do
+    private String actorName; // tên người thực hiện
+    private String actorRole; // vai trò người thực hiện
+    private String createdAt; // thời điểm tạo
 
-    public VipCompensationRecordDTO() {}
+    public VipCompensationRecordDTO() {} // constructor rỗng (JPA / Spring cần)
 
-    public VipCompensationRecordDTO(Long id, Long userId, String userName, String userEmail,
-                                    int daysGranted, int coinsGranted, String reason,
-                                    String actorName, String actorRole, String createdAt) {
-        this.id = id;
-        this.userId = userId;
-        this.userName = userName;
-        this.userEmail = userEmail;
-        this.daysGranted = daysGranted;
-        this.coinsGranted = coinsGranted;
-        this.reason = reason;
-        this.actorName = actorName;
-        this.actorRole = actorRole;
-        this.createdAt = createdAt;
+    public VipCompensationRecordDTO(Long id, Long userId, String userName, String userEmail, // constructor
+                                    int daysGranted, int coinsGranted, String reason, // số ngày, số xu, lý do
+                                    String actorName, String actorRole, String createdAt) { // người thực hiện, vai trò, lúc tạo
+        this.id = id; // gán id
+        this.userId = userId; // gán userId
+        this.userName = userName; // gán userName
+        this.userEmail = userEmail; // gán userEmail
+        this.daysGranted = daysGranted; // gán daysGranted
+        this.coinsGranted = coinsGranted; // gán coinsGranted
+        this.reason = reason; // gán reason
+        this.actorName = actorName; // gán actorName
+        this.actorRole = actorRole; // gán actorRole
+        this.createdAt = createdAt; // gán createdAt
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getId() { return id; } // getter id
+    public void setId(Long id) { this.id = id; } // setter id
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public Long getUserId() { return userId; } // getter userId
+    public void setUserId(Long userId) { this.userId = userId; } // setter userId
 
-    public String getUserName() { return userName; }
-    public void setUserName(String userName) { this.userName = userName; }
+    public String getUserName() { return userName; } // getter userName
+    public void setUserName(String userName) { this.userName = userName; } // setter userName
 
-    public String getUserEmail() { return userEmail; }
-    public void setUserEmail(String userEmail) { this.userEmail = userEmail; }
+    public String getUserEmail() { return userEmail; } // getter userEmail
+    public void setUserEmail(String userEmail) { this.userEmail = userEmail; } // setter userEmail
 
-    public int getDaysGranted() { return daysGranted; }
-    public void setDaysGranted(int daysGranted) { this.daysGranted = daysGranted; }
+    public int getDaysGranted() { return daysGranted; } // getter daysGranted
+    public void setDaysGranted(int daysGranted) { this.daysGranted = daysGranted; } // setter daysGranted
 
-    public int getCoinsGranted() { return coinsGranted; }
-    public void setCoinsGranted(int coinsGranted) { this.coinsGranted = coinsGranted; }
+    public int getCoinsGranted() { return coinsGranted; } // getter coinsGranted
+    public void setCoinsGranted(int coinsGranted) { this.coinsGranted = coinsGranted; } // setter coinsGranted
 
-    public String getReason() { return reason; }
-    public void setReason(String reason) { this.reason = reason; }
+    public String getReason() { return reason; } // getter reason
+    public void setReason(String reason) { this.reason = reason; } // setter reason
 
-    public String getActorName() { return actorName; }
-    public void setActorName(String actorName) { this.actorName = actorName; }
+    public String getActorName() { return actorName; } // getter actorName
+    public void setActorName(String actorName) { this.actorName = actorName; } // setter actorName
 
-    public String getActorRole() { return actorRole; }
-    public void setActorRole(String actorRole) { this.actorRole = actorRole; }
+    public String getActorRole() { return actorRole; } // getter actorRole
+    public void setActorRole(String actorRole) { this.actorRole = actorRole; } // setter actorRole
 
-    public String getCreatedAt() { return createdAt; }
-    public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
+    public String getCreatedAt() { return createdAt; } // getter createdAt
+    public void setCreatedAt(String createdAt) { this.createdAt = createdAt; } // setter createdAt
 }

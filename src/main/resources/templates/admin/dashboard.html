@@ -29,7 +29,9 @@
         <!-- User Profile Card -->
         <a th:href="@{/admin/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(255,255,255,0.06); border-radius: 16px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 12px; text-decoration: none; transition: background 0.15s ease;">
             <div style="width: 44px; height: 44px; border-radius: 22px; background: #2E7D67; color: #FFFFFF; font-family: var(--font-heading); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
-                <span th:text="${#strings.substring(currentUser.fullName, 0, 1)}">A</span>
+                <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+                <img th:if="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+                <span th:unless="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${#strings.substring(currentUser.fullName, 0, 1)}">A</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
                 <span style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${currentUser.fullName}">Vũ Minh Quân</span>
@@ -350,6 +352,9 @@
                     </table>
                 </div>
 
+                <!-- Thanh phân trang nhật ký (10 bản ghi mỗi trang, vẽ bởi renderAdminAuditPage) -->
+                <div id="adminAuditPaginationBar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 2px 0;"></div>
+
                 <!-- Empty State -->
                 <div th:if="${#lists.isEmpty(auditLogs)}" style="text-align: center; padding: 48px 20px; color: var(--ssak-text-muted);">
                     <div style="font-size: 48px; margin-bottom: 12px;">📋</div>
@@ -558,6 +563,53 @@
     }
 
     // ==================== LIVE SEARCH & FILTER AUDIT LOG ====================
+    // Phân trang nhật ký kiểm toán: 10 bản ghi mỗi trang, áp dụng sau bộ lọc (giống trang Content Manager)
+    const ADMIN_AUDIT_PAGE_SIZE = 10;
+    let adminAuditPage = 1;
+    let adminAuditMatched = [];
+
+    // Bấm số trang / Trước / Sau
+    function goAdminAuditPage(page) {
+        adminAuditPage = page;
+        renderAdminAuditPage();
+    }
+
+    // Chỉ hiện 10 dòng của trang hiện tại trong các dòng khớp bộ lọc, rồi vẽ thanh phân trang
+    function renderAdminAuditPage() {
+        const total = adminAuditMatched.length;
+        const totalPages = Math.max(1, Math.ceil(total / ADMIN_AUDIT_PAGE_SIZE));
+        if (adminAuditPage > totalPages) adminAuditPage = totalPages;
+        if (adminAuditPage < 1) adminAuditPage = 1;
+        document.querySelectorAll('.audit-log-row').forEach(r => r.style.display = 'none');
+        const start = (adminAuditPage - 1) * ADMIN_AUDIT_PAGE_SIZE;
+        adminAuditMatched.slice(start, start + ADMIN_AUDIT_PAGE_SIZE).forEach(r => r.style.display = '');
+
+        const bar = document.getElementById('adminAuditPaginationBar');
+        if (!bar) return;
+        if (total === 0) { bar.innerHTML = ''; return; }
+        let html = `<span style="font-size: 13px; color: var(--ssak-text-muted); font-weight: 600;">Trang ${adminAuditPage} / ${totalPages} · ${total} bản ghi (10 dữ liệu mỗi trang)</span>`;
+        if (totalPages > 1) {
+            html += `<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">`;
+            if (adminAuditPage > 1) {
+                html += `<button type="button" class="btn-ssak-light" style="padding: 6px 12px; font-size: 12.5px; font-weight: 700;" onclick="goAdminAuditPage(${adminAuditPage - 1})">‹ Trước</button>`;
+            }
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || (p >= adminAuditPage - 2 && p <= adminAuditPage + 2)) {
+                    const active = (p === adminAuditPage);
+                    html += `<button type="button" class="${active ? 'btn-ssak-primary' : 'btn-ssak-light'}" style="padding: 6px 11px; font-size: 12.5px; font-weight: 800; height: auto;" onclick="goAdminAuditPage(${p})">${p}</button>`;
+                } else if (p === adminAuditPage - 3 || p === adminAuditPage + 3) {
+                    html += `<span style="color: var(--ssak-text-muted); font-size: 12px;">…</span>`;
+                }
+            }
+            if (adminAuditPage < totalPages) {
+                html += `<button type="button" class="btn-ssak-light" style="padding: 6px 12px; font-size: 12.5px; font-weight: 700;" onclick="goAdminAuditPage(${adminAuditPage + 1})">Sau ›</button>`;
+            }
+            html += `</div>`;
+        }
+        bar.innerHTML = html;
+    }
+
+    // Lọc theo ô tìm kiếm / vai trò / đối tượng, về trang 1 rồi phân trang kết quả
     function filterAuditLog() {
         const query = (document.getElementById('auditLogSearch').value || '').trim().toLowerCase();
         const roleFilter = document.getElementById('auditRoleFilter').value;
@@ -565,6 +617,7 @@
         const rows = document.querySelectorAll('.audit-log-row');
 
         let visibleCount = 0;
+        adminAuditMatched = [];
         rows.forEach(row => {
             const actor = row.dataset.actor || '';
             const role = row.dataset.role || '';
@@ -577,13 +630,17 @@
             const matchEntity = (entityFilter === 'ALL') || (entity === entityFilter);
 
             const visible = matchQuery && matchRole && matchEntity;
-            row.style.display = visible ? '' : 'none';
-            if (visible) visibleCount++;
+            if (visible) { visibleCount++; adminAuditMatched.push(row); }
         });
 
         const countEl = document.getElementById('auditLogCount');
         if (countEl) countEl.textContent = visibleCount + ' bản ghi';
+        adminAuditPage = 1;
+        renderAdminAuditPage();
     }
+
+    // Lần đầu mở trang: phân trang toàn bộ nhật ký
+    document.addEventListener('DOMContentLoaded', filterAuditLog);
 
     function resetAuditFilter() {
         document.getElementById('auditLogSearch').value = '';

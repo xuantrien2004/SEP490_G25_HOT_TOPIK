@@ -4,7 +4,6 @@ import com.hottopik.dto.UserDTO;
 import com.hottopik.entity.exam.*;
 import com.hottopik.repository.exam.ExamAttemptRepository;
 import com.hottopik.repository.exam.ExamRepository;
-import com.hottopik.service.ApprovalService;
 import com.hottopik.util.AuthHelper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 // Real service boundaries and detached entities reproduce the supplied template exception.
+// Học viên trong các test này là VIP: giới hạn Free (1 Full Mock mỗi cấp) được kiểm tra riêng.
 @SpringBootTest(properties = {"spring.jpa.open-in-view=false", "logging.level.org.hibernate.SQL=WARN"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -38,7 +38,6 @@ class ExamLibraryRegressionTest {
     private static final AtomicInteger VARIANT = new AtomicInteger(2000);
     @Autowired ExamImportService imports;
     @Autowired ExamComposerService composer;
-    @Autowired ApprovalService approvals;
     @Autowired ExamRepository exams;
     @Autowired ExamAttemptRepository attempts;
     @Autowired LearnerExamService learners;
@@ -51,6 +50,7 @@ class ExamLibraryRegressionTest {
         user.setEmail("exam-" + id + "@example.com");
         user.setFullName("Người kiểm thử");
         user.setRole(role);
+        user.setVip(true); // các test này kiểm tra lượt làm / mini test, không kiểm tra giới hạn tài khoản Free
         return user;
     }
 
@@ -82,10 +82,12 @@ class ExamLibraryRegressionTest {
         publish(full);
         long owner = 819;
         List<Exam> minis = composer.children(full.getId());
-        ExamAttempt fullAttempt = learners.start(owner, full.getId(), false);
-        learners.save(owner, fullAttempt.getId(), Map.of(), true, false);
+        ExamAttempt fullAttempt = learners.start(owner, full.getId(), false, true);
+        // Trả lời 1 câu trước khi "Lưu và thoát": lượt chưa làm câu nào sẽ bị xoá thay vì lưu "Đang làm dở"
+        String firstKey = learners.play(owner, fullAttempt.getId()).questions().get(0).key();
+        learners.save(owner, fullAttempt.getId(), Map.of(firstKey, "1"), true, false);
         for (Exam mini : minis) {
-            var card = learners.library(owner).get("II").get(mini.getKind().name().toLowerCase(Locale.ROOT))
+            var card = learners.library(owner, true).get("II").get(mini.getKind().name().toLowerCase(Locale.ROOT))
                     .stream().filter(c -> c.id().equals(mini.getId())).findFirst().orElseThrow();
             assertFalse(card.inProgress(), "Mini must not inherit the full mock attempt");
             assertFalse(card.isDone());
@@ -103,18 +105,18 @@ class ExamLibraryRegressionTest {
             assertEquals("/exam/" + child.getId() + "/start", browserCard.path("primaryUrl").asText());
         }
         Exam mini = minis.get(0);
-        ExamAttempt miniAttempt = learners.start(owner, mini.getId(), false);
+        ExamAttempt miniAttempt = learners.start(owner, mini.getId(), false, true);
         assertNotEquals(fullAttempt.getId(), miniAttempt.getId());
         assertEquals(mini.getId(), miniAttempt.getExam().getId());
         learners.save(owner, miniAttempt.getId(), Map.of(), false, true);
         assertEquals(1, learners.result(owner, miniAttempt.getId()).history().size());
-        assertTrue(learners.library(owner).get("II").get("full").stream()
+        assertTrue(learners.library(owner, true).get("II").get("full").stream()
                 .filter(c -> c.id().equals(full.getId())).findFirst().orElseThrow().inProgress());
-        assertEquals(fullAttempt.getId(), learners.start(owner, full.getId(), false).getId());
+        assertEquals(fullAttempt.getId(), learners.start(owner, full.getId(), false, true).getId());
         learners.save(owner, fullAttempt.getId(), Map.of(), false, true);
         assertEquals(1, learners.result(owner, fullAttempt.getId()).history().size());
-        learners.start(owner, mini.getId(), true);
-        assertFalse(learners.library(owner).get("II").get("full").stream()
+        learners.start(owner, mini.getId(), true, true);
+        assertFalse(learners.library(owner, true).get("II").get("full").stream()
                 .filter(c -> c.id().equals(full.getId())).findFirst().orElseThrow().inProgress());
     }
 
@@ -126,8 +128,8 @@ class ExamLibraryRegressionTest {
         assertTrue(minis.stream().allMatch(e -> e.getStatus() == ExamStatus.DRAFT));
         for (Exam mini : minis) {
             Exam loaded = composer.get(mini.getId());
-            assertTrue(MiniTestSelector.compact(loaded));
-            if (mini.getKind() != ExamKind.WRITING) assertTrue(mini.questionCount() < 50);
+            assertTrue(MiniTestSelector.fromParent(loaded, composer.get(full.getId()))); // Mini lấy đúng câu của đề gốc
+            if (mini.getKind() != ExamKind.WRITING) assertEquals(50, mini.questionCount()); // Mini = toàn bộ phần thi (TOPIK II: 50 câu)
             mvc.perform(get("/content/exams/{id}", mini.getId()).sessionAttr(AuthHelper.SESSION_KEY, user(2, Actor.ROLE_CONTENT)))
                     .andExpect(status().isOk());
         }
@@ -154,11 +156,11 @@ class ExamLibraryRegressionTest {
         Exam mini = children.get(0);
         assertEquals(ExamKind.READING, mini.getKind());
         assertEquals(50, mini.questionCount());
-        assertTrue(learners.library(820L).get("II").get("reading").stream().noneMatch(c -> c.id().equals(mini.getId())));
+        assertTrue(learners.library(820L, true).get("II").get("reading").stream().noneMatch(c -> c.id().equals(mini.getId())));
 
         composer.publishDirectly(full.getId(), CM);
         assertEquals(ExamStatus.PUBLISHED, composer.get(mini.getId()).getStatus());
-        var library = learners.library(820L).get("II");
+        var library = learners.library(820L, true).get("II");
         assertTrue(library.get("full").stream().anyMatch(c -> c.id().equals(full.getId())));
         var card = library.get("reading").stream().filter(c -> c.id().equals(mini.getId())).findFirst().orElseThrow();
         assertTrue(card.sub().contains("50 câu"));
@@ -170,12 +172,12 @@ class ExamLibraryRegressionTest {
                 .readTree(html.substring(dataStart, html.indexOf(';', dataStart))).path("II").path("reading");
         assertTrue(java.util.stream.StreamSupport.stream(browserMinis.spliterator(), false)
                 .anyMatch(c -> c.path("id").asLong() == mini.getId()));
-        var attempt = learners.start(820L, mini.getId(), false);
+        var attempt = learners.start(820L, mini.getId(), false, true);
         assertEquals(50, learners.play(820L, attempt.getId()).questions().size());
     }
 
     @Test
-    void readingOnlyManualPaperCreatesFourteenQuestionsCoveringAllTenTypesAndBackfillsOnce() {
+    void readingOnlyManualPaperCreatesFullReadingMiniAndBackfillsOnce() {
         ExamSource source = source(Track.TOPIK_I);
         imports.startManual(source.getId(), CM);
         for (int no = 31; no <= 70; no++) {
@@ -187,17 +189,17 @@ class ExamLibraryRegressionTest {
         Exam full = composer.get(imports.activate(source.getId(), CM).examId());
         Exam mini = composer.children(full.getId()).get(0);
         assertEquals(ExamKind.READING, mini.getKind());
-        assertEquals(14, mini.questionCount());
-        assertEquals(21, mini.totalMinutes());
-        assertEquals(10, composer.get(mini.getId()).getItems().stream().map(ExamItem::getTypeCode).distinct().count());
-        assertTrue(learners.library(810L).get("I").get("reading").stream().noneMatch(c -> c.id().equals(mini.getId())));
+        assertEquals(40, mini.questionCount()); // Mini Đọc = toàn bộ 40 câu Đọc của đề gốc
+        assertEquals(full.getReadingMinutes(), mini.totalMinutes()); // cùng thời gian phần Đọc của đề gốc
+        assertTrue(MiniTestSelector.fromParent(composer.get(mini.getId()), composer.get(full.getId()))); // câu lấy đúng từ đề gốc
+        assertTrue(learners.library(810L, true).get("I").get("reading").stream().noneMatch(c -> c.id().equals(mini.getId())));
         exams.deleteById(mini.getId()); // Reproduce an older activated source without a generated child.
         composer.synchronizeExistingMinis();
         Exam recovered = composer.children(full.getId()).get(0);
         composer.synchronizeExistingMinis();
         assertEquals(List.of(recovered.getId()), composer.children(full.getId()).stream().map(Exam::getId).toList());
         publish(full);
-        assertTrue(learners.library(810L).get("I").get("reading").stream().anyMatch(c -> c.id().equals(recovered.getId())));
+        assertTrue(learners.library(810L, true).get("I").get("reading").stream().anyMatch(c -> c.id().equals(recovered.getId())));
     }
 
     @Test
@@ -236,8 +238,8 @@ class ExamLibraryRegressionTest {
         mvc.perform(post("/exam/attempt/{id}/pause", id).sessionAttr(AuthHelper.SESSION_KEY, learner).param(key, correct))
                 .andExpect(redirectedUrl("/exam?track=I&kind=full"));
         assertNull(attempts.findById(id).orElseThrow().getLastActiveAt());
-        assertTrue(learners.library(owner).get("I").get("full").stream().filter(c -> c.id().equals(full.getId())).findFirst().orElseThrow().inProgress());
-        assertEquals(id, learners.start(owner, full.getId(), false).getId());
+        assertTrue(learners.library(owner, true).get("I").get("full").stream().filter(c -> c.id().equals(full.getId())).findFirst().orElseThrow().inProgress());
+        assertEquals(id, learners.start(owner, full.getId(), false, true).getId());
         assertEquals(correct, learners.play(owner, id).questions().stream().filter(q -> q.key().equals(key)).findFirst().orElseThrow().selected());
         Map<String, String> answers = full.getItems().stream().collect(Collectors.toMap(i -> "q" + i.getId(), i -> Integer.toString(i.getQuestion().getAnswerIndex())));
         answers.put(key, correct.equals("1") ? "2" : "1");
@@ -251,7 +253,7 @@ class ExamLibraryRegressionTest {
                 .andExpect(content().string(containsString("Bạn chọn"))).andExpect(content().string(containsString("Lịch sử làm đề này")));
         mvc.perform(get("/ket-qua/{id}", id).sessionAttr(AuthHelper.SESSION_KEY, user(812, "STUDENT"))).andExpect(status().isNotFound());
         mvc.perform(post("/exam/attempt/{id}/save", id).param(key, "1")).andExpect(status().isUnauthorized());
-        ExamAttempt retry = learners.start(owner, full.getId(), true);
+        ExamAttempt retry = learners.start(owner, full.getId(), true, true);
         assertNotEquals(id, retry.getId());
         assertEquals(play.questions().stream().map(LearnerExamService.QuestionView::key).toList(),
                 learners.play(owner, retry.getId()).questions().stream().map(LearnerExamService.QuestionView::key).toList());
@@ -267,7 +269,7 @@ class ExamLibraryRegressionTest {
         publish(full);
         long owner = 813;
         Exam writing = composer.children(full.getId()).stream().filter(e -> e.getKind() == ExamKind.WRITING).findFirst().orElseThrow();
-        ExamAttempt attempt = learners.start(owner, writing.getId(), false);
+        ExamAttempt attempt = learners.start(owner, writing.getId(), false, true);
         LearnerExamService.Paper paper = learners.play(owner, attempt.getId());
         assertEquals(4, paper.writing().size());
         assertFalse(paper.writing().get(2).chart().isEmpty());
@@ -295,7 +297,7 @@ class ExamLibraryRegressionTest {
     }
 
     @Test
-    void oversizedLegacyMiniIsReducedOnceAndAttemptedMiniKeepsItsQuestionSlots() throws Exception {
+    void fullSectionMiniIsKeptAndAttemptedMiniKeepsItsQuestionSlots() throws Exception {
         Exam full = full(Track.TOPIK_I);
         publish(full);
         Long miniId = composer.children(full.getId()).stream().filter(e -> e.getKind() == ExamKind.READING)
@@ -312,8 +314,8 @@ class ExamLibraryRegressionTest {
         });
         assertEquals(40, composer.get(miniId).questionCount());
         composer.synchronizeExistingMinis();
-        assertEquals(14, composer.get(miniId).questionCount());
-        ExamAttempt attempt = learners.start(814L, miniId, false);
+        assertEquals(40, composer.get(miniId).questionCount()); // Mini Đọc đã đúng toàn bộ phần Đọc nên không bị dựng lại
+        ExamAttempt attempt = learners.start(814L, miniId, false, true);
         List<String> before = learners.play(814L, attempt.getId()).questions().stream().map(LearnerExamService.QuestionView::key).toList();
         composer.synchronizeExistingMinis();
         assertEquals(before, learners.play(814L, attempt.getId()).questions().stream().map(LearnerExamService.QuestionView::key).toList());

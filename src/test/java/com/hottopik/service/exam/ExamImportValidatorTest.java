@@ -25,7 +25,7 @@ class ExamImportValidatorTest {
     }
 
     private static ExamImportValidator.Result validate(byte[] excel, Track track, Map<String, Long> media) {
-        ParsedWorkbook wb = ExamWorkbookParser.parse(new ByteArrayInputStream(excel));
+        ParsedWorkbook wb = ExamWorkbookParser.parse(new ByteArrayInputStream(excel), track); // đọc đúng cấp thi của file
         return ExamImportValidator.validate(wb, new ExamImportValidator.Context(track, true, false, media, hashes -> Map.of()));
     }
 

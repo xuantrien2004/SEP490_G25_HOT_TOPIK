@@ -1,22 +1,24 @@
-package com.hottopik.repository.exam;
+package com.hottopik.repository.exam; // gói com.hottopik.repository.exam
 
-import com.hottopik.entity.exam.QuestionStatus;
-import com.hottopik.entity.exam.WritingPrompt;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.hottopik.entity.exam.QuestionStatus; // entity QuestionStatus
+import com.hottopik.entity.exam.WritingPrompt; // entity WritingPrompt
+import org.springframework.data.jpa.repository.EntityGraph; // tải kèm quan hệ
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
 
-import java.util.List;
+import java.util.List; // kiểu List
 
-public interface WritingPromptRepository extends JpaRepository<WritingPrompt, Long> {
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @org.springframework.data.jpa.repository.Query("select p from WritingPrompt p where p.id = :id")
-    java.util.Optional<WritingPrompt> findForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
-    @EntityGraph(attributePaths = "source")
-    List<WritingPrompt> findByNoAndStatusOrderByIdDesc(int no, QuestionStatus status);
+// ===== WritingPromptRepository: ĐỀ VIẾT (CÂU 51..54) =====
+// Dùng ở PracticeService, ExamComposerService, ExamImportService, QuestionBankService, WritingSubmissionService, WritingController...
+public interface WritingPromptRepository extends JpaRepository<WritingPrompt, Long> { // kế thừa CRUD sẵn
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE) // khoá ghi khi đọc
+    @org.springframework.data.jpa.repository.Query("select p from WritingPrompt p where p.id = :id") // đọc đề Viết theo id
+    java.util.Optional<WritingPrompt> findForUpdate(@org.springframework.data.repository.query.Param("id") Long id); // id đề Viết
+    @EntityGraph(attributePaths = "source") // tải kèm quan hệ trong cùng 1 query
+    List<WritingPrompt> findByNoAndStatusOrderByIdDesc(int no, QuestionStatus status); // SELECT theo no và status, sắp id giảm
 
-    @EntityGraph(attributePaths = "source")
-    List<WritingPrompt> findBySourceIdOrderByNoAsc(Long sourceId);
+    @EntityGraph(attributePaths = "source") // tải kèm quan hệ trong cùng 1 query
+    List<WritingPrompt> findBySourceIdOrderByNoAsc(Long sourceId); // SELECT theo sourceId, sắp no tăng
 
-    @EntityGraph(attributePaths = "source")
-    List<WritingPrompt> findAllByOrderByNoAscIdDesc();
+    @EntityGraph(attributePaths = "source") // tải kèm quan hệ trong cùng 1 query
+    List<WritingPrompt> findAllByOrderByNoAscIdDesc(); // SELECT tất cả, sắp no tăng, id giảm
 }

@@ -1,133 +1,135 @@
 
-package com.hottopik.dto;
+package com.hottopik.dto; // gói com.hottopik.dto
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.ArrayList; // danh sách động
+import java.util.List; // kiểu List
 
-public class GrammarForm {
+// ===== GrammarForm: FORM THÊM / SỬA NGỮ PHÁP =====
+// Bind ở ContentPortalController; truyền vào GrammarService; tạo từ Excel ở GrammarExcelService
+public class GrammarForm { // class form
 
-    private Long id;
+    private Long id; // id (khoá chính)
 
-    private Integer groupId;
+    private Integer groupId; // id nhóm
 
-    private Short level;
+    private Short level; // cấp độ TOPIK
 
-    private String pattern;
+    private String pattern; // mẫu
 
-    private String translation;
+    private String translation; // bản dịch
 
-    private String meaning;
+    private String meaning; // nghĩa
 
-    private String explanation;
+    private String explanation; // giải thích
 
-    private String notes;
+    private String notes; // ghi chú
 
-    private Boolean isFrequent = false;
+    private Boolean isFrequent = false; // thường gặp (mặc định false)
 
-    private Short sortOrder = 0;
+    private Short sortOrder = 0; // thứ tự hiển thị (mặc định 0)
 
-    private String status = "DRAFT";
+    private String status = "DRAFT"; // trạng thái (mặc định "DRAFT")
 
-    private List<GrammarExampleForm> examples = new ArrayList<>();
+    private List<GrammarExampleForm> examples = new ArrayList<>(); // ví dụ (mặc định new ArrayList<>())
 
-    public GrammarForm() {
+    public GrammarForm() { // constructor rỗng (JPA / Spring cần)
     }
 
-    public Long getId() {
-        return id;
+    public Long getId() { // getter id
+        return id; // trả id
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public void setId(Long id) { // setter id
+        this.id = id; // gán id
     }
 
-    public Integer getGroupId() {
-        return groupId;
+    public Integer getGroupId() { // getter groupId
+        return groupId; // trả groupId
     }
 
-    public void setGroupId(Integer groupId) {
-        this.groupId = groupId;
+    public void setGroupId(Integer groupId) { // setter groupId
+        this.groupId = groupId; // gán groupId
     }
 
-    public Short getLevel() {
-        return level;
+    public Short getLevel() { // getter level
+        return level; // trả level
     }
 
-    public void setLevel(Short level) {
-        this.level = level;
+    public void setLevel(Short level) { // setter level
+        this.level = level; // gán level
     }
 
-    public String getPattern() {
-        return pattern;
+    public String getPattern() { // getter pattern
+        return pattern; // trả pattern
     }
 
-    public void setPattern(String pattern) {
-        this.pattern = pattern;
+    public void setPattern(String pattern) { // setter pattern
+        this.pattern = pattern; // gán pattern
     }
 
-    public String getTranslation() {
-        return translation;
+    public String getTranslation() { // getter translation
+        return translation; // trả translation
     }
 
-    public void setTranslation(String translation) {
-        this.translation = translation;
+    public void setTranslation(String translation) { // setter translation
+        this.translation = translation; // gán translation
     }
 
-    public String getMeaning() {
-        return meaning;
+    public String getMeaning() { // getter meaning
+        return meaning; // trả meaning
     }
 
-    public void setMeaning(String meaning) {
-        this.meaning = meaning;
+    public void setMeaning(String meaning) { // setter meaning
+        this.meaning = meaning; // gán meaning
     }
 
-    public String getExplanation() {
-        return explanation;
+    public String getExplanation() { // getter explanation
+        return explanation; // trả explanation
     }
 
-    public void setExplanation(String explanation) {
-        this.explanation = explanation;
+    public void setExplanation(String explanation) { // setter explanation
+        this.explanation = explanation; // gán explanation
     }
 
-    public String getNotes() {
-        return notes;
+    public String getNotes() { // getter notes
+        return notes; // trả notes
     }
 
-    public void setNotes(String notes) {
-        this.notes = notes;
+    public void setNotes(String notes) { // setter notes
+        this.notes = notes; // gán notes
     }
 
-    public Boolean getIsFrequent() {
-        return isFrequent;
+    public Boolean getIsFrequent() { // getter isFrequent
+        return isFrequent; // trả isFrequent
     }
 
-    public void setIsFrequent(Boolean isFrequent) {
-        this.isFrequent = isFrequent;
+    public void setIsFrequent(Boolean isFrequent) { // setter isFrequent
+        this.isFrequent = isFrequent; // gán isFrequent
     }
 
-    public Short getSortOrder() {
-        return sortOrder;
+    public Short getSortOrder() { // getter sortOrder
+        return sortOrder; // trả sortOrder
     }
 
-    public void setSortOrder(Short sortOrder) {
-        this.sortOrder = sortOrder;
+    public void setSortOrder(Short sortOrder) { // setter sortOrder
+        this.sortOrder = sortOrder; // gán sortOrder
     }
 
-    public String getStatus() {
-        return status;
+    public String getStatus() { // getter status
+        return status; // trả status
     }
 
-    public void setStatus(String status) {
-        this.status = status;
+    public void setStatus(String status) { // setter status
+        this.status = status; // gán status
     }
 
-    public List<GrammarExampleForm> getExamples() {
-        return examples;
+    public List<GrammarExampleForm> getExamples() { // getter examples
+        return examples; // trả examples
     }
 
-    public void setExamples(List<GrammarExampleForm> examples) {
-        this.examples = examples != null
-                ? examples
-                : new ArrayList<>();
+    public void setExamples(List<GrammarExampleForm> examples) { // setter examples
+        this.examples = examples != null // null -> danh sách rỗng
+                ? examples // có thì dùng
+                : new ArrayList<>(); // không có
     }
 }

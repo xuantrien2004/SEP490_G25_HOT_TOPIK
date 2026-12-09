@@ -1,28 +1,36 @@
-package com.hottopik.util;
+package com.hottopik.util; // gói tiện ích
 
-import java.security.SecureRandom;
-import java.time.format.DateTimeFormatter;
+import java.security.SecureRandom; // sinh số ngẫu nhiên an toàn
+import java.time.format.DateTimeFormatter; // định dạng thời gian
 
-/** Mã đơn hàng / mã tham chiếu VNPay chỉ gồm chữ và số (vnp_TxnRef không nên có ký tự đặc biệt). */
-public final class OrderCodeGenerator {
+// ===== OrderCodeGenerator: SINH MÃ ĐƠN / MÃ GIAO DỊCH =====
+// Gọi từ SubscriptionOrderService, PaymentService, VNPaySandboxPaymentGateway
+// Mã đơn hàng / mã tham chiếu VNPay chỉ gồm chữ và số (vnp_TxnRef không nên có ký tự đặc biệt).
+public final class OrderCodeGenerator { // class tiện ích tĩnh
 
-    private static final SecureRandom RANDOM = new SecureRandom();
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyMMddHHmmss");
+    private static final SecureRandom RANDOM = new SecureRandom(); // bộ sinh ngẫu nhiên
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyMMddHHmmss"); // định dạng yyMMddHHmmss
 
-    private OrderCodeGenerator() {}
+    private OrderCodeGenerator() {} // không cho tạo đối tượng
 
-    /** Ví dụ: HT2611251430228391. Cột order_code có unique constraint, service thử lại nếu trùng. */
-    public static String newOrderCode() {
-        return "HT" + PaymentDateTimeUtil.now().format(TIME) + String.format("%04d", RANDOM.nextInt(10_000));
+    // ===== MÃ ĐƠN HÀNG =====
+    // Gọi từ SubscriptionOrderService.newUniqueCode()
+    // Ví dụ: HT2611251430228391. Cột order_code có unique constraint, service thử lại nếu trùng.
+    public static String newOrderCode() { // hàm
+        return "HT" + PaymentDateTimeUtil.now().format(TIME) + String.format("%04d", RANDOM.nextInt(10_000)); // "HT" + thời gian + 4 số ngẫu nhiên
     }
 
-    /** Mỗi lần thử thanh toán có một vnp_TxnRef riêng: mã đơn + "P" + số lần thử. */
-    public static String txnRef(String orderCode, int attempt) {
-        return orderCode + "P" + attempt;
+    // ===== MÃ GIAO DỊCH VNPAY =====
+    // Gọi từ PaymentService.createPayment()
+    // Mỗi lần thử thanh toán có một vnp_TxnRef riêng: mã đơn + "P" + số lần thử.
+    public static String txnRef(String orderCode, int attempt) { // orderCode = mã đơn, attempt = lần thử
+        return orderCode + "P" + attempt; // ghép chuỗi
     }
 
-    /** Mã yêu cầu duy nhất cho API QueryDR (vnp_RequestId). */
-    public static String requestId() {
-        return PaymentDateTimeUtil.now().format(TIME) + String.format("%06d", RANDOM.nextInt(1_000_000));
+    // ===== MÃ YÊU CẦU QUERYDR =====
+    // Gọi từ VNPaySandboxPaymentGateway.queryTransaction()
+    // Mã yêu cầu duy nhất cho API QueryDR (vnp_RequestId).
+    public static String requestId() { // hàm
+        return PaymentDateTimeUtil.now().format(TIME) + String.format("%06d", RANDOM.nextInt(1_000_000)); // thời gian + 6 số ngẫu nhiên
     }
 }

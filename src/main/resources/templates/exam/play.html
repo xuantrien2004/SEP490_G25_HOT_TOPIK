@@ -12,7 +12,8 @@
     </div>
     <form id="examForm" data-exam-form data-report-attempt-kind="EXAM" th:attr="data-report-attempt-id=${paper.attempt.id},data-writing-submit=${!#lists.isEmpty(paper.writing)}" method="post" th:action="@{/exam/attempt/{id}/submit(id=${paper.attempt.id})}">
         <input type="hidden" name="remainingSeconds" id="remainingSecondsInput" th:value="${paper.remainingSeconds}">
-        <header class="sticky-top bg-white border rounded-4 p-3 mb-4 shadow-sm" style="top:12px">
+        <!-- Khung đầu bài thi dính dưới navbar (cao 60px): z-index 990 < navbar 1000 để dropdown thông báo / tài khoản không bị che -->
+        <header class="sticky-top bg-white border rounded-4 p-3 mb-4 shadow-sm" style="top:72px; z-index:990">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
                     <span class="badge text-bg-success" th:text="${paper.track.label}"></span>

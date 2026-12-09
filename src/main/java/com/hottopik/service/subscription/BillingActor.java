@@ -1,16 +1,19 @@
-package com.hottopik.service.subscription;
+package com.hottopik.service.subscription; // gói service gói học / thanh toán
 
-import com.hottopik.dto.UserDTO;
+import com.hottopik.dto.UserDTO; // DTO user đang đăng nhập (lấy từ session)
 
-/** Người thực hiện thao tác (lấy từ session phía server, không tin dữ liệu frontend gửi lên). */
-public record BillingActor(Long id, String name, String role) {
+// Người thực hiện thao tác (lấy từ session phía server, không tin dữ liệu frontend gửi lên).
+// Tạo ở SubscriptionController, OperationSubscriptionController, OperationService; truyền vào các service subscription để ghi audit log
+// ===== BillingActor: NGƯỜI THỰC HIỆN THAO TÁC THANH TOÁN / GÓI HỌC =====
+public record BillingActor(Long id, String name, String role) { // id, tên hiển thị, vai trò
 
-    public static final BillingActor VNPAY_IPN = new BillingActor(null, "VNPay Sandbox (IPN)", "SYSTEM");
-    public static final BillingActor SYSTEM = new BillingActor(null, "Hệ thống", "SYSTEM");
+    public static final BillingActor VNPAY_IPN = new BillingActor(null, "VNPay Sandbox (IPN)", "SYSTEM"); // người thực hiện khi VNPay gọi IPN về server
+    public static final BillingActor SYSTEM = new BillingActor(null, "Hệ thống", "SYSTEM"); // người thực hiện là hệ thống (job tự động, seed)
 
-    /** Tạo người thực hiện từ tài khoản đang đăng nhập. */
-    public static BillingActor of(UserDTO user) {
-        String name = user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail();
-        return new BillingActor(user.getId(), name, user.getRole());
+    // ===== TẠO TỪ USER ĐĂNG NHẬP =====
+    // Tạo người thực hiện từ tài khoản đang đăng nhập.
+    public static BillingActor of(UserDTO user) { // user = UserDTO trong session
+        String name = user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail(); // tên = họ tên, không có thì email
+        return new BillingActor(user.getId(), name, user.getRole()); // tạo BillingActor
     }
 }

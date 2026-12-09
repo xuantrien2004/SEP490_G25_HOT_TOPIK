@@ -81,8 +81,8 @@ class ContentSourceRegressionTest {
         assertEquals(ImportJobStatus.ACTIVATED, imports.latestJob(source.getId()).orElseThrow().getStatus());
         assertEquals(1, imports.questionsOf(source.getId()).size());
         assertEquals(1, imports.writingOf(source.getId()).size());
-        assertEquals(1, composer.library("DRAFT", null, null).stream()
-                .filter(e -> e.getSource() != null && source.getId().equals(e.getSource().getId())).count());
+        assertEquals(1, composer.library("DRAFT", null, null).stream() // 1 Full Mock nháp (Mini Test con tự sinh cùng nguồn không tính)
+                .filter(e -> e.getKind() == ExamKind.FULL && e.getSource() != null && source.getId().equals(e.getSource().getId())).count());
 
         mvc.perform(get("/content/questions").param("source", source.getId().toString())
                         .sessionAttr(AuthHelper.SESSION_KEY, contentUser()))
@@ -121,7 +121,7 @@ class ContentSourceRegressionTest {
         String third = reading(source.getId(), 3, "세 번째 문제", "나");
         mvc.perform(get("/content/sources/" + source.getId()).param("card", first)
                         .sessionAttr(AuthHelper.SESSION_KEY, contentUser()))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("có thể để trống")))
+                .andExpect(status().isOk()).andExpect(content().string(not(containsString("Chưa tải ảnh")))) // ảnh để trống không bị báo lỗi
                 .andExpect(content().string(not(containsString("Bài 1, câu 1 thiếu câu hỏi."))))
                 .andExpect(content().string(not(containsString("Bài 2, câu 1 thiếu phương án 2."))));
         mvc.perform(get("/content/sources/" + source.getId()).param("card", second)

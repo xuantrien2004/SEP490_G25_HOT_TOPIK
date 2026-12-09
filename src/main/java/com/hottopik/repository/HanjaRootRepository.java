@@ -1,32 +1,35 @@
-package com.hottopik.repository;
+package com.hottopik.repository; // gói com.hottopik.repository
 
-import com.hottopik.entity.HanjaRoot;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
+import com.hottopik.entity.HanjaRoot; // entity HanjaRoot
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
+import org.springframework.stereotype.Repository; // đánh dấu bean repository
 
-import java.util.List;
-import java.util.Optional;
+import java.util.List; // kiểu List
+import java.util.Optional; // kiểu Optional
 
-@Repository
-public interface HanjaRootRepository extends JpaRepository<HanjaRoot, Integer> {
+@Repository // Spring bean repository
+// ===== HanjaRootRepository: TRUY VẤN BẢNG hanja_roots (GỐC HÁN TỰ) =====
+// Dùng ở HanjaServiceImpl
+public interface HanjaRootRepository extends JpaRepository<HanjaRoot, Integer> { // kế thừa CRUD sẵn (khoá Integer)
 
-    Optional<HanjaRoot> findByHanjaChar(String hanjaChar);
+    Optional<HanjaRoot> findByHanjaChar(String hanjaChar); // SELECT theo hanjaChar
 
-    boolean existsByHanjaChar(String hanjaChar);
+    boolean existsByHanjaChar(String hanjaChar); // kiểm tra tồn tại theo hanjaChar
 
-    List<HanjaRoot> findByStatusOrderBySortOrderAscIdAsc(String status);
+    List<HanjaRoot> findByStatusOrderBySortOrderAscIdAsc(String status); // SELECT theo status, sắp sortOrder tăng, id tăng
 
-    @Query("SELECT r FROM HanjaRoot r WHERE " +
-           "(:status IS NULL OR :status = '' OR r.status = :status) AND " +
-           "(:query IS NULL OR :query = '' OR " +
-           " LOWER(r.hanjaChar) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
-           " LOWER(r.sinoVi) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
-           " LOWER(r.koReading) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
-           " (r.meaningVi IS NOT NULL AND LOWER(r.meaningVi) LIKE LOWER(CONCAT('%', :query, '%')))) " +
-           "ORDER BY r.sortOrder ASC, r.id ASC")
-    List<HanjaRoot> searchRoots(@Param("query") String query, @Param("status") String status);
+    // Tìm gốc Hán theo trạng thái + từ khoá (chữ Hán, âm Hán Việt, âm Hàn, nghĩa)
+    @Query("SELECT r FROM HanjaRoot r WHERE " + // lọc trạng thái (trống = tất cả)
+           "(:status IS NULL OR :status = '' OR r.status = :status) AND " + // điều kiện trạng thái
+           "(:query IS NULL OR :query = '' OR " + // từ khoá trống = tất cả
+           " LOWER(r.hanjaChar) LIKE LOWER(CONCAT('%', :query, '%')) OR " + // khớp chữ Hán
+           " LOWER(r.sinoVi) LIKE LOWER(CONCAT('%', :query, '%')) OR " + // khớp âm Hán Việt
+           " LOWER(r.koReading) LIKE LOWER(CONCAT('%', :query, '%')) OR " + // khớp âm Hàn
+           " (r.meaningVi IS NOT NULL AND LOWER(r.meaningVi) LIKE LOWER(CONCAT('%', :query, '%')))) " + // khớp nghĩa tiếng Việt
+           "ORDER BY r.sortOrder ASC, r.id ASC") // sắp theo thứ tự hiển thị
+    List<HanjaRoot> searchRoots(@Param("query") String query, @Param("status") String status); // query = từ khoá, status = trạng thái
 
-    long countByStatus(String status);
+    long countByStatus(String status); // đếm theo status
 }

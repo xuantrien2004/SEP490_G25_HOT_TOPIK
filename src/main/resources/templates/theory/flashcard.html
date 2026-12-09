@@ -196,6 +196,12 @@
     function markRemembered() {
         rememberedCount++;
         document.getElementById('countRemembered').innerText = rememberedCount;
+        if (activeVocabList && currentIndex < activeVocabList.length) {
+            const v = activeVocabList[currentIndex];
+            if (window.HotTopikSync && v && v.id) {
+                window.HotTopikSync.unlearned.remove(v.id);
+            }
+        }
         currentIndex++;
         renderCard();
     }
