@@ -175,6 +175,7 @@
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content" style="border-radius: 18px;">
             <div class="modal-header"><h5 class="modal-title" id="qTitle">Câu hỏi</h5>
+                <span class="small text-muted ms-3">Mẹo: bấm vào ô chọn ảnh rồi nhấn Ctrl + V để dán ảnh.</span>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
             <div class="modal-body" id="qBody"></div>
         </div>
@@ -368,19 +369,28 @@
                 if (!response.ok) throw new Error(q.message || 'Không tải được câu Viết.');
                 document.getElementById('qTitle').textContent = `Viết · Câu ${q.no}`;
                 const ro = canEdit ? '' : 'disabled';
-                const image = q.chartImage && q.sourceId ? `<img src="${base}/media/${q.sourceId}/${encodeURIComponent(q.chartImage)}" alt="Ảnh đề bài" style="max-width:100%;max-height:400px;object-fit:contain">` : '';
+                const imgSrc = q.chartImage && q.sourceId ? `${base}/media/${q.sourceId}/${encodeURIComponent(q.chartImage)}` : '';
+                const image = imgSrc ? `<img src="${imgSrc}" alt="Ảnh đề bài" style="max-width:100%;max-height:400px;object-fit:contain">` : '';
                 body.innerHTML = `<div class="cm-grid-2">
                     <div><p class="cm-muted">Nguồn: ${esc(q.source || 'Biên soạn')}</p>
                         <div class="q-passage">${esc(q.promptKo)}</div>${image}</div>
-                    <form method="post" action="${base}/writing-questions/${q.id}" class="d-flex flex-column gap-2">
+                    <form method="post" action="${base}/writing-questions/${q.id}" class="d-flex flex-column gap-2" enctype="multipart/form-data">
                         <input type="hidden" name="back" value="${esc(back)}">
+                        <input type="hidden" name="chartJson" value="${esc(q.chartJson)}">
+                        <input type="hidden" name="rubricNote" value="${esc(q.rubricNote)}">
+                        <input type="hidden" name="chartImage" id="w-chartImage" value="${esc(q.chartImage)}">
                         <label>Đề bài<textarea name="promptKo" class="form-control ko" rows="5" maxlength="4000" ${ro}>${esc(q.promptKo)}</textarea></label>
+                        <div>
+                            <label class="d-block">Ảnh đề bài (không bắt buộc)</label>
+                            <img id="qImgPreview" src="${imgSrc}" alt="Ảnh đề bài hiện tại" style="${imgSrc ? '' : 'display:none;'}max-width:100%;max-height:240px;object-fit:contain;border-radius:8px;border:1px solid #e2e8f0;margin-bottom:6px">
+                            ${canEdit && q.sourceId ? `<div class="d-flex align-items-center gap-2 flex-wrap">
+                                <input type="file" name="uploadChartImage" class="form-control form-control-sm grow" style="min-width:180px" accept="image/png,image/jpeg,image/webp,image/gif" onchange="previewQImg(this)">
+                                <button type="button" class="btn btn-ssak-light btn-sm" style="color:#e11d48" onclick="clearWritingImg(this.form)">✕ Xóa ảnh</button>
+                            </div>` : ''}
+                        </div>
                         ${q.no <= 52 ? `<label>Đáp án chỗ ㉠<textarea name="keys1" class="form-control ko" maxlength="1000" required ${ro}>${esc(q.keys1)}</textarea></label>
                         <label>Đáp án chỗ ㉡<textarea name="keys2" class="form-control ko" maxlength="1000" required ${ro}>${esc(q.keys2)}</textarea></label>` : ''}
-                        <label>File ảnh trong nguồn đề<input name="chartImage" class="form-control" maxlength="255" value="${esc(q.chartImage)}" ${ro}></label>
-                        <label>Dữ liệu biểu đồ (JSON)<textarea name="chartJson" class="form-control" rows="3" maxlength="2000" ${ro}>${esc(q.chartJson)}</textarea></label>
                         <label>Bài mẫu / Đáp án tham khảo<textarea name="modelAnswer" class="form-control ko" rows="4" maxlength="4000" ${ro}>${esc(q.modelAnswer)}</textarea></label>
-                        <label>Hướng dẫn chấm<textarea name="rubricNote" class="form-control" rows="3" maxlength="2000" ${ro}>${esc(q.rubricNote)}</textarea></label>
                         ${canEdit ? '<button type="submit" class="btn btn-ssak-primary align-self-start">Lưu thay đổi</button>' : ''}
                     </form></div>`;
             } catch (error) {
@@ -428,6 +438,14 @@
             reader.readAsDataURL(input.files[0]);
         }
     }
+    function clearWritingImg(form) {
+        const hidden = form.querySelector('#w-chartImage');
+        const file = form.querySelector('input[name="uploadChartImage"]');
+        const preview = document.getElementById('qImgPreview');
+        if (hidden) hidden.value = '';
+        if (file) file.value = '';
+        if (preview) { preview.removeAttribute('src'); preview.style.display = 'none'; }
+    }
     function previewOptImg(input, idx) {
         const preview = document.getElementById('optImgPreview-' + idx);
         const textInput = document.getElementById('e-opt-' + idx);
@@ -440,6 +458,46 @@
             }
         }
     }
+    (function () {
+        const IMAGE_INPUTS = 'input[type="file"][name="uploadImageFile"], input[type="file"][name^="uploadOpt"], input[type="file"][name="uploadChartImage"]';
+        const modalEl = document.getElementById('qModal');
+        let lastImageInput = null;
+
+        function nearestImageInput(el) {
+            if (!el || !modalEl.contains(el)) return null;
+            if (el.matches && el.matches(IMAGE_INPUTS)) return el;
+            const box = el.closest('div');
+            return box ? box.querySelector(IMAGE_INPUTS) : null;
+        }
+
+        modalEl.addEventListener('focusin', e => {
+            const input = nearestImageInput(e.target);
+            if (input) lastImageInput = input;
+        });
+        modalEl.addEventListener('click', e => {
+            const input = nearestImageInput(e.target);
+            if (input) lastImageInput = input;
+        });
+
+        document.addEventListener('paste', e => {
+            if (!modalEl.classList.contains('show') || !e.clipboardData) return;
+            const item = Array.from(e.clipboardData.items || [])
+                .find(i => /^image\/(png|jpeg|gif|webp)$/.test(i.type));
+            if (!item) return;
+            let target = nearestImageInput(document.activeElement);
+            if (!target && lastImageInput && modalEl.contains(lastImageInput)) target = lastImageInput;
+            if (!target) target = modalEl.querySelector(IMAGE_INPUTS);
+            if (!target) return;
+            e.preventDefault();
+            const blob = item.getAsFile();
+            const ext = { 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' }[blob.type] || '.png';
+            const dt = new DataTransfer();
+            dt.items.add(new File([blob], 'clipboard_' + Date.now() + ext, { type: blob.type || 'image/png' }));
+            target.files = dt.files;
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    })();
+
     function syncOptImgFromName(idx, sourceId) {
         const preview = document.getElementById('optImgPreview-' + idx);
         const textInput = document.getElementById('e-opt-' + idx);

@@ -1,8 +1,10 @@
-package com.hottopik.service.exam;
+package com.hottopik.service.exam; // Gói service/exam: nghiệp vụ đề thi, ngân hàng câu hỏi, lộ trình, kiểm tra trình độ
 
-/** Vi phạm quy tắc nghiệp vụ; thông báo hiển thị thẳng cho người dùng. */
-public class ExamDomainException extends RuntimeException {
+// Lớp ExamDomainException: vi phạm quy tắc nghiệp vụ; thông báo hiển thị thẳng cho người dùng.
+// Các service trong gói exam ném lỗi này, controller bắt và hiển thị message (flash message / JSON).
+public class ExamDomainException extends RuntimeException { // Kế thừa RuntimeException nên không cần khai báo throws
+    // Constructor nhận thông điệp lỗi tiếng Việt
     public ExamDomainException(String message) {
-        super(message);
+        super(message); // Truyền thông điệp cho lớp cha
     }
 }

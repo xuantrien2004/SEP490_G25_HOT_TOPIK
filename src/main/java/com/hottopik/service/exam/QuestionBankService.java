@@ -1,444 +1,446 @@
-package com.hottopik.service.exam;
+package com.hottopik.service.exam; // Gói service/exam
 
-import com.hottopik.dto.ApprovalRequestDTO;
-import com.hottopik.entity.exam.*;
-import com.hottopik.repository.exam.ExamItemRepository;
-import com.hottopik.repository.exam.QuestionRepository;
-import com.hottopik.repository.exam.WritingPromptRepository;
-import com.hottopik.service.AdminSystemService;
-import com.hottopik.service.ApprovalDecidedEvent;
-import com.hottopik.service.ApprovalService;
-import jakarta.persistence.criteria.Predicate;
-import org.springframework.context.event.EventListener;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.hottopik.entity.exam.*; // Entity câu hỏi, nhóm, đề Viết, enum...
+import com.hottopik.repository.exam.ExamItemRepository; // Repository vị trí câu trong đề
+import com.hottopik.repository.exam.QuestionRepository; // Repository câu hỏi
+import com.hottopik.repository.exam.WritingPromptRepository; // Repository đề Viết
+import com.hottopik.service.AdminSystemService; // Dịch vụ nhật ký (audit log)
+import jakarta.persistence.criteria.Predicate; // Điều kiện truy vấn động (Criteria API)
+import org.springframework.data.domain.Page; // Trang dữ liệu
+import org.springframework.data.domain.PageRequest; // Yêu cầu phân trang
+import org.springframework.data.domain.Sort; // Sắp xếp
+import org.springframework.data.jpa.domain.Specification; // Truy vấn động Spring Data
+import org.springframework.stereotype.Service; // Spring Bean
+import org.springframework.transaction.annotation.Transactional; // Transaction
 
-import java.util.*;
+import java.util.*; // List, Map...
 
-/** Ngân hàng câu hỏi (BRD 10.2). Không xoá cứng: chỉ Ẩn / Hiện lại. */
-@Service
+// Lớp QuestionBankService: ngân hàng câu hỏi (BRD 10.2). Không xoá cứng: chỉ Ẩn / Hiện lại.
+// Gọi từ controller trang /content/questions của Content Manager: tìm kiếm, xem chi tiết, sửa câu/câu Viết, ẩn/hiện, đổi mục đích, thao tác hàng loạt.
+@Service // Spring Bean
 public class QuestionBankService {
 
-    public static final int PAGE_SIZE = 12;
-    public static final String APPROVAL_TARGET = "QUESTION_BULK";
-    public static final String REQ_BULK_HIDE = "BULK_HIDE_QUESTIONS";
+    public static final int PAGE_SIZE = 12; // Số câu mỗi trang
 
-    public record Filter(Track track, Skill skill, String typeCode, Integer zone, Long sourceId,
+    public record Filter(Track track, Skill skill, String typeCode, Integer zone, Long sourceId, // Record Filter: bộ lọc tìm kiếm (track, kỹ năng, mã dạng, vùng, nguồn đề, mục đích, độ khó, trạng thái, từ khóa)
                          QuestionPurpose purpose, String difficulty, QuestionStatus status, String q) {
     }
 
-    public record Usage(Long examId, String examName, String status) {
+    public record Usage(Long examId, String examName, String status) { // Record Usage: đề thi đang dùng câu (id, tên, trạng thái)
     }
 
-    public record BulkResult(int applied, Long approvalRequestId) {
+    public record BulkResult(int applied) { // khai báo record BulkResult
     }
 
-    private final QuestionRepository questions;
-    private final WritingPromptRepository writingPrompts;
-    private final ExamItemRepository examItems;
-    private final ApprovalService approvals;
-    private final AdminSystemService audit;
-    private final com.hottopik.service.QuestionCorrectionService corrections;
-    private final com.hottopik.repository.exam.QuestionGroupRepository groups;
-    private final com.hottopik.repository.exam.MediaAssetRepository media;
+    private final QuestionRepository questions; // Repository câu hỏi
+    private final WritingPromptRepository writingPrompts; // Repository đề Viết
+    private final ExamItemRepository examItems; // Repository vị trí câu trong đề
+    private final AdminSystemService audit; // Ghi audit log
+    private final com.hottopik.service.QuestionCorrectionService corrections; // Dịch vụ ghi lịch sử sửa câu (để tính lại điểm)
+    private final com.hottopik.repository.exam.QuestionGroupRepository groups; // Repository nhóm câu
+    private final com.hottopik.repository.exam.MediaAssetRepository media; // Repository media
 
+    // Constructor: Spring tiêm phụ thuộc
     public QuestionBankService(QuestionRepository questions, WritingPromptRepository writingPrompts,
-                               ExamItemRepository examItems, ApprovalService approvals, AdminSystemService audit, com.hottopik.service.QuestionCorrectionService corrections, com.hottopik.repository.exam.QuestionGroupRepository groups, com.hottopik.repository.exam.MediaAssetRepository media) {
-        this.questions = questions;
-        this.writingPrompts = writingPrompts;
-        this.examItems = examItems;
-        this.approvals = approvals;
-        this.audit = audit;
-        this.corrections = corrections;
-        this.groups=groups; this.media=media;
+                               ExamItemRepository examItems, AdminSystemService audit, com.hottopik.service.QuestionCorrectionService corrections, com.hottopik.repository.exam.QuestionGroupRepository groups, com.hottopik.repository.exam.MediaAssetRepository media) { // examItems = các mục đề thi; audit = nhật ký; corrections = corrections; groups = nhóm; media = media
+        this.questions = questions; // Gán
+        this.writingPrompts = writingPrompts; // Gán
+        this.examItems = examItems; // Gán
+        this.audit = audit; // Gán
+        this.corrections = corrections; // Gán
+        this.groups=groups; this.media=media; // Gán nhóm và media
     }
 
-    @Transactional(readOnly = true)
+    // ===== TÌM KIẾM CÂU HỎI (phân trang) =====
+    @Transactional(readOnly = true) // Chỉ đọc
     public Page<Question> search(Filter f, int page) {
-        Page<Question> result = questions.findAll(spec(f),
-                PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by("id").ascending()));
-        result.forEach(q -> {
-            if (q.getSource() != null) q.getSource().getName();
-            if (q.getGroup() != null) q.getGroup().getSize();
+        Page<Question> result = questions.findAll(spec(f), // Truy vấn theo điều kiện động spec(f)
+                PageRequest.of(Math.max(page, 0), PAGE_SIZE, Sort.by("id").ascending())); // Trang page, 12 câu, sắp theo id
+        result.forEach(q -> { // Nạp sẵn nguồn đề và nhóm (tránh lỗi lazy loading khi render view)
+            if (q.getSource() != null) q.getSource().getName(); // Chạm vào nguồn đề
+            if (q.getGroup() != null) q.getGroup().getSize(); // Chạm vào nhóm
         });
-        return result;
+        return result; // Trả trang kết quả
     }
 
+    // Hàm phụ: dựng điều kiện truy vấn động từ bộ lọc
     static Specification<Question> spec(Filter f) {
-        return (root, query, cb) -> {
-            List<Predicate> ps = new ArrayList<>();
-            if (f.track() != null) ps.add(cb.equal(root.get("track"), f.track()));
-            if (f.skill() != null) ps.add(cb.equal(root.get("skill"), f.skill()));
-            if (f.typeCode() != null && !f.typeCode().isBlank()) {
-                String code = f.typeCode().trim().toUpperCase(Locale.ROOT);
-                if (code.startsWith("TPL")) {
-                    List<String> official = QuestionTemplateCatalog.typeCodes(code);
-                    List<Predicate> either = new ArrayList<>();
-                    either.add(cb.equal(root.get("templateCode"), code));
-                    if (!official.isEmpty()) either.add(root.get("typeCode").in(official));
-                    ps.add(cb.or(either.toArray(Predicate[]::new)));
-                } else {
-                    ps.add(cb.equal(root.get("typeCode"), code));
+        return (root, query, cb) -> { // Lambda (root: bảng Question, query, cb: CriteriaBuilder)
+            List<Predicate> ps = new ArrayList<>(); // Danh sách điều kiện
+            if (f.track() != null) ps.add(cb.equal(root.get("track"), f.track())); // Lọc track
+            if (f.skill() != null) ps.add(cb.equal(root.get("skill"), f.skill())); // Lọc kỹ năng
+            if (f.typeCode() != null && !f.typeCode().isBlank()) { // Có lọc mã dạng
+                String code = f.typeCode().trim().toUpperCase(Locale.ROOT); // Mã viết hoa
+                if (code.startsWith("TPL")) { // Là mã khuôn TPL
+                    List<String> official = QuestionTemplateCatalog.typeCodes(code); // Các mã dạng chuẩn dùng khuôn này
+                    List<Predicate> either = new ArrayList<>(); // Điều kiện "hoặc"
+                    either.add(cb.equal(root.get("templateCode"), code)); // Đúng mã khuôn
+                    if (!official.isEmpty()) either.add(root.get("typeCode").in(official)); // Hoặc thuộc các mã dạng
+                    ps.add(cb.or(either.toArray(Predicate[]::new))); // Gộp OR
+                } else { // Là mã dạng chuẩn
+                    ps.add(cb.equal(root.get("typeCode"), code)); // Đúng mã dạng
                 }
             }
-            if (f.sourceId() != null) ps.add(cb.equal(root.get("source").get("id"), f.sourceId()));
-            if (f.purpose() != null) ps.add(cb.equal(root.get("purpose"), f.purpose()));
-            if (f.status() != null) ps.add(cb.equal(root.get("status"), f.status()));
-            if (f.q() != null && !f.q().isBlank()) {
-                String like = "%" + f.q().trim().toLowerCase(Locale.ROOT) + "%";
-                ps.add(cb.or(
+            if (f.sourceId() != null) ps.add(cb.equal(root.get("source").get("id"), f.sourceId())); // Lọc nguồn đề
+            if (f.purpose() != null) ps.add(cb.equal(root.get("purpose"), f.purpose())); // Lọc mục đích
+            if (f.status() != null) ps.add(cb.equal(root.get("status"), f.status())); // Lọc trạng thái
+            if (f.q() != null && !f.q().isBlank()) { // Có từ khóa
+                String like = "%" + f.q().trim().toLowerCase(Locale.ROOT) + "%"; // Mẫu LIKE
+                ps.add(cb.or( // Tìm trong mã, câu hỏi, 4 lựa chọn, giải thích
                         cb.like(cb.lower(root.get("code")), like),
-                        cb.like(cb.lower(root.get("promptKo")), like),
-                        cb.like(cb.lower(root.get("option1")), like),
-                        cb.like(cb.lower(root.get("option2")), like),
-                        cb.like(cb.lower(root.get("option3")), like),
-                        cb.like(cb.lower(root.get("option4")), like),
-                        cb.like(cb.lower(root.get("explanationVi")), like)));
+                        cb.like(cb.lower(root.get("promptKo")), like), // gọi cb.like()
+                        cb.like(cb.lower(root.get("option1")), like), // gọi cb.like()
+                        cb.like(cb.lower(root.get("option2")), like), // gọi cb.like()
+                        cb.like(cb.lower(root.get("option3")), like), // gọi cb.like()
+                        cb.like(cb.lower(root.get("option4")), like), // gọi cb.like()
+                        cb.like(cb.lower(root.get("explanationVi")), like))); // gọi cb.like()
             }
-            return cb.and(ps.toArray(Predicate[]::new));
+            return cb.and(ps.toArray(Predicate[]::new)); // Gộp AND tất cả điều kiện
         };
     }
 
-    @Transactional(readOnly = true)
+    // ===== CHI TIẾT 1 CÂU (JSON cho modal) =====
+    @Transactional(readOnly = true) // Chỉ đọc
     public Map<String, Object> detail(Long id) {
-        Question q = get(id);
-        QuestionGroup g = q.getGroup();
-        String mold = displayTemplate(q.getTemplateCode(), q.getTypeCode());
-        String moldName = templateName(mold);
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", q.getId());
-        m.put("code", q.getCode());
-        m.put("track", q.getTrack().getLabel());
-        m.put("skill", q.getSkill().getLabel());
-        m.put("typeCode", mold);
-        m.put("typeName", moldName);
-        m.put("originalNo", q.getOriginalNo());
-        m.put("source", q.getSource() != null ? q.getSource().getName() : null);
-        m.put("sourceId", q.getSource() != null ? q.getSource().getId() : null);
-        m.put("purpose", q.getPurpose().name());
-        m.put("status", q.getStatus().name());
-        m.put("hiddenReason", q.getHiddenReason());
-        List<String> opts = q.options();
-        boolean imageChoice = opts.stream().anyMatch(MediaStorageService::isImage)
-                || QuestionTemplateCatalog.all().stream()
+        Question q = get(id); // Lấy câu
+        QuestionGroup g = q.getGroup(); // Nhóm của câu
+        String mold = displayTemplate(q.getTemplateCode(), q.getTypeCode()); // Mã khuôn hiển thị
+        String moldName = templateName(mold); // Tên khuôn
+        Map<String, Object> m = new LinkedHashMap<>(); // Map kết quả
+        m.put("id", q.getId()); // Id
+        m.put("code", q.getCode()); // Mã
+        m.put("track", q.getTrack().getLabel()); // Track
+        m.put("skill", q.getSkill().getLabel()); // Kỹ năng
+        m.put("typeCode", mold); // Mã khuôn
+        m.put("typeName", moldName); // Tên khuôn
+        m.put("originalNo", q.getOriginalNo()); // Số câu gốc
+        m.put("source", q.getSource() != null ? q.getSource().getName() : null); // Tên nguồn đề
+        m.put("sourceId", q.getSource() != null ? q.getSource().getId() : null); // Id nguồn đề
+        m.put("purpose", q.getPurpose().name()); // Mục đích
+        m.put("status", q.getStatus().name()); // Trạng thái
+        m.put("hiddenReason", q.getHiddenReason()); // Lý do ẩn
+        List<String> opts = q.options(); // 4 lựa chọn
+        boolean imageChoice = opts.stream().anyMatch(MediaStorageService::isImage) // Lựa chọn là ảnh?
+                || QuestionTemplateCatalog.all().stream() // Hoặc khuôn là chọn tranh
                 .anyMatch(s -> s.code().equals(mold) && s.displayMode() == DisplayMode.IMAGE_CHOICE);
-        List<Boolean> optionImages = opts.stream().map(MediaStorageService::isImage).toList();
-        List<String> sourceImages = q.getSource() == null ? List.of()
+        List<Boolean> optionImages = opts.stream().map(MediaStorageService::isImage).toList(); // Từng lựa chọn có phải ảnh
+        List<String> sourceImages = q.getSource() == null ? List.of() // Danh sách ảnh trong nguồn đề (để chọn khi sửa)
                 : media.findBySourceIdOrderByFilenameAsc(q.getSource().getId()).stream()
-                .filter(a -> a.getKind() == MediaKind.IMAGE)
-                .map(MediaAsset::getFilename)
-                .toList();
-        m.put("promptKo", q.getPromptKo());
-        m.put("options", opts);
-        m.put("imageChoice", imageChoice);
-        m.put("optionImages", optionImages);
-        m.put("sourceImages", sourceImages);
-        m.put("answer", q.getAnswerIndex());
-        m.put("explanationVi", q.getExplanationVi());
-        m.put("causeHint", q.getCauseHint());
-        m.put("correctRate", q.correctRate());
-        m.put("attempts", q.getStatsAttempts());
-        m.put("groupSize", g == null ? 1 : g.getSize());
-        m.put("groupCodes", g == null ? List.of(q.getCode()) : g.getQuestions().stream().map(Question::getCode).toList());
-        m.put("scriptKo", g == null ? null : g.getScriptKo());
-        m.put("passageKo", g == null ? null : g.getPassageKo());
-        m.put("audioFile", g == null ? null : g.getAudioFile());
-        m.put("imageFile", g == null ? null : g.getImageFile());
-        m.put("usages", usages(id));
-        return m;
+                .filter(a -> a.getKind() == MediaKind.IMAGE) // lọc phần tử
+                .map(MediaAsset::getFilename) // chuyển đổi từng phần tử
+                .toList(); // ra danh sách
+        m.put("promptKo", q.getPromptKo()); // Câu hỏi
+        m.put("options", opts); // Lựa chọn
+        m.put("imageChoice", imageChoice); // Có chọn tranh
+        m.put("optionImages", optionImages); // Lựa chọn nào là ảnh
+        m.put("sourceImages", sourceImages); // Ảnh có sẵn
+        m.put("answer", q.getAnswerIndex()); // Đáp án
+        m.put("explanationVi", q.getExplanationVi()); // Giải thích
+        m.put("causeHint", q.getCauseHint()); // Gợi ý nguyên nhân sai
+        m.put("correctRate", q.correctRate()); // Tỉ lệ làm đúng
+        m.put("attempts", q.getStatsAttempts()); // Số lượt làm
+        m.put("groupSize", g == null ? 1 : g.getSize()); // Số câu trong nhóm
+        m.put("groupCodes", g == null ? List.of(q.getCode()) : g.getQuestions().stream().map(Question::getCode).toList()); // Mã các câu cùng nhóm
+        m.put("scriptKo", g == null ? null : g.getScriptKo()); // Phụ đề
+        m.put("passageKo", g == null ? null : g.getPassageKo()); // Đoạn văn
+        m.put("audioFile", g == null ? null : g.getAudioFile()); // File nghe
+        m.put("imageFile", g == null ? null : g.getImageFile()); // Ảnh
+        m.put("usages", usages(id)); // Các đề đang dùng câu
+        return m; // Trả map
     }
 
+    // ===== ĐỀ THI ĐANG DÙNG CÂU =====
     public List<Usage> usages(Long questionId) {
-        return examItems.findExamUsages(questionId).stream()
-                .map(r -> new Usage((Long) r[0], (String) r[1], String.valueOf(r[2]))).distinct().toList();
+        return examItems.findExamUsages(questionId).stream() // Gọi ExamItemRepository.findExamUsages(): [id đề, tên, trạng thái]
+                .map(r -> new Usage((Long) r[0], (String) r[1], String.valueOf(r[2]))).distinct().toList(); // Đổi thành Usage, bỏ trùng
     }
 
+    // ===== LẤY 1 CÂU =====
     public Question get(Long id) {
-        return questions.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy câu hỏi #" + id + "."));
+        return questions.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy câu hỏi #" + id + ".")); // Không có -> lỗi
     }
 
-    @Transactional(readOnly = true)
+    // ===== CHI TIẾT 1 CÂU VIẾT (JSON cho modal) =====
+    @Transactional(readOnly = true) // Chỉ đọc
     public Map<String, Object> writingDetail(Long id) {
-        WritingPrompt p = writingPrompts.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy câu Viết."));
-        Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("id", p.getId()); detail.put("code", p.getCode()); detail.put("no", p.getNo());
-        detail.put("promptKo", p.getPromptKo()); detail.put("keys1", p.getKeys1()); detail.put("keys2", p.getKeys2());
-        detail.put("chartJson", p.getChartJson()); detail.put("chartImage", p.getChartImage());
-        detail.put("modelAnswer", p.getModelAnswer()); detail.put("rubricNote", p.getRubricNote());
-        detail.put("source", p.getSource() == null ? null : p.getSource().getName());
-        detail.put("sourceId", p.getSource() == null ? null : p.getSource().getId());
-        return detail;
+        WritingPrompt p = writingPrompts.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy câu Viết.")); // Lấy đề Viết
+        Map<String, Object> detail = new LinkedHashMap<>(); // Map kết quả
+        detail.put("id", p.getId()); detail.put("code", p.getCode()); detail.put("no", p.getNo()); // Id, mã, số câu
+        detail.put("promptKo", p.getPromptKo()); detail.put("keys1", p.getKeys1()); detail.put("keys2", p.getKeys2()); // Đề bài, đáp án ㉠, ㉡
+        detail.put("chartJson", p.getChartJson()); detail.put("chartImage", p.getChartImage()); // Biểu đồ JSON, ảnh biểu đồ
+        detail.put("modelAnswer", p.getModelAnswer()); detail.put("rubricNote", p.getRubricNote()); // Bài mẫu, tiêu chí chấm
+        detail.put("source", p.getSource() == null ? null : p.getSource().getName()); // Tên nguồn đề
+        detail.put("sourceId", p.getSource() == null ? null : p.getSource().getId()); // Id nguồn đề
+        return detail; // Trả map
     }
 
-    @Transactional
+    // ===== SỬA CÂU VIẾT =====
+    @Transactional // Transaction (JPA tự lưu khi commit)
     public void updateWriting(Long id, WritingPrompt form, Actor actor) {
-        requireContent(actor);
-        WritingPrompt p = writingPrompts.findForUpdate(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy câu Viết."));
-        String[] values = {form.getPromptKo(), form.getKeys1(), form.getKeys2(), form.getChartJson(), form.getChartImage(), form.getModelAnswer(), form.getRubricNote()};
-        int[] limits = {4000, 1000, 1000, 2000, 255, 4000, 2000};
-        for (int i = 0; i < values.length; i++)
+        requireContent(actor); // Chỉ Content Manager
+        WritingPrompt p = writingPrompts.findForUpdate(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy câu Viết.")); // Khóa dòng để sửa
+        String[] values = {form.getPromptKo(), form.getKeys1(), form.getKeys2(), form.getChartJson(), form.getChartImage(), form.getModelAnswer(), form.getRubricNote()}; // Các giá trị form
+        int[] limits = {4000, 1000, 1000, 2000, 255, 4000, 2000}; // Giới hạn độ dài tương ứng
+        for (int i = 0; i < values.length; i++) // Kiểm tra độ dài
             if (values[i] != null && values[i].length() > limits[i]) throw new ExamDomainException("Nội dung vượt quá độ dài cho phép.");
-        if (p.getNo() <= 52 && (form.getKeys1() == null || form.getKeys1().isBlank() || form.getKeys2() == null || form.getKeys2().isBlank()))
+        if (p.getNo() <= 52 && (form.getKeys1() == null || form.getKeys1().isBlank() || form.getKeys2() == null || form.getKeys2().isBlank())) // Câu 51-52 bắt buộc đủ ㉠ và ㉡
             throw new ExamDomainException("Câu 51–52 cần đáp án cho cả hai chỗ trống.");
-        if (form.getChartJson() != null && !form.getChartJson().isBlank()) {
-            try {
-                if (!new com.fasterxml.jackson.databind.ObjectMapper().readTree(form.getChartJson()).isArray())
+        if (form.getChartJson() != null && !form.getChartJson().isBlank()) { // Có biểu đồ JSON
+            try { // bắt lỗi cho khối lệnh bên dưới
+                if (!new com.fasterxml.jackson.databind.ObjectMapper().readTree(form.getChartJson()).isArray()) // Phải là mảng JSON
                     throw new ExamDomainException("Dữ liệu biểu đồ phải là một mảng JSON.");
-            } catch (java.io.IOException ex) { throw new ExamDomainException("Dữ liệu biểu đồ không hợp lệ."); }
+            } catch (java.io.IOException ex) { throw new ExamDomainException("Dữ liệu biểu đồ không hợp lệ."); } // JSON lỗi
         }
-        String image = form.getChartImage() == null || form.getChartImage().isBlank() ? null : form.getChartImage().trim();
-        boolean imageChanged = !Objects.equals(image, p.getChartImage());
-        if (imageChanged && image != null && (p.getSource() == null || media.findBySourceIdAndFilename(p.getSource().getId(), image)
+        String image = form.getChartImage() == null || form.getChartImage().isBlank() ? null : form.getChartImage().trim(); // Ảnh biểu đồ mới (trống -> null)
+        boolean imageChanged = !Objects.equals(image, p.getChartImage()); // Ảnh có đổi?
+        if (imageChanged && image != null && (p.getSource() == null || media.findBySourceIdAndFilename(p.getSource().getId(), image) // Ảnh mới phải có trong nguồn đề
                 .filter(a -> a.getKind() == MediaKind.IMAGE).isEmpty())) throw new ExamDomainException("Không tìm thấy ảnh trong nguồn đề của câu Viết.");
-        var before = corrections.snapshot(p);
-        boolean keysChanged = p.getNo() <= 52 && (!Objects.equals(p.getKeys1(), form.getKeys1()) || !Objects.equals(p.getKeys2(), form.getKeys2()));
-        p.setPromptKo(Objects.toString(form.getPromptKo(), "").trim());
-        if (p.getNo() <= 52) { p.setKeys1(form.getKeys1()); p.setKeys2(form.getKeys2()); }
-        p.setChartImage(image); p.setChartJson(form.getChartJson());
-        p.setModelAnswer(Objects.toString(form.getModelAnswer(), "").trim()); p.setRubricNote(form.getRubricNote());
-        corrections.recordWriting(p, before, null, imageChanged ? "IMAGE" : keysChanged ? "ANSWER" : "CONTENT", "Content Manager cập nhật câu Viết.");
-        log(actor, "UPDATE_WRITING_QUESTION", "Sửa câu Viết " + p.getCode(),
+        var before = corrections.snapshot(p); // Ảnh chụp trạng thái trước khi sửa (cho lịch sử)
+        boolean keysChanged = p.getNo() <= 52 && (!Objects.equals(p.getKeys1(), form.getKeys1()) || !Objects.equals(p.getKeys2(), form.getKeys2())); // Đáp án có đổi?
+        p.setPromptKo(Objects.toString(form.getPromptKo(), "").trim()); // Đề bài
+        if (p.getNo() <= 52) { p.setKeys1(form.getKeys1()); p.setKeys2(form.getKeys2()); } // Đáp án ㉠, ㉡ (câu 51-52)
+        p.setChartImage(image); p.setChartJson(form.getChartJson()); // Ảnh và biểu đồ
+        p.setModelAnswer(Objects.toString(form.getModelAnswer(), "").trim()); p.setRubricNote(form.getRubricNote()); // Bài mẫu, tiêu chí
+        corrections.recordWriting(p, before, null, imageChanged ? "IMAGE" : keysChanged ? "ANSWER" : "CONTENT", "Content Manager cập nhật câu Viết."); // Gọi QuestionCorrectionService.recordWriting(): ghi lịch sử sửa (loại IMAGE/ANSWER/CONTENT)
+        log(actor, "UPDATE_WRITING_QUESTION", "Sửa câu Viết " + p.getCode(), // Ghi audit log
                 "/content/questions?q=" + p.getCode() + "&openWritingId=" + p.getId());
     }
 
-    @Transactional
-    /*
-     * Sửa MC dùng chung: bắt buộc CM, đủ 4 phương án khác nhau và đáp án 1..4; đổi đáp án cần lý do ít nhất 5 ký tự.
-     * Gán lại nội dung/giải thích, tính contentHash và audit; entity trong transaction được JPA lưu qua dirty checking.
-     */
+    // ===== SỬA CÂU TRẮC NGHIỆM (bản rút gọn) =====
+    @Transactional // Transaction
+    // Sửa MC dùng chung: bắt buộc CM, đủ 4 phương án khác nhau và đáp án 1..4; đổi đáp án cần lý do ít nhất 5 ký tự.
+    // Gán lại nội dung/giải thích, tính contentHash và audit; entity trong transaction được JPA lưu qua dirty checking.
     public void update(Long id, String prompt, List<String> options, Integer answer, String explanation, String reason, Actor actor) {
-        update(id,prompt,options,answer,explanation,reason,actor,null,"CONTENT","RECALCULATE");
+        update(id,prompt,options,answer,explanation,reason,actor,null,"CONTENT","RECALCULATE"); // Gọi bản đầy đủ (loại CONTENT, tính lại điểm)
     }
+    // Bản có reportId (sửa từ báo lỗi), loại sửa và chính sách điểm
     @Transactional
-    public void update(Long id, String prompt, List<String> options, Integer answer, String explanation, String reason, Actor actor, Long reportId, String correctionType, String scorePolicy) {
-        update(id,prompt,options,answer,explanation,reason,actor,reportId,correctionType,scorePolicy,null);
+    public void update(Long id, String prompt, List<String> options, Integer answer, String explanation, String reason, Actor actor, Long reportId, String correctionType, String scorePolicy) { // hàm update: cập nhật
+        update(id,prompt,options,answer,explanation,reason,actor,reportId,correctionType,scorePolicy,null); // Gọi bản đầy đủ không đổi nhóm
     }
-    public record GroupChange(String passage,String script,String image,String audio) {}
-    @Transactional
+    public record GroupChange(String passage,String script,String image,String audio) {} // Record GroupChange: thay đổi tài nguyên nhóm (đoạn văn, phụ đề, ảnh, file nghe)
+    // ===== SỬA CÂU TRẮC NGHIỆM (bản đầy đủ) =====
+    // reportId: báo lỗi liên quan (nếu có); correctionType: CONTENT/ANSWER/IMAGE/AUDIO; scorePolicy: cách xử lý điểm cũ (VD RECALCULATE)
+    @Transactional // Transaction
     public void update(Long id, String prompt, List<String> options, Integer answer, String explanation, String reason, Actor actor, Long reportId, String correctionType, String scorePolicy, GroupChange groupChange) {
-        requireContent(actor);
-        Question existing=get(id);
-        QuestionGroup group=groups.findForUpdate(existing.getGroup().getId()).orElseThrow();
-        List<Question> groupQuestions=group.getQuestions().stream().sorted(Comparator.comparing(Question::getId)).map(q -> questions.findForUpdate(q.getId()).orElseThrow()).toList();
-        Question q=groupQuestions.stream().filter(it->id.equals(it.getId())).findFirst().orElseThrow();
-        Map<Long,com.hottopik.service.QuestionReportService.ReportQuestion> originals=new LinkedHashMap<>();
-        groupQuestions.forEach(it->originals.put(it.getId(),corrections.snapshot(it)));
-        if(groupChange!=null) {
-            String image=groupChange.image()==null?group.getImageFile():groupChange.image().trim();
-            String audio=groupChange.audio()==null?group.getAudioFile():groupChange.audio().trim();
-            boolean imageChanged=!Objects.toString(image,"").equals(Objects.toString(group.getImageFile(),""));
-            boolean audioChanged=!Objects.toString(audio,"").equals(Objects.toString(group.getAudioFile(),""));
-            if(imageChanged)validateMedia(group,image,MediaKind.IMAGE);
-            if(audioChanged)validateMedia(group,audio,MediaKind.AUDIO);
-            if(groupChange.passage()!=null && groupChange.passage().length()>4000 || groupChange.script()!=null && groupChange.script().length()>4000)throw new ExamDomainException("Đoạn văn và phụ đề tối đa 4000 ký tự.");
-            if(groupChange.passage()!=null)group.setPassageKo(groupChange.passage().isBlank()?null:groupChange.passage().trim());
-            if(groupChange.script()!=null)group.setScriptKo(groupChange.script().isBlank()?null:groupChange.script().trim());
-            if(imageChanged)correctionType="IMAGE";
-            if(audioChanged)correctionType="AUDIO";
-            group.setImageFile(image==null||image.isBlank()?null:image);group.setAudioFile(audio==null||audio.isBlank()?null:audio);
+        requireContent(actor); // Chỉ Content Manager
+        Question existing=get(id); // Lấy câu
+        QuestionGroup group=groups.findForUpdate(existing.getGroup().getId()).orElseThrow(); // Khóa nhóm
+        List<Question> groupQuestions=group.getQuestions().stream().sorted(Comparator.comparing(Question::getId)).map(q -> questions.findForUpdate(q.getId()).orElseThrow()).toList(); // Khóa các câu cùng nhóm (theo id)
+        Question q=groupQuestions.stream().filter(it->id.equals(it.getId())).findFirst().orElseThrow(); // Câu đang sửa
+        Map<Long,com.hottopik.service.QuestionReportService.ReportQuestion> originals=new LinkedHashMap<>(); // Id câu -> ảnh chụp trước khi sửa
+        groupQuestions.forEach(it->originals.put(it.getId(),corrections.snapshot(it))); // Chụp trạng thái từng câu
+        if(groupChange!=null) { // Có thay đổi tài nguyên nhóm
+            String image=groupChange.image()==null?group.getImageFile():groupChange.image().trim(); // Ảnh mới (null = giữ)
+            String audio=groupChange.audio()==null?group.getAudioFile():groupChange.audio().trim(); // File nghe mới
+            boolean imageChanged=!Objects.toString(image,"").equals(Objects.toString(group.getImageFile(),"")); // Ảnh có đổi?
+            boolean audioChanged=!Objects.toString(audio,"").equals(Objects.toString(group.getAudioFile(),"")); // File nghe có đổi?
+            if(imageChanged)validateMedia(group,image,MediaKind.IMAGE); // Hàm phụ validateMedia(): file phải có trong nguồn đề
+            if(audioChanged)validateMedia(group,audio,MediaKind.AUDIO); // Kiểm tra file nghe
+            if(groupChange.passage()!=null && groupChange.passage().length()>4000 || groupChange.script()!=null && groupChange.script().length()>4000)throw new ExamDomainException("Đoạn văn và phụ đề tối đa 4000 ký tự."); // Đoạn văn / phụ đề tối đa 4000
+            if(groupChange.passage()!=null)group.setPassageKo(groupChange.passage().isBlank()?null:groupChange.passage().trim()); // Cập nhật đoạn văn
+            if(groupChange.script()!=null)group.setScriptKo(groupChange.script().isBlank()?null:groupChange.script().trim()); // Cập nhật phụ đề
+            if(imageChanged)correctionType="IMAGE"; // Đổi ảnh -> loại sửa IMAGE
+            if(audioChanged)correctionType="AUDIO"; // Đổi nghe -> loại sửa AUDIO
+            group.setImageFile(image==null||image.isBlank()?null:image);group.setAudioFile(audio==null||audio.isBlank()?null:audio); // Gán ảnh và file nghe
         }
-        if (prompt == null || prompt.isBlank()) prompt = "";
-        if (options == null || options.size() != 4 || options.stream().anyMatch(o -> o == null || o.isBlank())) {
-            throw new ExamDomainException("Cần đủ 4 phương án.");
+        if (prompt == null || prompt.isBlank()) prompt = ""; // Câu hỏi trống -> ""
+        if (options == null || options.size() != 4 || options.stream().anyMatch(o -> o == null || o.isBlank())) { // Thiếu lựa chọn
+            throw new ExamDomainException("Cần đủ 4 phương án."); // báo lỗi: Cần đủ 4 phương án.
         }
-        if (options.stream().map(ExamImportValidator::normalize).distinct().count() < 4) {
-            throw new ExamDomainException("Các phương án không được trùng nhau.");
+        if (options.stream().map(ExamImportValidator::normalize).distinct().count() < 4) { // Lựa chọn trùng (sau chuẩn hóa)
+            throw new ExamDomainException("Các phương án không được trùng nhau."); // báo lỗi: Các phương án không được trùng nhau.
         }
-        if (answer == null || answer < 1 || answer > 4) throw new ExamDomainException("Đáp án phải là 1–4.");
-        boolean answerChanged = answer != q.getAnswerIndex();
-        if (answerChanged && (reason == null || reason.trim().length() < 5)) {
-            throw new ExamDomainException("Đổi đáp án cần nhập lý do (ít nhất 5 ký tự).");
+        if (answer == null || answer < 1 || answer > 4) throw new ExamDomainException("Đáp án phải là 1–4."); // Đáp án ngoài 1..4
+        boolean answerChanged = answer != q.getAnswerIndex(); // Đáp án có đổi?
+        if (answerChanged && (reason == null || reason.trim().length() < 5)) { // Đổi đáp án mà thiếu lý do
+            throw new ExamDomainException("Đổi đáp án cần nhập lý do (ít nhất 5 ký tự)."); // báo lỗi: Đổi đáp án cần nhập lý do (ít nhất 5 ký tự).
         }
-        q.setPromptKo(prompt.trim());
-        q.setOption1(options.get(0).trim());
-        q.setOption2(options.get(1).trim());
-        q.setOption3(options.get(2).trim());
-        q.setOption4(options.get(3).trim());
-        q.setAnswerIndex(answer);
-        q.setExplanationVi(explanation == null || explanation.isBlank() ? null : explanation.trim());
-        q.setContentHash(ExamImportValidator.contentHash(q.getPromptKo(), q.getGroup().getPassageKo(),
+        q.setPromptKo(prompt.trim()); // Câu hỏi
+        q.setOption1(options.get(0).trim()); // Lựa chọn 1
+        q.setOption2(options.get(1).trim()); // Lựa chọn 2
+        q.setOption3(options.get(2).trim()); // Lựa chọn 3
+        q.setOption4(options.get(3).trim()); // Lựa chọn 4
+        q.setAnswerIndex(answer); // Đáp án
+        q.setExplanationVi(explanation == null || explanation.isBlank() ? null : explanation.trim()); // Giải thích
+        q.setContentHash(ExamImportValidator.contentHash(q.getPromptKo(), q.getGroup().getPassageKo(), // Băm lại nội dung
                 q.getGroup().getScriptKo(), q.options().toArray(String[]::new)));
-        for(Question affected:groupQuestions) {
-            affected.setContentHash(ExamImportValidator.contentHash(affected.getPromptKo(), group.getPassageKo(),group.getScriptKo(),affected.options().toArray(String[]::new)));
-            corrections.record(affected,originals.get(affected.getId()),affected.getId().equals(id)?reportId:null,correctionType,scorePolicy,reason);
+        for(Question affected:groupQuestions) { // Cập nhật mọi câu trong nhóm
+            affected.setContentHash(ExamImportValidator.contentHash(affected.getPromptKo(), group.getPassageKo(),group.getScriptKo(),affected.options().toArray(String[]::new))); // Băm lại
+            corrections.record(affected,originals.get(affected.getId()),affected.getId().equals(id)?reportId:null,correctionType,scorePolicy,reason); // Gọi QuestionCorrectionService.record(): ghi lịch sử sửa và xử lý điểm
         }
-        log(actor, "UPDATE_QUESTION", "Sửa câu " + q.getCode() + (answerChanged ? " (đổi đáp án → " + answer + ": " + reason.trim() + ")" : ""),
+        log(actor, "UPDATE_QUESTION", "Sửa câu " + q.getCode() + (answerChanged ? " (đổi đáp án → " + answer + ": " + reason.trim() + ")" : ""), // Ghi audit log
                 "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId());
     }
 
+    // Hàm phụ: file media phải tồn tại trong nguồn đề và đúng loại
     private void validateMedia(QuestionGroup group,String filename,MediaKind kind) {
-        if(filename==null || filename.isBlank())return;
-        if(group.getSource()==null || media.findBySourceIdAndFilename(group.getSource().getId(),filename).filter(a->a.getKind()==kind).isEmpty())throw new ExamDomainException("Không tìm thấy file "+filename+" trong nguồn đề.");
+        if(filename==null || filename.isBlank())return; // Trống -> bỏ qua
+        if(group.getSource()==null || media.findBySourceIdAndFilename(group.getSource().getId(),filename).filter(a->a.getKind()==kind).isEmpty())throw new ExamDomainException("Không tìm thấy file "+filename+" trong nguồn đề."); // Không có -> lỗi
     }
 
-    @Transactional
+    // ===== ẨN / HIỆN 1 CÂU =====
+    @Transactional // Transaction
     public void setHidden(Long id, boolean hidden, String reason, Actor actor) {
-        requireContent(actor);
-        Question q = get(id);
-        if (hidden) {
-            requireReason(reason);
-            q.setStatus(QuestionStatus.HIDDEN);
-            q.setHiddenReason(reason.trim());
-        } else {
-            q.setStatus(QuestionStatus.ACTIVE);
-            q.setHiddenReason(null);
+        requireContent(actor); // Chỉ Content Manager
+        Question q = get(id); // Lấy câu
+        if (hidden) { // Ẩn
+            requireReason(reason); // Bắt buộc lý do
+            q.setStatus(QuestionStatus.HIDDEN); // HIDDEN
+            q.setHiddenReason(reason.trim()); // Lý do ẩn
+        } else { // Hiện lại
+            q.setStatus(QuestionStatus.ACTIVE); // ACTIVE
+            q.setHiddenReason(null); // Xóa lý do
         }
-        log(actor, hidden ? "HIDE_QUESTION" : "SHOW_QUESTION", (hidden ? "Ẩn câu " : "Hiện lại câu ") + q.getCode()
+        log(actor, hidden ? "HIDE_QUESTION" : "SHOW_QUESTION", (hidden ? "Ẩn câu " : "Hiện lại câu ") + q.getCode() // Ghi audit log
                 + (hidden ? " — " + reason.trim() : ""),
-                "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId());
+                "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId()); // tiếp chuỗi của dòng trên
     }
 
-    @Transactional
+    // ===== ĐỔI MỤC ĐÍCH CÂU (Luyện tập / Thi) =====
+    @Transactional // Transaction
     public void setPurpose(Long id, QuestionPurpose purpose, Actor actor) {
-        requireContent(actor);
-        Question q = get(id);
-        if (q.getPurpose() == QuestionPurpose.ASSESSMENT || purpose == QuestionPurpose.ASSESSMENT) {
-            throw new ExamDomainException("Câu dành cho kiểm tra trình độ không chuyển mục đích được.");
+        requireContent(actor); // Chỉ Content Manager
+        Question q = get(id); // Lấy câu
+        if (q.getPurpose() == QuestionPurpose.ASSESSMENT || purpose == QuestionPurpose.ASSESSMENT) { // Câu kiểm tra trình độ không được đổi
+            throw new ExamDomainException("Câu dành cho kiểm tra trình độ không chuyển mục đích được."); // báo lỗi: Câu dành cho kiểm tra trình độ không chuyển mục đ…
         }
-        q.setPurpose(purpose);
-        log(actor, "SET_QUESTION_PURPOSE", "Đổi mục đích câu " + q.getCode() + " → " + (purpose == QuestionPurpose.EXAM ? "Thi" : "Luyện"),
+        q.setPurpose(purpose); // Gán mục đích
+        log(actor, "SET_QUESTION_PURPOSE", "Đổi mục đích câu " + q.getCode() + " → " + (purpose == QuestionPurpose.EXAM ? "Thi" : "Luyện"), // Ghi audit log
                 "/content/questions?q=" + q.getCode() + "&openQuestionId=" + q.getId());
     }
 
-    @Transactional
+    // ===== THAO TÁC HÀNG LOẠT =====
+    // action: hide / show / practice / exam
+    @Transactional // Transaction
     public BulkResult bulk(List<Long> ids, String action, String reason, Actor actor) {
-        requireContent(actor);
-        if (ids == null || ids.isEmpty()) throw new ExamDomainException("Chưa chọn câu nào.");
-        List<Question> list = questions.findAllById(ids);
-        switch (action) {
-            case "hide" -> {
-                requireReason(reason);
+        requireContent(actor); // Chỉ Content Manager
+        if (ids == null || ids.isEmpty()) throw new ExamDomainException("Chưa chọn câu nào."); // Chưa chọn câu
+        List<Question> list = questions.findAllById(ids); // Lấy các câu
+        switch (action) { // Theo thao tác
+            case "hide" -> { // Ẩn
+                requireReason(reason); // Bắt buộc lý do
                 // Content Manager ẩn trực tiếp mọi số lượng câu, không gửi Hộp duyệt Admin.
-                list.forEach(q -> {
-                    q.setStatus(QuestionStatus.HIDDEN);
-                    q.setHiddenReason(reason.trim());
+                list.forEach(q -> { // Ẩn từng câu
+                    q.setStatus(QuestionStatus.HIDDEN); // HIDDEN
+                    q.setHiddenReason(reason.trim()); // Lý do
                 });
             }
-            case "show" -> list.forEach(q -> {
-                q.setStatus(QuestionStatus.ACTIVE);
-                q.setHiddenReason(null);
+            case "show" -> list.forEach(q -> { // Hiện lại
+                q.setStatus(QuestionStatus.ACTIVE); // ACTIVE
+                q.setHiddenReason(null); // Xóa lý do
             });
-            case "practice", "exam" -> {
-                QuestionPurpose p = action.equals("practice") ? QuestionPurpose.PRACTICE : QuestionPurpose.EXAM;
-                list = list.stream().filter(q -> q.getPurpose() != QuestionPurpose.ASSESSMENT).toList();
-                list.forEach(q -> q.setPurpose(p));
+            case "practice", "exam" -> { // Đổi mục đích
+                QuestionPurpose p = action.equals("practice") ? QuestionPurpose.PRACTICE : QuestionPurpose.EXAM; // Mục đích mới
+                list = list.stream().filter(q -> q.getPurpose() != QuestionPurpose.ASSESSMENT).toList(); // Bỏ câu kiểm tra trình độ
+                list.forEach(q -> q.setPurpose(p)); // Gán mục đích
             }
-            default -> throw new ExamDomainException("Thao tác không hợp lệ.");
+            default -> throw new ExamDomainException("Thao tác không hợp lệ."); // Sai thao tác
         }
-        String targetUrl = list.size() == 1
+        String targetUrl = list.size() == 1 // Link trong audit log
                 ? "/content/questions?q=" + list.get(0).getCode() + "&openQuestionId=" + list.get(0).getId()
-                : "/content/questions";
-        log(actor, "BULK_" + action.toUpperCase(Locale.ROOT) + "_QUESTIONS", "Thao tác hàng loạt \"" + action + "\" cho "
+                : "/content/questions"; // tiếp biểu thức của dòng trên
+        log(actor, "BULK_" + action.toUpperCase(Locale.ROOT) + "_QUESTIONS", "Thao tác hàng loạt \"" + action + "\" cho " // Ghi audit log
                 + list.size() + " câu" + (reason != null && !reason.isBlank() ? " — " + reason.trim() : ""), targetUrl);
-        return new BulkResult(list.size(), null);
+        return new BulkResult(list.size()); // trả kết quả của list.size()
     }
 
-    @EventListener
-    @Transactional
-    public void onApprovalDecided(ApprovalDecidedEvent ev) {
-        ApprovalRequestDTO req = ev.request();
-        if (!APPROVAL_TARGET.equals(req.getTargetType()) || !ev.approved() || req.getPayload() == null) return;
-        String[] parts = req.getPayload().split("\\|", 2);
-        List<Long> ids = Arrays.stream(parts[0].split(",")).filter(s -> !s.isBlank()).map(Long::valueOf).toList();
-        String reason = parts.length > 1 ? parts[1] : "Duyệt ẩn hàng loạt";
-        List<Question> list = questions.findAllById(ids);
-        list.forEach(q -> {
-            q.setStatus(QuestionStatus.HIDDEN);
-            q.setHiddenReason(reason);
-        });
-        audit.logAction(ev.decidedBy(), Actor.ROLE_ADMIN, "BULK_HIDE_QUESTIONS", "QUESTION",
-                "Duyệt và ẩn " + list.size() + " câu — " + reason, "127.0.0.1");
-    }
-
+    // ===== THỐNG KÊ (tổng / đang dùng / đang ẩn) =====
     public Map<String, Long> counts() {
-        Map<String, Long> m = new LinkedHashMap<>();
-        m.put("total", questions.count());
-        m.put("active", questions.countByStatus(QuestionStatus.ACTIVE));
-        m.put("hidden", questions.countByStatus(QuestionStatus.HIDDEN));
-        return m;
+        Map<String, Long> m = new LinkedHashMap<>(); // Map
+        m.put("total", questions.count()); // Tổng
+        m.put("active", questions.countByStatus(QuestionStatus.ACTIVE)); // ACTIVE
+        m.put("hidden", questions.countByStatus(QuestionStatus.HIDDEN)); // HIDDEN
+        return m; // Trả map
     }
 
+    // ===== SỐ CÂU ĐANG DÙNG THEO MÃ DẠNG =====
     public Map<String, Long> activeByType() {
-        Map<String, Long> m = new HashMap<>();
-        for (Object[] r : questions.countActiveByType()) m.put((String) r[0], (Long) r[1]);
-        return m;
+        Map<String, Long> m = new HashMap<>(); // Map
+        for (Object[] r : questions.countActiveByType()) m.put((String) r[0], (Long) r[1]); // Gọi QuestionRepository.countActiveByType()
+        return m; // Trả map
     }
 
-    /** Số câu đang dùng theo mã dạng TPL. Câu Excel cũ không có template_code thì quy về dạng đã chốt. */
+    // Số câu đang dùng theo mã khuôn TPL (gồm cả câu Viết). Câu Excel cũ không có template_code thì quy về dạng đã chốt.
     public Map<String, Long> activeByTemplate() {
-        Map<String, Long> m = new HashMap<>();
-        for (Object[] row : questions.activeTemplateCodes()) {
-            String code = displayTemplate(row[0] == null ? null : row[0].toString(), row[1] == null ? null : row[1].toString());
-            if (code != null) m.merge(code, 1L, Long::sum);
+        Map<String, Long> m = new HashMap<>(); // Map
+        for (Object[] row : questions.activeTemplateCodes()) { // [mã khuôn, mã dạng] của các câu ACTIVE
+            String code = displayTemplate(row[0] == null ? null : row[0].toString(), row[1] == null ? null : row[1].toString()); // Mã khuôn hiển thị
+            if (code != null) m.merge(code, 1L, Long::sum); // Cộng 1
         }
-        for (WritingPrompt prompt : writingPrompts.findAllByOrderByNoAscIdDesc()) {
-            if (prompt.getStatus() != QuestionStatus.ACTIVE) continue;
-            String code = writingTemplate(prompt.getNo());
-            if (code != null) m.merge(code, 1L, Long::sum);
+        for (WritingPrompt prompt : writingPrompts.findAllByOrderByNoAscIdDesc()) { // Duyệt đề Viết
+            if (prompt.getStatus() != QuestionStatus.ACTIVE) continue; // Bỏ đề không ACTIVE
+            String code = writingTemplate(prompt.getNo()); // Mã khuôn theo số câu
+            if (code != null) m.merge(code, 1L, Long::sum); // Cộng 1
         }
-        return m;
+        return m; // Trả map
     }
 
+    // ===== DANH SÁCH CÂU VIẾT THEO BỘ LỌC =====
     public List<WritingPrompt> writings(Filter f) {
-        if (f.skill() != null && f.skill() != Skill.WRITING) return List.of();
-        String needle = f.q() == null ? "" : f.q().trim().toLowerCase(Locale.ROOT);
-        return writingPrompts.findAllByOrderByNoAscIdDesc().stream()
-                .filter(p -> f.track() == null || (p.getSource() != null && p.getSource().getTrack() == f.track()))
-                .filter(p -> f.sourceId() == null || (p.getSource() != null && f.sourceId().equals(p.getSource().getId())))
-                .filter(p -> f.status() == null || p.getStatus() == f.status())
-                .filter(p -> f.purpose() == null || f.purpose() == QuestionPurpose.EXAM)
-                .filter(p -> matchesWritingTemplate(p, f.typeCode()))
-                .filter(p -> needle.isBlank()
+        if (f.skill() != null && f.skill() != Skill.WRITING) return List.of(); // Lọc kỹ năng khác Viết -> rỗng
+        String needle = f.q() == null ? "" : f.q().trim().toLowerCase(Locale.ROOT); // Từ khóa viết thường
+        return writingPrompts.findAllByOrderByNoAscIdDesc().stream() // Tất cả đề Viết
+                .filter(p -> f.track() == null || (p.getSource() != null && p.getSource().getTrack() == f.track())) // Lọc track
+                .filter(p -> f.sourceId() == null || (p.getSource() != null && f.sourceId().equals(p.getSource().getId()))) // Lọc nguồn đề
+                .filter(p -> f.status() == null || p.getStatus() == f.status()) // Lọc trạng thái
+                .filter(p -> f.purpose() == null || f.purpose() == QuestionPurpose.EXAM) // Câu Viết luôn là mục đích Thi
+                .filter(p -> matchesWritingTemplate(p, f.typeCode())) // Lọc theo mã dạng/khuôn
+                .filter(p -> needle.isBlank() // Lọc theo từ khóa trong mã hoặc đề bài
                         || (p.getCode() != null && p.getCode().toLowerCase(Locale.ROOT).contains(needle))
-                        || (p.getPromptKo() != null && p.getPromptKo().toLowerCase(Locale.ROOT).contains(needle)))
-                .toList();
+                        || (p.getPromptKo() != null && p.getPromptKo().toLowerCase(Locale.ROOT).contains(needle))) // tiếp biểu thức của dòng trên
+                .toList(); // ra danh sách
     }
 
+    // Mã khuôn hiển thị: có templateCode thì dùng, không thì đổi từ mã dạng
     public static String displayTemplate(String templateCode, String typeCode) {
-        if (templateCode != null && !templateCode.isBlank()) return templateCode;
-        String mapped = typeCode == null ? null : QuestionTemplateCatalog.templateCode(typeCode);
-        return mapped != null ? mapped : typeCode;
+        if (templateCode != null && !templateCode.isBlank()) return templateCode; // Có mã khuôn
+        String mapped = typeCode == null ? null : QuestionTemplateCatalog.templateCode(typeCode); // Đổi mã dạng -> mã khuôn
+        return mapped != null ? mapped : typeCode; // Không đổi được -> giữ mã dạng
     }
 
+    // Tên khuôn theo mã
     public static String templateName(String code) {
-        if (code == null) return "";
-        return QuestionTemplateCatalog.all().stream()
+        if (code == null) return ""; // Null
+        return QuestionTemplateCatalog.all().stream() // Tìm trong thư viện khuôn
                 .filter(s -> s.code().equals(code)).map(QuestionTemplateCatalog.Seed::name).findFirst().orElse("");
     }
 
+    // Mã khuôn của câu Viết theo số câu (51-54)
     public static String writingTemplate(int no) {
-        return QuestionTypeCatalog.resolve(Track.TOPIK_II, Skill.WRITING, no)
-                .map(t -> QuestionTemplateCatalog.templateCode(t.code())).orElse(null);
+        return QuestionTypeCatalog.resolve(Track.TOPIK_II, Skill.WRITING, no) // Tra dạng câu Viết TOPIK II
+                .map(t -> QuestionTemplateCatalog.templateCode(t.code())).orElse(null); // Đổi sang mã khuôn
     }
 
+    // Hàm phụ: đề Viết có khớp bộ lọc mã dạng/khuôn không
     private static boolean matchesWritingTemplate(WritingPrompt prompt, String typeCode) {
-        if (typeCode == null || typeCode.isBlank()) return true;
-        String code = typeCode.trim().toUpperCase(Locale.ROOT);
-        String mold = writingTemplate(prompt.getNo());
-        if (code.startsWith("TPL")) return code.equals(mold);
-        String mapped = QuestionTemplateCatalog.templateCode(code);
-        return code.equals(mold) || (mapped != null && mapped.equals(mold));
+        if (typeCode == null || typeCode.isBlank()) return true; // Không lọc
+        String code = typeCode.trim().toUpperCase(Locale.ROOT); // Mã viết hoa
+        String mold = writingTemplate(prompt.getNo()); // Khuôn của đề
+        if (code.startsWith("TPL")) return code.equals(mold); // Lọc theo mã khuôn
+        String mapped = QuestionTemplateCatalog.templateCode(code); // Đổi mã dạng -> khuôn
+        return code.equals(mold) || (mapped != null && mapped.equals(mold)); // So khớp
     }
 
+    // Hàm phụ: lý do tối thiểu 5 ký tự
     private static void requireReason(String reason) {
-        if (reason == null || reason.trim().length() < 5) throw new ExamDomainException("Nhập lý do (ít nhất 5 ký tự).");
+        if (reason == null || reason.trim().length() < 5) throw new ExamDomainException("Nhập lý do (ít nhất 5 ký tự)."); // Thiếu -> lỗi
     }
 
+    // Hàm phụ: chỉ Content Manager được sửa
     private static void requireContent(Actor actor) {
-        if (actor == null || !actor.isContentManager()) {
-            throw new ExamDomainException("Chỉ Content Manager được sửa ngân hàng câu hỏi (Admin chỉ xem).");
+        if (actor == null || !actor.isContentManager()) { // Không phải CM
+            throw new ExamDomainException("Chỉ Content Manager được sửa ngân hàng câu hỏi."); // báo lỗi: Chỉ Content Manager được sửa ngân hàng câu hỏi.
         }
     }
 
+    // Hàm phụ: ghi audit log không link
     private void log(Actor actor, String action, String details) {
-        log(actor, action, details, null);
+        log(actor, action, details, null); // Gọi bản có link
     }
 
+    // Hàm phụ: ghi audit log qua AdminSystemService.logAction() (đối tượng "QUESTION")
     private void log(Actor actor, String action, String details, String targetUrl) {
-        audit.logAction(actor.name(), actor.role(), action, "QUESTION", details, "127.0.0.1", targetUrl);
+        audit.logAction(actor.name(), actor.role(), action, "QUESTION", details, "127.0.0.1", targetUrl); // Ghi nhật ký
     }
 }

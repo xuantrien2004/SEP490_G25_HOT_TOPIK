@@ -1,484 +1,676 @@
+// Gói chứa các Controller của hệ thống
 package com.hottopik.controller;
 
+// DTO người dùng đang đăng nhập
 import com.hottopik.dto.UserDTO;
+// DTO bài viết học viên nộp (dbo.writing_submissions)
 import com.hottopik.dto.WritingSubmissionDTO;
+// Điểm 1 tiêu chí chấm (tên tiêu chí, điểm tối đa, điểm)
 import com.hottopik.dto.WritingSubmissionDTO.CriterionScore;
+// Service người dùng (sửa hồ sơ, đổi mật khẩu)
 import com.hottopik.service.UserService;
+// Service bài viết (nhận chấm, từ chối, chấm, lưu nháp chấm, trả lời câu hỏi)
 import com.hottopik.service.WritingSubmissionService;
+// Tiện ích đọc người dùng từ session
 import com.hottopik.util.AuthHelper;
+// Annotation tiêm phụ thuộc
 import org.springframework.beans.factory.annotation.Autowired;
+// Response có mã HTTP + body
 import org.springframework.http.ResponseEntity;
+// Đánh dấu lớp là Spring MVC Controller
 import org.springframework.stereotype.Controller;
+// Model truyền dữ liệu sang template
 import org.springframework.ui.Model;
+// @RequestMapping, @GetMapping, @PostMapping, @RequestParam, @RequestBody, @ResponseBody
 import org.springframework.web.bind.annotation.*;
+// Gửi thông báo flash sang trang sau redirect
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+// Request servlet (đọc các ô điểm criterion_i)
 import jakarta.servlet.http.HttpServletRequest;
+// Phiên đăng nhập
 import jakarta.servlet.http.HttpSession;
+// List, Map, HashMap, Objects, Optional, Collections...
 import java.util.*;
+// Gom stream thành danh sách
 import java.util.stream.Collectors;
 
+// Controller Khu Giáo viên (Mentor): bàn chấm bài Viết với các tab Chờ chấm / Đang chấm / Đã chấm / Khiếu nại,
+// nhận bài, từ chối, chấm điểm, lưu nháp chấm, trả lời câu hỏi học viên, hồ sơ giáo viên.
+// RoleSecurityInterceptor chặn /teacher/** cho người không phải giáo viên; các hàm vẫn tự kiểm tra isMentor()/isAdmin()
 @Controller
-public class TeacherPortalController {
+public class TeacherPortalController { // khai báo class TeacherPortalController
 
+    // Service bài viết
     private final WritingSubmissionService writingSubmissionService;
+    // Service người dùng
     private final UserService userService;
 
+    // Constructor: Spring truyền 2 service vào
     @Autowired
-    public TeacherPortalController(WritingSubmissionService writingSubmissionService, UserService userService) {
+    public TeacherPortalController(WritingSubmissionService writingSubmissionService, UserService userService) { // constructor TeacherPortalController
+        // Gán service bài viết
         this.writingSubmissionService = writingSubmissionService;
+        // Gán service người dùng
         this.userService = userService;
     }
 
+    // ===== BÀN CHẤM CỦA GIÁO VIÊN =====
+    // URL: GET/POST /teacher?tab=queue|mine|done|appeal|calib&qf=0|51..54&sel=&preview= (hoặc /mentor)
+    // tab: tab danh sách; qf: lọc theo số câu; sel: id bài mở bàn chấm chi tiết; preview: id bài xem trước
+    // Trả về view teacher/dashboard.html
     @RequestMapping(value = {"/teacher", "/mentor"}, method = {RequestMethod.GET, RequestMethod.POST})
-    public String dashboard(@RequestParam(value = "tab", defaultValue = "queue") String tab,
-                            @RequestParam(value = "qf", defaultValue = "0") int qf,
-                            @RequestParam(value = "sel", required = false) String sel,
-                            @RequestParam(value = "preview", required = false) String preview,
-                            Model model,
-                            HttpSession session) {
+    public String dashboard(@RequestParam(value = "tab", defaultValue = "queue") String tab, // hàm dashboard: bảng điều khiển (trả String)
+                            @RequestParam(value = "qf", defaultValue = "0") int qf, // qf = tham số query / form (mặc định 0)
+                            @RequestParam(value = "sel", required = false) String sel, // sel = tham số query / form (không bắt buộc)
+                            @RequestParam(value = "preview", required = false) String preview, // preview = tham số query / form (không bắt buộc)
+                            Model model, // model = dữ liệu đưa sang view
+                            HttpSession session) { // session = phiên đăng nhập (session)
 
+        // Lấy người dùng đang đăng nhập
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        // Chưa đăng nhập -> trang đăng nhập
         if (currentUser == null) {
-            return "redirect:/login";
+            return "redirect:/login"; // chuyển hướng về /login
         }
-        if (!currentUser.isMentor() && !currentUser.isAdmin()) {
-            return "redirect:/today";
+        // Không phải giáo viên -> trang Hôm nay
+        if (!currentUser.isMentor()) {
+            return "redirect:/today"; // chuyển hướng về /today
         }
 
+        // Người dùng hiện tại
         model.addAttribute("currentUser", currentUser);
+        // Tab đang mở
         model.addAttribute("currentTab", tab);
+        // Bộ lọc số câu đang chọn
         model.addAttribute("currentQf", qf);
+        // Tiêu đề tab trình duyệt
         model.addAttribute("pageTitle", "Khu Giáo viên · Chấm bài Viết TOPIK");
 
-        // Tab counts
+        // Đếm số bài của từng tab
+        // Gọi WritingSubmissionService.getAllSubmissions(): mọi bài nộp
         List<WritingSubmissionDTO> all = writingSubmissionService.getAllSubmissions();
+        // Chờ chấm: trạng thái "waiting"
         long queueCount = all.stream().filter(s -> "waiting".equalsIgnoreCase(s.getStatus())).count();
+        // Đang chấm của tôi: "claimed" và mentorId = giáo viên hiện tại
         long mineCount = all.stream().filter(s -> "claimed".equalsIgnoreCase(s.getStatus()) && Objects.equals(s.getMentorId(), currentUser.getId())).count();
+        // Đã chấm: "graded"
         long doneCount = all.stream().filter(s -> "graded".equalsIgnoreCase(s.getStatus())).count();
+        // Khiếu nại: "appeal"
         long appealCount = all.stream().filter(s -> "appeal".equalsIgnoreCase(s.getStatus())).count();
 
+        // Số trên tab "Chờ chấm"
         model.addAttribute("queueCount", queueCount);
+        // Số trên tab "Đang chấm"
         model.addAttribute("mineCount", mineCount);
+        // Số trên tab "Đã chấm"
         model.addAttribute("doneCount", doneCount);
+        // Số trên tab "Khiếu nại"
         model.addAttribute("appealCount", appealCount);
 
-        // If sel is provided, show the grading desk
+        // Có sel -> mở bàn chấm chi tiết của bài đó
         if (sel != null && !sel.trim().isEmpty()) {
+            // Gọi WritingSubmissionService.getById(): đọc bài sel
             Optional<WritingSubmissionDTO> selectedOpt = writingSubmissionService.getById(sel);
+            // Tìm thấy
             if (selectedOpt.isPresent()) {
+                // Bài được chọn
                 WritingSubmissionDTO selected = selectedOpt.get();
+                // Bật chế độ bàn chấm
                 model.addAttribute("showDesk", true);
+                // Bài trên bàn chấm
                 model.addAttribute("deskItem", selected);
+                // Bài do chính giáo viên này nhận và đang "claimed" hoặc "appeal" -> được nhập điểm
                 model.addAttribute("isClaimedByMe", Objects.equals(selected.getMentorId(), currentUser.getId()) && ("claimed".equalsIgnoreCase(selected.getStatus()) || "appeal".equalsIgnoreCase(selected.getStatus())));
+                // Trả về template teacher/dashboard.html (chế độ bàn chấm)
                 return "teacher/dashboard";
             }
         }
 
+        // Có preview -> hiện khung xem trước bài
         if (preview != null && !preview.trim().isEmpty()) {
+            // Đọc bài preview; có thì đưa vào model
             writingSubmissionService.getById(preview).ifPresent(p -> {
+                // Bài xem trước
                 model.addAttribute("previewItem", p);
+                // Bật khung xem trước
                 model.addAttribute("showPreview", true);
             });
         }
 
-        // Otherwise show submission list for current tab
+        // Không mở bàn chấm -> hiện danh sách bài của tab hiện tại
         model.addAttribute("showDesk", false);
+        // Danh sách bài của tab
         List<WritingSubmissionDTO> tabList;
+        // Chọn danh sách theo tab
         switch (tab.toLowerCase()) {
+            // Tab "Đang chấm": bài "claimed" của giáo viên này
             case "mine":
-                tabList = all.stream()
-                        .filter(s -> "claimed".equalsIgnoreCase(s.getStatus()) && Objects.equals(s.getMentorId(), currentUser.getId()))
-                        .collect(Collectors.toList());
-                break;
+                tabList = all.stream() // cập nhật tabList
+                        .filter(s -> "claimed".equalsIgnoreCase(s.getStatus()) && Objects.equals(s.getMentorId(), currentUser.getId())) // lọc phần tử
+                        .collect(Collectors.toList()); // gom kết quả
+                break; // thoát khỏi switch / vòng lặp
+            // Tab "Đã chấm": bài "graded"
             case "done":
-                tabList = all.stream()
-                        .filter(s -> "graded".equalsIgnoreCase(s.getStatus()))
-                        .collect(Collectors.toList());
-                break;
+                tabList = all.stream() // cập nhật tabList
+                        .filter(s -> "graded".equalsIgnoreCase(s.getStatus())) // lọc phần tử
+                        .collect(Collectors.toList()); // gom kết quả
+                break; // thoát khỏi switch / vòng lặp
+            // Tab "Khiếu nại": bài "appeal"
             case "appeal":
-                tabList = all.stream()
-                        .filter(s -> "appeal".equalsIgnoreCase(s.getStatus()))
-                        .collect(Collectors.toList());
-                break;
+                tabList = all.stream() // cập nhật tabList
+                        .filter(s -> "appeal".equalsIgnoreCase(s.getStatus())) // lọc phần tử
+                        .collect(Collectors.toList()); // gom kết quả
+                break; // thoát khỏi switch / vòng lặp
+            // Tab "Hiệu chuẩn": chưa có dữ liệu
             case "calib":
-                tabList = Collections.emptyList();
-                break;
+                tabList = Collections.emptyList(); // cập nhật tabList
+                break; // thoát khỏi switch / vòng lặp
+            // Tab "Chờ chấm" (mặc định): bài "waiting"
             case "queue":
-            default:
-                tabList = all.stream()
-                        .filter(s -> "waiting".equalsIgnoreCase(s.getStatus()))
-                        .collect(Collectors.toList());
-                break;
+            default: // các trường hợp khác
+                tabList = all.stream() // cập nhật tabList
+                        .filter(s -> "waiting".equalsIgnoreCase(s.getStatus())) // lọc phần tử
+                        .collect(Collectors.toList()); // gom kết quả
+                break; // thoát khỏi switch / vòng lặp
         }
 
-        // Apply question filter
+        // Lọc theo số câu (qf > 0)
         if (qf > 0) {
-            tabList = tabList.stream()
-                    .filter(s -> s.getQuestionNo() == qf)
-                    .collect(Collectors.toList());
+            tabList = tabList.stream() // cập nhật tabList
+                    .filter(s -> s.getQuestionNo() == qf) // lọc phần tử
+                    .collect(Collectors.toList()); // gom kết quả
         }
 
+        // Danh sách bài cho template
         model.addAttribute("submissionList", tabList);
 
-        // An bai dang xem truoc khoi danh sach
+        // Ẩn bài đang xem trước khỏi danh sách (tránh hiện 2 lần)
         if (preview != null && !preview.trim().isEmpty()) {
+            // Id bài xem trước
             final String previewId = preview.trim();
+            // Bỏ bài đó khỏi danh sách
             tabList = tabList.stream()
-                    .filter(s -> !previewId.equals(s.getId()))
-                    .collect(Collectors.toList());
+                    .filter(s -> !previewId.equals(s.getId())) // lọc phần tử
+                    .collect(Collectors.toList()); // gom kết quả
+            // Ghi đè danh sách trong model
             model.addAttribute("submissionList", tabList);
         }
+        // Trả về template src/main/resources/templates/teacher/dashboard.html
         return "teacher/dashboard";
     }
 
-    /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: GIÁO VIÊN NHẬN BÀI ĐỂ CHẤM (CLAIM SUBMISSION - FUNC_TEAC_02)
-     * -----------------------------------------------------------------------------------------
-     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Giáo viên vào Bàn chấm (src/main/resources/templates/teacher/dashboard.html).
-     *    - Chọn tab "Chờ chấm" (tab=queue), xem preview bài viết học viên.
-     *    - Bấm nút "Nhận chấm bài này": <button type="submit" class="btn-ssak-primary">Nhận chấm</button>.
-     * 2. HTTP REQUEST & ENDPOINT:
-     *    - URL: POST /teacher/claim (Param: id)
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
-     *    - Controller: com.hottopik.controller.TeacherPortalController.claim()
-     *    - Kiểm tra bảo mật: RoleSecurityInterceptor & currentUser.isMentor() || currentUser.isAdmin().
-     *    - Triệu gọi Service: com.hottopik.service.WritingSubmissionService.claimSubmission(id, user):
-     *      + Dùng findForUpdate khóa bản ghi, kiểm tra status == 'waiting'.
-     *      + Gán mentorId = user.getId(), mentorName, đổi status sang 'claimed'.
-     * 4. TRUY VẤN CSDL:
-     *    - Bảng dbo.writing_submissions (UPDATE mentor_id = ?, status = 'claimed').
-     * 5. HIỂN THỊ KẾT QUẢ CHO NGƯỜI DÙNG:
-     *    - Controller trả về: redirect:/teacher?tab=mine&sel={id}
-     *    - Giao diện chuyển ngay sang tab "Đang chấm" và mở thẳng Bàn chấm chi tiết để giáo viên chấm điểm.
-     * ========================================================================================= */
+    // ===== GIÁO VIÊN NHẬN BÀI ĐỂ CHẤM =====
+    // URL: POST /teacher/claim?id=... (nút "Nhận chấm" ở tab Chờ chấm)
+    // Service khóa bản ghi, kiểm tra còn "waiting", gán giáo viên và đổi sang "claimed" (UPDATE dbo.writing_submissions)
+    // Thành công -> mở tab "Đang chấm" và bàn chấm của bài đó
     @PostMapping("/teacher/claim")
-    public String claim(@RequestParam("id") String id,
-                        HttpSession session,
-                        RedirectAttributes redirectAttributes) {
+    public String claim(@RequestParam("id") String id, // hàm claim: claim (trả String)
+                        HttpSession session, // session = phiên đăng nhập (session)
+                        RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
+        // Lấy người dùng đang đăng nhập
         UserDTO user = AuthHelper.getLoggedInUser(session);
-        if (user == null || (!user.isMentor() && !user.isAdmin())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        // Không phải giáo viên -> HTTP 403
+        if (user == null || (!user.isMentor())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        // Gọi WritingSubmissionService.claimSubmission(): false nếu bài đã có người nhận / không còn chờ
         boolean ok = writingSubmissionService.claimSubmission(id, user);
+        // Nhận thành công
         if (ok) {
+            // Thông báo kèm hạn 48 giờ
             redirectAttributes.addFlashAttribute("successMessage", "Đã nhận bài thành công! Bạn có 48 giờ để hoàn tất chấm.");
+            // Mở tab Đang chấm + bàn chấm
             return "redirect:/teacher?tab=mine&sel=" + id;
-        } else {
+        } else { // trường hợp còn lại
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Không thể nhận bài này hoặc bài đã có giáo viên khác nhận.");
+            // Về tab Chờ chấm
             return "redirect:/teacher?tab=queue";
         }
     }
 
+    // ===== GIÁO VIÊN TỪ CHỐI YÊU CẦU CHẤM =====
+    // URL: POST /teacher/reject (nút "Từ chối" ở tab Chờ chấm; gửi id, reason)
+    // Bài trả về cho học viên kèm lý do, vẫn giữ trong lịch sử luyện tập
     @PostMapping("/teacher/reject")
-    public String reject(@RequestParam("id") String id, @RequestParam(value = "reason", required = false, defaultValue = "") String reason, HttpSession session, RedirectAttributes flash) {
+    public String reject(@RequestParam("id") String id, @RequestParam(value = "reason", required = false, defaultValue = "") String reason, HttpSession session, RedirectAttributes flash) { // hàm reject: từ chối (trả String)
+        // Lấy người dùng đang đăng nhập
         UserDTO user = AuthHelper.getLoggedInUser(session);
-        if (user == null || (!user.isMentor() && !user.isAdmin())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-        if (writingSubmissionService.rejectSubmission(id, user, reason)) flash.addFlashAttribute("successMessage", "Da tu choi yeu cau cham; bai van duoc giu trong lich su luyen tap cua hoc vien.");
+        // Không phải giáo viên -> HTTP 403
+        if (user == null || (!user.isMentor())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        // Gọi WritingSubmissionService.rejectSubmission(): thành công -> thông báo đã từ chối
+        if (writingSubmissionService.rejectSubmission(id, user, reason)) flash.addFlashAttribute("successMessage", "Đã từ chối yêu cầu chấm; bài văn được giữ trong lịch sử luyện tập của học viên.");
+        // Thất bại (bài không còn chờ nhận) -> thông báo lỗi
         else flash.addFlashAttribute("errorMessage", "Bài không còn ở trạng thái chờ nhận.");
+        // Về tab Chờ chấm
         return "redirect:/teacher?tab=queue";
     }
 
-    /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: GIÁO VIÊN HOÀN TẤT CHẤM ĐIỂM HOẶC XỬ LÝ KHIẾU NẠI (GRADE SUBMISSION - FUNC_TEAC_04 & FUNC_TEAC_05)
-     * -----------------------------------------------------------------------------------------
-     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Giáo viên nhập điểm thành phần các tiêu chí (criteriaScores), điểm tổng, lời nhận xét (overallFeedback),
-     *      bài văn mẫu (modelAnswer) và quyết định khiếu nại (appealDecision: uphold/revise nếu có).
-     *    - Bấm nút "Hoàn thành chấm điểm" trên Bàn chấm: <button type="submit" class="btn-ssak-primary">Nộp kết quả</button>.
-     * 2. HTTP REQUEST & ENDPOINT:
-     *    - URL: POST /teacher/grade (Form Data: id, overallFeedback, modelAnswer, criteriaScores, totalScore, appealDecision, appealMessage)
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
-     *    - Controller: com.hottopik.controller.TeacherPortalController.grade()
-     *    - Triệu gọi Service: com.hottopik.service.WritingSubmissionService.gradeSubmission():
-     *      + Cập nhật score, feedback, modelAnswer, status = 'graded', gradedAt = now.
-     *      + Nếu là khiếu nại: cập nhật appealResolved = true, appealResolvedAt = now, appealMessage.
-     *      + Bắn thông báo UserNotification đến hộp thư học viên ("Bài viết đã được giáo viên chấm: X điểm 🎉").
-     * 4. TRUY VẤN CSDL:
-     *    - Bảng dbo.writing_submissions (UPDATE status = 'graded', score, feedback, model_answer, graded_at).
-     *    - Bảng dbo.user_notifications (INSERT bản ghi thông báo mới cho học viên).
-     * 5. HIỂN THỊ KẾT QUẢ CHO NGƯỜI DÙNG & QUẢN LÝ:
-     *    - Giáo viên: redirect:/teacher?tab=done&sel={id} (Hiển thị bài trong tab "Đã chấm").
-     *    - Học viên: Nhận thông báo trên thanh Navbar, bấm xem kết quả tại /writing/feedback?id={id}.
-     * ========================================================================================= */
+    // ===== HOÀN TẤT CHẤM ĐIỂM / XỬ LÝ KHIẾU NẠI =====
+    // URL: POST /teacher/grade (nút "Nộp kết quả" ở bàn chấm)
+    // Form: id, overallFeedback, modelAnswer (không bắt buộc), criterion_0..n (điểm tiêu chí), totalScore,
+    //       appealDecision (uphold/revise khi là khiếu nại), appealMessage
+    // Service lưu điểm + nhận xét, đổi sang "graded", gửi thông báo cho học viên (dbo.user_notifications)
     @PostMapping("/teacher/grade")
-    public String grade(@RequestParam("id") String id,
-                        @RequestParam("overallFeedback") String overallFeedback,
-                        @RequestParam(value = "modelAnswer", required = false) String modelAnswer,
-                        HttpServletRequest request,
-                        HttpSession session,
-                        RedirectAttributes redirectAttributes) {
+    public String grade(@RequestParam("id") String id, // hàm grade: chấm (trả String)
+                        @RequestParam("overallFeedback") String overallFeedback, // overallFeedback = tham số query / form
+                        @RequestParam(value = "modelAnswer", required = false) String modelAnswer, // modelAnswer = tham số query / form (không bắt buộc)
+                        HttpServletRequest request, // request = request HTTP
+                        HttpSession session, // session = phiên đăng nhập (session)
+                        RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
 
+        // Lấy người dùng đang đăng nhập
         UserDTO user = AuthHelper.getLoggedInUser(session);
-        if (user == null || (!user.isMentor() && !user.isAdmin())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        // Không phải giáo viên -> HTTP 403
+        if (user == null || (!user.isMentor())) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
 
+        // Đọc bài cần chấm
         Optional<WritingSubmissionDTO> subOpt = writingSubmissionService.getById(id);
+        // Không có bài
         if (!subOpt.isPresent()) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy bài nộp.");
+            // Về tab Đang chấm
             return "redirect:/teacher?tab=mine";
         }
 
+        // Bài cần chấm
         WritingSubmissionDTO sub = subOpt.get();
+        // Đọc điểm các tiêu chí từ form (hàm extractCriteriaScores bên dưới)
         Map<String, Integer> criteriaScoresMap = extractCriteriaScores(sub, request);
 
-        // Model answer is optional as requested by user!
+        // Bài văn mẫu là không bắt buộc
         try {
+        // Gọi WritingSubmissionService.gradeSubmission(): kiểm tra điểm hợp lệ, lưu kết quả, gửi thông báo
         boolean ok = writingSubmissionService.gradeSubmission(id, user, criteriaScoresMap,
+                // Điểm tổng (hàm parseTotalScore bên dưới)
                 parseTotalScore(request),
+                // Nhận xét, bài mẫu, quyết định và lời nhắn khiếu nại
                 overallFeedback, modelAnswer, request.getParameter("appealDecision"), request.getParameter("appealMessage"));
+        // Lưu thành công
         if (ok) {
+            // Thông báo kèm tên học viên
             redirectAttributes.addFlashAttribute("successMessage", "Đã gửi kết quả chấm bài thành công cho học viên " + sub.getLearnerName() + "!");
+            // Mở tab Đã chấm + bài vừa chấm
             return "redirect:/teacher?tab=done&sel=" + id;
-        } else {
+        } else { // trường hợp còn lại
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Có lỗi xảy ra khi lưu kết quả chấm bài.");
+            // Quay lại bàn chấm
             return "redirect:/teacher?tab=mine&sel=" + id;
         }
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException ex) { // nếu gặp lỗi IllegalArgumentException
+            // Điểm không hợp lệ (vượt tối đa, thiếu nhận xét...) -> thông báo
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            // Quay lại bàn chấm
             return "redirect:/teacher?tab=mine&sel=" + id;
         }
     }
 
-    /* =========================================================================================
-     * LUỒNG CHỨC NĂNG: GIÁO VIÊN LƯU NHÁP BÀI ĐANG CHẤM DỞ (SAVE GRADING DRAFT - FUNC_TEAC_03)
-     * -----------------------------------------------------------------------------------------
-     * 1. THAO TÁC NGƯỜI DÙNG & UI/HTML:
-     *    - Giáo viên đang nhập dở điểm hoặc nhận xét trên Bàn chấm (teacher/dashboard.html).
-     *    - Khi chuẩn bị rời trang hoặc muốn tạm dừng, bấm nút "💾 Lưu và thoát" trên thanh công cụ hoặc cạnh nút nộp.
-     *    - JavaScript gán form.noValidate = true để bypass kiểm tra required của HTML5 và submit đến /teacher/save-draft.
-     * 2. HTTP REQUEST & ENDPOINT:
-     *    - URL: POST /teacher/save-draft (Form Data: id, tab, overallFeedback, modelAnswer, criteriaScores, totalScore...)
-     * 3. CONTROLLER & SERVICE XỬ LÝ:
-     *    - Controller: com.hottopik.controller.TeacherPortalController.saveDraft()
-     *    - Triệu gọi Service: com.hottopik.service.WritingSubmissionService.saveGradingDraft():
-     *      + Lưu tạm thời điểm thành phần, điểm tổng, nhận xét dở dang vào bản ghi CSDL.
-     *      + QUY TẮC CỐT LÕI: Giữ nguyên trạng thái bài là 'claimed' hoặc 'appeal', KHÔNG đổi sang 'graded'.
-     *      + TUYỆT ĐỐI KHÔNG gửi thông báo đến học viên.
-     * 4. TRUY VẤN CSDL:
-     *    - Bảng dbo.writing_submissions (UPDATE score, feedback, model_answer... giữ nguyên status).
-     * 5. HIỂN THỊ KẾT QUẢ CHO NGƯỜI DÙNG:
-     *    - Controller trả về: redirect:/teacher?tab={tab}
-     *    - Flash message thông báo: "Đã lưu tạm điểm và nhận xét đang chấm dở. Bạn có thể quay lại chấm tiếp bất cứ lúc nào."
-     * ========================================================================================= */
+    // ===== LƯU NHÁP BÀI ĐANG CHẤM DỞ =====
+    // URL: POST /teacher/save-draft (nút "💾 Lưu và thoát" ở bàn chấm; JS đặt form.noValidate = true để bỏ qua ô bắt buộc)
+    // Lưu tạm điểm, nhận xét; GIỮ NGUYÊN trạng thái "claimed"/"appeal" và KHÔNG gửi thông báo cho học viên
     @PostMapping("/teacher/save-draft")
-    public String saveDraft(@RequestParam("id") String id,
-                            @RequestParam(value = "tab", defaultValue = "mine") String tab,
-                            @RequestParam(value = "overallFeedback", required = false, defaultValue = "") String overallFeedback,
-                            @RequestParam(value = "modelAnswer", required = false) String modelAnswer,
-                            HttpServletRequest request,
-                            HttpSession session,
-                            RedirectAttributes redirectAttributes) {
+    public String saveDraft(@RequestParam("id") String id, // hàm saveDraft: lưu Draft (trả String)
+                            @RequestParam(value = "tab", defaultValue = "mine") String tab, // tab = tham số query / form (mặc định mine)
+                            @RequestParam(value = "overallFeedback", required = false, defaultValue = "") String overallFeedback, // overallFeedback = tham số query / form (mặc định )
+                            @RequestParam(value = "modelAnswer", required = false) String modelAnswer, // modelAnswer = tham số query / form (không bắt buộc)
+                            HttpServletRequest request, // request = request HTTP
+                            HttpSession session, // session = phiên đăng nhập (session)
+                            RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
+        // Lấy người dùng đang đăng nhập
         UserDTO user = AuthHelper.getLoggedInUser(session);
-        if (user == null || (!user.isMentor() && !user.isAdmin())) {
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        // Không phải giáo viên -> HTTP 403
+        if (user == null || (!user.isMentor())) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN); // báo lỗi
         }
 
+        // Đọc bài
         Optional<WritingSubmissionDTO> subOpt = writingSubmissionService.getById(id);
+        // Không có bài
         if (subOpt.isEmpty()) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Không tìm thấy bài nộp.");
+            // Về tab đang mở
             return "redirect:/teacher?tab=" + tab;
         }
 
+        // Bài đang chấm
         WritingSubmissionDTO sub = subOpt.get();
-        try {
+        try { // bắt lỗi cho khối lệnh bên dưới
+            // Gọi WritingSubmissionService.saveGradingDraft(): UPDATE điểm/nhận xét tạm, giữ nguyên trạng thái
             boolean ok = writingSubmissionService.saveGradingDraft(
-                    id, user, extractCriteriaScores(sub, request), parseTotalScore(request),
+                    id, user, extractCriteriaScores(sub, request), parseTotalScore(request), // hàm extractCriteriaScores: extract Criteria Scores (trả user,)
                     overallFeedback, modelAnswer,
-                    request.getParameter("appealDecision"), request.getParameter("appealMessage"));
+                    request.getParameter("appealDecision"), request.getParameter("appealMessage")); // gọi request.getParameter()
+            // Lưu thành công
             if (ok) {
+                // Thông báo
                 redirectAttributes.addFlashAttribute("successMessage", "Đã lưu tạm điểm và nhận xét đang chấm dở. Bạn có thể quay lại chấm tiếp bất cứ lúc nào.");
-            } else {
+            } else { // trường hợp còn lại
+                // Thông báo lỗi
                 redirectAttributes.addFlashAttribute("errorMessage", "Không thể lưu nháp bài viết này.");
             }
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException ex) { // nếu gặp lỗi IllegalArgumentException
+            // Dữ liệu không hợp lệ -> thông báo
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            // Quay lại bàn chấm
             return "redirect:/teacher?tab=" + tab + "&sel=" + id;
         }
+        // Về tab đang mở (thoát bàn chấm)
         return "redirect:/teacher?tab=" + tab;
     }
 
+    // Hàm phụ: đọc điểm tiêu chí từ các ô form "criterion_0", "criterion_1"... theo đúng thứ tự tiêu chí của bài
+    // Trả map tên tiêu chí -> điểm; ô rỗng hoặc không phải số thì bỏ qua
     private Map<String, Integer> extractCriteriaScores(WritingSubmissionDTO sub, HttpServletRequest request) {
+        // Map kết quả
         Map<String, Integer> criteriaScoresMap = new HashMap<>();
+        // Duyệt từng tiêu chí của bài
         for (int i = 0; i < sub.getCriteriaScores().size(); i++) {
+            // Tiêu chí thứ i
             CriterionScore cs = sub.getCriteriaScores().get(i);
+            // Giá trị ô "criterion_i"
             String valStr = request.getParameter("criterion_" + i);
+            // Có nhập
             if (valStr != null && !valStr.trim().isEmpty()) {
-                try {
+                try { // bắt lỗi cho khối lệnh bên dưới
+                    // Đổi sang số và ghi theo tên tiêu chí
                     criteriaScoresMap.put(cs.getName(), Integer.parseInt(valStr.trim()));
+                // Không phải số -> bỏ qua
                 } catch (NumberFormatException ignored) {}
             }
         }
+        // Trả map điểm
         return criteriaScoresMap;
     }
 
+    // Hàm phụ: đọc ô "totalScore"; rỗng hoặc không phải số -> null
     private Integer parseTotalScore(HttpServletRequest request) {
+        // Giá trị thô
         String raw = request.getParameter("totalScore");
+        // Rỗng -> null
         if (raw == null || raw.isBlank()) return null;
-        try {
+        try { // bắt lỗi cho khối lệnh bên dưới
+            // Đổi sang số
             return Integer.valueOf(raw.trim());
-        } catch (NumberFormatException ex) {
+        } catch (NumberFormatException ex) { // nếu gặp lỗi NumberFormatException
+            // Không phải số -> null
             return null;
         }
     }
 
+    // ===== GIÁO VIÊN TRẢ LỜI CÂU HỎI CỦA HỌC VIÊN =====
+    // URL: POST /teacher/reply-ask (form trả lời ở tab Đã chấm; gửi id, reply ≥ 3 ký tự)
+    // Câu hỏi đến từ WritingController.ask() phía học viên
     @PostMapping("/teacher/reply-ask")
-    public String replyAsk(@RequestParam("id") String id,
-                           @RequestParam("reply") String reply,
-                           HttpSession session,
-                           RedirectAttributes redirectAttributes) {
+    public String replyAsk(@RequestParam("id") String id, // hàm replyAsk: reply Ask (trả String)
+                           @RequestParam("reply") String reply, // reply = tham số query / form
+                           HttpSession session, // session = phiên đăng nhập (session)
+                           RedirectAttributes redirectAttributes) { // redirectAttributes = thông báo flash qua redirect
+        // Câu trả lời quá ngắn
         if (reply == null || reply.trim().length() < 3) {
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Câu trả lời cần ít nhất 3 ký tự.");
+            // Quay lại bài
             return "redirect:/teacher?tab=done&sel=" + id;
         }
+        // Gọi WritingSubmissionService.replyQuestion(): lưu câu trả lời và báo cho học viên
         boolean ok = writingSubmissionService.replyQuestion(id, AuthHelper.getLoggedInUser(session), reply);
+        // Thành công
         if (ok) {
+            // Thông báo
             redirectAttributes.addFlashAttribute("successMessage", "Đã gửi câu trả lời giải đáp cho học viên!");
-        } else {
+        } else { // trường hợp còn lại
+            // Thông báo lỗi
             redirectAttributes.addFlashAttribute("errorMessage", "Không thể gửi câu trả lời.");
         }
+        // Quay lại bài
         return "redirect:/teacher?tab=done&sel=" + id;
     }
 
     // ==========================================
-    // TEACHER / MENTOR PROFILE ENDPOINTS
+    // CÁC HÀM HỒ SƠ GIÁO VIÊN
     // ==========================================
 
+    // ===== TRANG HỒ SƠ GIÁO VIÊN =====
+    // URL: GET /teacher/profile (menu tài khoản)
+    // Trả về view teacher/profile.html kèm số bài chờ chấm / đang chấm / đã chấm
     @GetMapping("/teacher/profile")
-    public String teacherProfile(HttpSession session, Model model) {
+    public String teacherProfile(HttpSession session, Model model) { // hàm teacherProfile: giáo viên hồ sơ (trả String)
+        // Lấy người dùng đang đăng nhập
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        // Chưa đăng nhập -> trang đăng nhập
         if (currentUser == null) return "redirect:/login";
-        if (!currentUser.isMentor() && !currentUser.isAdmin()) {
-            return "redirect:/today";
+        // Không phải giáo viên -> trang Hôm nay
+        if (!currentUser.isMentor()) {
+            return "redirect:/today"; // chuyển hướng về /today
         }
 
+        // Người dùng hiện tại
         model.addAttribute("currentUser", currentUser);
+        // Tiêu đề tab
         model.addAttribute("pageTitle", "Hồ sơ Giáo viên (Mentor Profile) · HOT TOPIK");
 
-        // Compute teacher stats
+        // Thống kê của giáo viên
+        // Mọi bài nộp
         List<WritingSubmissionDTO> all = writingSubmissionService.getAllSubmissions();
+        // Số bài chờ chấm
         long queueCount = all.stream().filter(s -> "waiting".equalsIgnoreCase(s.getStatus())).count();
+        // Số bài giáo viên này đang chấm
         long mineCount = all.stream().filter(s -> "claimed".equalsIgnoreCase(s.getStatus()) && Objects.equals(s.getMentorId(), currentUser.getId())).count();
+        // Số bài đã chấm
         long doneCount = all.stream().filter(s -> "graded".equalsIgnoreCase(s.getStatus())).count();
 
+        // Đưa các số vào model
         model.addAttribute("queueCount", queueCount);
-        model.addAttribute("mineCount", mineCount);
-        model.addAttribute("doneCount", doneCount);
+        model.addAttribute("mineCount", mineCount); // đưa "mineCount" sang view
+        model.addAttribute("doneCount", doneCount); // đưa "doneCount" sang view
 
+        // Trả về template src/main/resources/templates/teacher/profile.html
         return "teacher/profile";
     }
 
+    // ===== CẬP NHẬT HỒ SƠ GIÁO VIÊN (AJAX, JSON) =====
+    // URL: POST /teacher/profile/update (nút "Lưu" ở teacher/profile.html)
+    // Giống AdminController.updateAdminProfile() nhưng không chỉnh múi giờ và không ghi audit log
     @PostMapping("/teacher/profile/update")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> updateTeacherProfile(
-            @RequestBody Map<String, Object> payload,
-            HttpSession session) {
+    public ResponseEntity<Map<String, Object>> updateTeacherProfile( // hàm updateTeacherProfile: cập nhật giáo viên hồ sơ (trả ResponseEntity<Map<String, Ob…)
+            @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
+            HttpSession session) { // session = phiên đăng nhập (session)
+        // Lấy người dùng đang đăng nhập
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
-        if (currentUser == null || (!currentUser.isMentor() && !currentUser.isAdmin())) {
+        // Không phải giáo viên
+        if (currentUser == null || (!currentUser.isMentor())) {
+            // Thất bại
             resp.put("success", false);
+            // Thông báo từ chối
             resp.put("message", "Từ chối quyền truy cập.");
+            // HTTP 403
             return ResponseEntity.status(403).body(resp);
         }
 
+        // Họ tên
         String fullName = (String) payload.get("fullName");
+        // Số điện thoại
         String phone = (String) payload.get("phone");
+        // Ảnh đại diện
         String avatar = (String) payload.get("avatar");
+        // Giới thiệu
         String bio = (String) payload.get("bio");
+        // Chuyên môn
         String specialty = (String) payload.get("specialty");
+        // Không chỉnh múi giờ tại hồ sơ Giáo viên.
         String timezone = null; // Không chỉnh múi giờ tại hồ sơ Giáo viên.
 
+        // Họ tên rỗng hoặc ngoài khoảng 2–40 ký tự
         if (fullName == null || fullName.trim().length() < 2 || fullName.trim().length() > 40) {
+            // Thất bại
             resp.put("success", false);
+            // Thông báo lỗi
             resp.put("message", "Họ và tên phải từ 2 đến 40 ký tự!");
+            // HTTP 400
             return ResponseEntity.badRequest().body(resp);
         }
 
+        // Gọi UserService.updateUserProfile(): UPDATE dbo.users
         boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone);
+        // Lưu thành công
         if (ok) {
+            // Cập nhật họ tên trên đối tượng session
             currentUser.setFullName(fullName.trim());
+            // Tên hiển thị
             currentUser.setDisplayName(fullName.trim());
+            // Số điện thoại (rỗng -> null)
             if (phone != null) currentUser.setPhone(phone.trim().isEmpty() ? null : phone.trim());
+            // Ảnh đại diện
             if (avatar != null) currentUser.setAvatar(avatar.trim().isEmpty() ? null : avatar.trim());
+            // Giới thiệu
             if (bio != null) currentUser.setBio(bio.trim().isEmpty() ? null : bio.trim());
+            // Chuyên môn
             if (specialty != null) currentUser.setSpecialty(specialty.trim().isEmpty() ? null : specialty.trim());
+            // Múi giờ (luôn null ở đây nên không chạy)
             if (timezone != null) currentUser.setTimezone(timezone.trim().isEmpty() ? null : timezone.trim());
 
+            // Ghi lại đối tượng người dùng vào session
             session.setAttribute("LOGGED_IN_USER", currentUser);
 
+            // Thành công
             resp.put("success", true);
+            // Người dùng mới
             resp.put("user", currentUser);
+            // Thông báo
             resp.put("message", "Đã cập nhật hồ sơ Giáo viên thành công!");
+            // HTTP 200
             return ResponseEntity.ok(resp);
-        } else {
+        } else { // trường hợp còn lại
+            // Lưu thất bại
             resp.put("success", false);
+            // Thông báo lỗi
             resp.put("message", "Không thể cập nhật hồ sơ lúc này!");
+            // HTTP 400
             return ResponseEntity.badRequest().body(resp);
         }
     }
 
+    // ===== XÓA SỐ ĐIỆN THOẠI / KHÔI PHỤC ẢNH ĐẠI DIỆN (AJAX) =====
+    // URL: POST /teacher/profile/clear-field?field=phone|avatar
     @PostMapping("/teacher/profile/clear-field")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> clearTeacherField(
-            @RequestParam("field") String field,
-            HttpSession session) {
+    public ResponseEntity<Map<String, Object>> clearTeacherField( // hàm clearTeacherField: xóa trống giáo viên trường (trả ResponseEntity<Map<String, Ob…)
+            @RequestParam("field") String field, // field = tham số query / form
+            HttpSession session) { // session = phiên đăng nhập (session)
+        // Lấy người dùng đang đăng nhập
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        // JSON trả về
         Map<String, Object> resp = new HashMap<>();
-        if (currentUser == null || (!currentUser.isMentor() && !currentUser.isAdmin())) {
+        // Không phải giáo viên
+        if (currentUser == null || (!currentUser.isMentor())) {
+            // Thất bại
             resp.put("success", false);
+            // Thông báo từ chối
             resp.put("message", "Từ chối quyền truy cập.");
+            // HTTP 403
             return ResponseEntity.status(403).body(resp);
         }
+        // Xóa số điện thoại
         if ("phone".equalsIgnoreCase(field)) {
+            // phone = "" -> service xóa số điện thoại
             userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null);
+            // Xóa trên đối tượng session
             currentUser.setPhone(null);
+            // Ghi lại session
             session.setAttribute("LOGGED_IN_USER", currentUser);
+            // Thành công
             resp.put("success", true);
+            // Thông báo
             resp.put("message", "Đã xóa số điện thoại khỏi hồ sơ!");
+            // HTTP 200
             return ResponseEntity.ok(resp);
+        // Khôi phục ảnh đại diện mặc định
         } else if ("avatar".equalsIgnoreCase(field)) {
+            // Ảnh mặc định DiceBear theo email
             String defaultAvatar = "https://api.dicebear.com/7.x/bottts/svg?seed=" + currentUser.getEmail();
+            // Lưu vào DB
             userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null);
+            // Cập nhật đối tượng session
             currentUser.setAvatar(defaultAvatar);
+            // Ghi lại session
             session.setAttribute("LOGGED_IN_USER", currentUser);
+            // Thành công
             resp.put("success", true);
+            // Link ảnh mới
             resp.put("avatar", defaultAvatar);
+            // Thông báo
             resp.put("message", "Đã khôi phục ảnh đại diện mặc định!");
+            // HTTP 200
             return ResponseEntity.ok(resp);
         }
+        // Trường không hợp lệ
         resp.put("success", false);
+        // Thông báo lỗi
         resp.put("message", "Trường thông tin không hợp lệ.");
+        // HTTP 400
         return ResponseEntity.badRequest().body(resp);
     }
 
+    // ===== ĐỔI MẬT KHẨU GIÁO VIÊN (AJAX, JSON) =====
+    // URL: POST /teacher/profile/change-password (body JSON {oldPassword, newPassword})
     @PostMapping("/teacher/profile/change-password")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> changeTeacherPassword(
-            @RequestBody Map<String, Object> payload,
-            HttpSession session) {
+    public ResponseEntity<Map<String, Object>> changeTeacherPassword( // hàm changeTeacherPassword: đổi giáo viên mật khẩu (trả ResponseEntity<Map<String, Ob…)
+            @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
+            HttpSession session) { // session = phiên đăng nhập (session)
+        // Lấy người dùng đang đăng nhập
         UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        // JSON trả về
         Map<String, Object> resp = new HashMap<>();
-        if (currentUser == null || (!currentUser.isMentor() && !currentUser.isAdmin())) {
+        // Không phải giáo viên
+        if (currentUser == null || (!currentUser.isMentor())) {
+            // Thất bại
             resp.put("success", false);
+            // Thông báo từ chối
             resp.put("message", "Từ chối quyền truy cập.");
+            // HTTP 403
             return ResponseEntity.status(403).body(resp);
         }
 
+        // Mật khẩu hiện tại
         String oldPass = (String) payload.get("oldPassword");
+        // Mật khẩu mới
         String newPass = (String) payload.get("newPassword");
+        // Mật khẩu mới < 6 ký tự
         if (newPass == null || newPass.trim().length() < 6) {
+            // Thất bại
             resp.put("success", false);
+            // Thông báo lỗi
             resp.put("message", "Mật khẩu mới phải từ 6 ký tự trở lên!");
+            // HTTP 400
             return ResponseEntity.badRequest().body(resp);
         }
 
+        // Gọi UserService.changePassword(): so mật khẩu cũ, đúng thì lưu mật khẩu mới đã mã hóa
         boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass);
+        // Đổi thành công
         if (ok) {
+            // Thành công
             resp.put("success", true);
+            // Thông báo
             resp.put("message", "Đã đổi mật khẩu Giáo viên thành công!");
+            // HTTP 200
             return ResponseEntity.ok(resp);
-        } else {
+        } else { // trường hợp còn lại
+            // Mật khẩu hiện tại sai
             resp.put("success", false);
+            // Thông báo lỗi
             resp.put("message", "Mật khẩu hiện tại không đúng. Vui lòng thử lại!");
+            // HTTP 400
             return ResponseEntity.badRequest().body(resp);
         }
     }

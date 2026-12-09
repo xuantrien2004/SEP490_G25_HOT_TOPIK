@@ -1,183 +1,194 @@
-package com.hottopik.service.subscription;
+package com.hottopik.service.subscription; // gói service gói học / thanh toán
 
-import com.hottopik.dto.subscription.PaymentTransactionDTO;
-import com.hottopik.dto.subscription.RevenueDashboardDTO;
-import com.hottopik.entity.subscription.PaymentStatus;
-import com.hottopik.entity.subscription.PaymentTransaction;
-import com.hottopik.repository.subscription.PaymentTransactionRepository;
-import com.hottopik.repository.subscription.UserSubscriptionRepository;
-import com.hottopik.util.PaymentDateTimeUtil;
-import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.hottopik.dto.subscription.PaymentTransactionDTO; // DTO giao dịch hiển thị
+import com.hottopik.dto.subscription.RevenueDashboardDTO; // DTO trang báo cáo doanh thu
+import com.hottopik.entity.subscription.PaymentStatus; // enum trạng thái giao dịch
+import com.hottopik.entity.subscription.PaymentTransaction; // entity giao dịch thanh toán
+import com.hottopik.repository.subscription.PaymentTransactionRepository; // repo giao dịch
+import com.hottopik.repository.subscription.UserSubscriptionRepository; // repo gói của học viên (đếm Premium)
+import com.hottopik.util.PaymentDateTimeUtil; // thời điểm hiện tại
+import org.apache.poi.ss.usermodel.*; // Apache POI (Workbook, Sheet, Row, Cell...)
+import org.apache.poi.xssf.usermodel.XSSFWorkbook; // file .xlsx
+import org.springframework.stereotype.Service; // Spring bean
+import org.springframework.transaction.annotation.Transactional; // giao dịch DB
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.io.ByteArrayOutputStream; // ghi file Excel vào bộ nhớ
+import java.io.IOException; // lỗi ghi
+import java.time.LocalDate; // ngày
+import java.time.LocalDateTime; // mốc thời gian
+import java.time.format.DateTimeFormatter; // định dạng ngày
+import java.util.*; // List, Map, TreeMap, Comparator...
 
-/**
- * Doanh thu MÔ PHỎNG: chỉ tính giao dịch VNPay Sandbox có trạng thái SUCCESS (đã xác minh qua IPN / QueryDR).
- * Mỗi đơn chỉ có tối đa một giao dịch SUCCESS nên IPN gửi lặp không cộng trùng doanh thu.
- */
-@Service
-public class RevenueService {
+// ===== RevenueService: BÁO CÁO DOANH THU =====
+// Gọi từ BillingPageSupport (trang doanh thu của Operation / Admin)
+// Doanh thu MÔ PHỎNG: chỉ tính giao dịch VNPay Sandbox có trạng thái SUCCESS (đã xác minh qua IPN / QueryDR).
+// Mỗi đơn chỉ có tối đa một giao dịch SUCCESS nên IPN gửi lặp không cộng trùng doanh thu.
+@Service // Spring bean
+public class RevenueService { // khai báo class
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM");
-    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM"); // nhãn ngày "dd/MM"
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy"); // nhãn tháng "MM/yyyy"
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy"); // định dạng ngày đầy đủ
 
-    private final PaymentTransactionRepository transactions;
-    private final UserSubscriptionRepository subscriptions;
-    private final PaymentService paymentService;
+    private final PaymentTransactionRepository transactions; // repo giao dịch
+    private final UserSubscriptionRepository subscriptions; // repo gói học viên
+    private final PaymentService paymentService; // service thanh toán (đổi giao dịch sang DTO)
 
-    public RevenueService(PaymentTransactionRepository transactions, UserSubscriptionRepository subscriptions,
-                          PaymentService paymentService) {
-        this.transactions = transactions;
-        this.subscriptions = subscriptions;
-        this.paymentService = paymentService;
+    // ===== CONSTRUCTOR =====
+    public RevenueService(PaymentTransactionRepository transactions, UserSubscriptionRepository subscriptions, // repo giao dịch, gói học viên
+                          PaymentService paymentService) { // service thanh toán
+        this.transactions = transactions; // gán repo giao dịch
+        this.subscriptions = subscriptions; // gán repo gói
+        this.paymentService = paymentService; // gán service thanh toán
     }
 
-    /** Khoảng thời gian theo bộ lọc: today, 7d, 30d, month, year, custom (from/to là ngày, to tính hết ngày). */
-    public record Range(String key, String label, LocalDateTime from, LocalDateTime to) {}
+    // Khoảng thời gian theo bộ lọc: today, 7d, 30d, month, year, custom (from/to là ngày, to tính hết ngày).
+    public record Range(String key, String label, LocalDateTime from, LocalDateTime to) {} // key, nhãn, từ, đến (không gồm)
 
-    /** Đổi bộ lọc (today, 7d, 30d, month, year, custom) thành khoảng thời gian [from, to). */
-    public Range resolveRange(String key, LocalDate from, LocalDate to) {
-        LocalDate today = PaymentDateTimeUtil.now().toLocalDate();
-        String k = key == null ? "30d" : key;
-        return switch (k) {
-            case "today" -> new Range(k, "Hôm nay", today.atStartOfDay(), today.plusDays(1).atStartOfDay());
-            case "7d" -> new Range(k, "7 ngày gần nhất", today.minusDays(6).atStartOfDay(), today.plusDays(1).atStartOfDay());
-            case "month" -> new Range(k, "Tháng này", today.withDayOfMonth(1).atStartOfDay(), today.plusDays(1).atStartOfDay());
-            case "year" -> new Range(k, "Năm nay", today.withDayOfYear(1).atStartOfDay(), today.plusDays(1).atStartOfDay());
-            case "custom" -> {
-                LocalDate f = from == null ? today.minusDays(29) : from;
-                LocalDate t = to == null ? today : to;
-                if (t.isBefore(f)) { LocalDate tmp = f; f = t; t = tmp; }
-                if (f.isBefore(t.minusYears(3))) f = t.minusYears(3);
-                yield new Range(k, "Từ " + f.format(DATE) + " đến " + t.format(DATE), f.atStartOfDay(), t.plusDays(1).atStartOfDay());
+    // ===== ĐỔI BỘ LỌC THÀNH KHOẢNG THỜI GIAN =====
+    // Gọi từ BillingPageSupport
+    // Đổi bộ lọc (today, 7d, 30d, month, year, custom) thành khoảng thời gian [from, to).
+    public Range resolveRange(String key, LocalDate from, LocalDate to) { // key = bộ lọc, from / to = ngày tự chọn
+        LocalDate today = PaymentDateTimeUtil.now().toLocalDate(); // hôm nay
+        String k = key == null ? "30d" : key; // mặc định 30 ngày
+        return switch (k) { // theo bộ lọc
+            case "today" -> new Range(k, "Hôm nay", today.atStartOfDay(), today.plusDays(1).atStartOfDay()); // hôm nay
+            case "7d" -> new Range(k, "7 ngày gần nhất", today.minusDays(6).atStartOfDay(), today.plusDays(1).atStartOfDay()); // 7 ngày
+            case "month" -> new Range(k, "Tháng này", today.withDayOfMonth(1).atStartOfDay(), today.plusDays(1).atStartOfDay()); // tháng này
+            case "year" -> new Range(k, "Năm nay", today.withDayOfYear(1).atStartOfDay(), today.plusDays(1).atStartOfDay()); // năm nay
+            case "custom" -> { // tự chọn
+                LocalDate f = from == null ? today.minusDays(29) : from; // từ (mặc định 30 ngày trước)
+                LocalDate t = to == null ? today : to; // đến (mặc định hôm nay)
+                if (t.isBefore(f)) { LocalDate tmp = f; f = t; t = tmp; } // đảo nếu nhập ngược
+                if (f.isBefore(t.minusYears(3))) f = t.minusYears(3); // tối đa 3 năm
+                yield new Range(k, "Từ " + f.format(DATE) + " đến " + t.format(DATE), f.atStartOfDay(), t.plusDays(1).atStartOfDay()); // khoảng tự chọn
             }
-            default -> new Range("30d", "30 ngày gần nhất", today.minusDays(29).atStartOfDay(), today.plusDays(1).atStartOfDay());
+            default -> new Range("30d", "30 ngày gần nhất", today.minusDays(29).atStartOfDay(), today.plusDays(1).atStartOfDay()); // mặc định 30 ngày
         };
     }
 
-    /** Số liệu báo cáo: doanh thu mô phỏng, số giao dịch, theo gói, dữ liệu biểu đồ, giao dịch gần đây. */
-    @Transactional(readOnly = true)
-    public RevenueDashboardDTO getDashboard(Range range) {
-        LocalDateTime now = PaymentDateTimeUtil.now();
-        LocalDate today = now.toLocalDate();
-        List<PaymentTransaction> success = transactions.findSuccessBetween(range.from(), range.to());
+    // ===== SỐ LIỆU TRANG DOANH THU =====
+    // Gọi từ BillingPageSupport và exportExcel()
+    // Số liệu báo cáo: doanh thu mô phỏng, số giao dịch, theo gói, dữ liệu biểu đồ, giao dịch gần đây.
+    @Transactional(readOnly = true) // chỉ đọc
+    public RevenueDashboardDTO getDashboard(Range range) { // range = khoảng thời gian
+        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại
+        LocalDate today = now.toLocalDate(); // hôm nay
+        List<PaymentTransaction> success = transactions.findSuccessBetween(range.from(), range.to()); // giao dịch SUCCESS trong khoảng
 
-        long revenueInRange = success.stream().mapToLong(t -> amount(t)).sum();
-        long count = success.size();
-        Map<String, long[]> byPlan = new LinkedHashMap<>();
-        for (PaymentTransaction t : success) {
-            long[] acc = byPlan.computeIfAbsent(t.getOrder().getPlanNameSnapshot(), k -> new long[2]);
-            acc[0]++;
-            acc[1] += amount(t);
+        long revenueInRange = success.stream().mapToLong(t -> amount(t)).sum(); // tổng doanh thu trong khoảng
+        long count = success.size(); // số giao dịch
+        Map<String, long[]> byPlan = new LinkedHashMap<>(); // tên gói -> [số đơn, doanh thu]
+        for (PaymentTransaction t : success) { // duyệt giao dịch
+            long[] acc = byPlan.computeIfAbsent(t.getOrder().getPlanNameSnapshot(), k -> new long[2]); // bộ đếm theo tên gói đã chốt
+            acc[0]++; // tăng số đơn
+            acc[1] += amount(t); // cộng doanh thu
         }
-        List<RevenueDashboardDTO.PlanRevenue> planRevenue = byPlan.entrySet().stream()
-                .map(e -> new RevenueDashboardDTO.PlanRevenue(e.getKey(), e.getValue()[0], e.getValue()[1]))
-                .sorted(Comparator.comparingLong(RevenueDashboardDTO.PlanRevenue::revenue).reversed())
-                .toList();
+        List<RevenueDashboardDTO.PlanRevenue> planRevenue = byPlan.entrySet().stream() // chuyển sang DTO theo gói
+                .map(e -> new RevenueDashboardDTO.PlanRevenue(e.getKey(), e.getValue()[0], e.getValue()[1])) // tạo PlanRevenue
+                .sorted(Comparator.comparingLong(RevenueDashboardDTO.PlanRevenue::revenue).reversed()) // sắp doanh thu giảm dần
+                .toList(); // danh sách
 
         // Biểu đồ: theo ngày nếu khoảng <= 62 ngày, ngược lại theo tháng.
-        boolean daily = java.time.Duration.between(range.from(), range.to()).toDays() <= 62;
-        TreeMap<LocalDate, long[]> buckets = new TreeMap<>();
-        LocalDate cursor = range.from().toLocalDate();
-        LocalDate end = range.to().toLocalDate();
-        while (cursor.isBefore(end)) {
-            buckets.put(daily ? cursor : cursor.withDayOfMonth(1), new long[2]);
-            cursor = daily ? cursor.plusDays(1) : cursor.withDayOfMonth(1).plusMonths(1);
+        boolean daily = java.time.Duration.between(range.from(), range.to()).toDays() <= 62; // theo ngày nếu <= 62 ngày, không thì theo tháng
+        TreeMap<LocalDate, long[]> buckets = new TreeMap<>(); // mốc -> [doanh thu, số giao dịch]
+        LocalDate cursor = range.from().toLocalDate(); // con trỏ ngày
+        LocalDate end = range.to().toLocalDate(); // ngày kết thúc
+        while (cursor.isBefore(end)) { // tạo sẵn mọi mốc (kể cả mốc 0)
+            buckets.put(daily ? cursor : cursor.withDayOfMonth(1), new long[2]); // thêm mốc
+            cursor = daily ? cursor.plusDays(1) : cursor.withDayOfMonth(1).plusMonths(1); // sang mốc kế
         }
-        for (PaymentTransaction t : success) {
-            LocalDate d = t.getPaidAt().toLocalDate();
-            long[] b = buckets.computeIfAbsent(daily ? d : d.withDayOfMonth(1), k -> new long[2]);
-            b[0] += amount(t);
-            b[1]++;
+        for (PaymentTransaction t : success) { // duyệt giao dịch
+            LocalDate d = t.getPaidAt().toLocalDate(); // ngày thanh toán
+            long[] b = buckets.computeIfAbsent(daily ? d : d.withDayOfMonth(1), k -> new long[2]); // mốc tương ứng
+            b[0] += amount(t); // cộng doanh thu
+            b[1]++; // tăng số giao dịch
         }
-        List<String> labels = new ArrayList<>();
-        List<Long> revenue = new ArrayList<>();
-        List<Long> counts = new ArrayList<>();
-        buckets.forEach((d, v) -> {
-            labels.add(d.format(daily ? DAY : MONTH));
-            revenue.add(v[0]);
-            counts.add(v[1]);
+        List<String> labels = new ArrayList<>(); // nhãn trục X
+        List<Long> revenue = new ArrayList<>(); // dữ liệu doanh thu
+        List<Long> counts = new ArrayList<>(); // dữ liệu số giao dịch
+        buckets.forEach((d, v) -> { // duyệt mốc theo thứ tự
+            labels.add(d.format(daily ? DAY : MONTH)); // nhãn
+            revenue.add(v[0]); // doanh thu
+            counts.add(v[1]); // số giao dịch
         });
 
-        List<PaymentTransactionDTO> recent = paymentService.toDTOs(transactions.findTop10ByStatusOrderByPaidAtDesc(PaymentStatus.SUCCESS));
-        return new RevenueDashboardDTO(range.label(), range.from().format(DATE), range.to().minusDays(1).format(DATE),
-                nz(transactions.sumAllSuccessAmount()), revenueInRange,
-                nz(transactions.sumSuccessAmount(today.atStartOfDay(), today.plusDays(1).atStartOfDay())),
-                nz(transactions.sumSuccessAmount(today.withDayOfMonth(1).atStartOfDay(), today.plusDays(1).atStartOfDay())),
-                count, count, subscriptions.countValidUsers(now), count == 0 ? 0 : revenueInRange / count,
-                planRevenue, labels, revenue, counts, recent);
+        List<PaymentTransactionDTO> recent = paymentService.toDTOs(transactions.findTop10ByStatusOrderByPaidAtDesc(PaymentStatus.SUCCESS)); // 10 giao dịch thành công gần nhất (PaymentService.toDTOs)
+        return new RevenueDashboardDTO(range.label(), range.from().format(DATE), range.to().minusDays(1).format(DATE), // dựng DTO: nhãn khoảng, từ, đến
+                nz(transactions.sumAllSuccessAmount()), revenueInRange, // tổng doanh thu mọi thời điểm, doanh thu trong khoảng
+                nz(transactions.sumSuccessAmount(today.atStartOfDay(), today.plusDays(1).atStartOfDay())), // doanh thu hôm nay
+                nz(transactions.sumSuccessAmount(today.withDayOfMonth(1).atStartOfDay(), today.plusDays(1).atStartOfDay())), // doanh thu tháng này
+                count, count, subscriptions.countValidUsers(now), count == 0 ? 0 : revenueInRange / count, // số giao dịch, số Premium đang dùng, giá trị trung bình
+                planRevenue, labels, revenue, counts, recent); // theo gói, biểu đồ, giao dịch gần đây
     }
 
-    /** Xuất Excel báo cáo doanh thu mô phỏng. */
-    @Transactional(readOnly = true)
-    public byte[] exportExcel(Range range) {
-        RevenueDashboardDTO d = getDashboard(range);
-        List<PaymentTransaction> success = transactions.findSuccessBetween(range.from(), range.to());
-        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            CellStyle bold = wb.createCellStyle();
-            Font f = wb.createFont();
-            f.setBold(true);
-            bold.setFont(f);
-            Sheet s = wb.createSheet("Doanh thu Sandbox");
-            int r = 0;
-            cell(s, r++, bold, "BÁO CÁO DOANH THU THỬ NGHIỆM – VNPAY SANDBOX (KHÔNG PHẢI DOANH THU THẬT)");
-            cell(s, r++, null, "Khoảng thời gian: " + d.rangeLabel() + " (" + d.fromText() + " – " + d.toText() + ")");
-            cell(s, r++, null, "Xuất lúc: " + PaymentDateTimeUtil.display(PaymentDateTimeUtil.now()));
-            r++;
-            row(s, r++, bold, "Chỉ số", "Giá trị (VND)");
-            row(s, r++, null, "Doanh thu mô phỏng trong kỳ", d.revenueInRange());
-            row(s, r++, null, "Số giao dịch thành công", d.successCountInRange());
-            row(s, r++, null, "Giá trị trung bình mỗi đơn", d.averageOrderValue());
-            row(s, r++, null, "Tổng doanh thu mô phỏng (từ trước đến nay)", d.totalRevenueAllTime());
-            row(s, r++, null, "Học viên Premium đang hoạt động", d.activePremiumUsers());
-            r++;
-            row(s, r++, bold, "Gói học", "Số gói bán thử nghiệm", "Doanh thu mô phỏng (VND)");
-            for (RevenueDashboardDTO.PlanRevenue p : d.byPlan()) row(s, r++, null, p.planName(), p.count(), p.revenue());
-            r++;
-            row(s, r++, bold, "Mã đơn", "Mã giao dịch VNPay", "Gói học", "Số tiền (VND)", "Thời gian thanh toán", "Môi trường");
-            for (PaymentTransaction t : success) {
-                row(s, r++, null, t.getOrder().getOrderCode(), t.getProviderTransactionNo(), t.getOrder().getPlanNameSnapshot(),
-                        amount(t), PaymentDateTimeUtil.display(t.getPaidAt()), t.getPaymentEnvironment());
+    // ===== XUẤT EXCEL BÁO CÁO =====
+    // Gọi từ BillingPageSupport (nút Xuất Excel)
+    // Xuất Excel báo cáo doanh thu mô phỏng.
+    @Transactional(readOnly = true) // chỉ đọc
+    public byte[] exportExcel(Range range) { // range = khoảng thời gian; trả byte[] file .xlsx
+        RevenueDashboardDTO d = getDashboard(range); // số liệu báo cáo
+        List<PaymentTransaction> success = transactions.findSuccessBetween(range.from(), range.to()); // giao dịch thành công
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) { // tạo workbook trong bộ nhớ
+            CellStyle bold = wb.createCellStyle(); // kiểu chữ đậm
+            Font f = wb.createFont(); // font
+            f.setBold(true); // đậm
+            bold.setFont(f); // gắn font
+            Sheet s = wb.createSheet("Doanh thu Sandbox"); // sheet
+            int r = 0; // con trỏ dòng
+            cell(s, r++, bold, "BÁO CÁO DOANH THU THỬ NGHIỆM – VNPAY SANDBOX (KHÔNG PHẢI DOANH THU THẬT)"); // tiêu đề
+            cell(s, r++, null, "Khoảng thời gian: " + d.rangeLabel() + " (" + d.fromText() + " – " + d.toText() + ")"); // khoảng thời gian
+            cell(s, r++, null, "Xuất lúc: " + PaymentDateTimeUtil.display(PaymentDateTimeUtil.now())); // thời điểm xuất
+            r++; // dòng trống
+            row(s, r++, bold, "Chỉ số", "Giá trị (VND)"); // tiêu đề bảng chỉ số
+            row(s, r++, null, "Doanh thu mô phỏng trong kỳ", d.revenueInRange()); // doanh thu trong kỳ
+            row(s, r++, null, "Số giao dịch thành công", d.successCountInRange()); // số giao dịch
+            row(s, r++, null, "Giá trị trung bình mỗi đơn", d.averageOrderValue()); // giá trị trung bình
+            row(s, r++, null, "Tổng doanh thu mô phỏng (từ trước đến nay)", d.totalRevenueAllTime()); // tổng doanh thu
+            row(s, r++, null, "Học viên Premium đang hoạt động", d.activePremiumUsers()); // số Premium đang dùng
+            r++; // dòng trống
+            row(s, r++, bold, "Gói học", "Số gói bán thử nghiệm", "Doanh thu mô phỏng (VND)"); // tiêu đề bảng theo gói
+            for (RevenueDashboardDTO.PlanRevenue p : d.byPlan()) row(s, r++, null, p.planName(), p.count(), p.revenue()); // từng gói
+            r++; // dòng trống
+            row(s, r++, bold, "Mã đơn", "Mã giao dịch VNPay", "Gói học", "Số tiền (VND)", "Thời gian thanh toán", "Môi trường"); // tiêu đề bảng giao dịch
+            for (PaymentTransaction t : success) { // duyệt giao dịch
+                row(s, r++, null, t.getOrder().getOrderCode(), t.getProviderTransactionNo(), t.getOrder().getPlanNameSnapshot(), // mã đơn, mã VNPay, gói
+                        amount(t), PaymentDateTimeUtil.display(t.getPaidAt()), t.getPaymentEnvironment()); // số tiền, thời gian, môi trường
             }
-            for (int i = 0; i < 6; i++) s.setColumnWidth(i, 28 * 256);
-            wb.write(out);
-            return out.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException("Không xuất được báo cáo Excel.", e);
+            for (int i = 0; i < 6; i++) s.setColumnWidth(i, 28 * 256); // độ rộng cột
+            wb.write(out); // ghi workbook
+            return out.toByteArray(); // trả byte[]
+        } catch (IOException e) { // lỗi ghi
+            throw new IllegalStateException("Không xuất được báo cáo Excel.", e); // báo lỗi
         }
     }
 
+    // Hàm phụ: ghi 1 ô chữ ở cột A
     private static void cell(Sheet s, int r, CellStyle style, String value) {
-        Cell c = s.createRow(r).createCell(0);
-        c.setCellValue(value);
-        if (style != null) c.setCellStyle(style);
+        Cell c = s.createRow(r).createCell(0); // tạo dòng + ô
+        c.setCellValue(value); // giá trị
+        if (style != null) c.setCellStyle(style); // kiểu chữ
     }
 
+    // Hàm phụ: ghi 1 dòng nhiều ô
     private static void row(Sheet s, int r, CellStyle style, Object... values) {
-        Row row = s.createRow(r);
-        for (int i = 0; i < values.length; i++) {
-            Cell c = row.createCell(i);
-            Object v = values[i];
-            if (v instanceof Number n) c.setCellValue(n.doubleValue());
-            else c.setCellValue(v == null ? "" : v.toString());
-            if (style != null) c.setCellStyle(style);
+        Row row = s.createRow(r); // tạo dòng
+        for (int i = 0; i < values.length; i++) { // duyệt giá trị
+            Cell c = row.createCell(i); // tạo ô
+            Object v = values[i]; // giá trị
+            if (v instanceof Number n) c.setCellValue(n.doubleValue()); // số thì ghi dạng số
+            else c.setCellValue(v == null ? "" : v.toString()); // còn lại ghi chữ
+            if (style != null) c.setCellStyle(style); // kiểu chữ
         }
     }
 
+    // Hàm phụ: số tiền giao dịch (đã trả, không có thì dự kiến)
     private static long amount(PaymentTransaction t) {
-        return t.getPaidAmount() != null ? t.getPaidAmount() : t.getExpectedAmount();
+        return t.getPaidAmount() != null ? t.getPaidAmount() : t.getExpectedAmount(); // chọn số tiền
     }
 
+    // Hàm phụ: null -> 0
     private static long nz(Long v) {
-        return v == null ? 0 : v;
+        return v == null ? 0 : v; // đổi
     }
 }

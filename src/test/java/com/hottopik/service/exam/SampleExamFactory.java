@@ -1,5 +1,6 @@
 package com.hottopik.service.exam;
 
+import com.hottopik.entity.exam.ResourceScope;
 import com.hottopik.entity.exam.Skill;
 import com.hottopik.entity.exam.Track;
 import org.apache.poi.ss.usermodel.Row;
@@ -40,6 +41,9 @@ public final class SampleExamFactory {
                     int first = block.get(0);
                     boolean listening = sec.skill() == Skill.LISTENING;
                     String tag = (listening ? "L" : "R") + first;
+                    String tplCode = QuestionTemplateCatalog.templateCode(t.code());
+                    QuestionTemplateCatalog.Seed seed = QuestionTemplateCatalog.all().stream()
+                            .filter(x -> x.code().equals(tplCode)).findFirst().orElseThrow(); // khuôn của dạng câu
                     Map<String, String> v = new LinkedHashMap<>();
                     v.put("no", String.valueOf(no));
                     v.put("skill", sec.skill().name());
@@ -50,7 +54,7 @@ public final class SampleExamFactory {
                         v.put("audio_file", file);
                         audio.add(file);
                         if (no == first) v.put("script_ko", "남자: 오늘 " + word(variant, first) + "에 가요? 여자: 네, 친구와 같이 가요. (" + variant + "-" + first + ")");
-                    } else if (t.passageRequired() && no == first) {
+                    } else if ((t.passageRequired() || seed.passageRequired()) && no == first) { // khuôn Đọc bắt buộc đoạn văn
                         v.put("passage_ko", "저는 주말마다 " + word(variant, first) + "에 갑니다. 그곳에서 책을 읽고 사람들을 만납니다. (" + variant + "-" + first + ")");
                     }
                     if (t.imageRequired()) {
@@ -59,7 +63,15 @@ public final class SampleExamFactory {
                         images.add(img);
                     }
                     v.put("prompt_ko", "[" + variant + "] " + sec.skill().getLabel() + " " + no + ": 알맞은 것을 고르십시오.");
-                    for (int i = 1; i <= 4; i++) v.put("opt_" + i, word(variant + i, no) + " " + i + "번 (" + variant + "/" + no + ")");
+                    for (int i = 1; i <= 4; i++) {
+                        if (seed.imageScope() == ResourceScope.OPTIONS) { // khuôn chọn tranh: phương án là file ảnh đã tải
+                            String optImg = "v" + variant + "_" + tag + "_" + no + "_opt" + i + ".png";
+                            v.put("opt_" + i, optImg);
+                            images.add(optImg);
+                        } else {
+                            v.put("opt_" + i, word(variant + i, no) + " " + i + "번 (" + variant + "/" + no + ")");
+                        }
+                    }
                     v.put("answer", String.valueOf(1 + (no + variant) % 4));
                     v.put("explanation_vi", "Đáp án dựa vào chi tiết trong bài, câu " + no + ".");
                     v.put("cause_hint", "c" + (1 + no % 10));

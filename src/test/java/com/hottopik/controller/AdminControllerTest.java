@@ -178,6 +178,39 @@ class AdminControllerTest {
     }
 
     @Test
+    @DisplayName("POST /admin/staff/toggle-lock – Admin tự khóa chính mình → 400, success=false")
+    void toggleStaffLock_selfLock_returnsBadRequest() throws Exception {
+        mvc.perform(post("/admin/staff/toggle-lock")
+                        .session(sessionWith(adminUser()))
+                        .param("userId", "9001"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("POST /admin/staff/toggle-lock – Admin khóa tài khoản học viên → 400 (học viên do Operation Manager quản lý)")
+    void toggleStaffLock_learnerTarget_returnsBadRequest() throws Exception {
+        mvc.perform(post("/admin/staff/toggle-lock")
+                        .session(sessionWith(adminUser()))
+                        .param("userId", "9005"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("POST /admin/staff/create – vai trò không phải nhân sự (STUDENT) → 400 Bad Request")
+    void createStaff_nonStaffRole_returnsBadRequest() throws Exception {
+        mvc.perform(post("/admin/staff/create")
+                        .session(sessionWith(adminUser()))
+                        .param("fullName", "Trần Hữu Vinh")
+                        .param("email", "role_" + System.currentTimeMillis() + "@fpt.edu.vn")
+                        .param("password", "123456")
+                        .param("role", "STUDENT"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
     @DisplayName("POST /admin/staff/create – chưa đăng nhập → chuyển hướng unauthorized")
     void createStaff_noSession_redirectsToUnauthorized() throws Exception {
         mvc.perform(post("/admin/staff/create")

@@ -1,41 +1,47 @@
-package com.hottopik.util;
+package com.hottopik.util; // gói tiện ích
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
+import java.time.LocalDateTime; // mốc thời gian
+import java.time.ZoneId; // múi giờ
+import java.time.format.DateTimeFormatter; // định dạng
+import java.time.format.DateTimeParseException; // lỗi đọc ngày
 
-/** Thời gian của module gói học/thanh toán thống nhất theo Asia/Ho_Chi_Minh (VNPay dùng GMT+7). */
-public final class PaymentDateTimeUtil {
+// ===== PaymentDateTimeUtil: THỜI GIAN MODULE THANH TOÁN =====
+// Gọi từ toàn bộ service / entity / DTO gói học, thanh toán và UserService
+// Thời gian của module gói học/thanh toán thống nhất theo Asia/Ho_Chi_Minh (VNPay dùng GMT+7).
+public final class PaymentDateTimeUtil { // class tiện ích tĩnh
 
-    public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final DateTimeFormatter VNP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-    private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh"); // múi giờ Việt Nam
+    private static final DateTimeFormatter VNP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss"); // định dạng VNPay
+    private static final DateTimeFormatter DISPLAY = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"); // định dạng hiển thị
 
-    private PaymentDateTimeUtil() {}
+    private PaymentDateTimeUtil() {} // không cho tạo đối tượng
 
-    /** Thời điểm hiện tại theo giờ Việt Nam. */
-    public static LocalDateTime now() {
-        return LocalDateTime.now(ZONE);
+    // ===== THỜI ĐIỂM HIỆN TẠI =====
+    // Thời điểm hiện tại theo giờ Việt Nam.
+    public static LocalDateTime now() { // hàm
+        return LocalDateTime.now(ZONE); // now theo GMT+7
     }
 
-    /** Định dạng yyyyMMddHHmmss mà VNPay yêu cầu. */
-    public static String toVnp(LocalDateTime time) {
-        return time.format(VNP);
+    // ===== ĐỔI SANG ĐỊNH DẠNG VNPAY =====
+    // Định dạng yyyyMMddHHmmss mà VNPay yêu cầu.
+    public static String toVnp(LocalDateTime time) { // time = mốc thời gian
+        return time.format(VNP); // định dạng
     }
 
-    /** Đọc ngày giờ dạng yyyyMMddHHmmss từ VNPay; trả null nếu sai định dạng. */
-    public static LocalDateTime fromVnp(String value) {
-        if (value == null || value.isBlank()) return null;
-        try {
-            return LocalDateTime.parse(value.trim(), VNP);
-        } catch (DateTimeParseException e) {
-            return null;
+    // ===== ĐỌC NGÀY GIỜ VNPAY =====
+    // Đọc ngày giờ dạng yyyyMMddHHmmss từ VNPay; trả null nếu sai định dạng.
+    public static LocalDateTime fromVnp(String value) { // value = chuỗi VNPay gửi
+        if (value == null || value.isBlank()) return null; // trống -> null
+        try { // thử
+            return LocalDateTime.parse(value.trim(), VNP); // đọc
+        } catch (DateTimeParseException e) { // sai định dạng
+            return null; // null
         }
     }
 
-    /** Định dạng dd/MM/yyyy HH:mm để hiển thị. */
-    public static String display(LocalDateTime time) {
-        return time == null ? "—" : time.format(DISPLAY);
+    // ===== ĐỊNH DẠNG HIỂN THỊ =====
+    // Định dạng dd/MM/yyyy HH:mm để hiển thị.
+    public static String display(LocalDateTime time) { // time = mốc thời gian
+        return time == null ? "—" : time.format(DISPLAY); // null -> "—"
     }
 }

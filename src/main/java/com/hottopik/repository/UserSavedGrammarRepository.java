@@ -1,31 +1,35 @@
-package com.hottopik.repository;
+package com.hottopik.repository; // gói com.hottopik.repository
 
-import com.hottopik.entity.UserSavedGrammar;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
+import com.hottopik.entity.UserSavedGrammar; // entity UserSavedGrammar
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Modifying; // truy vấn UPDATE / DELETE
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
+import org.springframework.stereotype.Repository; // đánh dấu bean repository
 
-import java.util.List;
-import java.util.Optional;
+import java.util.List; // kiểu List
+import java.util.Optional; // kiểu Optional
 
-/** Truy vấn sổ tay ngữ pháp đã lưu của học viên. */
-@Repository
-public interface UserSavedGrammarRepository extends JpaRepository<UserSavedGrammar, Long> {
+// ===== UserSavedGrammarRepository: SỔ TAY NGỮ PHÁP ĐÃ LƯU =====
+// Dùng ở SavedGrammarService, GrammarService
+// Truy vấn sổ tay ngữ pháp đã lưu của học viên.
+@Repository // Spring bean repository
+public interface UserSavedGrammarRepository extends JpaRepository<UserSavedGrammar, Long> { // kế thừa CRUD sẵn
 
-    Optional<UserSavedGrammar> findByUserIdAndGrammar_Id(Long userId, Long grammarId);
+    Optional<UserSavedGrammar> findByUserIdAndGrammar_Id(Long userId, Long grammarId); // học viên đã lưu ngữ pháp này chưa
 
     // Chỉ trả về mẫu đang hiển thị cho học viên (mẫu và nhóm đều ACTIVE); nạp sẵn nhóm + ví dụ vì open-in-view=false.
-    @Query("SELECT DISTINCT s FROM UserSavedGrammar s JOIN FETCH s.grammar g JOIN FETCH g.grammarGroup grp "
-            + "LEFT JOIN FETCH g.examples WHERE s.userId = :userId AND g.status = 'ACTIVE' AND grp.status = 'ACTIVE' "
-            + "ORDER BY s.createdAt DESC")
-    List<UserSavedGrammar> findVisibleByUserId(@Param("userId") Long userId);
+    @Query("SELECT DISTINCT s FROM UserSavedGrammar s JOIN FETCH s.grammar g JOIN FETCH g.grammarGroup grp " // lấy kèm ngữ pháp và nhóm
+            + "LEFT JOIN FETCH g.examples WHERE s.userId = :userId AND g.status = 'ACTIVE' AND grp.status = 'ACTIVE' " // kèm ví dụ; chỉ mẫu đang hiển thị
+            + "ORDER BY s.createdAt DESC") // mới lưu trước
+    List<UserSavedGrammar> findVisibleByUserId(@Param("userId") Long userId); // userId
 
-    @Query("SELECT s.grammar.id FROM UserSavedGrammar s WHERE s.userId = :userId")
-    List<Long> findGrammarIdsByUserId(@Param("userId") Long userId);
+    // Id các ngữ pháp học viên đã lưu (đánh dấu trên giao diện)
+    @Query("SELECT s.grammar.id FROM UserSavedGrammar s WHERE s.userId = :userId") // câu JPQL tự viết
+    List<Long> findGrammarIdsByUserId(@Param("userId") Long userId); // userId
 
-    @Modifying
-    @Query("DELETE FROM UserSavedGrammar s WHERE s.grammar.id = :grammarId")
-    void deleteByGrammarId(@Param("grammarId") Long grammarId);
+    @Modifying // truy vấn thay đổi dữ liệu (UPDATE / DELETE)
+    // Xoá mọi lượt lưu của 1 ngữ pháp (khi ngữ pháp bị xoá)
+    @Query("DELETE FROM UserSavedGrammar s WHERE s.grammar.id = :grammarId") // câu JPQL tự viết
+    void deleteByGrammarId(@Param("grammarId") Long grammarId); // grammarId
 }

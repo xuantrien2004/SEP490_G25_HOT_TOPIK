@@ -75,17 +75,6 @@
                 </div>
                 <a class="td-go ghost" th:href="${board.makeup.href}">Làm bù</a>
             </article>
-
-            <article class="td-lesson" th:if="${board.weekly != null}">
-                <div class="td-num">ôn</div>
-                <div class="td-copy">
-                    <h3>
-                        Ngày <span th:text="${board.weekly.day}">7</span>
-                        · <span th:text="${board.weekly.title}">Ôn tuần 1</span>
-                    </h3>
-                </div>
-                <a class="td-go text" th:href="${board.weekly.href}" th:text="${board.weekly.action}">Làm trước</a>
-            </article>
         </div>
 
         <aside class="td-side">
@@ -99,8 +88,7 @@
                 <div class="td-week">
                     <div th:each="cell : ${board.weekCells}" class="td-cell" th:classappend="${cell.state}">
                         <span class="mark" th:if="${cell.state == 'done'}">✓</span>
-                        <span class="mark" th:if="${cell.state == 'weekly'}">ôn</span>
-                        <span class="mark" th:if="${cell.state != 'done' and cell.state != 'weekly'}"
+                        <span class="mark" th:if="${cell.state != 'done'}"
                               th:text="${cell.total == 0 ? '' : cell.done + '/' + cell.total}">0/2</span>
                         <span th:text="${cell.label}">N1</span>
                     </div>

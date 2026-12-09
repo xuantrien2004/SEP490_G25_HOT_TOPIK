@@ -68,7 +68,7 @@ class WritingSubmissionSchemaCompatibilityTest {
         var shortPrompt = prompt(51); var essay = prompt(53);
         mvc.perform(post("/writing/submit").param("promptId", shortPrompt.getId().toString()).param("answer", "")
                 .sessionAttr(AuthHelper.SESSION_KEY, learner)).andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("/writing/feedback?id=*"));
+                .andExpect(redirectedUrlPattern("/writing/history?id=*")); // tự nộp -> trang chi tiết bài luyện
         mvc.perform(post("/writing/submit-mentor").param("promptId", essay.getId().toString()).param("answer", "학생 답안")
                 .sessionAttr(AuthHelper.SESSION_KEY, learner)).andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/writing/feedback?id=*"));
@@ -80,7 +80,8 @@ class WritingSubmissionSchemaCompatibilityTest {
             assertEquals(s.getPromptId(), row.get("prompt_id")); assertEquals("PRACTICE", row.get("mode"));
             assertEquals(s.getQuestionNo() == 53 ? "WAITING_MENTOR" : "DRAFT", row.get("status"));
         }
-        var examSubmission = writing.submitExam(learner, essay.getId(), "학생 시험 답안", 987654L, "Đề thi Viết");
+        // Đề khác với câu 53 đã gửi Giáo viên ở trên: một câu đã gửi GV (ở bất kỳ lượt nào) không được gửi lại
+        var examSubmission = writing.submitExam(learner, prompt(54).getId(), "학생 시험 답안", 987654L, "Đề thi Viết");
         em.flush();
         assertEquals("EXAM", jdbc.queryForObject("SELECT mode FROM dbo.writing_submissions WHERE id = ?", String.class, Long.valueOf(examSubmission.getId())));
         var s = saved.stream().filter(row -> row.getQuestionNo() == 53).findFirst().orElseThrow();

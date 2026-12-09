@@ -1,105 +1,114 @@
-package com.hottopik.service.subscription;
+package com.hottopik.service.subscription; // gói service gói học / thanh toán
 
-import com.hottopik.entity.subscription.PlanTier;
-import com.hottopik.entity.subscription.SubscriptionFeature;
-import com.hottopik.entity.subscription.SubscriptionPlanFeature;
-import com.hottopik.entity.subscription.UserSubscription;
-import com.hottopik.repository.subscription.SubscriptionFeatureRepository;
-import com.hottopik.repository.subscription.SubscriptionPlanFeatureRepository;
-import com.hottopik.repository.subscription.UserSubscriptionRepository;
-import com.hottopik.util.PaymentDateTimeUtil;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.hottopik.entity.subscription.PlanTier; // enum FREE / PREMIUM
+import com.hottopik.entity.subscription.SubscriptionFeature; // entity quyền lợi
+import com.hottopik.entity.subscription.SubscriptionPlanFeature; // liên kết phiên bản gói - quyền lợi (kèm hạn mức)
+import com.hottopik.entity.subscription.UserSubscription; // entity gói đang dùng của học viên
+import com.hottopik.repository.subscription.SubscriptionFeatureRepository; // repo quyền lợi
+import com.hottopik.repository.subscription.SubscriptionPlanFeatureRepository; // repo quyền lợi theo phiên bản gói
+import com.hottopik.repository.subscription.UserSubscriptionRepository; // repo gói của học viên
+import com.hottopik.util.PaymentDateTimeUtil; // thời điểm hiện tại (múi giờ thanh toán)
+import org.springframework.stereotype.Service; // Spring bean
+import org.springframework.transaction.annotation.Transactional; // giao dịch DB
 
-import java.time.Duration;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
+import java.time.Duration; // tính số phút còn lại
+import java.time.LocalDateTime; // mốc thời gian
+import java.util.List; // kiểu List
+import java.util.Optional; // kiểu Optional
 
-/**
- * Kiểm tra quyền lợi học tập (Entitlement). Role không đổi khi mua Premium (vẫn là học viên);
- * quyền Premium chỉ dựa vào bản ghi subscription hợp lệ TẠI THỜI ĐIỂM truy cập
- * (ACTIVE + đã bắt đầu + chưa hết hạn), không phụ thuộc Scheduler.
- */
-@Service
-public class SubscriptionAccessService {
+// ===== SubscriptionAccessService: KIỂM TRA QUYỀN PREMIUM =====
+// Gọi từ SubscriptionSessionInterceptor (gắn cờ VIP vào session), PaymentService, UserSubscriptionService
+// Kiểm tra quyền lợi học tập (Entitlement). Role không đổi khi mua Premium (vẫn là học viên);
+// quyền Premium chỉ dựa vào bản ghi subscription hợp lệ TẠI THỜI ĐIỂM truy cập
+// (ACTIVE + đã bắt đầu + chưa hết hạn), không phụ thuộc Scheduler.
+@Service // Spring bean
+public class SubscriptionAccessService { // khai báo class
 
-    private final UserSubscriptionRepository subscriptions;
-    private final SubscriptionFeatureRepository features;
-    private final SubscriptionPlanFeatureRepository planFeatures;
+    private final UserSubscriptionRepository subscriptions; // repo gói của học viên
+    private final SubscriptionFeatureRepository features; // repo quyền lợi
+    private final SubscriptionPlanFeatureRepository planFeatures; // repo quyền lợi theo phiên bản gói
 
-    public SubscriptionAccessService(UserSubscriptionRepository subscriptions, SubscriptionFeatureRepository features,
-                                     SubscriptionPlanFeatureRepository planFeatures) {
-        this.subscriptions = subscriptions;
-        this.features = features;
-        this.planFeatures = planFeatures;
+    // ===== CONSTRUCTOR =====
+    public SubscriptionAccessService(UserSubscriptionRepository subscriptions, SubscriptionFeatureRepository features, // Spring truyền repo
+                                     SubscriptionPlanFeatureRepository planFeatures) { // repo quyền lợi theo phiên bản
+        this.subscriptions = subscriptions; // gán repo gói học viên
+        this.features = features; // gán repo quyền lợi
+        this.planFeatures = planFeatures; // gán repo quyền lợi phiên bản
     }
 
-    /** Premium đang hợp lệ của học viên (ACTIVE, đã bắt đầu, chưa hết hạn), nếu có. */
-    @Transactional(readOnly = true)
-    public Optional<UserSubscription> getValidSubscription(Long userId) {
-        if (userId == null) return Optional.empty();
-        List<UserSubscription> valid = subscriptions.findValid(userId, PaymentDateTimeUtil.now());
-        return valid.isEmpty() ? Optional.empty() : Optional.of(valid.get(0));
+    // ===== GÓI PREMIUM ĐANG HỢP LỆ =====
+    // Gọi từ PaymentService, UserSubscriptionService và các hàm dưới
+    // Premium đang hợp lệ của học viên (ACTIVE, đã bắt đầu, chưa hết hạn), nếu có.
+    @Transactional(readOnly = true) // chỉ đọc
+    public Optional<UserSubscription> getValidSubscription(Long userId) { // userId = id học viên
+        if (userId == null) return Optional.empty(); // khách thì không có
+        List<UserSubscription> valid = subscriptions.findValid(userId, PaymentDateTimeUtil.now()); // query findValid: ACTIVE, đã bắt đầu, chưa hết hạn
+        return valid.isEmpty() ? Optional.empty() : Optional.of(valid.get(0)); // lấy bản đầu tiên
     }
 
-    public record PremiumSnapshot(String planName, LocalDateTime endsAt) {}
+    // ===== RECORD PremiumSnapshot: TÊN GÓI + NGÀY HẾT HẠN =====
+    public record PremiumSnapshot(String planName, LocalDateTime endsAt) {} // dùng để hiện trên header
 
-    /** Tên gói + ngày hết hạn của Premium hợp lệ (đọc trong transaction để không lỗi lazy loading). */
-    @Transactional(readOnly = true)
-    public Optional<PremiumSnapshot> premiumSnapshot(Long userId) {
-        return getValidSubscription(userId).map(s -> new PremiumSnapshot(
-                s.getPlanVersion() != null ? s.getPlanVersion().getName()
-                        : s.getPlan() != null ? s.getPlan().getName() : "Premium",
-                s.getEndsAt()));
+    // ===== ẢNH CHỤP PREMIUM CHO SESSION =====
+    // Gọi từ SubscriptionSessionInterceptor mỗi request
+    // Tên gói + ngày hết hạn của Premium hợp lệ (đọc trong transaction để không lỗi lazy loading).
+    @Transactional(readOnly = true) // chỉ đọc
+    public Optional<PremiumSnapshot> premiumSnapshot(Long userId) { // userId = id học viên
+        return getValidSubscription(userId).map(s -> new PremiumSnapshot( // lấy gói hợp lệ rồi chuyển thành PremiumSnapshot
+                s.getPlanVersion() != null ? s.getPlanVersion().getName() // tên theo phiên bản gói
+                        : s.getPlan() != null ? s.getPlan().getName() : "Premium", // hoặc tên gói, mặc định "Premium"
+                s.getEndsAt())); // ngày hết hạn
     }
 
-    /** Học viên có Premium hợp lệ tại thời điểm hiện tại không. */
-    public boolean hasActiveSubscription(Long userId) {
-        return getValidSubscription(userId).isPresent();
+    // ===== CÓ PREMIUM KHÔNG =====
+    // Học viên có Premium hợp lệ tại thời điểm hiện tại không.
+    public boolean hasActiveSubscription(Long userId) { // userId
+        return getValidSubscription(userId).isPresent(); // có gói hợp lệ
     }
 
-    /** Tên gọi khác của hasActiveSubscription, dùng ở các chức năng Premium. */
-    public boolean isPremium(Long userId) {
-        return hasActiveSubscription(userId);
+    // Tên gọi khác của hasActiveSubscription, dùng ở các chức năng Premium.
+    public boolean isPremium(Long userId) { // userId
+        return hasActiveSubscription(userId); // gọi hasActiveSubscription()
     }
 
-    /**
-     * Quyền lợi FREE: ai cũng có. Quyền lợi PREMIUM: cần Premium hợp lệ và phiên bản gói đã mua có quyền lợi đó
-     * (dữ liệu cũ không có phiên bản gói thì được hưởng toàn bộ quyền lợi Premium đang bật).
-     */
-    @Transactional(readOnly = true)
-    public boolean hasFeature(Long userId, String featureCode) {
-        Optional<SubscriptionFeature> feature = features.findByCode(featureCode).filter(SubscriptionFeature::isActive);
-        if (feature.isEmpty()) return false;
-        if (feature.get().getTier() == PlanTier.FREE) return true;
-        Optional<UserSubscription> sub = getValidSubscription(userId);
-        if (sub.isEmpty()) return false;
-        if (sub.get().getPlanVersion() == null) return true;
-        return planFeatures.findActiveByVersionIds(List.of(sub.get().getPlanVersion().getId())).stream()
-                .anyMatch(pf -> pf.getFeature().getCode().equals(featureCode));
+    // ===== CÓ QUYỀN LỢI NÀY KHÔNG =====
+    // Quyền lợi FREE: ai cũng có. Quyền lợi PREMIUM: cần Premium hợp lệ và phiên bản gói đã mua có quyền lợi đó
+    // (dữ liệu cũ không có phiên bản gói thì được hưởng toàn bộ quyền lợi Premium đang bật).
+    @Transactional(readOnly = true) // chỉ đọc
+    public boolean hasFeature(Long userId, String featureCode) { // featureCode = mã quyền lợi (vd TEACHER_WRITING_REVIEW)
+        Optional<SubscriptionFeature> feature = features.findByCode(featureCode).filter(SubscriptionFeature::isActive); // quyền lợi đang bật
+        if (feature.isEmpty()) return false; // không có / đã tắt
+        if (feature.get().getTier() == PlanTier.FREE) return true; // quyền lợi Free
+        Optional<UserSubscription> sub = getValidSubscription(userId); // gói hợp lệ
+        if (sub.isEmpty()) return false; // không có Premium
+        if (sub.get().getPlanVersion() == null) return true; // dữ liệu cũ không có phiên bản -> có
+        return planFeatures.findActiveByVersionIds(List.of(sub.get().getPlanVersion().getId())).stream() // quyền lợi của phiên bản gói đã mua
+                .anyMatch(pf -> pf.getFeature().getCode().equals(featureCode)); // có mã cần tìm
     }
 
-    /** Hạn mức của quyền lợi theo gói hiện tại; null = không có hạn mức riêng. */
-    @Transactional(readOnly = true)
-    public Integer getFeatureLimit(Long userId, String featureCode) {
-        return getValidSubscription(userId)
-                .filter(s -> s.getPlanVersion() != null)
-                .flatMap(s -> planFeatures.findActiveByVersionIds(List.of(s.getPlanVersion().getId())).stream()
-                        .filter(pf -> pf.getFeature().getCode().equals(featureCode))
-                        .map(SubscriptionPlanFeature::getLimitValue)
-                        .findFirst())
-                .orElse(null);
+    // ===== HẠN MỨC QUYỀN LỢI =====
+    // Hạn mức của quyền lợi theo gói hiện tại; null = không có hạn mức riêng.
+    @Transactional(readOnly = true) // chỉ đọc
+    public Integer getFeatureLimit(Long userId, String featureCode) { // userId, mã quyền lợi
+        return getValidSubscription(userId) // gói hợp lệ
+                .filter(s -> s.getPlanVersion() != null) // có phiên bản gói
+                .flatMap(s -> planFeatures.findActiveByVersionIds(List.of(s.getPlanVersion().getId())).stream() // quyền lợi của phiên bản
+                        .filter(pf -> pf.getFeature().getCode().equals(featureCode)) // đúng mã
+                        .map(SubscriptionPlanFeature::getLimitValue) // lấy hạn mức
+                        .findFirst()) // đầu tiên
+                .orElse(null); // không có -> null
     }
 
-    /** Số ngày còn lại (làm tròn lên); 0 nếu không có Premium; -1 nếu Premium không thời hạn (dữ liệu cũ). */
-    public long getRemainingDays(Long userId) {
-        return getValidSubscription(userId).map(s -> remainingDays(s, PaymentDateTimeUtil.now())).orElse(0L);
+    // ===== SỐ NGÀY PREMIUM CÒN LẠI =====
+    // Số ngày còn lại (làm tròn lên); 0 nếu không có Premium; -1 nếu Premium không thời hạn (dữ liệu cũ).
+    public long getRemainingDays(Long userId) { // userId
+        return getValidSubscription(userId).map(s -> remainingDays(s, PaymentDateTimeUtil.now())).orElse(0L); // tính qua remainingDays()
     }
 
+    // Hàm phụ: số ngày còn lại tại thời điểm now (package-private để test)
     static long remainingDays(UserSubscription s, LocalDateTime now) {
-        if (s.getEndsAt() == null) return -1;
-        long minutes = Duration.between(now, s.getEndsAt()).toMinutes();
-        return minutes <= 0 ? 0 : (minutes + 1439) / 1440;
+        if (s.getEndsAt() == null) return -1; // không có hạn -> -1
+        long minutes = Duration.between(now, s.getEndsAt()).toMinutes(); // số phút còn lại
+        return minutes <= 0 ? 0 : (minutes + 1439) / 1440; // làm tròn lên theo ngày (1440 phút)
     }
 }

@@ -43,7 +43,7 @@
             <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
                 <div style="display: flex; align-items: center; gap: 20px;">
                     <div id="profileAvatarDisplay" style="width: 84px; height: 84px; border-radius: 42px; background: #2E7D67; color: #FFFFFF; font-family: var(--font-heading); font-size: 36px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(46, 125, 103, 0.3); overflow: hidden; position: relative;">
-                        <span id="profileAvatarChar" th:text="${#strings.substring(currentUser.fullName, 0, 1)}">M</span>
+                        <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span id="profileAvatarChar" class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">M</span>
                     </div>
                     <div>
                         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -125,9 +125,13 @@
                             <textarea id="teacherBio" class="form-control ssak-input" rows="3" style="resize: vertical;" placeholder="Giới thiệu về học vấn, kinh nghiệm luyện thi TOPIK" th:text="${currentUser.bio}"></textarea>
                         </div>
 
+                        <!-- Ảnh đại diện: upload file qua /api/user/avatar (dùng chung với Người học) -->
                         <div>
-                            <label class="form-label" style="font-size: 13px; font-weight: 700;">Đường dẫn ảnh đại diện (Avatar URL tuỳ chỉnh)</label>
-                            <input type="url" id="teacherAvatar" class="form-control ssak-input" th:value="${currentUser.avatar}" placeholder="https://api.dicebear.com/7.x/bottts/svg?seed=..." />
+                            <label class="form-label" style="font-size: 13px; font-weight: 700;">Ảnh đại diện</label>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" class="btn-ssak-outline" style="height: 40px; padding: 0 14px; font-weight: 700; font-size: 13px;" onclick="document.getElementById('staffAvatarFile').click()">📷 Đổi ảnh · JPG/PNG ≤ 2 MB</button>
+                                <input type="file" id="staffAvatarFile" accept="image/png,image/jpeg,image/gif,image/webp" style="display: none;" onchange="uploadStaffAvatar(this)">
+                            </div>
                         </div>
 
                         <button type="submit" class="btn-ssak-primary" style="height: 42px; font-weight: 800; font-size: 14px; margin-top: 6px;">
@@ -237,15 +241,13 @@ function handleUpdateTeacherProfile(e) {
     e.preventDefault();
     const fullName = document.getElementById('teacherFullName').value.trim();
     const phone = document.getElementById('teacherPhone').value.trim();
-    const timezone = null;
     const specialty = document.getElementById('teacherSpecialty').value.trim();
     const bio = document.getElementById('teacherBio').value.trim();
-    const avatar = document.getElementById('teacherAvatar').value.trim();
 
     fetch('/teacher/profile/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, phone, timezone, specialty, bio, avatar })
+        body: JSON.stringify({ fullName, phone, specialty, bio })
     })
     .then(r => r.json())
     .then(res => {
@@ -278,6 +280,28 @@ function clearPhone() {
         }
     });
 }
+
+// Hiện ảnh đại diện đã upload (url) hoặc chữ cái đầu (url = null) ở mọi ô avatar trên trang
+function showStaffAvatar(url) {
+    document.querySelectorAll('.profile-avatar-img').forEach(img => {
+        if (url) { img.src = url; img.style.display = ''; } else { img.removeAttribute('src'); img.style.display = 'none'; }
+    });
+    document.querySelectorAll('.profile-avatar-char').forEach(el => el.style.display = url ? 'none' : '');
+}
+
+// Upload ảnh đại diện: POST /api/user/avatar (multipart, ≤ 2 MB, JPG/PNG/GIF/WEBP), thành công thì thay ảnh ngay
+function uploadStaffAvatar(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const notify = (msg, ok) => showTeacherToast(msg, ok);
+    if (file.size > 2 * 1024 * 1024) { input.value = ''; notify('Ảnh vượt quá 2 MB. Vui lòng chọn lại.', false); return; }
+    const formData = new FormData();
+    formData.append('file', file);
+    fetch('/api/user/avatar', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(res => { input.value = ''; if (res.success) showStaffAvatar(res.avatar); notify(res.message, res.success); })
+    .catch(() => { input.value = ''; notify('Lỗi kết nối máy chủ!', false); });
+}
 
 function resetAvatar() {
     if (!confirm('Bạn có muốn khôi phục ảnh đại diện mặc định?')) return;
@@ -286,7 +310,7 @@ function resetAvatar() {
     .then(res => {
         if (res.success) {
             showTeacherToast(res.message, true);
-            document.getElementById('teacherAvatar').value = res.avatar || '';
+            showStaffAvatar(null);
         } else {
             showTeacherToast(res.message, false);
         }

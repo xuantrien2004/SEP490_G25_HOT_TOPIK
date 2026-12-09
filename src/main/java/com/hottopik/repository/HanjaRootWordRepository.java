@@ -1,25 +1,27 @@
-package com.hottopik.repository;
+package com.hottopik.repository; // gói com.hottopik.repository
 
-import com.hottopik.entity.HanjaRootWord;
-import com.hottopik.entity.HanjaRootWordId;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
+import com.hottopik.entity.HanjaRootWord; // entity HanjaRootWord
+import com.hottopik.entity.HanjaRootWordId; // entity HanjaRootWordId
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Modifying; // truy vấn UPDATE / DELETE
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
+import org.springframework.stereotype.Repository; // đánh dấu bean repository
 
-import java.util.List;
+import java.util.List; // kiểu List
 
-@Repository
-public interface HanjaRootWordRepository extends JpaRepository<HanjaRootWord, HanjaRootWordId> {
+@Repository // Spring bean repository
+// ===== HanjaRootWordRepository: TRUY VẤN BẢNG LIÊN KẾT GỐC HÁN - TỪ VỰNG =====
+// Dùng ở HanjaServiceImpl
+public interface HanjaRootWordRepository extends JpaRepository<HanjaRootWord, HanjaRootWordId> { // kế thừa CRUD sẵn, khoá ghép HanjaRootWordId
 
-    List<HanjaRootWord> findByHanjaRootId(Integer rootId);
+    List<HanjaRootWord> findByHanjaRootId(Integer rootId); // các từ vựng thuộc 1 gốc Hán
 
-    @Modifying
-    @Query("DELETE FROM HanjaRootWord hrw WHERE hrw.hanjaRoot.id = :rootId")
-    void deleteByRootId(@Param("rootId") Integer rootId);
+    @Modifying // truy vấn thay đổi dữ liệu (UPDATE / DELETE)
+    @Query("DELETE FROM HanjaRootWord hrw WHERE hrw.hanjaRoot.id = :rootId") // câu JPQL tự viết
+    void deleteByRootId(@Param("rootId") Integer rootId); // xoá mọi liên kết của 1 gốc Hán
 
-    @Modifying
-    @Query("DELETE FROM HanjaRootWord hrw WHERE hrw.hanjaRoot.id = :rootId AND hrw.vocabulary.id = :vocabId")
-    void deleteByRootIdAndVocabId(@Param("rootId") Integer rootId, @Param("vocabId") Long vocabId);
+    @Modifying // truy vấn thay đổi dữ liệu (UPDATE / DELETE)
+    @Query("DELETE FROM HanjaRootWord hrw WHERE hrw.hanjaRoot.id = :rootId AND hrw.vocabulary.id = :vocabId") // câu JPQL tự viết
+    void deleteByRootIdAndVocabId(@Param("rootId") Integer rootId, @Param("vocabId") Long vocabId); // xoá 1 liên kết gốc Hán - từ vựng
 }

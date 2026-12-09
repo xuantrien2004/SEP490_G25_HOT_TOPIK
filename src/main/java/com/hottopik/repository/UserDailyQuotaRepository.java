@@ -1,17 +1,19 @@
-package com.hottopik.repository;
+package com.hottopik.repository; // gói com.hottopik.repository
 
-import com.hottopik.entity.UserDailyQuota;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import com.hottopik.entity.UserDailyQuota; // entity UserDailyQuota
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.stereotype.Repository; // đánh dấu bean repository
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Optional;
+import java.time.LocalDate; // ngày
+import java.util.List; // kiểu List
+import java.util.Optional; // kiểu Optional
 
-@Repository
-public interface UserDailyQuotaRepository extends JpaRepository<UserDailyQuota, Long> {
+@Repository // Spring bean repository
+// ===== UserDailyQuotaRepository: TRUY VẤN BẢNG user_daily_quota (HẠN MỨC THEO NGÀY) =====
+// Dùng ở LearnerQuotaService
+public interface UserDailyQuotaRepository extends JpaRepository<UserDailyQuota, Long> { // kế thừa CRUD sẵn
 
-    Optional<UserDailyQuota> findByUserIdAndUsageDate(Long userId, LocalDate usageDate);
+    Optional<UserDailyQuota> findByUserIdAndUsageDate(Long userId, LocalDate usageDate); // hạn mức của học viên trong 1 ngày
 
-    List<UserDailyQuota> findByUserIdAndUsageDateBetween(Long userId, LocalDate startDate, LocalDate endDate);
+    List<UserDailyQuota> findByUserIdAndUsageDateBetween(Long userId, LocalDate startDate, LocalDate endDate); // hạn mức trong khoảng ngày (thống kê)
 }

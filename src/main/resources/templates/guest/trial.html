@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Làm thử 8 câu Đọc TOPIK II · Trải nghiệm miễn phí')}"></head>
+<head th:replace="~{fragments/head :: head('Làm thử 8 câu Nghe – Đọc TOPIK I · Trải nghiệm miễn phí')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
 
 <!-- Trial Header -->
@@ -24,13 +24,17 @@
         <div class="d-flex align-items-center gap-3">
             <i class="bi bi-info-circle-fill fs-4"></i>
             <div>
-                <strong>Chế độ Luyện tập thử:</strong> Đọc hiểu TOPIK II (Câu 9–12 · Bắt ý chính đoạn thông báo / bảng biểu). Bạn có thể bấm "Kiểm tra" ngay sau mỗi câu để xem giải thích chi tiết!
+                <strong>Chế độ Luyện tập thử:</strong> TOPIK I · 4 câu Nghe (câu 1–4) và 4 câu Đọc (câu 31–34), các dạng đầu của đề thi. Bạn có thể bấm "Kiểm tra" ngay sau mỗi câu để xem giải thích chi tiết!
             </div>
         </div>
-        <div class="fw-bold" id="trialTimer">00:00</div>
+        <div class="fw-bold text-nowrap" title="Thời gian làm bài"><i class="bi bi-stopwatch me-1"></i><span id="trialTimer">00:00</span></div>
     </div>
 
     <!-- Engine Interface 2 cột (70% - 30%) theo mục 7.3 -->
+    <div class="alert alert-warning rounded-4" th:if="${#lists.isEmpty(trialQuestions)}">
+        Bộ câu làm thử đang được cập nhật. Vui lòng quay lại sau.
+    </div>
+    <div th:unless="${#lists.isEmpty(trialQuestions)}">
     <div class="row g-4">
         <!-- Cột trái (70%): Đoạn văn + Câu hỏi + 4 đáp án -->
         <div class="col-lg-8">
@@ -40,52 +44,28 @@
                     <span class="fw-bold" style="font-size: 16px; color: var(--ssak-primary-dark);">
                         <i class="bi bi-question-circle me-1"></i>Câu hỏi <span id="currentQNo">1</span> / 8
                     </span>
-                    <span class="badge rounded-pill" style="background: var(--ssak-primary-light); color: var(--ssak-primary-dark);">Dạng 9-12 · Đọc TOPIK II</span>
+                    <span class="badge rounded-pill" id="qTypeBadge" style="background: var(--ssak-primary-light); color: var(--ssak-primary-dark);">TOPIK I</span>
                 </div>
 
-                <!-- Nội dung đoạn văn / Ảnh đề bài -->
+                <!-- Đoạn nghe + yêu cầu đề + đề bài (dựng từ ngân hàng câu hỏi) -->
+                <div class="p-3 rounded-3 mb-3" style="background: #E4EEF5;" id="audioBox">
+                    <div class="small fw-bold mb-2">Đoạn nghe</div>
+                    <audio class="w-100" controls preload="none" id="trialAudio"></audio>
+                </div>
                 <div class="p-3 rounded-3 mb-4" style="background: #FAF8F5; border: 1px dashed var(--ssak-border);" id="passageBox">
-                    <p class="fw-bold text-muted mb-2 small">[Đoạn văn đọc hiểu]</p>
-                    <div style="font-family: var(--font-korean); font-size: 17px; line-height: 1.8;" id="passageText">
-                        다음 글 또는 안내문의 내용과 같은 것을 고르십시오.<br><br>
-                        <strong>[인주시 자전거 축제 안내]</strong><br>
-                        • 일시: 2026년 11월 8일 (일) 오전 10시<br>
-                        • 장소: 인주 호수공원 중앙 광장<br>
-                        • 참가비: 무료 (선착순 500명 기념 티셔츠 증정)<br>
-                        • 유의사항: 헬멧 미착용 시 참가 불가, 우천 시 행사가 다음 주로 연기됩니다.
-                    </div>
+                    <p class="fw-bold mb-2" style="font-family: var(--font-korean);" id="instructionText"></p>
+                    <div style="font-family: var(--font-korean); font-size: 17px; line-height: 1.8; white-space: pre-line;" id="passageText"></div>
+                    <img id="questionImage" alt="Ảnh đề bài" class="d-none mt-2" style="max-width:100%;max-height:360px;object-fit:contain;">
                 </div>
 
                 <!-- 4 Đáp án 1-4 -->
-                <div class="d-flex flex-column gap-2 mb-4" id="optionsContainer">
-                    <label class="trial-option p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer">
-                        <input type="radio" name="trialAnswer" value="1" class="form-check-input mt-0">
-                        <span class="fw-bold me-2">①</span>
-                        <span style="font-family: var(--font-korean); font-size: 16px;">비가 와도 행사는 예정대로 진행된다.</span>
-                    </label>
-                    <label class="trial-option p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer">
-                        <input type="radio" name="trialAnswer" value="2" class="form-check-input mt-0">
-                        <span class="fw-bold me-2">②</span>
-                        <span style="font-family: var(--font-korean); font-size: 16px;">참가비를 내야 기념 티셔츠를 받을 수 있다.</span>
-                    </label>
-                    <label class="trial-option p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer">
-                        <input type="radio" name="trialAnswer" value="3" class="form-check-input mt-0">
-                        <span class="fw-bold me-2">③</span>
-                        <span style="font-family: var(--font-korean); font-size: 16px;">헬멧을 쓰지 않으면 축제에 참여할 수 없다.</span>
-                    </label>
-                    <label class="trial-option p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer">
-                        <input type="radio" name="trialAnswer" value="4" class="form-check-input mt-0">
-                        <span class="fw-bold me-2">④</span>
-                        <span style="font-family: var(--font-korean); font-size: 16px;">이 축제는 평일 오전에 시작된다.</span>
-                    </label>
-                </div>
+                <div class="d-flex flex-column gap-2 mb-4" id="optionsContainer"></div>
 
                 <!-- Hộp giải thích hiển thị sau khi bấm "Kiểm tra" -->
                 <div id="explanationBox" class="p-3 rounded-3 mb-4 d-none" style="background: var(--ssak-primary-light); border-left: 4px solid var(--ssak-primary);">
-                    <div class="fw-bold text-success mb-1" id="explainResult">✅ Chính xác! (+1 câu đúng)</div>
-                    <div style="font-size: 14px; line-height: 1.6;" id="explainContent">
-                        <strong>Giải thích:</strong> Trong bài có câu <em>"헬멧 미착용 시 참가 불가"</em> (Không đội mũ bảo hiểm thì không thể tham gia) tương đương với đáp án ③ <em>"헬멧을 쓰지 않으면 축제에 참여할 수 없다"</em>.
-                    </div>
+                    <div class="fw-bold mb-1" id="explainResult"></div>
+                    <div style="font-size: 14px; line-height: 1.6; white-space: pre-line;" id="explainContent"></div>
+                    <details class="mt-2 d-none" id="scriptBox"><summary class="small fw-bold">Lời thoại</summary><div style="font-family: var(--font-korean); white-space: pre-line;" id="scriptText"></div></details>
                 </div>
 
                 <!-- Thanh điều hướng làm bài dưới cùng -->
@@ -110,14 +90,6 @@
             <div class="p-4 rounded-4 bg-white border shadow-sm">
                 <h4 style="font-family: var(--font-heading); font-size: 18px; font-weight: 800;" class="mb-3">Phiếu làm bài</h4>
                 <div class="d-grid gap-2 mb-4" style="grid-template-columns: repeat(4, 1fr);" id="questionSheet">
-                    <button class="btn btn-primary rounded-3 fw-bold active-q" onclick="goToQuestion(1)">1</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(2)">2</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(3)">3</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(4)">4</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(5)">5</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(6)">6</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(7)">7</button>
-                    <button class="btn btn-outline-secondary rounded-3 fw-bold" onclick="goToQuestion(8)">8</button>
                 </div>
 
                 <div class="d-flex flex-column gap-2 small text-muted border-top pt-3 mb-4">
@@ -138,6 +110,7 @@
             </div>
         </div>
     </div>
+    </div>
 </main>
 
 <!-- Modal kết quả làm thử -->
@@ -146,10 +119,10 @@
         <div class="modal-content rounded-5 border-0 shadow-lg p-4 text-center">
             <div th:replace="~{fragments/ssak :: mascot('happy', 'young', 160, 'Bé Ssak vui vẻ')}"></div>
             <h3 style="font-family: var(--font-heading); font-size: 28px; font-weight: 800;" class="mt-3">Hoàn thành bài làm thử!</h3>
-            <p class="text-muted">Bạn đã trả lời đúng <strong class="text-success fs-5">7 / 8 câu (87.5%)</strong></p>
+            <p class="text-muted">Bạn đã trả lời đúng <strong class="text-success fs-5" id="trialScore">0 / 8 câu</strong></p>
             
             <div class="p-3 rounded-4 mb-4" style="background: var(--ssak-primary-light);">
-                <div class="fw-bold" style="color: var(--ssak-primary-dark);">Trình độ ước tính: TOPIK II (Cấp 3–4)</div>
+                <div class="fw-bold" style="color: var(--ssak-primary-dark);">Bạn vừa làm thử 4 câu Nghe và 4 câu Đọc đầu tiên của đề TOPIK I</div>
                 <small class="text-muted">Hãy làm bài kiểm tra đầy đủ 15–20 phút để nhận lộ trình học cá nhân hóa chi tiết!</small>
             </div>
 
@@ -165,33 +138,147 @@
     </div>
 </div>
 
-<script>
+<script th:inline="javascript">
+    const trialQuestions = /*[[${trialQuestions}]]*/ [];
+    const total = trialQuestions.length;
+    const answers = {};
+    const checked = {};
     let currentQ = 1;
-    function checkCurrentAnswer() {
+    const startedAt = Date.now();
+    let timerId = null;
+
+    function formatElapsed(ms) {
+        const sec = Math.floor(ms / 1000);
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        return mm + ':' + ss;
+    }
+    function tickTimer() {
+        document.getElementById('trialTimer').textContent = formatElapsed(Date.now() - startedAt);
+    }
+    function startTimer() {
+        tickTimer();
+        timerId = setInterval(tickTimer, 1000);
+    }
+    function stopTimer() {
+        if (timerId !== null) { clearInterval(timerId); timerId = null; }
+        tickTimer();
+    }
+
+    function renderSheet() {
+        const sheet = document.getElementById('questionSheet');
+        if (!sheet) return;
+        sheet.innerHTML = '';
+        trialQuestions.forEach((q, i) => {
+            const n = i + 1;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = n;
+            btn.className = 'btn rounded-3 fw-bold ' + (n === currentQ ? 'btn-primary active-q' : (answers[n] ? 'btn-success' : 'btn-outline-secondary'));
+            btn.onclick = () => goToQuestion(n);
+            sheet.appendChild(btn);
+        });
+    }
+
+    function renderQuestion() {
+        const q = trialQuestions[currentQ - 1];
+        if (!q) return;
+        document.getElementById('currentQNo').textContent = currentQ;
+        document.getElementById('qTypeBadge').textContent = (q.skill || '') + ' · Câu ' + q.no + ' · ' + (q.typeName || 'TOPIK I');
+
+        const audioBox = document.getElementById('audioBox');
+        const audio = document.getElementById('trialAudio');
+        audio.pause();
+        if (q.audio) {
+            audio.src = encodeURI(q.audio);
+            audioBox.classList.remove('d-none');
+        } else {
+            audio.removeAttribute('src');
+            audioBox.classList.add('d-none');
+        }
+        document.getElementById('instructionText').textContent = q.instruction || '';
+        document.getElementById('passageText').textContent = [q.prompt, q.passage].filter(Boolean).join('\n\n');
+        const img = document.getElementById('questionImage');
+        if (q.image) { img.src = encodeURI(q.image); img.classList.remove('d-none'); }
+        else { img.removeAttribute('src'); img.classList.add('d-none'); }
+
+        const box = document.getElementById('optionsContainer');
+        box.innerHTML = '';
+        (q.options || []).forEach((opt, i) => {
+            const value = i + 1;
+            const label = document.createElement('label');
+            label.className = 'trial-option p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer';
+            const input = document.createElement('input');
+            input.type = 'radio'; input.name = 'trialAnswer'; input.value = value;
+            input.className = 'form-check-input mt-0';
+            input.checked = answers[currentQ] === value;
+            input.disabled = !!checked[currentQ];
+            input.onchange = () => { answers[currentQ] = value; renderSheet(); };
+            const mark = document.createElement('span');
+            mark.className = 'fw-bold me-2'; mark.textContent = '①②③④'[i];
+            const text = document.createElement('span');
+            text.style.fontFamily = 'var(--font-korean)'; text.style.fontSize = '16px';
+            if (/\.(png|jpe?g|gif|webp)$/i.test(opt || '') && q.mediaBase) {
+                const pic = document.createElement('img');
+                pic.src = encodeURI(q.mediaBase + opt); pic.alt = 'Phương án ' + value;
+                pic.style.maxHeight = '120px'; pic.style.maxWidth = '200px'; pic.style.objectFit = 'contain';
+                text.appendChild(pic);
+            } else {
+                text.textContent = opt || '';
+            }
+            label.append(input, mark, text);
+            box.appendChild(label);
+        });
+
+        document.getElementById('explanationBox').classList.add('d-none');
+        if (checked[currentQ]) showExplanation();
+        document.getElementById('prevBtn').disabled = currentQ === 1;
+        renderSheet();
+    }
+
+    function showExplanation() {
+        const q = trialQuestions[currentQ - 1];
+        const picked = answers[currentQ];
+        const ok = picked === q.answer;
+        const result = document.getElementById('explainResult');
+        result.className = 'fw-bold mb-1 ' + (ok ? 'text-success' : 'text-danger');
+        result.textContent = !picked ? 'Bạn chưa chọn đáp án. Đáp án đúng là ' + '①②③④'[q.answer - 1] + '.'
+            : ok ? '✅ Chính xác!' : '❌ Chưa đúng. Đáp án đúng là ' + '①②③④'[q.answer - 1] + '.';
+        document.getElementById('explainContent').textContent = q.explanation ? 'Giải thích: ' + q.explanation : '';
+        const scriptBox = document.getElementById('scriptBox');
+        document.getElementById('scriptText').textContent = q.script || '';
+        scriptBox.classList.toggle('d-none', !q.script);
         document.getElementById('explanationBox').classList.remove('d-none');
     }
+
+    function checkCurrentAnswer() {
+        if (!total) return;
+        checked[currentQ] = true;
+        renderQuestion();
+    }
+    function goToQuestion(n) {
+        if (n < 1 || n > total) return;
+        currentQ = n;
+        renderQuestion();
+    }
     function nextQuestion() {
-        if(currentQ < 8) {
-            currentQ++;
-            document.getElementById('currentQNo').innerText = currentQ;
-            document.getElementById('explanationBox').classList.add('d-none');
-            document.getElementById('prevBtn').removeAttribute('disabled');
-        } else {
-            submitTrial();
-        }
+        if (currentQ < total) goToQuestion(currentQ + 1);
+        else submitTrial();
     }
     function prevQuestion() {
-        if(currentQ > 1) {
-            currentQ--;
-            document.getElementById('currentQNo').innerText = currentQ;
-            document.getElementById('explanationBox').classList.add('d-none');
-            if(currentQ === 1) document.getElementById('prevBtn').setAttribute('disabled', 'true');
-        }
+        if (currentQ > 1) goToQuestion(currentQ - 1);
     }
     function submitTrial() {
+        if (!total) return;
+        stopTimer();
+        const correct = trialQuestions.filter((q, i) => answers[i + 1] === q.answer).length;
+        document.getElementById('trialScore').textContent = correct + ' / ' + total + ' câu (' + Math.round(correct * 1000 / total) / 10 + '%)'
+            + ' · thời gian ' + document.getElementById('trialTimer').textContent;
         const modal = new bootstrap.Modal(document.getElementById('trialResultModal'));
         modal.show();
     }
+
+    if (total) { renderQuestion(); startTimer(); }
 </script>
 
 <div th:replace="~{fragments/footer :: footer}"></div>

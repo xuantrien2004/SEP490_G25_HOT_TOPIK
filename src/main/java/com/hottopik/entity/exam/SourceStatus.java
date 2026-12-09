@@ -1,5 +1,6 @@
-package com.hottopik.entity.exam;
+package com.hottopik.entity.exam; // gói com.hottopik.entity.exam
 
-public enum SourceStatus {
-    DRAFT, ACTIVE
+// ===== SourceStatus: TRẠNG THÁI NGUỒN ĐỀ =====
+public enum SourceStatus { // enum
+    DRAFT, ACTIVE // nháp, đang dùng
 }

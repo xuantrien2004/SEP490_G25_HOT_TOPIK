@@ -32,7 +32,9 @@
         <!-- User Profile Card (click → /content/profile) -->
         <a th:href="@{/content/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(0,0,0,0.22); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; gap: 12px; text-decoration: none;">
             <div style="width: 40px; height: 40px; border-radius: 20px; background: #1F6B56; color: #FFFFFF; font-family: var(--font-heading); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <span th:text="${#strings.substring(userName, 0, 1)}">H</span>
+                <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+                <img th:if="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+                <span th:unless="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${#strings.substring(userName, 0, 1)}">H</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
                 <span style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${userName}">Lê Thu Hà</span>
@@ -174,13 +176,13 @@
         
         <!-- BREADCRUMB NAVIGATION -->
         <nav style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;">
-            <a th:href="@{/admin/vocabulary(role=${currentRole})}" style="color: #2E7D67; text-decoration: none;">
+            <a th:href="@{/content/vocabulary(role=${currentRole})}" style="color: #2E7D67; text-decoration: none;">
                 🏠 Cấp độ TOPIK (1–6)
             </a>
             
             <th:block th:if="${viewMode == 'TOPIC_LIST' or viewMode == 'VOCAB_LIST'}">
                 <span style="color: var(--ssak-text-muted);">›</span>
-                <a th:href="@{/admin/vocabulary(role=${currentRole}, level=${currentLevel})}" 
+                <a th:href="@{/content/vocabulary(role=${currentRole}, level=${currentLevel})}" 
                    th:style="${viewMode == 'TOPIC_LIST' ? 'color: var(--ssak-text-main); font-weight: 800;' : 'color: #2E7D67;'}"
                    style="text-decoration: none;" th:text="${currentLevelName}">
                     TOPIK I · Cấp 1
@@ -292,7 +294,7 @@
                     <!-- Open Action Button -->
                     <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--ssak-border); padding-top: 14px;">
                         <span style="font-size: 12px; color: var(--ssak-text-muted);" th:text="${lvl.activeWordCount + ' từ đang hiển thị'}">22 từ đang hiển thị</span>
-                        <a th:href="@{/admin/vocabulary(role=${currentRole}, level=${lvl.level})}"
+                        <a th:href="@{/content/vocabulary(role=${currentRole}, level=${lvl.level})}"
                            style="font-weight: 800; font-size: 13px; color: #2E7D67; text-decoration: none; display: flex; align-items: center; gap: 4px;">
                             Khám phá chủ đề ➔
                         </a>
@@ -311,7 +313,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; padding: 22px 28px; border-radius: 20px; border: 2px solid var(--ssak-border);">
                 <div style="display: flex; flex-direction: column; gap: 4px;">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <a th:href="@{/admin/vocabulary(role=${currentRole})}" class="btn-ssak-light" style="padding: 4px 10px; height: 32px; font-size: 13px; text-decoration: none;">
+                        <a th:href="@{/content/vocabulary(role=${currentRole})}" class="btn-ssak-light" style="padding: 4px 10px; height: 32px; font-size: 13px; text-decoration: none;">
                             ← Quay lại
                         </a>
                         <h1 style="margin: 0; font-family: var(--font-heading); font-size: 26px; font-weight: 800; color: #1F6B56;" th:text="${'Danh sách Chủ đề · ' + currentLevelName}">
@@ -392,7 +394,7 @@
 
                     <!-- Topic Actions: Xem từ, Sửa tên, Xóa -->
                     <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--ssak-border); padding-top: 12px;">
-                        <a th:href="@{/admin/vocabulary(role=${currentRole}, level=${currentLevel}, topic=${t.name})}" 
+                        <a th:href="@{/content/vocabulary(role=${currentRole}, level=${currentLevel}, topic=${t.name})}" 
                            class="btn-ssak-primary" 
                            style="height: 34px; padding: 0 14px; font-size: 12px; font-weight: 800; text-decoration: none; display: flex; align-items: center;">
                             Xem từ vựng ➔
@@ -435,7 +437,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; padding: 20px 28px; border-radius: 20px; border: 2px solid var(--ssak-border); gap: 20px; flex-wrap: nowrap;">
                 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex-grow: 1;">
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <a th:href="@{/admin/vocabulary(role=${currentRole}, level=${currentLevel})}" class="btn-ssak-light" style="padding: 4px 10px; height: 32px; font-size: 13px; text-decoration: none; flex-shrink: 0;">
+                        <a th:href="@{/content/vocabulary(role=${currentRole}, level=${currentLevel})}" class="btn-ssak-light" style="padding: 4px 10px; height: 32px; font-size: 13px; text-decoration: none; flex-shrink: 0;">
                             ← Danh sách chủ đề
                         </a>
                         <h1 style="margin: 0; font-family: var(--font-heading); font-size: 24px; font-weight: 800; color: #1F6B56; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${'Chủ đề: ' + currentTopic}">
@@ -1504,7 +1506,7 @@
     }
 
     function toggleLevelStatus(level, active) {
-        fetch('/admin/vocabulary/bulk-toggle', {
+        fetch('/content/vocabulary/bulk-toggle', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ type: 'LEVEL', target: level.toString(), active: active })
@@ -1561,7 +1563,7 @@
         const topic = btn.getAttribute('data-topic');
         if (!topic) return;
 
-        fetch('/admin/vocabulary/bulk-toggle', {
+        fetch('/content/vocabulary/bulk-toggle', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ type: 'TOPIC_VOCAB', target: topic, level: level, active: true })
@@ -1608,7 +1610,7 @@
         const name = btn.getAttribute('data-name');
         const active = btn.getAttribute('data-active') === 'true';
 
-        fetch('/admin/vocabulary/topic/toggle', {
+        fetch('/content/vocabulary/topic/toggle', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ level: level, name: name, active: !active })
@@ -1657,7 +1659,7 @@
         const name = document.getElementById('createTopicName').value.trim();
         const desc = document.getElementById('createTopicDesc').value.trim();
 
-        fetch('/admin/vocabulary/topic/create', {
+        fetch('/content/vocabulary/topic/create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ level: parseInt(level), name: name, description: desc })
@@ -1699,7 +1701,7 @@
         const newName = document.getElementById('editTopicNewName').value.trim();
         const desc = document.getElementById('editTopicDesc').value.trim();
 
-        fetch('/admin/vocabulary/topic/update', {
+        fetch('/content/vocabulary/topic/update', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ level: parseInt(level), oldName: oldName, newName: newName, description: desc })
@@ -1742,7 +1744,7 @@
         const level = btn.getAttribute('data-level');
         const name = btn.getAttribute('data-name');
 
-        fetch('/admin/vocabulary/topic/check-delete?level=' + level + '&name=' + encodeURIComponent(name))
+        fetch('/content/vocabulary/topic/check-delete?level=' + level + '&name=' + encodeURIComponent(name))
             .then(res => res.json())
             .then(data => {
                 document.getElementById('deleteTopicLevel').value = level;
@@ -1760,7 +1762,7 @@
         const level = document.getElementById('deleteTopicLevel').value;
         const name = document.getElementById('deleteTopicName').value;
 
-        fetch('/admin/vocabulary/topic/delete', {
+        fetch('/content/vocabulary/topic/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ level: parseInt(level), name: name })
@@ -1963,7 +1965,7 @@
                 return;
             }
 
-            fetch('/admin/vocabulary/check-duplicate?word=' + encodeURIComponent(word) + '&wordType=' + encodeURIComponent(wordType) + '&excludeId=' + encodeURIComponent(idVal))
+            fetch('/content/vocabulary/check-duplicate?word=' + encodeURIComponent(word) + '&wordType=' + encodeURIComponent(wordType) + '&excludeId=' + encodeURIComponent(idVal))
                 .then(res => res.json())
                 .then(data => {
                     if (data.duplicate) {
@@ -2044,7 +2046,7 @@
             btnSubmit.removeAttribute('title');
         }
 
-        fetch('/admin/vocabulary/' + id)
+        fetch('/content/vocabulary/' + id)
             .then(res => res.json())
             .then(data => {
                 document.getElementById('vocabId').value = data.id;
@@ -2100,7 +2102,7 @@
             status: document.getElementById('vocabStatus').value
         };
 
-        fetch('/admin/vocabulary/save', {
+        fetch('/content/vocabulary/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -2155,7 +2157,7 @@
         if (!idVal) return;
         if (!confirm('Bạn có chắc chắn muốn XÓA từ vựng "' + wordVal + '"?\nHành động này không thể hoàn tác!')) return;
 
-        fetch('/admin/vocabulary/delete/' + idVal, { method: 'POST' })
+        fetch('/content/vocabulary/delete/' + idVal, { method: 'POST' })
             .then(res => res.json())
             .then(resp => {
                 if (resp.success) {
@@ -2338,7 +2340,7 @@
 
     function handleVocabDetailClick(btn) {
         const id = btn.getAttribute('data-id');
-        fetch('/admin/vocabulary/' + id)
+        fetch('/content/vocabulary/' + id)
             .then(res => res.json())
             .then(data => {
                 document.getElementById('detailSubTitle').innerText = "Mã từ vựng #" + data.id;
@@ -2380,7 +2382,7 @@
 
     function handleVocabToggleClick(btn) {
         const id = btn.getAttribute('data-id');
-        fetch('/admin/vocabulary/toggle/' + id, { method: 'POST' })
+        fetch('/content/vocabulary/toggle/' + id, { method: 'POST' })
             .then(res => res.json())
             .then(resp => {
                 if (resp.success) {
@@ -2413,7 +2415,7 @@
     let importTopicPreviewMeta = { hasExistingTopics: false, existingTopicCount: 0, newTopicCount: 0, topics: [] };
 
     function vocabApiBase() {
-        return window.location.pathname.includes('/content') ? '/content/vocabulary' : '/admin/vocabulary';
+        return '/content/vocabulary';
     }
 
     function openImportModal(mode) {

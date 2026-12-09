@@ -64,14 +64,14 @@
             <form id="formLogin" th:action="@{/login}" method="post" style="display: flex; flex-direction: column; gap: 16px;">
                 <div>
                     <label style="font-size: 13px; font-weight: 800; color: var(--ssak-text-muted); text-transform: uppercase;">Email hoặc Tên đăng nhập</label>
-                    <input type="text" id="loginEmail" name="email" class="ssak-input" th:value="${inputEmail}" placeholder="admin@hottopik.com hoặc username" required style="margin-top: 6px;">
+                    <input type="text" id="loginEmail" name="email" autocomplete="username" class="ssak-input" th:value="${inputEmail}" placeholder="admin@hottopik.com hoặc username" required style="margin-top: 6px;">
                 </div>
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <label style="font-size: 13px; font-weight: 800; color: var(--ssak-text-muted); text-transform: uppercase;">Mật khẩu</label>
                         <a href="javascript:void(0)" onclick="openForgotModal()" style="font-size: 13px; font-weight: 700;">Quên mật khẩu?</a>
                     </div>
-                    <input type="password" id="loginPassword" name="password" class="ssak-input" placeholder="••••••••" required style="margin-top: 6px;">
+                    <input type="password" id="loginPassword" name="password" autocomplete="current-password" class="ssak-input" placeholder="••••••••" required style="margin-top: 6px;">
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <input type="checkbox" id="rememberMe" style="width: 18px; height: 18px; accent-color: var(--ssak-primary);" checked>
@@ -84,19 +84,19 @@
             <form id="formRegister" th:action="@{/register}" method="post" style="display: none; flex-direction: column; gap: 16px;">
                 <div>
                     <label style="font-size: 14px; font-weight: 700; color: #24363D; display: block; margin-bottom: 6px;">Tên hiển thị</label>
-                    <input type="text" name="displayName" class="ssak-input" placeholder="Ví dụ: Minh Anh" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
+                    <input type="text" name="displayName" autocomplete="off" class="ssak-input" placeholder="Ví dụ: Minh Anh" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
                 </div>
                 <div>
                     <label style="font-size: 14px; font-weight: 700; color: #24363D; display: block; margin-bottom: 6px;">Email</label>
-                    <input type="email" name="email" class="ssak-input" placeholder="ban@example.com" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
+                    <input type="email" name="email" autocomplete="off" class="ssak-input" placeholder="ban@example.com" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
                 </div>
                 <div>
                     <label style="font-size: 14px; font-weight: 700; color: #24363D; display: block; margin-bottom: 6px;">Mật khẩu</label>
-                    <input type="password" name="password" class="ssak-input" placeholder="Tối thiểu 6 ký tự" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
+                    <input type="password" name="password" autocomplete="new-password" class="ssak-input" placeholder="Tối thiểu 6 ký tự" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
                 </div>
                 <div>
                     <label style="font-size: 14px; font-weight: 700; color: #24363D; display: block; margin-bottom: 6px;">Nhập lại mật khẩu</label>
-                    <input type="password" name="confirmPassword" class="ssak-input" placeholder="Nhập lại đúng mật khẩu trên" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
+                    <input type="password" name="confirmPassword" autocomplete="new-password" class="ssak-input" placeholder="Nhập lại đúng mật khẩu trên" required style="width: 100%; height: 50px; border-radius: 14px; border: 1.5px solid var(--ssak-border); padding: 0 16px; font-size: 15px;">
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; margin-top: 2px;">
                     <input type="checkbox" id="termsCheck" style="width: 18px; height: 18px; accent-color: var(--ssak-primary); cursor: pointer;" required checked>

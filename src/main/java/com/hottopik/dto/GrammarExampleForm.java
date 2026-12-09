@@ -1,48 +1,50 @@
 
-package com.hottopik.dto;
+package com.hottopik.dto; // gói com.hottopik.dto
 
-public class GrammarExampleForm {
+// ===== GrammarExampleForm: FORM 1 CÂU VÍ DỤ NGỮ PHÁP =====
+// Bind ở ContentPortalController; dùng ở GrammarService, GrammarExampleService, GrammarExcelService
+public class GrammarExampleForm { // class form
 
-    private Long id;
+    private Long id; // id (khoá chính)
 
-    private String sentenceKo;
+    private String sentenceKo; // tiếng Hàn câu
 
-    private String sentenceVi;
+    private String sentenceVi; // tiếng Việt câu
 
-    private Short sortOrder = 0;
+    private Short sortOrder = 0; // thứ tự hiển thị (mặc định 0)
 
-    public GrammarExampleForm() {
+    public GrammarExampleForm() { // constructor rỗng (JPA / Spring cần)
     }
 
-    public Long getId() {
-        return id;
+    public Long getId() { // getter id
+        return id; // trả id
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public void setId(Long id) { // setter id
+        this.id = id; // gán id
     }
 
-    public String getSentenceKo() {
-        return sentenceKo;
+    public String getSentenceKo() { // getter sentenceKo
+        return sentenceKo; // trả sentenceKo
     }
 
-    public void setSentenceKo(String sentenceKo) {
-        this.sentenceKo = sentenceKo;
+    public void setSentenceKo(String sentenceKo) { // setter sentenceKo
+        this.sentenceKo = sentenceKo; // gán sentenceKo
     }
 
-    public String getSentenceVi() {
-        return sentenceVi;
+    public String getSentenceVi() { // getter sentenceVi
+        return sentenceVi; // trả sentenceVi
     }
 
-    public void setSentenceVi(String sentenceVi) {
-        this.sentenceVi = sentenceVi;
+    public void setSentenceVi(String sentenceVi) { // setter sentenceVi
+        this.sentenceVi = sentenceVi; // gán sentenceVi
     }
 
-    public Short getSortOrder() {
-        return sortOrder;
+    public Short getSortOrder() { // getter sortOrder
+        return sortOrder; // trả sortOrder
     }
 
-    public void setSortOrder(Short sortOrder) {
-        this.sortOrder = sortOrder;
+    public void setSortOrder(Short sortOrder) { // setter sortOrder
+        this.sortOrder = sortOrder; // gán sortOrder
     }
 }

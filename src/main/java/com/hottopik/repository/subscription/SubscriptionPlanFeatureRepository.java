@@ -1,17 +1,19 @@
-package com.hottopik.repository.subscription;
+package com.hottopik.repository.subscription; // gói com.hottopik.repository.subscription
 
-import com.hottopik.entity.subscription.SubscriptionPlanFeature;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import com.hottopik.entity.subscription.SubscriptionPlanFeature; // entity SubscriptionPlanFeature
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
 
-import java.util.Collection;
-import java.util.List;
+import java.util.Collection; // kiểu Collection
+import java.util.List; // kiểu List
 
-public interface SubscriptionPlanFeatureRepository extends JpaRepository<SubscriptionPlanFeature, Long> {
+// ===== SubscriptionPlanFeatureRepository: QUYỀN LỢI THEO PHIÊN BẢN GÓI =====
+// Dùng ở SubscriptionAccessService, SubscriptionPlanService, UserSubscriptionService, PlanVersionService
+public interface SubscriptionPlanFeatureRepository extends JpaRepository<SubscriptionPlanFeature, Long> { // kế thừa CRUD sẵn
 
-    /** Quyền lợi đang bật của nhiều phiên bản cùng lúc (tránh N+1 khi hiển thị danh sách gói). */
-    @Query("SELECT pf FROM SubscriptionPlanFeature pf JOIN FETCH pf.feature f JOIN FETCH pf.planVersion v "
-            + "WHERE v.id IN :versionIds AND f.active = true ORDER BY f.sortOrder, f.id")
-    List<SubscriptionPlanFeature> findActiveByVersionIds(@Param("versionIds") Collection<Long> versionIds);
+    // Quyền lợi đang bật của nhiều phiên bản cùng lúc (tránh N+1 khi hiển thị danh sách gói).
+    @Query("SELECT pf FROM SubscriptionPlanFeature pf JOIN FETCH pf.feature f JOIN FETCH pf.planVersion v " // nạp kèm quyền lợi + phiên bản
+            + "WHERE v.id IN :versionIds AND f.active = true ORDER BY f.sortOrder, f.id") // phiên bản thuộc danh sách, quyền lợi đang bật
+    List<SubscriptionPlanFeature> findActiveByVersionIds(@Param("versionIds") Collection<Long> versionIds); // versionIds
 }

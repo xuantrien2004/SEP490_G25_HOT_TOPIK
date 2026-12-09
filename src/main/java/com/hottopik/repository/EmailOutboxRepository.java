@@ -1,12 +1,14 @@
-package com.hottopik.repository;
+package com.hottopik.repository; // gói com.hottopik.repository
 
-import com.hottopik.entity.EmailOutbox;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import com.hottopik.entity.EmailOutbox; // entity EmailOutbox
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.stereotype.Repository; // đánh dấu bean repository
 
-import java.util.List;
+import java.util.List; // kiểu List
 
-@Repository
-public interface EmailOutboxRepository extends JpaRepository<EmailOutbox, Long> {
-    List<EmailOutbox> findByStatusOrderByCreatedAtAsc(String status);
+@Repository // Spring bean repository
+// ===== EmailOutboxRepository: TRUY VẤN BẢNG email_outbox (HÀNG ĐỢI EMAIL) =====
+// Dùng ở UserService
+public interface EmailOutboxRepository extends JpaRepository<EmailOutbox, Long> { // kế thừa CRUD sẵn
+    List<EmailOutbox> findByStatusOrderByCreatedAtAsc(String status); // email theo trạng thái (vd PENDING), cũ nhất trước để gửi lần lượt
 }

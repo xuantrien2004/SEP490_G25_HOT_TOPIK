@@ -13,7 +13,7 @@
             <div class="cm-toolbar">
                 <nav class="cm-tabs grow" aria-label="Trạng thái đề">
                     <a th:href="@{/content/exams(tab='PUBLISHED', kind=${kind}, track=${track})}" th:classappend="${tab == 'PUBLISHED'} ? 'active'">Đã phát hành<span class="n" th:text="${counts['PUBLISHED']}">0</span></a>
-                    <a th:href="@{/content/exams(tab='DRAFT', kind=${kind}, track=${track})}" th:classappend="${tab == 'DRAFT'} ? 'active'">Nháp và chờ duyệt<span class="n" th:text="${counts['DRAFT']}">0</span></a>
+                    <a th:href="@{/content/exams(tab='DRAFT', kind=${kind}, track=${track})}" th:classappend="${tab == 'DRAFT'} ? 'active'">Nháp<span class="n" th:text="${counts['DRAFT']}">0</span></a>
                     <a th:href="@{/content/exams(tab='ARCHIVED', kind=${kind}, track=${track})}" th:classappend="${tab == 'ARCHIVED'} ? 'active'">Lưu trữ<span class="n" th:text="${counts['ARCHIVED']}">0</span></a>
                 </nav>
                 <th:block th:if="${canEdit}">
@@ -48,7 +48,7 @@
                 <div th:if="${#lists.isEmpty(exams)}" class="cm-empty">
                     <div class="icon">📚</div>
                     <h3 th:text="${tab == 'PUBLISHED'} ? 'Chưa có đề nào được phát hành' : (${tab == 'DRAFT'} ? 'Không có bản nháp nào' : 'Chưa có đề lưu trữ')">Trống</h3>
-                    <p th:if="${tab != 'ARCHIVED'}">Nhập đề trên web rồi đưa vào ngân hàng. Đề nằm ở tab Nháp và chờ duyệt, gửi Admin để phát hành.</p>
+                    <p th:if="${tab != 'ARCHIVED'}">Nhập đề trên web rồi đưa vào ngân hàng. Đề nằm ở tab Nháp; Content Manager kiểm tra khung đề rồi kích hoạt phát hành.</p>
                     <a th:if="${canEdit and tab != 'ARCHIVED'}" th:href="@{/content/sources}" class="btn btn-ssak-primary btn-sm">Đi tới Nhập đề mới</a>
                 </div>
                 <table th:unless="${#lists.isEmpty(exams)}" class="cm-table">

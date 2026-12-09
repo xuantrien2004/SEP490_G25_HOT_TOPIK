@@ -53,7 +53,7 @@ class PlacementFlowTest {
 
     @Test
     void threeEntryCardsDoNotAskForALevel() throws Exception {
-        mvc.perform(get("/onboarding"))
+        mvc.perform(get("/onboarding").sessionAttr(AuthHelper.SESSION_KEY, LEARNER))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Bạn muốn bắt đầu thế nào?")))
                 .andExpect(content().string(containsString("Mình chưa biết trình độ")))
@@ -293,9 +293,9 @@ class PlacementFlowTest {
         mvc.perform(get("/ket-qua/att-mock-83").sessionAttr(AuthHelper.SESSION_KEY, LEARNER))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/exam"));
-        mvc.perform(get("/lam-bai/ATT-8921"))
+        mvc.perform(get("/lam-bai/ATT-8921")) // khách chưa đăng nhập -> về trang đăng nhập
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/exam"));
+                .andExpect(redirectedUrl("/login"));
     }
 
     private void copy(Question donor, ExamSource target) {
