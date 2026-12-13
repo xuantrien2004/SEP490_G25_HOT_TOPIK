@@ -221,6 +221,27 @@ public class PlacementController { // khai báo class PlacementController
     // URL: POST /placement/submit/{id} (nút "Nộp bài" ở placement/play.html; form gửi các cặp answer_{questionId})
     // Mỗi câu đúng 10 điểm, tối đa 200. PlacementRules.suggestedLevel(): < 80 -> cấp 0; 80–139 -> cấp 1; ≥ 140 -> cấp 2.
     // Cấp 0–1 gợi ý TOPIK I, cấp 2 gợi ý TOPIK II
+    // Kiểm tra một câu: chấm ở server và khóa đáp án đầu tiên; trang làm bài không chứa đáp án
+    @PostMapping("/placement/check/{id}/{questionId}")
+    @ResponseBody
+    public org.springframework.http.ResponseEntity<Map<String, Object>> check(@PathVariable Long id, @PathVariable Long questionId,
+                                                                              @RequestParam int selected, HttpSession session) {
+        try {
+            PlacementAttempt attempt = owned(id, session);
+            PlacementService.CheckResult r = placement.check(attempt, questionId, selected);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("answer", r.answer());
+            body.put("correct", r.correct());
+            body.put("selected", r.selected());
+            body.put("explanation", r.explanation() == null || r.explanation().isBlank()
+                    ? "Đáp án chính xác là phương án " + r.answer() + "." : r.explanation());
+            body.put("script", r.script() == null ? "" : r.script());
+            return org.springframework.http.ResponseEntity.ok(body);
+        } catch (ExamDomainException e) {
+            return org.springframework.http.ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
     @PostMapping("/placement/submit/{id}")
     public String submit(@PathVariable Long id, @RequestParam MultiValueMap<String, String> form, // hàm submit: gửi (trả String)
                          HttpSession session, RedirectAttributes flash) { // session = phiên đăng nhập (session); flash = thông báo flash qua redirect

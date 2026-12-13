@@ -60,6 +60,10 @@ public class PlacementService { // khai báo class PlacementService
                              int level, String levelLabel, String message) { // level = cấp TOPIK; levelLabel = cấp Label; message = nội dung
     }
 
+    // Kết quả bấm Kiểm tra một câu; selected là đáp án đã khóa (lần kiểm tra đầu tiên)
+    public record CheckResult(int answer, boolean correct, String explanation, String script, int selected) {
+    }
+
     // 1 dòng xem lại: câu, đáp án đã chọn, đúng không
     public record ReviewItem(QuestionView question, Integer selected, boolean correct) {
     }
@@ -241,12 +245,34 @@ public class PlacementService { // khai báo class PlacementService
         return views; // trả views
     }
 
+    // ===== KIỂM TRA MỘT CÂU Ở SERVER =====
+    // Đáp án đầu tiên được khóa trong answersJson; bấm lại không đổi được, khi nộp câu đã kiểm tra tính theo đáp án đã khóa
+    @Transactional
+    public CheckResult check(PlacementAttempt attempt, Long questionId, int selected) {
+        if (attempt.getCompletedAt() != null) throw new ExamDomainException("Bài đã nộp, không kiểm tra thêm được.");
+        if (questionId == null || !parseIds(attempt.getQuestionIds()).contains(questionId)) {
+            throw new ExamDomainException("Câu hỏi không thuộc bài kiểm tra này.");
+        }
+        if (selected < 1 || selected > 4) throw new ExamDomainException("Đáp án phải từ 1 đến 4.");
+        Map<String, Integer> locked = new LinkedHashMap<>(readAnswers(attempt.getAnswersJson()));
+        locked.putIfAbsent(String.valueOf(questionId), selected); // chỉ lưu lần đầu
+        int chosen = locked.get(String.valueOf(questionId));
+        attempt.setAnswersJson(writeJson(locked));
+        attempts.save(attempt);
+        Question question = load(String.valueOf(questionId)).stream().findFirst()
+                .orElseThrow(() -> new ExamDomainException("Không tìm thấy câu hỏi."));
+        QuestionView view = view(question, 0);
+        return new CheckResult(view.answer(), view.answer() == chosen, view.explanation(), view.script(), chosen);
+    }
+
     // ===== NỘP BÀI VÀ CHẤM =====
     // submitted: id câu -> đáp án "1".."4"; đếm đúng tổng / Nghe / Đọc, quy điểm (PlacementRules.points)
     @Transactional
     public PlacementAttempt submit(PlacementAttempt attempt, Map<String, String> submitted) { // hàm submit: gửi (trả PlacementAttempt)
         // Đã nộp -> trả nguyên
         if (attempt.getCompletedAt() != null) return attempt;
+        if (submitted == null) submitted = Map.of();
+        Map<String, Integer> locked = readAnswers(attempt.getAnswersJson()); // đáp án đã khóa khi Kiểm tra
         Map<Long, Question> byId = load(attempt.getQuestionIds()).stream() // byId = kết quả attempt.getQuestionIds()
                 .collect(Collectors.toMap(Question::getId, q -> q)); // gom kết quả
         // Đáp án đã chọn để lưu JSON
@@ -255,7 +281,9 @@ public class PlacementService { // khai báo class PlacementService
         int listenCorrect = 0; // listenCorrect = 0
         int readCorrect = 0; // readCorrect = 0
         for (Long id : parseIds(attempt.getQuestionIds())) { // duyệt từng id trong parseIds(attempt.getQuestionIds(
-            Integer selected = parseAnswer(submitted.get(String.valueOf(id))); // selected = kết quả submitted.get()
+            Integer selected = locked.containsKey(String.valueOf(id)) // câu đã Kiểm tra -> dùng đáp án đã khóa
+                    ? locked.get(String.valueOf(id))
+                    : parseAnswer(submitted.get(String.valueOf(id)));
             if (selected != null) answers.put(id.toString(), selected); // nếu selected có giá trị
             Question question = byId.get(id); // question = kết quả byId.get()
             // Sai / bỏ trống -> bỏ qua
