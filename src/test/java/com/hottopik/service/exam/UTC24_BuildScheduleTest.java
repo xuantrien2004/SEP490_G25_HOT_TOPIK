@@ -1,4 +1,4 @@
-package com.hottopik.service.exam.quynd;
+package com.hottopik.service.exam;
 
 import com.hottopik.service.exam.ExamDomainException;
 import com.hottopik.service.exam.RoadmapSketch;

@@ -1,4 +1,4 @@
-package com.hottopik.service.exam.quynd;
+package com.hottopik.service.exam;
 
 import com.hottopik.entity.exam.StudyPlan;
 import com.hottopik.entity.exam.Track;
