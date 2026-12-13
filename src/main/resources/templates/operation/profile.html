@@ -28,7 +28,7 @@
         <!-- User Profile Card (Active Style) -->
         <a th:href="@{/operation/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(47, 95, 125, 0.45); border-radius: 16px; border: 1.5px solid #7FD5EA; display: flex; align-items: center; gap: 12px; text-decoration: none;">
             <div style="width: 44px; height: 44px; border-radius: 22px; background: #2F5F7D; color: #FFFFFF; font-family: var(--font-heading); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
-                <span id="sidebarAvatarChar" th:text="${#strings.substring(currentUser.fullName, 0, 1)}">T</span>
+                <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span id="sidebarAvatarChar" class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">T</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
                 <span id="sidebarFullName" style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${currentUser.fullName}">Trần Quốc Tuấn</span>
@@ -90,7 +90,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
                     <div style="display: flex; align-items: center; gap: 20px;">
                         <div id="profileAvatarDisplay" style="width: 84px; height: 84px; border-radius: 42px; background: #2F5F7D; color: #FFFFFF; font-family: var(--font-heading); font-size: 36px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(47, 95, 125, 0.3); overflow: hidden; position: relative;">
-                            <span id="profileAvatarChar" th:text="${#strings.substring(currentUser.fullName, 0, 1)}">T</span>
+                            <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span id="profileAvatarChar" class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">T</span>
                         </div>
                         <div>
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -117,7 +117,7 @@
                 </div>
 
                 <!-- Info Grid -->
-                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding-top: 16px; border-top: 1px solid var(--ssak-border);">
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding-top: 16px; border-top: 1px solid var(--ssak-border);">
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Mã tài khoản</div>
                         <div style="font-size: 15px; font-weight: 800; color: #24363D; margin-top: 4px;" th:text="${'#UID-' + currentUser.id}">#UID-3</div>
@@ -125,10 +125,6 @@
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Số điện thoại</div>
                         <div id="displayPhone" style="font-size: 15px; font-weight: 800; color: #2E7D67; margin-top: 4px;" th:text="${currentUser.phone != null && !currentUser.phone.isEmpty() ? currentUser.phone : 'Chưa thiết lập'}">0934567890</div>
-                    </div>
-                    <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
-                        <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Múi giờ làm việc</div>
-                        <div id="displayTimezone" style="font-size: 15px; font-weight: 800; color: #24363D; margin-top: 4px;" th:text="${currentUser.timezone}">Asia/Ho_Chi_Minh (GMT+7)</div>
                     </div>
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Trạng thái tài khoản</div>
@@ -160,21 +156,13 @@
                                 <input type="text" id="opFullName" class="form-control ssak-input" th:value="${currentUser.fullName}" required minlength="2" maxlength="40" placeholder="VD: Trần Quốc Tuấn" />
                             </div>
 
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                            <div style="display: grid; grid-template-columns: 1fr; gap: 14px;">
                                 <div>
                                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
                                         <label class="form-label" style="font-size: 13px; font-weight: 700; margin: 0;">Số điện thoại</label>
                                         <button type="button" class="btn-link" style="border: 0; background: transparent; color: #CF1322; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0;" onclick="clearPhone()">Xóa số điện thoại</button>
                                     </div>
                                     <input type="text" id="opPhone" class="form-control ssak-input" th:value="${currentUser.phone}" placeholder="VD: 0934567890" />
-                                </div>
-                                <div>
-                                    <label class="form-label" style="font-size: 13px; font-weight: 700;">Múi giờ</label>
-                                    <select id="opTimezone" class="form-select ssak-input">
-                                        <option value="Asia/Ho_Chi_Minh" th:selected="${currentUser.timezone == 'Asia/Ho_Chi_Minh'}">Asia/Ho_Chi_Minh (GMT+7)</option>
-                                        <option value="Asia/Seoul" th:selected="${currentUser.timezone == 'Asia/Seoul'}">Asia/Seoul (GMT+9)</option>
-                                        <option value="UTC" th:selected="${currentUser.timezone == 'UTC'}">UTC (GMT+0)</option>
-                                    </select>
                                 </div>
                             </div>
 
@@ -188,9 +176,13 @@
                                 <textarea id="opBio" class="form-control ssak-input" rows="2" style="resize: vertical;" placeholder="Ghi chú về phân ca hoặc nhiệm vụ" th:text="${currentUser.bio}"></textarea>
                             </div>
 
+                            <!-- Ảnh đại diện: upload file qua /api/user/avatar (dùng chung với Người học) -->
                             <div>
-                                <label class="form-label" style="font-size: 13px; font-weight: 700;">Đường dẫn ảnh đại diện (Avatar URL tuỳ chỉnh)</label>
-                                <input type="url" id="opAvatar" class="form-control ssak-input" th:value="${currentUser.avatar}" placeholder="https://api.dicebear.com/7.x/bottts/svg?seed=..." />
+                                <label class="form-label" style="font-size: 13px; font-weight: 700;">Ảnh đại diện</label>
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                    <button type="button" class="btn-ssak-outline" style="height: 40px; padding: 0 14px; font-weight: 700; font-size: 13px;" onclick="document.getElementById('staffAvatarFile').click()">📷 Đổi ảnh · JPG/PNG ≤ 2 MB</button>
+                                    <input type="file" id="staffAvatarFile" accept="image/png,image/jpeg,image/gif,image/webp" style="display: none;" onchange="uploadStaffAvatar(this)">
+                                </div>
                             </div>
 
                             <button type="submit" class="btn-ssak-primary" style="height: 42px; font-weight: 800; font-size: 14px; margin-top: 6px;">
@@ -333,15 +325,13 @@ function handleUpdateOperationProfile(e) {
     e.preventDefault();
     const fullName = document.getElementById('opFullName').value.trim();
     const phone = document.getElementById('opPhone').value.trim();
-    const timezone = document.getElementById('opTimezone').value;
     const specialty = document.getElementById('opSpecialty').value.trim();
     const bio = document.getElementById('opBio').value.trim();
-    const avatar = document.getElementById('opAvatar').value.trim();
 
     fetch('/operation/profile/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, phone, timezone, specialty, bio, avatar })
+        body: JSON.stringify({ fullName, phone, specialty, bio })
     })
     .then(r => r.json())
     .then(res => {
@@ -350,7 +340,6 @@ function handleUpdateOperationProfile(e) {
             document.getElementById('displayFullName').innerText = fullName;
             document.getElementById('sidebarFullName').innerText = fullName;
             document.getElementById('displayPhone').innerText = phone || 'Chưa thiết lập';
-            document.getElementById('displayTimezone').innerText = timezone;
             if (fullName.length > 0) {
                 let initial = fullName.substring(0, 1).toUpperCase();
                 document.getElementById('profileAvatarChar').innerText = initial;
@@ -377,6 +366,28 @@ function clearPhone() {
         }
     });
 }
+
+// Hiện ảnh đại diện đã upload (url) hoặc chữ cái đầu (url = null) ở mọi ô avatar trên trang
+function showStaffAvatar(url) {
+    document.querySelectorAll('.profile-avatar-img').forEach(img => {
+        if (url) { img.src = url; img.style.display = ''; } else { img.removeAttribute('src'); img.style.display = 'none'; }
+    });
+    document.querySelectorAll('.profile-avatar-char').forEach(el => el.style.display = url ? 'none' : '');
+}
+
+// Upload ảnh đại diện: POST /api/user/avatar (multipart, ≤ 2 MB, JPG/PNG/GIF/WEBP), thành công thì thay ảnh ngay
+function uploadStaffAvatar(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const notify = (msg, ok) => showOperationToast(msg, ok);
+    if (file.size > 2 * 1024 * 1024) { input.value = ''; notify('Ảnh vượt quá 2 MB. Vui lòng chọn lại.', false); return; }
+    const formData = new FormData();
+    formData.append('file', file);
+    fetch('/api/user/avatar', { method: 'POST', body: formData })
+    .then(r => r.json())
+    .then(res => { input.value = ''; if (res.success) showStaffAvatar(res.avatar); notify(res.message, res.success); })
+    .catch(() => { input.value = ''; notify('Lỗi kết nối máy chủ!', false); });
+}
 
 function resetAvatar() {
     if (!confirm('Bạn có muốn khôi phục ảnh đại diện mặc định?')) return;
@@ -385,7 +396,7 @@ function resetAvatar() {
     .then(res => {
         if (res.success) {
             showOperationToast(res.message, true);
-            document.getElementById('opAvatar').value = res.avatar || '';
+            showStaffAvatar(null);
         } else {
             showOperationToast(res.message, false);
         }

@@ -1,16 +1,20 @@
-package com.hottopik.repository.exam;
+package com.hottopik.repository.exam; // gói com.hottopik.repository.exam
 
-import com.hottopik.entity.exam.ProgramVersionItem;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import com.hottopik.entity.exam.ProgramVersionItem; // entity ProgramVersionItem
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
 
-import java.util.List;
+import java.util.List; // kiểu List
 
-public interface ProgramVersionItemRepository extends JpaRepository<ProgramVersionItem, Long> {
+// ===== ProgramVersionItemRepository: CÁC MỤC TRONG PHIÊN BẢN LỘ TRÌNH =====
+// Dùng ở ProgramRoadmapService, ProgramVersionSeeder
+public interface ProgramVersionItemRepository extends JpaRepository<ProgramVersionItem, Long> { // kế thừa CRUD sẵn
 
-    @Query("select i from ProgramVersionItem i join fetch i.template where i.program.id = :programId order by i.orderNo")
-    List<ProgramVersionItem> findWithTemplate(Long programId);
+    // Các mục của 1 lộ trình kèm mẫu câu hỏi, theo thứ tự
+    @Query("select i from ProgramVersionItem i join fetch i.template where i.program.id = :programId order by i.orderNo") // câu JPQL tự viết
+    List<ProgramVersionItem> findWithTemplate(Long programId); // programId
 
-    @Query("select i.program.id, count(i) from ProgramVersionItem i group by i.program.id")
-    List<Object[]> countByProgram();
+    // Đếm số mục theo từng lộ trình: [id lộ trình, số mục]
+    @Query("select i.program.id, count(i) from ProgramVersionItem i group by i.program.id") // câu JPQL tự viết
+    List<Object[]> countByProgram(); // hàm
 }

@@ -1,465 +1,441 @@
-package com.hottopik.service.exam;
+package com.hottopik.service.exam; // gói service đề thi
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hottopik.entity.exam.Skill;
-import com.hottopik.entity.exam.Track;
-import com.hottopik.service.exam.ParsedWorkbook.QuestionRow;
-import com.hottopik.service.exam.ParsedWorkbook.WritingRow;
+import com.fasterxml.jackson.databind.JsonNode; // nút JSON (đọc chart_json)
+import com.fasterxml.jackson.databind.ObjectMapper; // Jackson: chuyển chuỗi JSON thành JsonNode
+import com.hottopik.entity.exam.Skill; // enum kỹ năng
+import com.hottopik.entity.exam.Track; // enum cấp thi
+import com.hottopik.service.exam.ParsedWorkbook.QuestionRow; // 1 dòng câu trắc nghiệm do ExamWorkbookParser đọc ra
+import com.hottopik.service.exam.ParsedWorkbook.WritingRow; // 1 dòng câu Viết do ExamWorkbookParser đọc ra
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.*;
-import java.util.function.Function;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import java.nio.charset.StandardCharsets; // mã hoá UTF-8 khi băm
+import java.security.MessageDigest; // băm SHA-256 nội dung câu
+import java.util.*; // List, Map, Set, Optional, Comparator, HexFormat...
+import java.util.function.Function; // hàm tra hash câu đã có trong DB (truyền từ ngoài vào)
+import java.util.regex.Pattern; // biểu thức chính quy
+import java.util.stream.Collectors; // gom stream thành Map / Set / chuỗi
 
-/**
- * ===================================================================================
- * EXAM IMPORT VALIDATOR – DANH SÁCH KIỂM TRA KHI NHẬP ĐỀ (UC-26, BRD 8.4, sơ đồ 3.8.5 bước 14–24)
- * ===================================================================================
- * LỖI (error) chặn kích hoạt; CẢNH BÁO (warning) thì không.
- * Không phụ thuộc CSDL: dữ liệu ngoài (file media đã tải, câu đã có trong ngân hàng) được truyền vào qua Context,
- * nên có thể test riêng.
- * Các nhóm kiểm (theo thứ tự trong validate()):
- *  1. validateQuestions(): số câu có và thuộc đúng phần kỹ năng, không trùng số, đúng dạng câu,
- *     đủ 4 phương án và không trùng nhau, đáp án là MỘT số 1–4, cause_hint c1–c10, purpose EXAM/PRACTICE,
- *     ảnh đã tải; với đề đầy đủ thì kiểm đủ cấu trúc (validateStructure).
- *  2. validateGroups() / validateStimulus(): câu cùng khối phải đủ câu và cùng nhóm; câu Nghe phải có lời thoại,
- *     thiếu audio thì cảnh báo.
- *  3. validateWriting(): câu Viết 51–54 (chỉ TOPIK II) đủ nội dung, biểu đồ đúng định dạng.
- *  4. warnDuplicateContent(): câu trùng nội dung trong file hoặc với ngân hàng (mã băm SHA-256) → cảnh báo.
- *  5. warnUnusedMedia(): file đã tải mà không câu nào dùng → cảnh báo.
- * Kết quả được sắp: lỗi trước, cảnh báo sau, rồi theo sheet, kỹ năng, số câu.
- */
-public final class ExamImportValidator {
+// ===== ExamImportValidator: KIỂM TRA FILE ĐỀ TRƯỚC KHI NHẬP =====
+// Gọi từ ExamImportService.validate...() sau khi ExamWorkbookParser đọc file; contentHash() còn dùng ở QuestionBankService, PlacementBankSeeder, SamplePaperSeeder
+// Danh sách kiểm tra khi nhập đề (BRD 8.4). Lỗi chặn kích hoạt; cảnh báo thì không.
+// Không phụ thuộc DB: dữ liệu ngoài (file đã tải, câu đã có trong ngân hàng) được truyền vào.
+public final class ExamImportValidator { // class chỉ có hàm static
 
-    /**
-     * Ngữ cảnh kiểm: track, có phải đề đầy đủ, có phải nguồn đánh giá, file media đã tải (tên → dung lượng),
-     * hàm tra câu trùng trong ngân hàng (mã băm → mã câu), và bản đề đang có trong hệ thống (nếu so sánh).
-     */
-    public record Context(Track track, boolean fullExam, boolean assessment,
-                          Map<String, Long> mediaSizes,
-                          Function<Set<String>, Map<String, String>> existingHashLookup,
-                          ParsedWorkbook existingSystemWb) {
+    // ===== RECORD Context: DỮ LIỆU NGOÀI CẦN ĐỂ KIỂM TRA =====
+    // ExamImportService tạo Context rồi truyền vào validate()
+    public record Context(Track track, boolean fullExam, boolean assessment, // track = cấp thi, fullExam = đề đầy đủ, assessment = nguồn dành cho đánh giá
+                          Map<String, Long> mediaSizes, // tên file media đã tải (chữ thường) -> dung lượng byte
+                          Function<Set<String>, Map<String, String>> existingHashLookup, // hàm nhận tập hash -> trả map hash -> mã câu đã có trong ngân hàng
+                          ParsedWorkbook existingSystemWb) { // dữ liệu đã có trên hệ thống của nguồn này (để báo trùng), có thể null
 
-        public Context(Track track, boolean fullExam, boolean assessment,
-                       Map<String, Long> mediaSizes,
-                       Function<Set<String>, Map<String, String>> existingHashLookup) {
-            this(track, fullExam, assessment, mediaSizes, existingHashLookup, null);
+        // constructor phụ không có existingSystemWb
+        public Context(Track track, boolean fullExam, boolean assessment, // cấp thi, cờ đề đầy đủ, cờ đánh giá
+                       Map<String, Long> mediaSizes, // media đã tải
+                       Function<Set<String>, Map<String, String>> existingHashLookup) { // hàm tra hash
+            this(track, fullExam, assessment, mediaSizes, existingHashLookup, null); // gọi constructor chính với existingSystemWb = null
         }
     }
 
-    /**
-     * Kết quả kiểm: danh sách lỗi + cảnh báo; errorCount() đếm lỗi, warningCount() = tổng − lỗi.
-     */
-    public record Result(List<ImportIssue> issues) {
-        public long errorCount() {
-            return issues.stream().filter(ImportIssue::isError).count();
+    // ===== RECORD Result: KẾT QUẢ KIỂM TRA =====
+    // Trả về cho ExamImportService để lưu vào ImportJob và hiện trên màn hình
+    public record Result(List<ImportIssue> issues) { // issues = danh sách lỗi + cảnh báo
+        public long errorCount() { // số lỗi (chặn kích hoạt)
+            return issues.stream().filter(ImportIssue::isError).count(); // đếm issue có isError()
         }
 
-        public long warningCount() {
-            return issues.size() - errorCount();
+        public long warningCount() { // số cảnh báo
+            return issues.size() - errorCount(); // tổng trừ số lỗi
         }
     }
 
-    static final long LARGE_AUDIO_BYTES = 6L * 1024 * 1024;  // audio lớn hơn 6 MB → cảnh báo nặng
-    private static final Pattern CAUSE = Pattern.compile("^c([1-9]|10)$", Pattern.CASE_INSENSITIVE);  // cause_hint hợp lệ: c1..c10
-    private static final Pattern MULTI_ANSWER = Pattern.compile("^\\s*[1-4]\\s*([,;/ ]+\\s*[1-4]\\s*)+$");  // ô đáp án có nhiều số (ví dụ "1,3") → lỗi, chỉ được một đáp án
-    private static final ObjectMapper JSON = new ObjectMapper();
+    static final long LARGE_AUDIO_BYTES = 6L * 1024 * 1024; // ngưỡng file nghe lớn bất thường: 6 MB (package-private để test)
+    private static final Pattern CAUSE = Pattern.compile("^c([1-9]|10)$", Pattern.CASE_INSENSITIVE); // cause_hint hợp lệ: c1..c10
+    private static final Pattern MULTI_ANSWER = Pattern.compile("^\\s*[1-4]\\s*([,;/ ]+\\s*[1-4]\\s*)+$"); // nhận dạng đáp án ghi nhiều số, vd "1,3"
+    private static final ObjectMapper JSON = new ObjectMapper(); // bộ đọc JSON cho chart_json
 
+    // constructor private: không tạo đối tượng
     private ExamImportValidator() {
     }
 
-    /**
-     * [3.8.5 bước 14–24] HÀM KIỂM CHÍNH: giữ lỗi đọc file, kiểm câu trắc nghiệm, câu Viết, media thừa;
-     * sắp lỗi trước – cảnh báo sau.
-     */
-    public static Result validate(ParsedWorkbook wb, Context ctx) {
-        List<ImportIssue> issues = new ArrayList<>(wb.issues);
-        validateQuestions(wb, ctx, issues);
-        validateWriting(wb, ctx, issues);
-        warnUnusedMedia(wb, ctx, issues);
-        issues.sort(Comparator.comparing((ImportIssue i) -> i.isError() ? 0 : 1)
-                .thenComparing(i -> i.sheet() == null ? "" : i.sheet())
-                .thenComparing(i -> i.skill() == null ? "" : i.skill())
-                .thenComparing(i -> i.no() == null ? 0 : i.no()));
-        return new Result(issues);
+    // ===== KIỂM TRA TOÀN BỘ FILE =====
+    // Gọi từ ExamImportService (upload / xem lại / kích hoạt nguồn đề)
+    public static Result validate(ParsedWorkbook wb, Context ctx) { // wb = dữ liệu đã đọc từ Excel, ctx = dữ liệu ngoài
+        List<ImportIssue> issues = new ArrayList<>(wb.issues); // bắt đầu với lỗi đọc file mà parser đã ghi
+        validateQuestions(wb, ctx, issues); // kiểm tra câu trắc nghiệm
+        validateWriting(wb, ctx, issues); // kiểm tra câu Viết
+        warnUnusedMedia(wb, ctx, issues); // cảnh báo file media tải lên nhưng không dùng
+        issues.sort(Comparator.comparing((ImportIssue i) -> i.isError() ? 0 : 1) // sắp xếp: lỗi trước, cảnh báo sau
+                .thenComparing(i -> i.sheet() == null ? "" : i.sheet()) // rồi theo sheet
+                .thenComparing(i -> i.skill() == null ? "" : i.skill()) // rồi theo kỹ năng
+                .thenComparing(i -> i.no() == null ? 0 : i.no())); // rồi theo số câu
+        return new Result(issues); // trả Result cho ExamImportService
     }
 
     // ------------------------------------------------------------------ QUESTIONS
 
-    /**
-     * Kiểm từng câu trắc nghiệm: có số câu và kỹ năng (không được là Viết), số câu thuộc đúng phần,
-     * không trùng số câu, dạng câu khớp track + kỹ năng (hoặc tự suy dạng theo số câu), rồi kiểm nội dung từng dòng.
-     * Đề đầy đủ → kiểm thêm cấu trúc đủ mọi ô câu.
-     */
+    // ===== KIỂM TRA CÂU TRẮC NGHIỆM =====
+    // Gọi từ validate()
     private static void validateQuestions(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
-        final String S = ParsedWorkbook.SHEET_QUESTIONS;
-        Map<String, QuestionRow> bySlot = new HashMap<>();
+        final String S = ParsedWorkbook.SHEET_QUESTIONS; // tên sheet dùng khi ghi lỗi
+        Map<String, QuestionRow> bySlot = new HashMap<>(); // map "kỹ năng#số câu" -> dòng, để phát hiện trùng và kiểm tra cấu trúc
 
-        for (QuestionRow q : wb.questions) {
-            String skillName = q.skill == null ? null : q.skill.name();
-            if (q.no == null) {
-                issues.add(ImportIssue.error(S, q.row, skillName, null,
-                        "Cột no phải là số nguyên (đang là \"" + nz(q.noRaw) + "\")."));
+        for (QuestionRow q : wb.questions) { // duyệt từng câu
+            String skillName = q.skill == null ? null : q.skill.name(); // tên kỹ năng (để ghi lỗi)
+            if (q.no == null) { // số câu không đọc được
+                issues.add(ImportIssue.error(S, q.row, skillName, null, // lỗi: no phải là số
+                        "Cột no phải là số nguyên (đang là \"" + nz(q.noRaw) + "\").")); // hiện giá trị gốc
             }
-            if (q.skill == null) {
-                issues.add(ImportIssue.error(S, q.row, null, q.no,
-                        "Cột skill phải là LISTENING hoặc READING (đang là \"" + nz(q.skillRaw) + "\")."));
-            } else if (q.skill == Skill.WRITING) {
-                issues.add(ImportIssue.error(S, q.row, skillName, q.no,
-                        "Câu Viết nhập ở sheet WRITING, không nhập ở sheet QUESTIONS."));
-                continue;
+            if (q.skill == null) { // kỹ năng không hợp lệ
+                issues.add(ImportIssue.error(S, q.row, null, q.no, // lỗi kỹ năng
+                        "Cột skill phải là LISTENING hoặc READING (đang là \"" + nz(q.skillRaw) + "\").")); // hiện giá trị gốc
+            } else if (q.skill == Skill.WRITING) { // câu Viết nằm nhầm sheet trắc nghiệm
+                issues.add(ImportIssue.error(S, q.row, skillName, q.no, // báo lỗi
+                        "Câu Viết nhập ở sheet WRITING, không nhập ở sheet QUESTIONS.")); // hướng dẫn nhập ở sheet WRITING
+                continue; // bỏ qua câu này
             }
-            if (q.no == null || q.skill == null) continue;
+            if (q.no == null || q.skill == null) continue; // thiếu số câu / kỹ năng thì không kiểm tra tiếp
 
-            Optional<QuestionTypeCatalog.Section> section = QuestionTypeCatalog.section(ctx.track(), q.skill);
-            if (section.isEmpty() || !section.get().contains(q.no)) {
-                String range = section.map(s -> s.firstNo() + "–" + s.lastNo()).orElse("?");
-                issues.add(ImportIssue.error(S, q.row, skillName, q.no,
-                        "Số câu ngoài phạm vi: " + ctx.track().getLabel() + " phần " + q.skill.getLabel()
-                                + " chỉ có câu " + range + "."));
-                continue;
-            }
-
-            String slot = q.skill + "#" + q.no;
-            QuestionRow first = bySlot.putIfAbsent(slot, q);
-            if (first != null) {
-                issues.add(ImportIssue.error(S, q.row, skillName, q.no,
-                        "Trùng (skill, no) với dòng " + first.row + "."));
-                continue;
+            Optional<QuestionTypeCatalog.Section> section = QuestionTypeCatalog.section(ctx.track(), q.skill); // khoảng số câu hợp lệ của phần thi (QuestionTypeCatalog.section)
+            if (section.isEmpty() || !section.get().contains(q.no)) { // số câu nằm ngoài khoảng
+                String range = section.map(s -> s.firstNo() + "–" + s.lastNo()).orElse("?"); // nhãn khoảng "1–30"
+                issues.add(ImportIssue.error(S, q.row, skillName, q.no, // báo lỗi ngoài phạm vi
+                        "Số câu ngoài phạm vi: " + ctx.track().getLabel() + " phần " + q.skill.getLabel() // kèm cấp thi + kỹ năng
+                                + " chỉ có câu " + range + ".")); // và khoảng hợp lệ
+                continue; // bỏ qua câu này
             }
 
-            QuestionTypeDef defaultType = QuestionTypeCatalog.resolve(ctx.track(), q.skill, q.no).orElse(null);
-            QuestionTypeDef appliedType = defaultType;
+            String slot = q.skill + "#" + q.no; // khoá vị trí "kỹ năng#số câu"
+            QuestionRow first = bySlot.putIfAbsent(slot, q); // lưu dòng đầu tiên chiếm vị trí
+            if (first != null) { // đã có dòng khác cùng vị trí
+                issues.add(ImportIssue.error(S, q.row, skillName, q.no, // báo trùng
+                        "Trùng (skill, no) với dòng " + first.row + ".")); // kèm số dòng trước
+                continue; // bỏ qua
+            }
 
-            if (!blank(q.typeCode)) {
-                Optional<QuestionTypeDef> customType = QuestionTypeCatalog.byCode(q.typeCode);
-                if (customType.isPresent() && customType.get().track() == ctx.track() && customType.get().skill() == q.skill) {
-                    q.resolvedType = customType.get().code();
-                    appliedType = customType.get();
-                } else {
-                    issues.add(ImportIssue.error(S, q.row, skillName, q.no,
-                            "Mã dạng câu \"" + q.typeCode + "\" không hợp lệ cho " + ctx.track().getLabel()
-                                    + " phần " + q.skill.getLabel() + ". Hãy tra cứu tại sheet DANG_CAU."));
-                    q.resolvedType = defaultType != null ? defaultType.code() : null;
+            QuestionTypeDef defaultType = QuestionTypeCatalog.resolve(ctx.track(), q.skill, q.no).orElse(null); // dạng mặc định theo số câu
+            QuestionTypeDef appliedType = defaultType; // dạng thực dùng để kiểm tra
+
+            if (!blank(q.typeCode)) { // file có ghi mã dạng
+                Optional<QuestionTypeDef> customType = QuestionTypeCatalog.byCode(q.typeCode); // tra định nghĩa dạng theo mã
+                if (customType.isPresent() && customType.get().track() == ctx.track() && customType.get().skill() == q.skill) { // mã hợp lệ và đúng cấp + kỹ năng
+                    q.resolvedType = customType.get().code(); // ghi mã dạng đã xác nhận vào dòng (dùng khi lưu)
+                    appliedType = customType.get(); // dùng dạng này để kiểm tra nội dung
+                } else { // trường hợp còn lại
+                    issues.add(ImportIssue.error(S, q.row, skillName, q.no, // mã không hợp lệ -> lỗi
+                            "Mã dạng câu \"" + q.typeCode + "\" không hợp lệ cho " + ctx.track().getLabel() // kèm mã sai và cấp thi
+                                    + " phần " + q.skill.getLabel() + ". Hãy tra cứu tại sheet DANG_CAU.")); // gợi ý tra sheet DANG_CAU
+                    q.resolvedType = defaultType != null ? defaultType.code() : null; // tạm dùng dạng mặc định
                 }
-            } else {
+            } else { // trường hợp còn lại
                 // Để trống: tự động lấy dạng mặc định theo vị trí câu
-                if (defaultType != null) {
-                    q.resolvedType = defaultType.code();
-                } else {
-                    issues.add(ImportIssue.error(S, q.row, skillName, q.no,
-                            "Không xác định được dạng câu mặc định cho câu " + q.no + "."));
+                if (defaultType != null) { // có dạng mặc định
+                    q.resolvedType = defaultType.code(); // dùng luôn
+                } else { // trường hợp còn lại
+                    issues.add(ImportIssue.error(S, q.row, skillName, q.no, // không suy được dạng
+                            "Không xác định được dạng câu mặc định cho câu " + q.no + ".")); // báo lỗi
                 }
             }
 
-            if (appliedType != null) {
-                validateRowContent(q, appliedType, ctx, issues);
+            if (appliedType != null) { // có dạng để kiểm tra
+                validateRowContent(q, appliedType, ctx, issues); // kiểm tra phương án / đáp án / giải thích... qua validateRowContent()
             }
         }
 
-        validateGroups(wb, ctx, issues);
-        validateStimulus(wb, ctx, issues);
-        warnDuplicateContent(wb, ctx, issues);
-        if (ctx.fullExam()) validateStructure(bySlot, ctx, issues);
+        validateGroups(wb, ctx, issues); // kiểm tra nhóm câu dùng chung bài
+        validateStimulus(wb, ctx, issues); // kiểm tra đoạn nghe / đoạn văn
+        warnDuplicateContent(wb, ctx, issues); // cảnh báo câu trùng (trong file, với hệ thống, với ngân hàng)
+        if (ctx.fullExam()) validateStructure(bySlot, ctx, issues); // đề đầy đủ thì kiểm tra đủ số câu từng dạng
     }
 
-    /**
-     * Kiểm nội dung một câu: đủ 4 phương án và không trùng nhau; đáp án là một số 1–4;
-     * thiếu giải thích tiếng Việt → cảnh báo; cause_hint c1–c10; purpose EXAM / PRACTICE; ảnh phải đã tải.
-     */
+    // ===== Hàm phụ: KIỂM TRA NỘI DUNG 1 CÂU =====
+    // Gọi từ validateQuestions()
     private static void validateRowContent(QuestionRow q, QuestionTypeDef type, Context ctx, List<ImportIssue> issues) {
-        final String S = ParsedWorkbook.SHEET_QUESTIONS;
-        String sk = q.skill.name();
+        final String S = ParsedWorkbook.SHEET_QUESTIONS; // tên sheet
+        String sk = q.skill.name(); // tên kỹ năng
 
-        List<Integer> missingOpts = new ArrayList<>();
-        for (int k = 0; k < 4; k++) if (blank(q.options[k])) missingOpts.add(k + 1);
-        if (!missingOpts.isEmpty()) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no, "Thiếu phương án " + joinInts(missingOpts) + "."));
+        List<Integer> missingOpts = new ArrayList<>(); // các phương án bị thiếu
+        for (int k = 0; k < 4; k++) if (blank(q.options[k])) missingOpts.add(k + 1); // phương án trống thì ghi lại số thứ tự
+        if (!missingOpts.isEmpty()) { // có phương án thiếu
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, "Thiếu phương án " + joinInts(missingOpts) + ".")); // báo lỗi thiếu phương án
         } else {
-            Set<String> seen = new HashSet<>();
-            for (int k = 0; k < 4; k++) {
-                if (!seen.add(normalize(q.options[k]))) {
-                    issues.add(ImportIssue.error(S, q.row, sk, q.no, "Các phương án bị trùng nhau (opt_" + (k + 1) + ")."));
-                    break;
+            Set<String> seen = new HashSet<>(); // tập phương án đã gặp (sau normalize)
+            for (int k = 0; k < 4; k++) { // duyệt 4 phương án
+                if (!seen.add(normalize(q.options[k]))) { // phương án trùng với phương án trước
+                    issues.add(ImportIssue.error(S, q.row, sk, q.no, "Các phương án bị trùng nhau (opt_" + (k + 1) + ").")); // báo lỗi trùng
+                    break; // chỉ báo 1 lần
                 }
             }
         }
 
-        if (q.answerRaw == null) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no, "Thiếu đáp án (answer)."));
-        } else if (MULTI_ANSWER.matcher(q.answerRaw).matches()) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no,
-                    "File đánh dấu nhiều đáp án đúng (\"" + q.answerRaw + "\"); mỗi câu chỉ có đúng 1 đáp án."));
-        } else if (q.answer == null || q.answer < 1 || q.answer > 4) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no, "answer phải là số 1–4 (đang là \"" + q.answerRaw + "\")."));
+        if (q.answerRaw == null) { // không có đáp án
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, "Thiếu đáp án (answer).")); // báo lỗi
+        } else if (MULTI_ANSWER.matcher(q.answerRaw).matches()) { // ghi nhiều đáp án
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, // báo lỗi
+                    "File đánh dấu nhiều đáp án đúng (\"" + q.answerRaw + "\"); mỗi câu chỉ có đúng 1 đáp án.")); // mỗi câu chỉ 1 đáp án
+        } else if (q.answer == null || q.answer < 1 || q.answer > 4) { // đáp án không phải 1..4
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, "answer phải là số 1–4 (đang là \"" + q.answerRaw + "\").")); // báo lỗi
         }
 
-        if (blank(q.explanationVi)) {
-            issues.add(ImportIssue.warning(S, q.row, sk, q.no, "Thiếu giải thích tiếng Việt (explanation_vi)."));
+        if (blank(q.explanationVi)) { // thiếu giải thích
+            issues.add(ImportIssue.warning(S, q.row, sk, q.no, "Thiếu giải thích tiếng Việt (explanation_vi).")); // chỉ cảnh báo
         }
-        if (q.causeHint != null && !CAUSE.matcher(q.causeHint).matches()) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no, "cause_hint phải là c1–c10 (đang là \"" + q.causeHint + "\")."));
+        if (q.causeHint != null && !CAUSE.matcher(q.causeHint).matches()) { // cause_hint sai định dạng
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, "cause_hint phải là c1–c10 (đang là \"" + q.causeHint + "\").")); // báo lỗi
         }
-        if (q.purpose != null && !q.purpose.equals("EXAM") && !q.purpose.equals("PRACTICE")) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no, "purpose chỉ nhận EXAM hoặc PRACTICE (đang là \"" + q.purpose + "\")."));
+        if (q.purpose != null && !q.purpose.equals("EXAM") && !q.purpose.equals("PRACTICE")) { // purpose không phải EXAM/PRACTICE
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, "purpose chỉ nhận EXAM hoặc PRACTICE (đang là \"" + q.purpose + "\").")); // báo lỗi
         }
-        if (ctx.assessment() && q.purpose != null) {
-            issues.add(ImportIssue.warning(S, q.row, sk, q.no,
-                    "Nguồn dành riêng cho đánh giá: mọi câu sẽ có purpose = ASSESSMENT, cột purpose bị bỏ qua."));
+        if (ctx.assessment() && q.purpose != null) { // nguồn đánh giá mà vẫn ghi purpose
+            issues.add(ImportIssue.warning(S, q.row, sk, q.no, // cảnh báo
+                    "Nguồn dành riêng cho đánh giá: mọi câu sẽ có purpose = ASSESSMENT, cột purpose bị bỏ qua.")); // purpose sẽ bị ghi đè = ASSESSMENT
         }
 
-        if (!blank(q.imageFile) && !ctx.mediaSizes().containsKey(key(q.imageFile))) {
-            issues.add(ImportIssue.error(S, q.row, sk, q.no, "Thiếu file ảnh " + q.imageFile + "."));
+        if (!blank(q.imageFile) && !ctx.mediaSizes().containsKey(key(q.imageFile))) { // có ghi file ảnh nhưng chưa tải file đó lên
+            issues.add(ImportIssue.error(S, q.row, sk, q.no, "Thiếu file ảnh " + q.imageFile + ".")); // báo lỗi thiếu ảnh
         }
     }
 
-    /**
-     * Câu cùng khối (dạng nhóm) phải có đủ các câu của khối và cùng một mã nhóm; một mã nhóm không được dùng cho hai khối khác nhau.
-     */
+    // ===== Hàm phụ: KIỂM TRA NHÓM CÂU =====
+    // Gọi từ validateQuestions()
+    // Dạng 2-câu/bài: các câu trong cùng block phải đủ cặp và chung một group_id.
     private static void validateGroups(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
-        final String S = ParsedWorkbook.SHEET_QUESTIONS;
-        Map<String, QuestionRow> bySlot = wb.questions.stream()
-                .filter(q -> q.resolvedType != null)
-                .collect(Collectors.toMap(q -> q.skill + "#" + q.no, q -> q, (a, b) -> a));
-        Map<String, String> groupOwner = new HashMap<>();
+        final String S = ParsedWorkbook.SHEET_QUESTIONS; // tên sheet
+        Map<String, QuestionRow> bySlot = wb.questions.stream() // map vị trí -> dòng
+                .filter(q -> q.resolvedType != null) // chỉ lấy câu đã xác định dạng
+                .collect(Collectors.toMap(q -> q.skill + "#" + q.no, q -> q, (a, b) -> a)); // khoá "kỹ năng#số câu"; trùng thì giữ dòng đầu
+        Map<String, String> groupOwner = new HashMap<>(); // group_id -> khối đang sở hữu (phát hiện dùng 1 group cho 2 khối)
 
-        for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) {
-            for (List<Integer> block : type.blocks()) {
-                List<QuestionRow> present = block.stream()
-                        .map(n -> bySlot.get(type.skill() + "#" + n)).filter(Objects::nonNull).toList();
-                if (present.isEmpty()) continue;
-                String blockLabel = block.get(0) + (block.size() > 1 ? "–" + block.get(block.size() - 1) : "");
+        for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) { // duyệt các dạng trắc nghiệm của cấp thi
+            for (List<Integer> block : type.blocks()) { // duyệt từng khối câu của dạng
+                List<QuestionRow> present = block.stream() // các câu của khối có trong file
+                        .map(n -> bySlot.get(type.skill() + "#" + n)).filter(Objects::nonNull).toList(); // tra theo vị trí, bỏ câu không có
+                if (present.isEmpty()) continue; // khối không có câu nào thì bỏ qua
+                String blockLabel = block.get(0) + (block.size() > 1 ? "–" + block.get(block.size() - 1) : ""); // nhãn khối, vd "19–20"
 
-                if (block.size() > 1) {
-                    if (present.size() < block.size()) {
-                        List<Integer> missing = block.stream()
-                                .filter(n -> !bySlot.containsKey(type.skill() + "#" + n)).toList();
-                        issues.add(ImportIssue.error(S, present.get(0).row, type.skill().name(), present.get(0).no,
-                                "Câu " + blockLabel + " (" + type.code() + ") dùng chung một bài nhưng thiếu câu " + joinInts(missing) + "."));
+                if (block.size() > 1) { // khối từ 2 câu
+                    if (present.size() < block.size()) { // thiếu câu trong khối
+                        List<Integer> missing = block.stream() // các số câu bị thiếu
+                                .filter(n -> !bySlot.containsKey(type.skill() + "#" + n)).toList(); // lọc câu chưa có
+                        issues.add(ImportIssue.error(S, present.get(0).row, type.skill().name(), present.get(0).no, // báo lỗi ở dòng đầu khối
+                                "Câu " + blockLabel + " (" + type.code() + ") dùng chung một bài nhưng thiếu câu " + joinInts(missing) + ".")); // kèm danh sách câu thiếu
                     }
-                    Set<String> gids = present.stream().map(q -> q.groupId).filter(Objects::nonNull).collect(Collectors.toSet());
-                    boolean anyBlank = present.stream().anyMatch(q -> blank(q.groupId));
-                    if (anyBlank || gids.size() != 1) {
-                        issues.add(ImportIssue.error(S, present.get(0).row, type.skill().name(), present.get(0).no,
-                                "Câu " + blockLabel + " (" + type.code() + ") phải có cùng một group_id."));
+                    Set<String> gids = present.stream().map(q -> q.groupId).filter(Objects::nonNull).collect(Collectors.toSet()); // các group_id khác nhau trong khối
+                    boolean anyBlank = present.stream().anyMatch(q -> blank(q.groupId)); // có câu chưa ghi group_id
+                    if (anyBlank || gids.size() != 1) { // thiếu hoặc khác group_id
+                        issues.add(ImportIssue.error(S, present.get(0).row, type.skill().name(), present.get(0).no, // báo lỗi
+                                "Câu " + blockLabel + " (" + type.code() + ") phải có cùng một group_id.")); // yêu cầu cùng group_id
                     }
                 }
-                for (QuestionRow q : present) {
-                    if (blank(q.groupId)) continue;
-                    String gk = q.skill + "#" + q.groupId.trim();
-                    String owner = groupOwner.putIfAbsent(gk, type.code() + ":" + blockLabel);
-                    if (owner != null && !owner.equals(type.code() + ":" + blockLabel)) {
-                        issues.add(ImportIssue.error(S, q.row, q.skill.name(), q.no,
-                                "group_id \"" + q.groupId + "\" đang dùng cho câu khác (" + owner.replace(":", " câu ") + ")."));
+                for (QuestionRow q : present) { // duyệt câu trong khối
+                    if (blank(q.groupId)) continue; // chưa có group_id thì bỏ qua
+                    String gk = q.skill + "#" + q.groupId.trim(); // khoá "kỹ năng#group_id"
+                    String owner = groupOwner.putIfAbsent(gk, type.code() + ":" + blockLabel); // ghi khối sở hữu group_id nếu chưa có
+                    if (owner != null && !owner.equals(type.code() + ":" + blockLabel)) { // group_id đã thuộc khối khác
+                        issues.add(ImportIssue.error(S, q.row, q.skill.name(), q.no, // báo lỗi dùng trùng
+                                "group_id \"" + q.groupId + "\" đang dùng cho câu khác (" + owner.replace(":", " câu ") + ").")); // kèm khối đang dùng
                     }
                 }
             }
         }
     }
 
-    /**
-     * Kiểm "tài liệu nguồn" của câu: câu Nghe bắt buộc có lời thoại (script_ko); chưa có / chưa tìm thấy file nghe → cảnh báo.
-     */
+    // ===== Hàm phụ: KIỂM TRA ĐOẠN NGHE / ĐOẠN VĂN =====
+    // Gọi từ validateQuestions()
+    // Đoạn nghe / đoạn văn dùng chung theo block: chỉ cần một dòng trong block có dữ liệu.
     private static void validateStimulus(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
-        final String S = ParsedWorkbook.SHEET_QUESTIONS;
-        Map<String, QuestionRow> bySlot = wb.questions.stream()
-                .filter(q -> q.resolvedType != null)
-                .collect(Collectors.toMap(q -> q.skill + "#" + q.no, q -> q, (a, b) -> a));
+        final String S = ParsedWorkbook.SHEET_QUESTIONS; // tên sheet
+        Map<String, QuestionRow> bySlot = wb.questions.stream() // map vị trí -> dòng
+                .filter(q -> q.resolvedType != null) // chỉ câu đã có dạng
+                .collect(Collectors.toMap(q -> q.skill + "#" + q.no, q -> q, (a, b) -> a)); // khoá vị trí
 
-        for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) {
-            for (List<Integer> block : type.blocks()) {
-                List<QuestionRow> present = block.stream()
-                        .map(n -> bySlot.get(type.skill() + "#" + n)).filter(Objects::nonNull).toList();
-                if (present.isEmpty()) continue;
-                QuestionRow head = present.get(0);
-                String sk = type.skill().name();
+        for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) { // duyệt dạng trắc nghiệm
+            for (List<Integer> block : type.blocks()) { // duyệt từng khối
+                List<QuestionRow> present = block.stream() // các câu có trong file
+                        .map(n -> bySlot.get(type.skill() + "#" + n)).filter(Objects::nonNull).toList(); // tra theo vị trí
+                if (present.isEmpty()) continue; // không có câu thì bỏ qua
+                QuestionRow head = present.get(0); // câu đầu khối (dùng khi báo lỗi)
+                String sk = type.skill().name(); // tên kỹ năng
 
-                if (type.skill() == Skill.LISTENING) {
-                    Set<String> audios = present.stream().map(q -> q.audioFile).filter(a -> !blank(a))
-                            .map(String::trim).collect(Collectors.toCollection(LinkedHashSet::new));
-                    if (audios.isEmpty() && ctx.mediaSizes() != null) {
-                        String matched = findMatchingAudio(ctx.mediaSizes().keySet(), block.get(0));
-                        if (matched != null) {
-                            audios.add(matched);
-                            for (QuestionRow q : present) q.audioFile = matched;
+                if (type.skill() == Skill.LISTENING) { // phần Nghe
+                    Set<String> audios = present.stream().map(q -> q.audioFile).filter(a -> !blank(a)) // các file nghe khác nhau trong khối
+                            .map(String::trim).collect(Collectors.toCollection(LinkedHashSet::new)); // cắt khoảng trắng, giữ thứ tự
+                    if (audios.isEmpty() && ctx.mediaSizes() != null) { // chưa ghi file nghe mà có danh sách media đã tải
+                        String matched = findMatchingAudio(ctx.mediaSizes().keySet(), block.get(0)); // đoán file theo số câu qua findMatchingAudio()
+                        if (matched != null) { // đoán được
+                            audios.add(matched); // dùng file này
+                            for (QuestionRow q : present) q.audioFile = matched; // gán file cho mọi câu trong khối
                         }
                     }
-                    if (audios.isEmpty()) {
-                        issues.add(ImportIssue.warning(S, head.row, sk, head.no, "Câu Nghe chưa có file âm thanh. Bạn có thể tải file mp3 ở mục tệp đính kèm."));
+                    if (audios.isEmpty()) { // vẫn không có file nghe
+                        issues.add(ImportIssue.warning(S, head.row, sk, head.no, "Câu Nghe chưa có file âm thanh. Bạn có thể tải file mp3 ở mục tệp đính kèm.")); // chỉ cảnh báo (có thể tải file sau)
                     } else {
-                        if (audios.size() > 1) {
-                            issues.add(ImportIssue.error(S, head.row, sk, head.no,
-                                    "Các câu dùng chung đoạn nghe phải cùng một audio_file (" + String.join(", ", audios) + ")."));
+                        if (audios.size() > 1) { // nhiều file nghe khác nhau trong 1 khối
+                            issues.add(ImportIssue.error(S, head.row, sk, head.no, // báo lỗi
+                                    "Các câu dùng chung đoạn nghe phải cùng một audio_file (" + String.join(", ", audios) + ").")); // liệt kê các file
                         }
-                        for (String a : audios) {
-                            Long size = ctx.mediaSizes().get(key(a));
-                            if (size == null) {
-                                issues.add(ImportIssue.warning(S, head.row, sk, head.no, "Chưa tìm thấy file âm thanh " + a + " trong danh sách tệp đã tải."));
-                            } else if (size > LARGE_AUDIO_BYTES) {
-                                issues.add(ImportIssue.warning(S, head.row, sk, head.no,
-                                        "File âm thanh " + a + " lớn bất thường (" + (size / 1024 / 1024) + " MB, có thể dài hơn 4 phút)."));
+                        for (String a : audios) { // duyệt từng file nghe
+                            Long size = ctx.mediaSizes().get(key(a)); // dung lượng file đã tải
+                            if (size == null) { // chưa tải file
+                                issues.add(ImportIssue.warning(S, head.row, sk, head.no, "Chưa tìm thấy file âm thanh " + a + " trong danh sách tệp đã tải.")); // cảnh báo
+                            } else if (size > LARGE_AUDIO_BYTES) { // file quá 6 MB
+                                issues.add(ImportIssue.warning(S, head.row, sk, head.no, // cảnh báo file lớn
+                                        "File âm thanh " + a + " lớn bất thường (" + (size / 1024 / 1024) + " MB, có thể dài hơn 4 phút).")); // kèm dung lượng MB
                             }
                         }
                     }
-                    if (present.stream().allMatch(q -> blank(q.scriptKo))) {
-                        issues.add(ImportIssue.error(S, head.row, sk, head.no, "Câu Nghe bắt buộc có lời thoại (script_ko)."));
+                    if (present.stream().allMatch(q -> blank(q.scriptKo))) { // cả khối không có lời thoại
+                        issues.add(ImportIssue.error(S, head.row, sk, head.no, "Câu Nghe bắt buộc có lời thoại (script_ko).")); // báo lỗi bắt buộc script_ko
                     }
-                } else if (type.passageRequired()) {
-                    boolean hasPassage = present.stream().anyMatch(q -> !blank(q.passageKo));
-                    boolean hasImage = present.stream().anyMatch(q -> !blank(q.imageFile));
-                    if (!hasPassage && !hasImage) {
-                        issues.add(ImportIssue.error(S, head.row, sk, head.no,
-                                "Câu Đọc dạng " + type.code() + " bắt buộc có đoạn văn (passage_ko) hoặc ảnh (image_file)."));
+                } else if (type.passageRequired()) { // phần Đọc mà dạng bắt buộc có đoạn văn
+                    boolean hasPassage = present.stream().anyMatch(q -> !blank(q.passageKo)); // có đoạn văn
+                    boolean hasImage = present.stream().anyMatch(q -> !blank(q.imageFile)); // có ảnh
+                    if (!hasPassage && !hasImage) { // không có cả hai
+                        issues.add(ImportIssue.error(S, head.row, sk, head.no, // báo lỗi
+                                "Câu Đọc dạng " + type.code() + " bắt buộc có đoạn văn (passage_ko) hoặc ảnh (image_file).")); // yêu cầu passage_ko hoặc image_file
                     }
                 }
             }
         }
     }
 
-    /**
-     * Cảnh báo câu trùng nội dung: trùng nhau trong cùng file, hoặc trùng câu đã có trong ngân hàng ở nguồn đề khác.
-     */
+    // ===== Hàm phụ: CẢNH BÁO CÂU TRÙNG =====
+    // Gọi từ validateQuestions(); chỉ cảnh báo, không chặn
     private static void warnDuplicateContent(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
         // 1. Kiểm tra trùng lặp giữa các câu trong file Excel (MCQ: trùng đoạn văn/lời thoại và 4 phương án, hoặc trùng đề bài và 4 phương án)
-        for (int i = 0; i < wb.questions.size(); i++) {
-            QuestionRow q1 = wb.questions.get(i);
-            if (q1.skill == null || q1.no == null) continue;
-            for (int j = i + 1; j < wb.questions.size(); j++) {
-                QuestionRow q2 = wb.questions.get(j);
-                if (q2.skill == null || q2.no == null || q1.skill != q2.skill) continue;
+        for (int i = 0; i < wb.questions.size(); i++) { // so từng cặp câu trong file
+            QuestionRow q1 = wb.questions.get(i); // câu thứ nhất
+            if (q1.skill == null || q1.no == null) continue; // thiếu kỹ năng / số câu thì bỏ
+            for (int j = i + 1; j < wb.questions.size(); j++) { // duyệt câu sau
+                QuestionRow q2 = wb.questions.get(j); // câu thứ hai
+                if (q2.skill == null || q2.no == null || q1.skill != q2.skill) continue; // chỉ so câu cùng kỹ năng
 
-                String sname = q2.skill == Skill.LISTENING ? "NGHE" : "DOC";
-                String p1 = normalize(q1.passageKo != null ? q1.passageKo : q1.scriptKo);
-                String p2 = normalize(q2.passageKo != null ? q2.passageKo : q2.scriptKo);
-                boolean hasPassage = !p1.isEmpty();
-                boolean samePassage = hasPassage && p1.equals(p2);
+                String sname = q2.skill == Skill.LISTENING ? "NGHE" : "DOC"; // tên sheet theo kỹ năng
+                String p1 = normalize(q1.passageKo != null ? q1.passageKo : q1.scriptKo); // ngữ liệu câu 1 (đoạn văn, không có thì lời thoại)
+                String p2 = normalize(q2.passageKo != null ? q2.passageKo : q2.scriptKo); // ngữ liệu câu 2
+                boolean hasPassage = !p1.isEmpty(); // câu 1 có ngữ liệu
+                boolean samePassage = hasPassage && p1.equals(p2); // trùng ngữ liệu
 
-                boolean optBlank1 = isAllOptionsBlank(q1.options);
-                boolean optBlank2 = isAllOptionsBlank(q2.options);
-                boolean sameOptions = !optBlank1 && !optBlank2 && areOptionsEqual(q1.options, q2.options);
+                boolean optBlank1 = isAllOptionsBlank(q1.options); // câu 1 trống phương án
+                boolean optBlank2 = isAllOptionsBlank(q2.options); // câu 2 trống phương án
+                boolean sameOptions = !optBlank1 && !optBlank2 && areOptionsEqual(q1.options, q2.options); // trùng cả 4 phương án
 
-                boolean sameAnswer = q1.answer != null && q1.answer.equals(q2.answer);
-                String pr1 = normalize(q1.promptKo);
-                String pr2 = normalize(q2.promptKo);
-                boolean hasPrompt = !pr1.isEmpty();
-                boolean samePrompt = hasPrompt && pr1.equals(pr2);
+                boolean sameAnswer = q1.answer != null && q1.answer.equals(q2.answer); // cùng đáp án
+                String pr1 = normalize(q1.promptKo); // đề bài câu 1
+                String pr2 = normalize(q2.promptKo); // đề bài câu 2
+                boolean hasPrompt = !pr1.isEmpty(); // câu 1 có đề bài
+                boolean samePrompt = hasPrompt && pr1.equals(pr2); // trùng đề bài
 
-                if (samePassage && sameOptions) {
-                    String reason = "Trùng đoạn văn/ngữ liệu và 4 phương án" + (sameAnswer ? " (cùng đáp án đúng " + q1.answer + ")" : "");
-                    issues.add(ImportIssue.warning(sname, q2.row, q2.skill.name(), q2.no,
-                            "Trùng câu với Câu " + q1.no + " (dòng " + q1.row + "): " + reason + "."));
-                } else if (!hasPassage && samePrompt && sameOptions) {
-                    String reason = "Trùng câu hỏi/đề bài và 4 phương án" + (sameAnswer ? " (cùng đáp án đúng " + q1.answer + ")" : "");
-                    issues.add(ImportIssue.warning(sname, q2.row, q2.skill.name(), q2.no,
-                            "Trùng câu với Câu " + q1.no + " (dòng " + q1.row + "): " + reason + "."));
+                if (samePassage && sameOptions) { // trùng ngữ liệu + phương án
+                    String reason = "Trùng đoạn văn/ngữ liệu và 4 phương án" + (sameAnswer ? " (cùng đáp án đúng " + q1.answer + ")" : ""); // lý do (kèm đáp án nếu trùng)
+                    issues.add(ImportIssue.warning(sname, q2.row, q2.skill.name(), q2.no, // cảnh báo ở câu sau
+                            "Trùng câu với Câu " + q1.no + " (dòng " + q1.row + "): " + reason + ".")); // kèm số câu, số dòng câu trước
+                } else if (!hasPassage && samePrompt && sameOptions) { // không có ngữ liệu nhưng trùng đề + phương án
+                    String reason = "Trùng câu hỏi/đề bài và 4 phương án" + (sameAnswer ? " (cùng đáp án đúng " + q1.answer + ")" : ""); // lý do
+                    issues.add(ImportIssue.warning(sname, q2.row, q2.skill.name(), q2.no, // cảnh báo
+                            "Trùng câu với Câu " + q1.no + " (dòng " + q1.row + "): " + reason + ".")); // kèm vị trí câu trước
                 }
             }
         }
 
         // 2. Kiểm tra trùng lặp câu Viết trong file Excel
-        for (int i = 0; i < wb.writings.size(); i++) {
-            WritingRow w1 = wb.writings.get(i);
-            if (w1.no == null) continue;
-            for (int j = i + 1; j < wb.writings.size(); j++) {
-                WritingRow w2 = wb.writings.get(j);
-                if (w2.no == null) continue;
-                String pr1 = normalize(w1.promptKo);
-                String pr2 = normalize(w2.promptKo);
-                String pass1 = normalize(w1.passageKo);
-                String pass2 = normalize(w2.passageKo);
-                if (!pr1.isEmpty() && pr1.equals(pr2) && pass1.equals(pass2)) {
-                    issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w2.row, "WRITING", w2.no,
-                            "Trùng câu với Câu " + w1.no + " (dòng " + w1.row + "): Trùng đề bài và đoạn văn."));
+        for (int i = 0; i < wb.writings.size(); i++) { // so từng cặp câu Viết
+            WritingRow w1 = wb.writings.get(i); // câu thứ nhất
+            if (w1.no == null) continue; // thiếu số câu thì bỏ
+            for (int j = i + 1; j < wb.writings.size(); j++) { // duyệt câu sau
+                WritingRow w2 = wb.writings.get(j); // câu thứ hai
+                if (w2.no == null) continue; // thiếu số câu thì bỏ
+                String pr1 = normalize(w1.promptKo); // đề câu 1
+                String pr2 = normalize(w2.promptKo); // đề câu 2
+                String pass1 = normalize(w1.passageKo); // đoạn văn câu 1
+                String pass2 = normalize(w2.passageKo); // đoạn văn câu 2
+                if (!pr1.isEmpty() && pr1.equals(pr2) && pass1.equals(pass2)) { // trùng đề và đoạn văn
+                    issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w2.row, "WRITING", w2.no, // cảnh báo
+                            "Trùng câu với Câu " + w1.no + " (dòng " + w1.row + "): Trùng đề bài và đoạn văn.")); // kèm vị trí câu trước
                 }
             }
         }
 
         // 3. Kiểm tra đối chiếu với dữ liệu hiện có trên hệ thống của nguồn đề này
-        if (ctx.existingSystemWb() != null) {
-            checkDuplicateWithExistingSystem(wb, ctx.existingSystemWb(), issues);
+        if (ctx.existingSystemWb() != null) { // có dữ liệu cũ của nguồn đề
+            checkDuplicateWithExistingSystem(wb, ctx.existingSystemWb(), issues); // so với dữ liệu cũ qua checkDuplicateWithExistingSystem()
         }
 
         // 4. Kiểm tra trùng nội dung với câu đã có trong ngân hàng
-        Map<QuestionRow, String> rowHash = new HashMap<>();
-        for (QuestionRow q : wb.questions) {
-            if (q.resolvedType == null || (blank(q.promptKo) && blank(q.passageKo))) continue;
-            rowHash.put(q, contentHash(q));
+        Map<QuestionRow, String> rowHash = new HashMap<>(); // câu -> hash nội dung
+        for (QuestionRow q : wb.questions) { // duyệt câu
+            if (q.resolvedType == null || (blank(q.promptKo) && blank(q.passageKo))) continue; // bỏ câu chưa có dạng hoặc không có nội dung
+            rowHash.put(q, contentHash(q)); // băm nội dung qua contentHash()
         }
-        if (!rowHash.isEmpty() && ctx.existingHashLookup() != null) {
-            Map<String, String> existing = ctx.existingHashLookup().apply(new HashSet<>(rowHash.values()));
-            for (Map.Entry<QuestionRow, String> e : rowHash.entrySet()) {
-                String code = existing.get(e.getValue());
-                if (code != null) {
-                    QuestionRow q = e.getKey();
-                    String sname = q.skill == Skill.LISTENING ? "NGHE" : (q.skill == Skill.READING ? "DOC" : ParsedWorkbook.SHEET_QUESTIONS);
-                    issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no,
-                            "Câu trùng nội dung với câu " + code + " đã có trong ngân hàng."));
+        if (!rowHash.isEmpty() && ctx.existingHashLookup() != null) { // có hash và có hàm tra DB
+            Map<String, String> existing = ctx.existingHashLookup().apply(new HashSet<>(rowHash.values())); // gọi hàm tra (do ExamImportService truyền vào, đọc bảng câu hỏi)
+            for (Map.Entry<QuestionRow, String> e : rowHash.entrySet()) { // duyệt từng câu đã băm
+                String code = existing.get(e.getValue()); // mã câu trong ngân hàng có cùng hash
+                if (code != null) { // có câu trùng
+                    QuestionRow q = e.getKey(); // dòng trong file
+                    String sname = q.skill == Skill.LISTENING ? "NGHE" : (q.skill == Skill.READING ? "DOC" : ParsedWorkbook.SHEET_QUESTIONS); // tên sheet theo kỹ năng
+                    issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no, // cảnh báo
+                            "Câu trùng nội dung với câu " + code + " đã có trong ngân hàng.")); // kèm mã câu trong ngân hàng
                 }
             }
         }
     }
 
-    /**
-     * So bản mới với bản đề đang có trong hệ thống để báo câu trùng / câu bị thay đổi.
-     */
+    // ===== Hàm phụ: SO VỚI DỮ LIỆU ĐÃ CÓ CỦA NGUỒN ĐỀ =====
+    // Gọi từ warnDuplicateContent() khi Context có existingSystemWb
     private static void checkDuplicateWithExistingSystem(ParsedWorkbook wb, ParsedWorkbook existingWb, List<ImportIssue> issues) {
-        if (existingWb == null) return;
+        if (existingWb == null) return; // không có dữ liệu cũ
 
         // 1. Kiểm tra trắc nghiệm (MCQ)
-        if (wb.questions != null && existingWb.questions != null && !existingWb.questions.isEmpty()) {
-            Map<String, QuestionRow> existingBySlot = new HashMap<>();
-            for (QuestionRow eq : existingWb.questions) {
-                if (eq.skill != null && eq.no != null) {
-                    existingBySlot.put(eq.skill.name() + "#" + eq.no, eq);
+        if (wb.questions != null && existingWb.questions != null && !existingWb.questions.isEmpty()) { // cả hai bên có câu trắc nghiệm
+            Map<String, QuestionRow> existingBySlot = new HashMap<>(); // map vị trí -> câu cũ
+            for (QuestionRow eq : existingWb.questions) { // duyệt câu cũ
+                if (eq.skill != null && eq.no != null) { // có kỹ năng và số câu
+                    existingBySlot.put(eq.skill.name() + "#" + eq.no, eq); // lưu theo vị trí
                 }
             }
 
-            for (QuestionRow q : wb.questions) {
-                if (q.skill == null || q.no == null) continue;
-                String sname = q.skill == Skill.LISTENING ? "NGHE" : (q.skill == Skill.READING ? "DOC" : ParsedWorkbook.SHEET_QUESTIONS);
-                String slotKey = q.skill.name() + "#" + q.no;
+            for (QuestionRow q : wb.questions) { // duyệt câu trong file mới
+                if (q.skill == null || q.no == null) continue; // thiếu thông tin thì bỏ
+                String sname = q.skill == Skill.LISTENING ? "NGHE" : (q.skill == Skill.READING ? "DOC" : ParsedWorkbook.SHEET_QUESTIONS); // tên sheet theo kỹ năng
+                String slotKey = q.skill.name() + "#" + q.no; // khoá vị trí
 
-                QuestionRow sameSlot = existingBySlot.get(slotKey);
-                if (sameSlot != null) {
-                    boolean existHasContent = !blank(sameSlot.promptKo) || !blank(sameSlot.passageKo)
-                            || !blank(sameSlot.scriptKo) || !isAllOptionsBlank(sameSlot.options);
-                    boolean incomingHasContent = !blank(q.promptKo) || !blank(q.passageKo)
-                            || !blank(q.scriptKo) || !isAllOptionsBlank(q.options);
+                QuestionRow sameSlot = existingBySlot.get(slotKey); // câu cũ cùng vị trí
+                if (sameSlot != null) { // có câu cũ cùng vị trí
+                    boolean existHasContent = !blank(sameSlot.promptKo) || !blank(sameSlot.passageKo) // câu cũ có nội dung
+                            || !blank(sameSlot.scriptKo) || !isAllOptionsBlank(sameSlot.options); // (đề, đoạn văn, lời thoại hoặc phương án)
+                    boolean incomingHasContent = !blank(q.promptKo) || !blank(q.passageKo) // câu mới có nội dung
+                            || !blank(q.scriptKo) || !isAllOptionsBlank(q.options); // (đề, đoạn văn, lời thoại hoặc phương án)
 
-                    if (existHasContent && incomingHasContent) {
-                        String h1 = contentHash(q);
-                        String h2 = contentHash(sameSlot);
-                        boolean sameContent = h1.equals(h2);
-                        boolean sameAnswer = Objects.equals(q.answer, sameSlot.answer);
+                    if (existHasContent && incomingHasContent) { // cả hai có nội dung
+                        String h1 = contentHash(q); // hash câu mới
+                        String h2 = contentHash(sameSlot); // hash câu cũ
+                        boolean sameContent = h1.equals(h2); // trùng nội dung
+                        boolean sameAnswer = Objects.equals(q.answer, sameSlot.answer); // trùng đáp án
 
-                        if (sameContent && sameAnswer) {
-                            String ansStr = q.answer != null ? ("đáp án " + q.answer) : "";
-                            issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no,
-                                    "Trùng câu với Câu " + q.no + " đã có trên hệ thống (nội dung và " + ansStr + " trùng khớp hoàn toàn, nếu nhập sẽ ghi đè dữ liệu cũ)."));
-                        } else if (sameContent) {
-                            issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no,
-                                    "Trùng câu với Câu " + q.no + " đã có trên hệ thống (nội dung trùng khớp nhưng khác đáp án: file là " + q.answer + ", hệ thống là " + sameSlot.answer + ", nếu nhập sẽ ghi đè dữ liệu cũ)."));
-                        } else {
-                            issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no,
-                                    "Trùng số câu: Câu " + q.no + " đã có nội dung trên hệ thống (nội dung khác, nếu xác nhận nhập sẽ ghi đè lên câu hiện có)."));
+                        if (sameContent && sameAnswer) { // trùng hoàn toàn
+                            String ansStr = q.answer != null ? ("đáp án " + q.answer) : ""; // nhãn đáp án
+                            issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no, // cảnh báo sẽ ghi đè
+                                    "Trùng câu với Câu " + q.no + " đã có trên hệ thống (nội dung và " + ansStr + " trùng khớp hoàn toàn, nếu nhập sẽ ghi đè dữ liệu cũ).")); // nội dung + đáp án trùng
+                        } else if (sameContent) { // chỉ trùng nội dung
+                            issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no, // cảnh báo khác đáp án
+                                    "Trùng câu với Câu " + q.no + " đã có trên hệ thống (nội dung trùng khớp nhưng khác đáp án: file là " + q.answer + ", hệ thống là " + sameSlot.answer + ", nếu nhập sẽ ghi đè dữ liệu cũ).")); // hiện 2 đáp án
+                        } else { // khác nội dung
+                            issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no, // cảnh báo trùng số câu
+                                    "Trùng số câu: Câu " + q.no + " đã có nội dung trên hệ thống (nội dung khác, nếu xác nhận nhập sẽ ghi đè lên câu hiện có).")); // xác nhận nhập sẽ ghi đè
                         }
                     }
-                } else {
-                    boolean incomingHasContent = !blank(q.promptKo) || !blank(q.passageKo)
-                            || !blank(q.scriptKo) || !isAllOptionsBlank(q.options);
-                    if (incomingHasContent) {
-                        String h1 = contentHash(q);
-                        for (QuestionRow eq : existingWb.questions) {
-                            if (eq.skill != q.skill || eq.no == null) continue;
-                            boolean eqHasContent = !blank(eq.promptKo) || !blank(eq.passageKo)
-                                    || !blank(eq.scriptKo) || !isAllOptionsBlank(eq.options);
-                            if (eqHasContent && h1.equals(contentHash(eq))) {
-                                issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no,
-                                        "Trùng nội dung với Câu " + eq.no + " đã có trên hệ thống (trùng ngữ liệu và các phương án)."));
-                                break;
+                } else { // không có câu cũ cùng vị trí
+                    boolean incomingHasContent = !blank(q.promptKo) || !blank(q.passageKo) // câu mới có nội dung
+                            || !blank(q.scriptKo) || !isAllOptionsBlank(q.options); // (đề, đoạn văn, lời thoại hoặc phương án)
+                    if (incomingHasContent) { // có nội dung
+                        String h1 = contentHash(q); // hash câu mới
+                        for (QuestionRow eq : existingWb.questions) { // so với mọi câu cũ
+                            if (eq.skill != q.skill || eq.no == null) continue; // khác kỹ năng thì bỏ
+                            boolean eqHasContent = !blank(eq.promptKo) || !blank(eq.passageKo) // câu cũ có nội dung
+                                    || !blank(eq.scriptKo) || !isAllOptionsBlank(eq.options); // (đề, đoạn văn, lời thoại hoặc phương án)
+                            if (eqHasContent && h1.equals(contentHash(eq))) { // trùng hash
+                                issues.add(ImportIssue.warning(sname, q.row, q.skill.name(), q.no, // cảnh báo trùng nội dung ở vị trí khác
+                                        "Trùng nội dung với Câu " + eq.no + " đã có trên hệ thống (trùng ngữ liệu và các phương án).")); // kèm số câu cũ
+                                break; // chỉ báo 1 lần
                             }
                         }
                     }
@@ -468,46 +444,46 @@ public final class ExamImportValidator {
         }
 
         // 2. Kiểm tra câu tự luận Viết
-        if (wb.writings != null && existingWb.writings != null && !existingWb.writings.isEmpty()) {
-            Map<Integer, WritingRow> existingWByNo = new HashMap<>();
-            for (WritingRow ew : existingWb.writings) {
-                if (ew.no != null) existingWByNo.put(ew.no, ew);
+        if (wb.writings != null && existingWb.writings != null && !existingWb.writings.isEmpty()) { // cả hai bên có câu Viết
+            Map<Integer, WritingRow> existingWByNo = new HashMap<>(); // map số câu -> câu Viết cũ
+            for (WritingRow ew : existingWb.writings) { // duyệt câu cũ
+                if (ew.no != null) existingWByNo.put(ew.no, ew); // lưu theo số câu
             }
 
-            for (WritingRow w : wb.writings) {
-                if (w.no == null) continue;
-                WritingRow sameNo = existingWByNo.get(w.no);
-                if (sameNo != null) {
-                    boolean existWHasContent = !blank(sameNo.promptKo) || !blank(sameNo.passageKo) || !blank(sameNo.modelAnswer);
-                    boolean incomingWHasContent = !blank(w.promptKo) || !blank(w.passageKo) || !blank(w.modelAnswer);
+            for (WritingRow w : wb.writings) { // duyệt câu Viết mới
+                if (w.no == null) continue; // thiếu số câu thì bỏ
+                WritingRow sameNo = existingWByNo.get(w.no); // câu cũ cùng số
+                if (sameNo != null) { // có câu cũ cùng số
+                    boolean existWHasContent = !blank(sameNo.promptKo) || !blank(sameNo.passageKo) || !blank(sameNo.modelAnswer); // câu cũ có nội dung
+                    boolean incomingWHasContent = !blank(w.promptKo) || !blank(w.passageKo) || !blank(w.modelAnswer); // câu mới có nội dung
 
-                    if (existWHasContent && incomingWHasContent) {
-                        String pr1 = normalize(w.promptKo);
-                        String pr2 = normalize(sameNo.promptKo);
-                        String pass1 = normalize(w.passageKo);
-                        String pass2 = normalize(sameNo.passageKo);
-                        if (pr1.equals(pr2) && pass1.equals(pass2)) {
-                            issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w.row, "WRITING", w.no,
-                                    "Trùng câu với Câu " + w.no + " đã có trên hệ thống (đề bài và đoạn văn trùng khớp, nếu nhập sẽ ghi đè dữ liệu cũ)."));
+                    if (existWHasContent && incomingWHasContent) { // cả hai có nội dung
+                        String pr1 = normalize(w.promptKo); // đề mới
+                        String pr2 = normalize(sameNo.promptKo); // đề cũ
+                        String pass1 = normalize(w.passageKo); // đoạn văn mới
+                        String pass2 = normalize(sameNo.passageKo); // đoạn văn cũ
+                        if (pr1.equals(pr2) && pass1.equals(pass2)) { // trùng đề + đoạn văn
+                            issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w.row, "WRITING", w.no, // cảnh báo sẽ ghi đè
+                                    "Trùng câu với Câu " + w.no + " đã có trên hệ thống (đề bài và đoạn văn trùng khớp, nếu nhập sẽ ghi đè dữ liệu cũ).")); // nội dung trùng khớp
                         } else {
-                            issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w.row, "WRITING", w.no,
-                                    "Trùng số câu: Câu " + w.no + " đã có nội dung trên hệ thống (nội dung khác, nếu xác nhận nhập sẽ ghi đè lên câu hiện có)."));
+                            issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w.row, "WRITING", w.no, // khác nội dung
+                                    "Trùng số câu: Câu " + w.no + " đã có nội dung trên hệ thống (nội dung khác, nếu xác nhận nhập sẽ ghi đè lên câu hiện có).")); // cảnh báo trùng số câu
                         }
                     }
-                } else {
-                    boolean incomingWHasContent = !blank(w.promptKo) || !blank(w.passageKo) || !blank(w.modelAnswer);
-                    if (incomingWHasContent) {
-                        String pr1 = normalize(w.promptKo);
-                        String pass1 = normalize(w.passageKo);
-                        for (WritingRow ew : existingWb.writings) {
-                            if (ew.no == null) continue;
-                            boolean ewHasContent = !blank(ew.promptKo) || !blank(ew.passageKo) || !blank(ew.modelAnswer);
-                            String pr2 = normalize(ew.promptKo);
-                            String pass2 = normalize(ew.passageKo);
-                            if (ewHasContent && !pr1.isEmpty() && pr1.equals(pr2) && pass1.equals(pass2)) {
-                                issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w.row, "WRITING", w.no,
-                                        "Trùng nội dung với Câu " + ew.no + " đã có trên hệ thống (trùng đề bài và đoạn văn)."));
-                                break;
+                } else { // trường hợp còn lại
+                    boolean incomingWHasContent = !blank(w.promptKo) || !blank(w.passageKo) || !blank(w.modelAnswer); // không có câu cũ cùng số
+                    if (incomingWHasContent) { // câu mới có nội dung
+                        String pr1 = normalize(w.promptKo); // đề mới
+                        String pass1 = normalize(w.passageKo); // đoạn văn mới
+                        for (WritingRow ew : existingWb.writings) { // so mọi câu cũ
+                            if (ew.no == null) continue; // thiếu số câu thì bỏ
+                            boolean ewHasContent = !blank(ew.promptKo) || !blank(ew.passageKo) || !blank(ew.modelAnswer); // câu cũ có nội dung
+                            String pr2 = normalize(ew.promptKo); // đề cũ
+                            String pass2 = normalize(ew.passageKo); // đoạn văn cũ
+                            if (ewHasContent && !pr1.isEmpty() && pr1.equals(pr2) && pass1.equals(pass2)) { // trùng đề + đoạn văn
+                                issues.add(ImportIssue.warning(ParsedWorkbook.SHEET_WRITING, w.row, "WRITING", w.no, // cảnh báo
+                                        "Trùng nội dung với Câu " + ew.no + " đã có trên hệ thống (trùng đề bài và đoạn văn).")); // kèm số câu cũ
+                                break; // chỉ báo 1 lần
                             }
                         }
                     }
@@ -516,236 +492,216 @@ public final class ExamImportValidator {
         }
     }
 
-    /**
-     * Cả 4 phương án đều trống.
-     */
+    // Hàm phụ: 4 phương án đều trống. Gọi từ warnDuplicateContent(), checkDuplicateWithExistingSystem()
     private static boolean isAllOptionsBlank(String[] opts) {
-        if (opts == null) return true;
-        for (String o : opts) {
-            if (!blank(o)) return false;
+        if (opts == null) return true; // không có mảng
+        for (String o : opts) { // duyệt phương án
+            if (!blank(o)) return false; // có 1 phương án có chữ
         }
-        return true;
+        return true; // tất cả trống
     }
 
-    /**
-     * Hai bộ phương án giống nhau (sau khi chuẩn hóa).
-     */
+    // Hàm phụ: 4 phương án giống nhau (sau normalize). Gọi từ warnDuplicateContent()
     private static boolean areOptionsEqual(String[] o1, String[] o2) {
-        if (o1 == null || o2 == null || o1.length != 4 || o2.length != 4) return false;
-        for (int k = 0; k < 4; k++) {
-            if (!normalize(o1[k]).equals(normalize(o2[k]))) return false;
+        if (o1 == null || o2 == null || o1.length != 4 || o2.length != 4) return false; // thiếu hoặc không đủ 4 phương án
+        for (int k = 0; k < 4; k++) { // so từng phương án
+            if (!normalize(o1[k]).equals(normalize(o2[k]))) return false; // khác nhau
         }
-        return true;
+        return true; // giống cả 4
     }
 
-    /**
-     * Đề đầy đủ: mỗi dạng câu phải đủ số câu yêu cầu ở đúng các số câu của dạng; thiếu → lỗi "Không đủ số câu dạng …: thiếu câu …".
-     */
+    // ===== Hàm phụ: KIỂM TRA CẤU TRÚC ĐỀ ĐẦY ĐỦ =====
+    // Gọi từ validateQuestions() khi ctx.fullExam() = true
+    // Nguồn khai là đề đầy đủ: mọi dạng phải đủ số câu theo cấu trúc TOPIK.
     private static void validateStructure(Map<String, QuestionRow> bySlot, Context ctx, List<ImportIssue> issues) {
-        for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) {
-            List<Integer> missing = type.numbers().stream()
-                    .filter(n -> !bySlot.containsKey(type.skill() + "#" + n)).toList();
-            if (!missing.isEmpty()) {
-                issues.add(ImportIssue.error(ParsedWorkbook.SHEET_QUESTIONS, null, type.skill().name(), missing.get(0),
-                        "Không đủ số câu dạng " + type.code() + " (" + type.name() + ", cần " + type.requiredCount()
-                                + " câu " + type.rangeLabel() + "): thiếu câu " + joinInts(missing) + "."));
+        for (QuestionTypeDef type : QuestionTypeCatalog.mcqTypes(ctx.track())) { // duyệt dạng trắc nghiệm của cấp thi
+            List<Integer> missing = type.numbers().stream() // các số câu của dạng chưa có trong file
+                    .filter(n -> !bySlot.containsKey(type.skill() + "#" + n)).toList(); // lọc theo vị trí
+            if (!missing.isEmpty()) { // có câu thiếu
+                issues.add(ImportIssue.error(ParsedWorkbook.SHEET_QUESTIONS, null, type.skill().name(), missing.get(0), // báo lỗi
+                        "Không đủ số câu dạng " + type.code() + " (" + type.name() + ", cần " + type.requiredCount() // kèm dạng, tên dạng, số câu cần
+                                + " câu " + type.rangeLabel() + "): thiếu câu " + joinInts(missing) + ".")); // khoảng câu và câu thiếu
             }
         }
     }
 
     // ------------------------------------------------------------------ WRITING
 
-    /**
-     * Kiểm câu Viết: chỉ TOPIK II có; số câu 51–54, không trùng; câu 51–52 cần đáp án chấp nhận cho ㉠ và ㉡ và bài mẫu; thiếu ghi chú chấm → cảnh báo; đề TOPIK II đầy đủ phải đủ 4 câu.
-     */
+    // ===== KIỂM TRA CÂU VIẾT =====
+    // Gọi từ validate()
     private static void validateWriting(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
-        final String S = ParsedWorkbook.SHEET_WRITING;
-        if (ctx.track() == Track.TOPIK_I) {
-            if (!wb.writings.isEmpty()) {
-                issues.add(ImportIssue.warning(S, null, "WRITING", null,
+        final String S = ParsedWorkbook.SHEET_WRITING; // tên sheet WRITING
+        if (ctx.track() == Track.TOPIK_I) { // TOPIK I không có phần Viết
+            if (!wb.writings.isEmpty()) { // mà file vẫn có câu Viết
+                issues.add(ImportIssue.warning(S, null, "WRITING", null, // cảnh báo sẽ bỏ qua
                         "TOPIK I không có phần Viết; sheet WRITING sẽ bị bỏ qua."));
             }
-            return;
+            return; // dừng
         }
-        if (ctx.fullExam() && !wb.hasWritingSheet) {
-            issues.add(ImportIssue.error(S, null, "WRITING", null, "Đề TOPIK II đầy đủ cần sheet WRITING với câu 51–54."));
-            return;
+        if (ctx.fullExam() && !wb.hasWritingSheet) { // đề TOPIK II đầy đủ mà thiếu sheet Viết
+            issues.add(ImportIssue.error(S, null, "WRITING", null, "Đề TOPIK II đầy đủ cần sheet WRITING với câu 51–54.")); // báo lỗi
+            return; // dừng
         }
-        Map<Integer, WritingRow> byNo = new HashMap<>();
-        for (WritingRow w : wb.writings) {
-            if (w.no == null || w.no < 51 || w.no > 54) {
-                issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Cột no của sheet WRITING chỉ nhận 51, 52, 53, 54 (đang là \"" + nz(w.noRaw) + "\")."));
-                continue;
+        Map<Integer, WritingRow> byNo = new HashMap<>(); // map số câu -> dòng
+        for (WritingRow w : wb.writings) { // duyệt câu Viết
+            if (w.no == null || w.no < 51 || w.no > 54) { // số câu ngoài 51..54
+                issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Cột no của sheet WRITING chỉ nhận 51, 52, 53, 54 (đang là \"" + nz(w.noRaw) + "\").")); // báo lỗi
+                continue; // bỏ qua
             }
-            WritingRow prev = byNo.putIfAbsent(w.no, w);
-            if (prev != null) {
-                issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Trùng câu " + w.no + " với dòng " + prev.row + "."));
-                continue;
+            WritingRow prev = byNo.putIfAbsent(w.no, w); // lưu dòng đầu tiên của số câu
+            if (prev != null) { // trùng số câu
+                issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Trùng câu " + w.no + " với dòng " + prev.row + ".")); // báo lỗi
+                continue; // bỏ qua
             }
-            if ((w.no == 51 || w.no == 52) && blank(w.modelAnswer) && (!blank(w.keys1) || !blank(w.keys2))) {
-                String k1 = w.keys1 != null ? w.keys1.split("\\|")[0].trim() : "";
-                String k2 = w.keys2 != null ? w.keys2.split("\\|")[0].trim() : "";
-                w.modelAnswer = "㉠ " + k1 + " ㉡ " + k2;
+            if ((w.no == 51 || w.no == 52) && blank(w.modelAnswer) && (!blank(w.keys1) || !blank(w.keys2))) { // câu 51–52 thiếu bài mẫu nhưng có đáp án
+                String k1 = w.keys1 != null ? w.keys1.split("\\|")[0].trim() : ""; // đáp án đầu của ㉠
+                String k2 = w.keys2 != null ? w.keys2.split("\\|")[0].trim() : ""; // đáp án đầu của ㉡
+                w.modelAnswer = "㉠ " + k1 + " ㉡ " + k2; // tự ghép bài mẫu
             }
-            if (w.no <= 52 && blank(w.modelAnswer)) issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Thiếu bài mẫu / đáp án chuẩn (model_answer)."));
-            if (w.no == 51 || w.no == 52) {
-                if (blank(w.keys1) || blank(w.keys2)) {
-                    issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Câu " + w.no + " cần đáp án chấp nhận cho cả ㉠ (keys_1) và ㉡ (keys_2)."));
+            if (w.no <= 52 && blank(w.modelAnswer)) issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Thiếu bài mẫu / đáp án chuẩn (model_answer).")); // câu 51–52 vẫn thiếu bài mẫu -> lỗi
+            if (w.no == 51 || w.no == 52) { // câu 51–52
+                if (blank(w.keys1) || blank(w.keys2)) { // thiếu đáp án ㉠ hoặc ㉡
+                    issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Câu " + w.no + " cần đáp án chấp nhận cho cả ㉠ (keys_1) và ㉡ (keys_2).")); // báo lỗi
                 }
-                String combined = (w.promptKo == null ? "" : w.promptKo) + " " + (w.passageKo == null ? "" : w.passageKo);
-                if (!combined.contains("㉠") || !combined.contains("㉡")) {
-                    issues.add(ImportIssue.warning(S, w.row, "WRITING", w.no, "Đề câu " + w.no + " nên có hai chỗ trống ( ㉠ ) và ( ㉡ )."));
+                String combined = (w.promptKo == null ? "" : w.promptKo) + " " + (w.passageKo == null ? "" : w.passageKo); // ghép đề + đoạn văn
+                if (!combined.contains("㉠") || !combined.contains("㉡")) { // không có chỗ trống ㉠/㉡
+                    issues.add(ImportIssue.warning(S, w.row, "WRITING", w.no, "Đề câu " + w.no + " nên có hai chỗ trống ( ㉠ ) và ( ㉡ ).")); // cảnh báo
                 }
             }
-            if (w.no >= 53) validateChart(w, ctx, issues);
-            if (blank(w.rubricNote)) {
-                issues.add(ImportIssue.warning(S, w.row, "WRITING", w.no, "Chưa có ghi chú tiêu chí chấm (rubric_note)."));
+            if (w.no >= 53) validateChart(w, ctx, issues); // câu 53–54: kiểm tra biểu đồ qua validateChart()
+            if (blank(w.rubricNote)) { // thiếu ghi chú chấm
+                issues.add(ImportIssue.warning(S, w.row, "WRITING", w.no, "Chưa có ghi chú tiêu chí chấm (rubric_note).")); // cảnh báo
             }
         }
-        if (ctx.fullExam() || !wb.writings.isEmpty()) {
-            for (int n = 51; n <= 54; n++) {
-                if (!byNo.containsKey(n) && (ctx.fullExam())) {
-                    issues.add(ImportIssue.error(S, null, "WRITING", n, "Sheet WRITING thiếu câu " + n + "."));
+        if (ctx.fullExam() || !wb.writings.isEmpty()) { // đề đầy đủ hoặc có câu Viết
+            for (int n = 51; n <= 54; n++) { // duyệt câu 51..54
+                if (!byNo.containsKey(n) && (ctx.fullExam())) { // thiếu câu và là đề đầy đủ
+                    issues.add(ImportIssue.error(S, null, "WRITING", n, "Sheet WRITING thiếu câu " + n + ".")); // báo lỗi thiếu câu
                 }
             }
         }
     }
 
-    /**
-     * Biểu đồ câu Viết: chuỗi bắt đầu bằng "[" phải đúng dạng [["nhãn", số], …]; còn lại coi là tên ảnh và ảnh phải đã tải.
-     */
+    // ===== Hàm phụ: KIỂM TRA chart_json =====
+    // Gọi từ validateWriting() cho câu 53–54
     private static void validateChart(WritingRow w, Context ctx, List<ImportIssue> issues) {
-        final String S = ParsedWorkbook.SHEET_WRITING;
-        if (blank(w.chartJson)) {
-            return;
+        final String S = ParsedWorkbook.SHEET_WRITING; // tên sheet
+        if (blank(w.chartJson)) { // không có biểu đồ
+            return; // bỏ qua
         }
-        String v = w.chartJson.trim();
-        if (v.startsWith("[")) {
-            try {
-                JsonNode node = JSON.readTree(v);
-                boolean ok = node.isArray() && node.size() > 0;
-                for (JsonNode item : node) {
-                    ok &= item.isArray() && item.size() == 2 && item.get(0).isTextual() && item.get(1).isNumber();
+        String v = w.chartJson.trim(); // giá trị đã trim
+        if (v.startsWith("[")) { // dạng JSON mảng
+            try { // thử đọc JSON
+                JsonNode node = JSON.readTree(v); // đọc qua Jackson
+                boolean ok = node.isArray() && node.size() > 0; // phải là mảng không rỗng
+                for (JsonNode item : node) { // duyệt từng phần tử
+                    ok &= item.isArray() && item.size() == 2 && item.get(0).isTextual() && item.get(1).isNumber(); // mỗi phần tử là ["nhãn", số]
                 }
-                if (!ok) throw new IllegalArgumentException();
-            } catch (Exception e) {
-                issues.add(ImportIssue.error(S, w.row, "WRITING", w.no,
-                        "chart_json không đúng định dạng [[\"nhãn\", số], …]."));
+                if (!ok) throw new IllegalArgumentException(); // sai định dạng -> nhảy xuống catch
+            } catch (Exception e) { // lỗi đọc JSON
+                issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, // báo lỗi
+                        "chart_json không đúng định dạng [[\"nhãn\", số], …].")); // hướng dẫn định dạng đúng
             }
-        } else if (!ctx.mediaSizes().containsKey(key(v))) {
-            issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Thiếu file ảnh biểu đồ " + v + "."));
+        } else if (!ctx.mediaSizes().containsKey(key(v))) { // không phải JSON -> là tên file ảnh; chưa tải thì lỗi
+            issues.add(ImportIssue.error(S, w.row, "WRITING", w.no, "Thiếu file ảnh biểu đồ " + v + ".")); // báo lỗi thiếu ảnh biểu đồ
         }
     }
 
-    /**
-     * Cảnh báo file media đã tải mà không câu nào dùng.
-     */
+    // ===== Hàm phụ: CẢNH BÁO MEDIA KHÔNG DÙNG =====
+    // Gọi từ validate()
     private static void warnUnusedMedia(ParsedWorkbook wb, Context ctx, List<ImportIssue> issues) {
-        Set<String> used = new HashSet<>();
-        for (QuestionRow q : wb.questions) {
-            if (!blank(q.audioFile)) used.add(key(q.audioFile));
-            if (!blank(q.imageFile)) used.add(key(q.imageFile));
+        Set<String> used = new HashSet<>(); // tập tên file được dùng
+        for (QuestionRow q : wb.questions) { // duyệt câu trắc nghiệm
+            if (!blank(q.audioFile)) used.add(key(q.audioFile)); // file nghe
+            if (!blank(q.imageFile)) used.add(key(q.imageFile)); // file ảnh
         }
-        for (WritingRow w : wb.writings) {
-            if (!blank(w.chartJson) && !w.chartJson.trim().startsWith("[")) used.add(key(w.chartJson));
+        for (WritingRow w : wb.writings) { // duyệt câu Viết
+            if (!blank(w.chartJson) && !w.chartJson.trim().startsWith("[")) used.add(key(w.chartJson)); // chart_json là tên file ảnh
         }
-        List<String> unused = ctx.mediaSizes().keySet().stream().filter(k -> !used.contains(k)).sorted().toList();
-        if (!unused.isEmpty()) {
-            issues.add(ImportIssue.warning("MEDIA", null, null, null,
-                    unused.size() + " file đã tải nhưng không được dùng trong Excel: "
-                            + String.join(", ", unused.stream().limit(8).toList()) + (unused.size() > 8 ? "…" : "")));
+        List<String> unused = ctx.mediaSizes().keySet().stream().filter(k -> !used.contains(k)).sorted().toList(); // các file đã tải nhưng không có trong tập dùng
+        if (!unused.isEmpty()) { // có file thừa
+            issues.add(ImportIssue.warning("MEDIA", null, null, null, // cảnh báo ở nhóm MEDIA
+                    unused.size() + " file đã tải nhưng không được dùng trong Excel: " // số file thừa
+                            + String.join(", ", unused.stream().limit(8).toList()) + (unused.size() > 8 ? "…" : ""))); // liệt kê tối đa 8 file
         }
     }
 
     // ------------------------------------------------------------------ helpers
 
-    /**
-     * Khóa so sánh tên file: cắt khoảng trắng, chữ thường.
-     */
+    // ===== CHUẨN HOÁ TÊN FILE =====
+    // Gọi khắp class và từ ExamImportService (so khớp tên media)
     public static String key(String filename) {
-        return filename == null ? null : filename.trim().toLowerCase(Locale.ROOT);
+        return filename == null ? null : filename.trim().toLowerCase(Locale.ROOT); // trim + chữ thường
     }
 
-    /**
-     * Chuẩn hóa chữ để so trùng: chữ thường, bỏ khoảng trắng và dấu câu.
-     */
+    // ===== CHUẨN HOÁ CHUỖI ĐỂ SO TRÙNG =====
+    // Dùng ở các hàm so trùng và contentHash()
     public static String normalize(String s) {
-        if (s == null) return "";
-        return s.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Punct}…“”‘’·]+", "");
+        if (s == null) return ""; // null -> rỗng
+        return s.toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Punct}…“”‘’·]+", ""); // chữ thường, bỏ khoảng trắng và dấu câu
     }
 
-    /**
-     * Mã băm nội dung của một dòng câu (xem hàm bên dưới).
-     */
+    // ===== HASH NỘI DUNG 1 CÂU =====
+    // Gọi từ warnDuplicateContent(), checkDuplicateWithExistingSystem(), ExamImportService
     public static String contentHash(QuestionRow q) {
-        return contentHash(q.promptKo, q.passageKo, q.scriptKo, q.options);
+        return contentHash(q.promptKo, q.passageKo, q.scriptKo, q.options); // gọi bản contentHash(4 tham số) bên dưới
     }
 
-    /**
-     * MÃ BĂM NỘI DUNG để phát hiện câu trùng: SHA-256 của
-     * chuẩn hóa(đề) | chuẩn hóa(đoạn văn) | chuẩn hóa(lời thoại) | chuẩn hóa(4 phương án).
-     * Hai câu chỉ khác khoảng trắng / dấu câu / hoa thường sẽ có cùng mã.
-     */
+    // ===== HASH NỘI DUNG (đề, đoạn văn, lời thoại, phương án) =====
+    // Gọi từ hàm trên, QuestionBankService, PlacementBankSeeder, SamplePaperSeeder: hash lưu vào cột contentHash để phát hiện câu trùng
     public static String contentHash(String prompt, String passage, String script, String[] options) {
-        StringBuilder sb = new StringBuilder(normalize(prompt)).append('|').append(normalize(passage))
-                .append('|').append(normalize(script));
-        if (options != null) {
-            for (String o : options) sb.append('|').append(normalize(o));
+        StringBuilder sb = new StringBuilder(normalize(prompt)).append('|').append(normalize(passage)) // ghép đề | đoạn văn
+                .append('|').append(normalize(script)); // | lời thoại
+        if (options != null) { // có phương án
+            for (String o : options) sb.append('|').append(normalize(o)); // ghép từng phương án
         }
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(d);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        try { // thử băm
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8)); // SHA-256 của chuỗi UTF-8
+            return HexFormat.of().formatHex(d); // đổi sang chuỗi hex
+        } catch (Exception e) { // JVM không có SHA-256 (không xảy ra)
+            throw new IllegalStateException(e); // ném lỗi hệ thống
         }
     }
 
-    /**
-     * Đoán file nghe của câu số no theo các kiểu đặt tên thường gặp ("listening_1.mp3", "l01.mp3", "1.mp3", "cau_1.mp3", "q1.mp3"…), không khớp thì tìm file mp3 có chứa số câu.
-     */
+    // ===== Hàm phụ: ĐOÁN FILE NGHE THEO SỐ CÂU =====
+    // Gọi từ validateStimulus() khi dòng Nghe chưa ghi audio_file
     private static String findMatchingAudio(Set<String> mediaKeys, int no) {
-        if (mediaKeys == null || mediaKeys.isEmpty()) return null;
-        List<String> candidates = List.of(
-                "listening_" + no + ".mp3",
-                "listening_" + String.format("%02d", no) + ".mp3",
-                "l" + no + ".mp3",
-                "l" + String.format("%02d", no) + ".mp3",
-                no + ".mp3",
-                String.format("%02d", no) + ".mp3",
-                "cau_" + no + ".mp3",
-                "q" + no + ".mp3"
+        if (mediaKeys == null || mediaKeys.isEmpty()) return null; // chưa tải file nào
+        List<String> candidates = List.of( // các tên file hay gặp
+                "listening_" + no + ".mp3", // listening_5.mp3
+                "listening_" + String.format("%02d", no) + ".mp3", // listening_05.mp3
+                "l" + no + ".mp3", // l5.mp3
+                "l" + String.format("%02d", no) + ".mp3", // l05.mp3
+                no + ".mp3", // 5.mp3
+                String.format("%02d", no) + ".mp3", // 05.mp3
+                "cau_" + no + ".mp3", // cau_5.mp3
+                "q" + no + ".mp3" // q5.mp3
         );
-        for (String cand : candidates) {
-            String k = key(cand);
-            if (mediaKeys.contains(k)) return cand;
+        for (String cand : candidates) { // thử từng tên
+            String k = key(cand); // chuẩn hoá tên
+            if (mediaKeys.contains(k)) return cand; // có trong danh sách đã tải
         }
-        for (String k : mediaKeys) {
-            if (k.endsWith(".mp3") || !k.contains(".")) {
-                List<Integer> extracted = ExamImportService.extractQuestionNumbers(k);
-                if (extracted.contains(no)) return k;
+        for (String k : mediaKeys) { // không khớp tên mẫu: quét mọi file
+            if (k.endsWith(".mp3") || !k.contains(".")) { // file mp3 hoặc không có đuôi
+                List<Integer> extracted = ExamImportService.extractQuestionNumbers(k); // tách các số câu trong tên file qua ExamImportService.extractQuestionNumbers()
+                if (extracted.contains(no)) return k; // chứa số câu cần tìm
             }
         }
-        return null;
+        return null; // không tìm thấy
     }
 
-    /**
-     * Chuỗi null hoặc toàn khoảng trắng.
-     */
+    // Hàm phụ: chuỗi null hoặc toàn khoảng trắng
     private static boolean blank(String s) {
-        return s == null || s.isBlank();
+        return s == null || s.isBlank(); // kiểm tra trống
     }
 
-    /**
-     * null → chuỗi rỗng.
-     */
+    // Hàm phụ: null -> "" (để in vào thông báo lỗi)
     private static String nz(String s) {
-        return s == null ? "" : s;
+        return s == null ? "" : s; // đổi null thành rỗng
     }
 
-    /**
-     * Nối danh sách số thành chuỗi "1, 3".
-     */
+    // Hàm phụ: nối danh sách số thành "1, 2, 3"
     private static String joinInts(List<Integer> nums) {
-        return nums.stream().map(String::valueOf).collect(Collectors.joining(", "));
+        return nums.stream().map(String::valueOf).collect(Collectors.joining(", ")); // nối bằng dấu phẩy
     }
 }

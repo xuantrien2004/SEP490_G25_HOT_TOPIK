@@ -1,10 +1,12 @@
-package com.hottopik.dto;
+package com.hottopik.dto; // gói com.hottopik.dto
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.LocalDateTime; // ngày giờ
+import java.time.format.DateTimeFormatter; // định dạng ngày giờ
 
-public class    VocabularyDTO {
-    private Long id;
+// ===== VocabularyDTO: TỪ VỰNG CHO GIAO DIỆN =====
+// Dùng ở VocabularyService, ContentVocabularyController, TheoryController
+public class    VocabularyDTO { // class DTO
+    private Long id; // id (khoá chính)
     private String word;            // Từ tiếng Hàn
     private String romanization;     // Phiên âm Latin
     private String meaning;          // Nghĩa tiếng Việt
@@ -19,134 +21,135 @@ public class    VocabularyDTO {
     private String createdAt;        // Ngày tạo dd/MM/yyyy HH:mm
     private String updatedAt;        // Ngày sửa dd/MM/yyyy HH:mm
 
-    public VocabularyDTO() {
-        this.status = "ACTIVE";
-        LocalDateTime now = LocalDateTime.now();
-        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-        this.createdAt = now.format(dtf);
-        this.updatedAt = now.format(dtf);
+    public VocabularyDTO() { // constructor rỗng (JPA / Spring cần)
+        this.status = "ACTIVE"; // mặc định ACTIVE
+        LocalDateTime now = LocalDateTime.now(); // thời điểm hiện tại
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"); // định dạng dd/MM/yyyy HH:mm
+        this.createdAt = now.format(dtf); // ngày tạo
+        this.updatedAt = now.format(dtf); // ngày sửa
     }
 
-    public VocabularyDTO(Long id, String word, String romanization, String meaning, String wordType,
-                         Integer topikLevel, String topic, String audioUrl, String exampleKr,
-                         String exampleVi, String status, String createdAt, String updatedAt) {
-        this.id = id;
-        this.word = word;
-        this.romanization = romanization;
-        this.meaning = meaning;
-        this.wordType = wordType;
-        this.topikLevel = topikLevel;
-        this.topikLevelName = formatTopikName(topikLevel);
-        this.topic = topic;
-        this.audioUrl = audioUrl;
-        this.exampleKr = exampleKr;
-        this.exampleVi = exampleVi;
-        this.status = (status != null && !status.isEmpty()) ? status : "ACTIVE";
-        this.createdAt = createdAt;
-        this.updatedAt = updatedAt;
+    public VocabularyDTO(Long id, String word, String romanization, String meaning, String wordType, // constructor đầy đủ
+                         Integer topikLevel, String topic, String audioUrl, String exampleKr, // cấp, chủ đề, audio, ví dụ Hàn
+                         String exampleVi, String status, String createdAt, String updatedAt) { // ví dụ Việt, trạng thái, ngày tạo / sửa
+        this.id = id; // gán id
+        this.word = word; // gán word
+        this.romanization = romanization; // gán romanization
+        this.meaning = meaning; // gán meaning
+        this.wordType = wordType; // gán wordType
+        this.topikLevel = topikLevel; // gán topikLevel
+        this.topikLevelName = formatTopikName(topikLevel); // tên cấp TOPIK
+        this.topic = topic; // gán topic
+        this.audioUrl = audioUrl; // gán audioUrl
+        this.exampleKr = exampleKr; // gán exampleKr
+        this.exampleVi = exampleVi; // gán exampleVi
+        this.status = (status != null && !status.isEmpty()) ? status : "ACTIVE"; // trống -> ACTIVE
+        this.createdAt = createdAt; // gán createdAt
+        this.updatedAt = updatedAt; // gán updatedAt
     }
 
-    public static String formatTopikName(Integer level) {
-        if (level == null) return "Chưa phân cấp";
-        switch (level) {
-            case 1: return "TOPIK I · Cấp 1";
-            case 2: return "TOPIK I · Cấp 2";
-            case 3: return "TOPIK II · Cấp 3";
-            case 4: return "TOPIK II · Cấp 4";
-            case 5: return "TOPIK II · Cấp 5";
-            case 6: return "TOPIK II · Cấp 6";
-            default: return "Cấp " + level;
+    // ===== CẤP -> TÊN HIỂN THỊ =====
+    public static String formatTopikName(Integer level) { // level = 1..6
+        if (level == null) return "Chưa phân cấp"; // chưa có cấp
+        switch (level) { // theo cấp
+            case 1: return "TOPIK I · Cấp 1"; // cấp 1
+            case 2: return "TOPIK I · Cấp 2"; // cấp 2
+            case 3: return "TOPIK II · Cấp 3"; // cấp 3
+            case 4: return "TOPIK II · Cấp 4"; // cấp 4
+            case 5: return "TOPIK II · Cấp 5"; // cấp 5
+            case 6: return "TOPIK II · Cấp 6"; // cấp 6
+            default: return "Cấp " + level; // khác
         }
     }
 
     // Getters and Setters
-    public Long getId() {
-        return id;
+    public Long getId() { // getter id
+        return id; // trả id
     }
-    public void setId(Long id) {
-        this.id = id;
+    public void setId(Long id) { // setter id
+        this.id = id; // gán id
     }
-    public String getWord() {
-        return word;
+    public String getWord() { // getter word
+        return word; // trả word
     }
-    public void setWord(String word) {
-        this.word = word;
+    public void setWord(String word) { // setter word
+        this.word = word; // gán word
     }
-    public String getRomanization() {
-        return romanization;
+    public String getRomanization() { // getter romanization
+        return romanization; // trả romanization
     }
-    public void setRomanization(String romanization) {
-        this.romanization = romanization;
+    public void setRomanization(String romanization) { // setter romanization
+        this.romanization = romanization; // gán romanization
     }
-    public String getMeaning() {
-        return meaning;
+    public String getMeaning() { // getter meaning
+        return meaning; // trả meaning
     }
-    public void setMeaning(String meaning) {
-        this.meaning = meaning;
+    public void setMeaning(String meaning) { // setter meaning
+        this.meaning = meaning; // gán meaning
     }
-    public String getWordType() {
-        return wordType;
+    public String getWordType() { // getter wordType
+        return wordType; // trả wordType
     }
-    public void setWordType(String wordType) {
-        this.wordType = wordType;
+    public void setWordType(String wordType) { // setter wordType
+        this.wordType = wordType; // gán wordType
     }
-    public Integer getTopikLevel() {
-        return topikLevel;
+    public Integer getTopikLevel() { // getter topikLevel
+        return topikLevel; // trả topikLevel
     }
-    public void setTopikLevel(Integer topikLevel) {
-        this.topikLevel = topikLevel;
-        this.topikLevelName = formatTopikName(topikLevel);
+    public void setTopikLevel(Integer topikLevel) { // setter topikLevel
+        this.topikLevel = topikLevel; // gán topikLevel
+        this.topikLevelName = formatTopikName(topikLevel); // cập nhật tên cấp khi đổi cấp
     }
-    public String getTopikLevelName() {
-        return topikLevelName;
+    public String getTopikLevelName() { // getter topikLevelName
+        return topikLevelName; // trả topikLevelName
     }
-    public void setTopikLevelName(String topikLevelName) {
-        this.topikLevelName = topikLevelName;
+    public void setTopikLevelName(String topikLevelName) { // setter topikLevelName
+        this.topikLevelName = topikLevelName; // gán topikLevelName
     }
-    public String getTopic() {
-        return topic;
+    public String getTopic() { // getter topic
+        return topic; // trả topic
     }
-    public void setTopic(String topic) {
-        this.topic = topic;
+    public void setTopic(String topic) { // setter topic
+        this.topic = topic; // gán topic
     }
-    public String getAudioUrl() {
-        return audioUrl;
+    public String getAudioUrl() { // getter audioUrl
+        return audioUrl; // trả audioUrl
     }
-    public void setAudioUrl(String audioUrl) {
-        this.audioUrl = audioUrl;
+    public void setAudioUrl(String audioUrl) { // setter audioUrl
+        this.audioUrl = audioUrl; // gán audioUrl
     }
-    public String getExampleKr() {
-        return exampleKr;
+    public String getExampleKr() { // getter exampleKr
+        return exampleKr; // trả exampleKr
     }
-    public void setExampleKr(String exampleKr) {
-        this.exampleKr = exampleKr;
+    public void setExampleKr(String exampleKr) { // setter exampleKr
+        this.exampleKr = exampleKr; // gán exampleKr
     }
-    public String getExampleVi() {
-        return exampleVi;
+    public String getExampleVi() { // getter exampleVi
+        return exampleVi; // trả exampleVi
     }
-    public void setExampleVi(String exampleVi) {
-        this.exampleVi = exampleVi;
+    public void setExampleVi(String exampleVi) { // setter exampleVi
+        this.exampleVi = exampleVi; // gán exampleVi
     }
-    public String getStatus() {
-        return status;
+    public String getStatus() { // getter status
+        return status; // trả status
     }
-    public void setStatus(String status) {
-        this.status = status;
+    public void setStatus(String status) { // setter status
+        this.status = status; // gán status
     }
-    public String getCreatedAt() {
-        return createdAt;
+    public String getCreatedAt() { // getter createdAt
+        return createdAt; // trả createdAt
     }
-    public void setCreatedAt(String createdAt) {
-        this.createdAt = createdAt;
+    public void setCreatedAt(String createdAt) { // setter createdAt
+        this.createdAt = createdAt; // gán createdAt
     }
-    public String getUpdatedAt() {
-        return updatedAt;
+    public String getUpdatedAt() { // getter updatedAt
+        return updatedAt; // trả updatedAt
     }
-    public void setUpdatedAt(String updatedAt) {
-        this.updatedAt = updatedAt;
+    public void setUpdatedAt(String updatedAt) { // setter updatedAt
+        this.updatedAt = updatedAt; // gán updatedAt
     }
 
-    public boolean isActive() {
-        return "ACTIVE".equalsIgnoreCase(this.status);
+    public boolean isActive() { // getter active
+        return "ACTIVE".equalsIgnoreCase(this.status); // đang hiển thị
     }
 }

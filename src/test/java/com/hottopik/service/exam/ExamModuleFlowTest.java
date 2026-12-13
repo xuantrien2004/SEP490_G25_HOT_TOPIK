@@ -5,7 +5,6 @@ import com.hottopik.entity.exam.*;
 import com.hottopik.repository.exam.QuestionRepository;
 import com.hottopik.repository.exam.QuestionTemplateRepository;
 import com.hottopik.repository.exam.QuestionTypeRepository;
-import com.hottopik.service.ApprovalService;
 import com.hottopik.service.PracticeService;
 import com.hottopik.util.AuthHelper;
 import org.junit.jupiter.api.Test;
@@ -42,7 +41,6 @@ class ExamModuleFlowTest {
     @Autowired ExamImportService importService;
     @Autowired ExamComposerService composer;
     @Autowired QuestionBankService bank;
-    @Autowired ApprovalService approvals;
     @Autowired QuestionRepository questions;
     @Autowired MockMvc mvc;
     @Autowired QuestionTemplateRepository templates;
@@ -68,15 +66,21 @@ class ExamModuleFlowTest {
 
     @Test
     void writingPageRendersWithAndWithoutBankPrompt() throws Exception {
+        UserDTO learner = new UserDTO(); // trang Viết yêu cầu đăng nhập
+        learner.setId(903L);
+        learner.setEmail("writing@example.com");
+        learner.setRole("STUDENT");
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(AuthHelper.SESSION_KEY, learner);
         writingPrompts.findByNoAndStatusOrderByIdDesc(51, QuestionStatus.ACTIVE).forEach(prompt -> {
             prompt.setStatus(QuestionStatus.DRAFT);
             writingPrompts.save(prompt);
         });
-        mvc.perform(get("/writing").param("question", "51"))
+        mvc.perform(get("/writing").param("question", "51").session(session))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("hiện chưa có đề luyện Viết")));
+                .andExpect(content().string(containsString("Dạng câu này hiện chưa có đề")));
         importFull(Track.TOPIK_II, 32);
-        mvc.perform(get("/writing").param("question", "51"))
+        mvc.perform(get("/writing").param("question", "51").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"promptText\"")));
     }
@@ -107,13 +111,14 @@ class ExamModuleFlowTest {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(AuthHelper.SESSION_KEY, learner);
 
+        // Mở lượt làm lại trước: trang chuẩn bị tự xoá các lượt dở chưa có hoạt động
+        mvc.perform(get("/practice/play/{id}", retry.getId()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("I-N1")));
         mvc.perform(get("/practice/prepare").param("typeCode", "I-N1").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Lịch sử rèn luyện dạng này")))
                 .andExpect(content().string(not(containsString("Câu trong ngân hàng"))));
-        mvc.perform(get("/practice/play/{id}", retry.getId()).session(session))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("I-N1")));
         String resultHtml = mvc.perform(get("/practice/result/{id}", completed.getId()).session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Lịch sử các lần luyện dạng này")))
@@ -125,7 +130,7 @@ class ExamModuleFlowTest {
                     "Missing explanation for question " + question.id());
         }
 
-        mvc.perform(get("/practice"))
+        mvc.perform(get("/practice").session(session)) // trang luyện tập yêu cầu đăng nhập
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Kỹ năng Đọc")))
                 .andExpect(content().string(containsString("Kỹ năng Viết")))
@@ -164,8 +169,9 @@ class ExamModuleFlowTest {
         assertEquals(3, minis.size());
         Map<ExamKind, Integer> counts = new EnumMap<>(ExamKind.class);
         minis.forEach(m -> counts.put(m.getKind(), m.questionCount()));
-        assertEquals(11, counts.get(ExamKind.LISTENING));
-        assertTrue(counts.get(ExamKind.READING) >= 14 && counts.get(ExamKind.READING) <= 15);
+        // Mini Test = toàn bộ phần thi tương ứng của đề gốc (TOPIK II: Nghe 50 câu, Đọc 50 câu)
+        assertEquals(50, counts.get(ExamKind.LISTENING));
+        assertEquals(50, counts.get(ExamKind.READING));
         assertEquals(4, counts.get(ExamKind.WRITING));
         assertTrue(minis.stream().allMatch(m -> m.isAuto() && m.getStatus() == ExamStatus.PUBLISHED));
     }
@@ -181,10 +187,14 @@ class ExamModuleFlowTest {
         assertEquals(0, job.getErrorCount(), () -> importService.issues(job).toString());
         assertFalse(importService.paper(src.getId()).isEmpty());
 
-        importService.savePaper(src.getId(), new ExamImportService.PaperForm(false, Skill.LISTENING, 1,
-                "알맞은 것을 고르십시오.", "가", "나", "다", "라", "B",
-                "Giải thích bổ sung khi duyệt", "v3_L1.mp3", "남자: 오늘 학교에 가요?", null, null,
-                null, null, null, null, null), CM);
+        // File Excel được chuyển thành thẻ bài: Content Manager sửa câu qua trình sửa thẻ (/content/sources/{id}/cards)
+        ExamImportService.CardView c1 = importService.cards(src.getId()).stream()
+                .filter(c -> "LISTENING".equals(c.skillName()) && c.nos() != null && c.nos().contains(1)).findFirst().orElseThrow();
+        ExamImportService.AskView a1 = c1.asks().get(0);
+        importService.saveCard(src.getId(), new ExamImportService.CardForm(c1.id(), c1.templateCode(), c1.audio(), c1.image(),
+                c1.passage(), c1.script(), c1.scriptVi(), List.of(a1.prompt()), List.of(a1.opt1()), List.of(a1.opt2()),
+                List.of(a1.opt3()), List.of(a1.opt4()), List.of("2"), List.of("Giải thích bổ sung khi duyệt"),
+                null, null, null, null, null, null, null, null, null, c1.typeCode(), List.of(1)), CM);
         assertEquals(0, importService.latestJob(src.getId()).orElseThrow().getErrorCount());
 
         ExamImportService.ActivationResult r = importService.activate(src.getId(), CM);
@@ -254,7 +264,6 @@ class ExamModuleFlowTest {
                 Actor.ROLE_CONTENT, "Content Manager", "ACTIVE", "", "", "TOPIK_6", "TOPIK_5", false, null);
         mvc.perform(get("/content/sources/" + src.getId() + "/preview").sessionAttr(AuthHelper.SESSION_KEY, user))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Nghe lại được nhiều lần")))
                 .andExpect(content().string(containsString("Lời thoại")))
                 .andExpect(content().string(containsString("bai21.mp3")))
                 .andExpect(content().string(containsString("남자는 무엇을 합니까?")))
@@ -357,7 +366,6 @@ class ExamModuleFlowTest {
                 .andExpect(content().string(containsString("Nghe câu hỏi, chọn câu trả lời")))
                 .andExpect(content().string(containsString("TPL1-LIS-08")))
                 .andExpect(content().string(containsString("I-N1")))
-                .andExpect(content().string(containsString("Mỗi câu 3 hoặc 4 điểm trên đề chuẩn")))
                 .andExpect(content().string(not(containsString("câu 1-4"))))
                 .andExpect(content().string(not(containsString("Đổ nhanh từ Excel"))));
         mvc.perform(get("/content/sources/" + src.getId() + "?skill=READING").sessionAttr(AuthHelper.SESSION_KEY, user))
@@ -501,7 +509,7 @@ class ExamModuleFlowTest {
         mvc.perform(get("/content/exams/" + result.examId()).sessionAttr(AuthHelper.SESSION_KEY, user))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("TPL1-LIS-08")))
-                .andExpect(content().string(containsString("Gửi duyệt phát hành")))
+                .andExpect(content().string(containsString("/content/exams/" + result.examId() + "/publish"))) // nút kích hoạt phát hành trực tiếp (không qua Admin duyệt)
                 .andExpect(content().string(not(containsString("vùng cấp"))));
         List<Question> saved = questions.findBySourceIdOrderBySkillAscOriginalNoAsc(src.getId());
         assertEquals(3, saved.size());
@@ -549,8 +557,7 @@ class ExamModuleFlowTest {
                         .sessionAttr(AuthHelper.SESSION_KEY, user))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("clip.mp3")))
-                .andExpect(content().string(containsString("<audio")))
-                .andExpect(content().string(containsString("Mỗi câu 2 điểm")));
+                .andExpect(content().string(containsString("<audio")));
     }
 
     private static ExamImportService.CardForm listeningCard(String cardId, String template, String audio, String script,
@@ -579,7 +586,6 @@ class ExamModuleFlowTest {
         composer.requestArchive(r.examId(), "Đề cũ, thay bằng đề mới", CM);
         assertEquals(ExamStatus.ARCHIVED, composer.get(r.examId()).getStatus());
         assertTrue(composer.children(r.examId()).stream().allMatch(e -> e.getStatus() == ExamStatus.ARCHIVED));
-        assertTrue(approvals.getPendingRequests().isEmpty(), "Không còn tạo yêu cầu chờ Admin duyệt");
     }
 
     @Test
@@ -590,7 +596,7 @@ class ExamModuleFlowTest {
         legacy.setStatus(ExamStatus.PENDING_APPROVAL);
         legacy.setPendingAction("PUBLISH");
         legacy.setApprovalRequestId(999_999L);
-        composer.releaseOrphanedApprovals();
+        composer.releaseLegacyPendingExams();
         Exam e = composer.get(r.examId());
         assertEquals(ExamStatus.DRAFT, e.getStatus());
         assertNull(e.getPendingAction());
@@ -623,7 +629,6 @@ class ExamModuleFlowTest {
         importFull(Track.TOPIK_I, 4);
         List<Long> ids = questions.findAll().stream().limit(25).map(Question::getId).toList();
         QuestionBankService.BulkResult r = bank.bulk(ids, "hide", "Rà soát bản quyền", CM);
-        assertNull(r.approvalRequestId());
         assertEquals(ids.size(), r.applied());
         assertTrue(questions.findAllById(ids).stream().allMatch(q -> q.getStatus() == QuestionStatus.HIDDEN));
     }

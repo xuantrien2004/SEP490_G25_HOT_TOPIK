@@ -38,7 +38,6 @@ class RoadmapSketchTest {
         assertEquals("Full test", slot(result, 31, 0).name());
         assertEquals(2, result.newCount());
         assertEquals(6, result.reviewCount());
-        assertEquals(0, result.weeklyCount());
         assertEquals(4, result.miniCount());
         assertEquals(1, result.fullCount());
         assertEquals(1, result.baseQuota());
@@ -117,12 +116,12 @@ class RoadmapSketchTest {
     @Test
     void rulesRejectAShortReviewListAndAPhaseSplitThatIsNotOneHundred() {
         ExamDomainException shortReviews = assertThrows(ExamDomainException.class,
-                () -> ProgramRules.checkCounts(4, 8, 20, ProgramRules.reviews("2,7")));
+                () -> ProgramRules.checkCounts(4, 8, ProgramRules.reviews("2,7")));
         assertTrue(shortReviews.getMessage().contains("mốc ôn"));
         ExamDomainException phases = assertThrows(ExamDomainException.class, () -> ProgramRules.phases("40,40,30"));
         assertTrue(phases.getMessage().contains("100"));
         assertThrows(ExamDomainException.class, () -> ProgramRules.reviews("7, 2"));
-        assertThrows(ExamDomainException.class, () -> ProgramRules.checkCounts(4, 4, 20, new int[]{2, 7, 14}));
+        assertThrows(ExamDomainException.class, () -> ProgramRules.checkCounts(4, 4, new int[]{2, 7, 14}));
     }
 
     @Test

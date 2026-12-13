@@ -154,9 +154,6 @@
     function dayAt(n) { return PLAN.days[n - 1]; }
     function key(day, slot) { return day + ":" + slot; }
     function isDone(day, slot) { return PLAN.done.indexOf(key(day, slot)) >= 0; }
-    function hasWeekly(day) {
-        return day.slots.some(function (s) { return s.kind === "WEEKLY"; });
-    }
     function hasKind(day, kind) {
         return day.slots.some(function (s) { return s.kind === kind; });
     }
@@ -219,7 +216,6 @@
         }
         var allDone = data.slots.length > 0 && data.slots.every(function (_, i) { return isDone(d, i); });
         if (allDone) card.classList.add("done");
-        if (hasWeekly(data)) card.classList.add("weekly");
         if (d === selectedDay) card.classList.add("selected");
 
         var head = document.createElement("button");
@@ -288,7 +284,6 @@
                 else if (dayNum === PLAN.today) cell.classList.add("today");
                 else if (hasKind(data, "FULL")) cell.classList.add("full");
                 else if (hasKind(data, "MINI")) cell.classList.add("mini");
-                else if (hasWeekly(data)) cell.classList.add("weekly");
                 if (dayNum === selectedDay) cell.classList.add("selected");
                 cell.textContent = String(dayNum);
                 cell.onclick = (function (n) { return function () { choose(n, firstOpen(n)); }; })(dayNum);
@@ -302,7 +297,6 @@
         if (day < PLAN.today) return "Làm bù";
         if (day > PLAN.today) return "Làm trước";
         if (slot.kind === "REVIEW") return "Ôn lại";
-        if (slot.kind === "WEEKLY") return "Ôn tuần";
         return "Học mới";
     }
 

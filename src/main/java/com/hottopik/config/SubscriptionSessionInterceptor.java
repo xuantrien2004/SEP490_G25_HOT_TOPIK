@@ -1,64 +1,66 @@
-package com.hottopik.config;
+package com.hottopik.config; // gói cấu hình
 
-import com.hottopik.dto.UserDTO;
-import com.hottopik.service.UserService;
-import com.hottopik.service.subscription.SubscriptionAccessService;
-import com.hottopik.util.AuthHelper;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-import org.springframework.web.servlet.HandlerInterceptor;
+import com.hottopik.dto.UserDTO; // DTO user trong session
+import com.hottopik.service.UserService; // service user (kiểm tra VIP cũ)
+import com.hottopik.service.subscription.SubscriptionAccessService; // service kiểm tra Premium
+import com.hottopik.util.AuthHelper; // lấy user từ session
+import jakarta.servlet.http.HttpServletRequest; // request
+import jakarta.servlet.http.HttpServletResponse; // response
+import jakarta.servlet.http.HttpSession; // session
+import lombok.extern.slf4j.Slf4j; // Lombok tạo logger
+import org.springframework.stereotype.Component; // Spring bean
+import org.springframework.web.servlet.HandlerInterceptor; // interceptor
 
-import java.util.Optional;
+import java.util.Optional; // kiểu Optional
 
-/**
- * Đồng bộ cờ Premium (UserDTO.vip) trong session với database ở MỖI request của học viên.
- * Các chỗ đang kiểm tra user.isVip() ở backend/template (ví dụ "Gửi Giáo viên chấm") vì vậy luôn dùng
- * trạng thái thật: mua xong có quyền ngay, hết hạn là mất quyền ngay – không cần đăng nhập lại và
- * không phụ thuộc Scheduler. Role của học viên không thay đổi.
- */
-@Slf4j
-@Component
-public class SubscriptionSessionInterceptor implements HandlerInterceptor {
+// ===== SubscriptionSessionInterceptor: ĐỒNG BỘ CỜ PREMIUM VÀO SESSION =====
+// Đăng ký ở WebMvcConfig cho mọi URL (trừ tài nguyên tĩnh và IPN)
+// Đồng bộ cờ Premium (UserDTO.vip) trong session với database ở MỖI request của học viên.
+// Các chỗ đang kiểm tra user.isVip() ở backend/template (ví dụ "Gửi Giáo viên chấm") vì vậy luôn dùng
+// trạng thái thật: mua xong có quyền ngay, hết hạn là mất quyền ngay – không cần đăng nhập lại và
+// không phụ thuộc Scheduler. Role của học viên không thay đổi.
+@Slf4j // tạo logger
+@Component // Spring bean
+public class SubscriptionSessionInterceptor implements HandlerInterceptor { // cài đặt HandlerInterceptor
 
-    private final SubscriptionAccessService access;
-    private final UserService userService;
+    private final SubscriptionAccessService access; // service kiểm tra Premium
+    private final UserService userService; // service user
 
-    public SubscriptionSessionInterceptor(SubscriptionAccessService access, UserService userService) {
-        this.access = access;
-        this.userService = userService;
+    // ===== CONSTRUCTOR =====
+    public SubscriptionSessionInterceptor(SubscriptionAccessService access, UserService userService) { // Spring truyền 2 service
+        this.access = access; // gán
+        this.userService = userService; // gán
     }
 
-    /** Đánh dấu cờ VIP trong session đang do module gói học quản lý (đã từng khớp với subscription trong DB). */
-    static final String SYNCED_KEY = "PREMIUM_SYNCED_FROM_SUBSCRIPTION";
+    // Đánh dấu cờ VIP trong session đang do module gói học quản lý (đã từng khớp với subscription trong DB).
+    static final String SYNCED_KEY = "PREMIUM_SYNCED_FROM_SUBSCRIPTION"; // key trong session
 
-    /** Trước mỗi request của học viên: cập nhật cờ Premium trong session theo database. */
-    @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        HttpSession session = request.getSession(false);
-        UserDTO user = AuthHelper.getLoggedInUser(session);
-        if (user == null || user.getId() == null || !user.isStudent()) return true;
-        try {
-            Optional<SubscriptionAccessService.PremiumSnapshot> premium = access.premiumSnapshot(user.getId());
-            if (premium.isPresent()) {
-                user.setVip(true);
-                user.setVipPackage(premium.get().planName());
-                user.setVipExpireAt(premium.get().endsAt());
-                session.setAttribute(SYNCED_KEY, Boolean.TRUE);
-            } else if (Boolean.TRUE.equals(session.getAttribute(SYNCED_KEY)) && !userService.hasLegacyVipGrant(user.getId())) {
+    // ===== CHẠY TRƯỚC MỖI REQUEST =====
+    // Trước mỗi request của học viên: cập nhật cờ Premium trong session theo database.
+    @Override // ghi đè
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) { // request, response, handler
+        HttpSession session = request.getSession(false); // session hiện có
+        UserDTO user = AuthHelper.getLoggedInUser(session); // user đăng nhập
+        if (user == null || user.getId() == null || !user.isStudent()) return true; // không phải học viên -> bỏ qua
+        try { // thử
+            Optional<SubscriptionAccessService.PremiumSnapshot> premium = access.premiumSnapshot(user.getId()); // Premium hợp lệ (SubscriptionAccessService.premiumSnapshot)
+            if (premium.isPresent()) { // có Premium
+                user.setVip(true); // bật VIP
+                user.setVipPackage(premium.get().planName()); // tên gói
+                user.setVipExpireAt(premium.get().endsAt()); // ngày hết hạn
+                session.setAttribute(SYNCED_KEY, Boolean.TRUE); // đánh dấu do module này bật
+            } else if (Boolean.TRUE.equals(session.getAttribute(SYNCED_KEY)) && !userService.hasLegacyVipGrant(user.getId())) { // không còn Premium, cờ do module này bật, không có VIP cũ
                 // Premium đã hết hạn / không còn hợp lệ: hạ về Free ngay, không chờ đăng nhập lại.
                 // Chỉ hạ cờ do chính module này bật, không động tới cờ VIP do chức năng khác đặt.
-                user.setVip(false);
-                user.setVipPackage(null);
-                user.setVipExpireAt(null);
-                session.removeAttribute(SYNCED_KEY);
+                user.setVip(false); // tắt VIP
+                user.setVipPackage(null); // xoá tên gói
+                user.setVipExpireAt(null); // xoá ngày hết hạn
+                session.removeAttribute(SYNCED_KEY); // bỏ đánh dấu
             }
-        } catch (Exception e) {
+        } catch (Exception e) { // lỗi
             // DB chưa sẵn sàng (chế độ fallback): giữ nguyên trạng thái trong session.
-            log.debug("Không đồng bộ được Premium cho user #{}: {}", user.getId(), e.getMessage());
+            log.debug("Không đồng bộ được Premium cho user #{}: {}", user.getId(), e.getMessage()); // ghi debug
         }
-        return true;
+        return true; // luôn cho request đi tiếp
     }
 }

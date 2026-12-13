@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Integration Tests cho {@link OperationPortalController}.
  * Kiểm thử toàn diện:
- * - Bảo mật phân quyền: RoleSecurityInterceptor chặn các truy cập không phải OPERATION_MANAGER (hoặc ADMIN) sang /login?unauthorized=1.
+ * - Bảo mật phân quyền: RoleSecurityInterceptor chặn các truy cập không phải OPERATION_MANAGER (kể cả ADMIN) sang /login?unauthorized=1.
  * - Dashboard: hiển thị danh sách học viên, đơn hàng, bảng giá, lịch sử cấp bù VIP, đánh giá, thông báo.
  * - Quản lý học viên: tạm khóa (TEMPORARY), khóa vĩnh viễn (PERMANENT), mở khóa, toggle lock.
  * - Hoàn tiền đơn hàng: Operation Manager hoàn tiền trực tiếp đơn VNPay thật (subscription_orders), thu hồi ngày Premium.
@@ -158,11 +158,11 @@ class OperationPortalControllerTest {
     }
 
     @Test
-    @DisplayName("GET /operation – Admin có quyền giám sát cổng Operation → tải dashboard (200)")
-    void getDashboard_adminSession_allowedToViewDashboard() throws Exception {
+    @DisplayName("GET /operation – Admin không được vào cổng Operation → chuyển hướng /login?unauthorized=1")
+    void getDashboard_adminSession_redirectsToUnauthorized() throws Exception {
         mvc.perform(get("/operation").session(sessionWith(adminUser())))
-                .andExpect(status().isOk())
-                .andExpect(view().name("operation/dashboard"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?unauthorized=1"));
     }
 
     // ══════════════════════════════════════════
@@ -202,7 +202,7 @@ class OperationPortalControllerTest {
     @DisplayName("POST /operation/users/lock – chưa đăng nhập → chuyển hướng unauthorized")
     void lockLearner_noSession_redirectsToUnauthorized() throws Exception {
         mvc.perform(post("/operation/users/lock")
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("lockType", "TEMPORARY")
                         .param("reason", "Vi phạm"))
                 .andExpect(status().is3xxRedirection())
@@ -214,7 +214,7 @@ class OperationPortalControllerTest {
     void lockLearner_studentSession_redirectsToUnauthorized() throws Exception {
         mvc.perform(post("/operation/users/lock")
                         .session(sessionWith(studentUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("lockType", "TEMPORARY")
                         .param("reason", "Vi phạm"))
                 .andExpect(status().is3xxRedirection())
@@ -226,7 +226,7 @@ class OperationPortalControllerTest {
     void lockLearner_emptyReason_returns400() throws Exception {
         mvc.perform(post("/operation/users/lock")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("lockType", "TEMPORARY")
                         .param("reason", "   "))
                 .andExpect(status().isBadRequest())
@@ -250,7 +250,7 @@ class OperationPortalControllerTest {
     void lockLearner_operationManager_tempLock_returnsTrue() throws Exception {
         mvc.perform(post("/operation/users/lock")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("lockType", "TEMPORARY")
                         .param("days", "7")
                         .param("reason", "Vi phạm nội quy trao đổi học tập"))
@@ -260,22 +260,34 @@ class OperationPortalControllerTest {
     }
 
     @Test
-    @DisplayName("POST /operation/users/lock – Admin khóa vĩnh viễn học viên từ cổng vận hành → success=true")
-    void lockLearner_adminSession_permanentLock_returnsTrue() throws Exception {
+    @DisplayName("POST /operation/users/lock – Operation Manager khóa tài khoản nhân sự (Mentor) → success=false")
+    void lockLearner_staffTarget_returnsFalse() throws Exception {
+        mvc.perform(post("/operation/users/lock")
+                        .session(sessionWith(operationUser()))
+                        .param("userId", "9004")
+                        .param("lockType", "TEMPORARY")
+                        .param("days", "7")
+                        .param("reason", "Thử khóa tài khoản nhân sự"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    @DisplayName("POST /operation/users/lock – Admin không được dùng cổng vận hành → chuyển hướng unauthorized")
+    void lockLearner_adminSession_redirectsToUnauthorized() throws Exception {
         mvc.perform(post("/operation/users/lock")
                         .session(sessionWith(adminUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("lockType", "PERMANENT")
                         .param("reason", "Vi phạm nghiêm trọng chính sách bảo mật"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.status").value("LOCKED"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?unauthorized=1"));
     }
 
     @Test
     @DisplayName("POST /operation/users/unlock – chưa đăng nhập → chuyển hướng unauthorized")
     void unlockLearner_noSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/operation/users/unlock").param("userId", "9004"))
+        mvc.perform(post("/operation/users/unlock").param("userId", "9005"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?unauthorized=1"));
     }
@@ -285,7 +297,7 @@ class OperationPortalControllerTest {
     void unlockLearner_operationManager_validUser_returnsTrue() throws Exception {
         mvc.perform(post("/operation/users/unlock")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004"))
+                        .param("userId", "9005"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
@@ -294,7 +306,7 @@ class OperationPortalControllerTest {
     @Test
     @DisplayName("POST /operation/users/toggle-lock – chưa đăng nhập → chuyển hướng unauthorized")
     void toggleUserLock_noSession_redirectsToUnauthorized() throws Exception {
-        mvc.perform(post("/operation/users/toggle-lock").param("userId", "9004"))
+        mvc.perform(post("/operation/users/toggle-lock").param("userId", "9005"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?unauthorized=1"));
     }
@@ -304,7 +316,7 @@ class OperationPortalControllerTest {
     void toggleUserLock_operationManager_returnsTrue() throws Exception {
         mvc.perform(post("/operation/users/toggle-lock")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004"))
+                        .param("userId", "9005"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
@@ -412,7 +424,7 @@ class OperationPortalControllerTest {
     void compensateVip_invalidDays_returns400() throws Exception {
         mvc.perform(post("/operation/vip/compensate")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("days", "0")
                         .param("reason", "Lý do hợp lệ"))
                 .andExpect(status().isBadRequest())
@@ -424,7 +436,7 @@ class OperationPortalControllerTest {
     void compensateVip_emptyReason_returns400() throws Exception {
         mvc.perform(post("/operation/vip/compensate")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("days", "7")
                         .param("reason", ""))
                 .andExpect(status().isBadRequest())
@@ -436,7 +448,7 @@ class OperationPortalControllerTest {
     void compensateVip_operationManager_valid_returnsTrue() throws Exception {
         mvc.perform(post("/operation/vip/compensate")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("days", "7")
                         .param("bonusCoins", "50")
                         .param("reason", "Bồi thường gián đoạn kết nối máy chủ"))
@@ -445,9 +457,9 @@ class OperationPortalControllerTest {
                 .andExpect(jsonPath("$.pendingApproval").value(false));
 
         // Ngày VIP cấp bù được lưu vào database: Premium hợp lệ + bản ghi vip_compensations
-        assertTrue(accessService.hasActiveSubscription(9004L));
+        assertTrue(accessService.hasActiveSubscription(9005L));
         List<VipCompensation> records = compensationRepository.findTop200ByOrderByCreatedAtDescIdDesc();
-        VipCompensation rec = records.stream().filter(c -> c.getUserId() == 9004L).findFirst().orElseThrow();
+        VipCompensation rec = records.stream().filter(c -> c.getUserId() == 9005L).findFirst().orElseThrow();
         assertEquals(7, rec.getDaysGranted());
         assertEquals("Bồi thường gián đoạn kết nối máy chủ", rec.getReason());
         assertNotNull(rec.getNewEndDate());
@@ -457,16 +469,16 @@ class OperationPortalControllerTest {
     @Test
     @DisplayName("POST /operation/vip/compensate – đang có Premium thì cộng thêm số ngày vào ngày hết hạn hiện tại")
     void compensateVip_extendsCurrentPremium() throws Exception {
-        vnpayOrder(9004L, true);
-        java.time.LocalDateTime before = accessService.getValidSubscription(9004L).orElseThrow().getEndsAt();
+        vnpayOrder(9005L, true);
+        java.time.LocalDateTime before = accessService.getValidSubscription(9005L).orElseThrow().getEndsAt();
         mvc.perform(post("/operation/vip/compensate")
                         .session(sessionWith(operationUser()))
-                        .param("userId", "9004")
+                        .param("userId", "9005")
                         .param("days", "10")
                         .param("reason", "Cấp bù sự cố"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
-        assertEquals(before.plusDays(10), accessService.getValidSubscription(9004L).orElseThrow().getEndsAt());
+        assertEquals(before.plusDays(10), accessService.getValidSubscription(9005L).orElseThrow().getEndsAt());
     }
 
     // ══════════════════════════════════════════

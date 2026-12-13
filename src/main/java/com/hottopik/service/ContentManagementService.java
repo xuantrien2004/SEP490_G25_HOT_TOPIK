@@ -1,143 +1,135 @@
+// Gói chứa các Service của hệ thống
 package com.hottopik.service;
 
+// DTO: GrammarLevelSummaryDTO, GrammarTypeDTO...
 import com.hottopik.dto.*;
+// Annotation tiêm phụ thuộc
 import org.springframework.beans.factory.annotation.Autowired;
+// Đánh dấu lớp là Spring Service
 import org.springframework.stereotype.Service;
 
-import jakarta.annotation.PostConstruct;
+// List, Map, ArrayList...
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+// Gom stream thành danh sách
 import java.util.stream.Collectors;
 
+// Service nội dung chung cho cổng Content Manager: bộ đếm ngữ pháp, tóm tắt cấp ngữ pháp (thẻ TOPIK 1..6),
+// và vài hàm cũ dạng mẫu (đổi trạng thái đề, nhập đề mẫu).
+// Dùng bởi ContentPortalController
 @Service
-public class ContentManagementService {
+public class ContentManagementService { // khai báo class ContentManagementService
 
-    private final Map<Long, ContentReportDTO> reports = new ConcurrentHashMap<>();
-
+    // Service mẫu ngữ pháp
     @Autowired
-    private GrammarService grammarService;
+    private GrammarService grammarService; // service ngữ pháp
 
+    // Service nhóm ngữ pháp
     @Autowired
-    private GrammarGroupService grammarGroupService;
+    private GrammarGroupService grammarGroupService; // service ngữ pháp nhóm
 
+    // Repository câu hỏi (không bắt buộc)
     @Autowired(required = false)
-    private com.hottopik.repository.exam.QuestionRepository questionRepository;
+    private com.hottopik.repository.exam.QuestionRepository questionRepository; // repo câu hỏi
 
-    @PostConstruct
-    public void init() {
-        // Seed Content Reports matching SEP490.sql
-        reports.put(1L, new ContentReportDTO(1L, "Phạm Minh Anh", "learner@hottopik.com", "Đáp án bị đảo thứ tự", "Câu Đọc số 13 TOPIK II đáp án 2 và 3 bị đảo thứ tự logic.", "OPEN", 20, "2026-10-06 18:20"));
-        reports.put(2L, new ContentReportDTO(2L, "Nguyễn Hoàng Nam", "viplearner@hottopik.com", "File audio bị rè", "Câu Nghe số 3 file mp3 bị rè ở giây thứ 8.", "OPEN", 10, "2026-10-07 08:45"));
-    }
-
-    public List<ContentReportDTO> getReports() {
-        return new ArrayList<>(reports.values());
-    }
-
-    public int getPendingReportCount() {
-        return (int) reports.values().stream().filter(r -> "OPEN".equalsIgnoreCase(r.getStatus()) || "PENDING".equalsIgnoreCase(r.getStatus())).count();
-    }
-
-
+    // Tổng số mẫu ngữ pháp (lỗi -> 0)
     public int getTotalGrammarCount() {
-        try {
-            return grammarService.getAllGrammars().size();
-        } catch (Exception e) {
-            return 0;
+        try { // bắt lỗi cho khối lệnh bên dưới
+            return grammarService.getAllGrammars().size(); // trả kết quả của grammarService.getAllGrammars()
+        } catch (Exception e) { // nếu gặp lỗi Exception
+            return 0; // trả 0
         }
     }
 
+    // Số mẫu ngữ pháp đang ACTIVE
     public int getActiveGrammarCount() {
-        try {
-            return (int) grammarService.getAllGrammars().stream().filter(g -> "ACTIVE".equalsIgnoreCase(g.getStatus())).count();
-        } catch (Exception e) {
-            return 0;
+        try { // bắt lỗi cho khối lệnh bên dưới
+            return (int) grammarService.getAllGrammars().stream().filter(g -> "ACTIVE".equalsIgnoreCase(g.getStatus())).count(); // trả kết quả của grammarService.getAllGrammars()
+        } catch (Exception e) { // nếu gặp lỗi Exception
+            return 0; // trả 0
         }
     }
 
+    // Số mẫu ngữ pháp không ACTIVE
     public int getInactiveGrammarCount() {
-        try {
-            return (int) grammarService.getAllGrammars().stream().filter(g -> !"ACTIVE".equalsIgnoreCase(g.getStatus())).count();
-        } catch (Exception e) {
-            return 0;
+        try { // bắt lỗi cho khối lệnh bên dưới
+            return (int) grammarService.getAllGrammars().stream().filter(g -> !"ACTIVE".equalsIgnoreCase(g.getStatus())).count(); // trả kết quả của grammarService.getAllGrammars()
+        } catch (Exception e) { // nếu gặp lỗi Exception
+            return 0; // trả 0
         }
     }
 
+    // Tổng số nhóm ngữ pháp
     public int getTotalGrammarTypeCount() {
-        try {
-            return grammarGroupService.getAllGroups().size();
-        } catch (Exception e) {
-            return 0;
+        try { // bắt lỗi cho khối lệnh bên dưới
+            return grammarGroupService.getAllGroups().size(); // trả kết quả của grammarGroupService.getAllGroups()
+        } catch (Exception e) { // nếu gặp lỗi Exception
+            return 0; // trả 0
         }
     }
 
+    // ===== TÓM TẮT 6 CẤP NGỮ PHÁP =====
+    // Dùng cho tầng 1 (thẻ TOPIK 1..6) ở ContentPortalController.grammarPage()
+    // Mỗi cấp: số nhóm (GrammarGroupService.getGroupsByLevel) + số mẫu (GrammarService.filterGrammars)
     public List<GrammarLevelSummaryDTO> getGrammarLevelSummaries() {
+        // Kết quả
         List<GrammarLevelSummaryDTO> list = new ArrayList<>();
+        // Tên hiển thị theo cấp (vị trí 0 bỏ trống)
         String[] levelNames = {"", "TOPIK I · Cấp 1", "TOPIK I · Cấp 2", "TOPIK II · Cấp 3", "TOPIK II · Cấp 4", "TOPIK II · Cấp 5", "TOPIK II · Cấp 6"};
-        for (int i = 1; i <= 6; i++) {
+        for (int i = 1; i <= 6; i++) { // vòng lặp theo chỉ số
+            // Cấp dạng short
             final short lvl = (short) i;
-            int typeCount = 0;
-            int gramCount = 0;
-            try {
+            int typeCount = 0; // typeCount = 0
+            int gramCount = 0; // gramCount = 0
+            try { // bắt lỗi cho khối lệnh bên dưới
+                // Số nhóm của cấp
                 typeCount = grammarGroupService.getGroupsByLevel(lvl).size();
+                // Số mẫu của cấp
                 gramCount = grammarService.filterGrammars(lvl, null, null, null).size();
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {} // nếu gặp lỗi Exception
 
+            // Thêm thẻ cấp
             list.add(new GrammarLevelSummaryDTO(i, levelNames[i], typeCount, gramCount, true));
         }
-        return list;
+        return list; // trả list
     }
 
+    // ===== CÁC THẺ NHÓM NGỮ PHÁP CỦA 1 CẤP =====
     public List<GrammarTypeDTO> getGrammarTypesForLevel(int level) {
-        try {
+        try { // bắt lỗi cho khối lệnh bên dưới
+            // Mỗi nhóm -> GrammarTypeDTO (id, tên, cấp, số mẫu, mô tả, đang bật)
             return grammarGroupService.getGroupsByLevel((short) level).stream().map(g ->
-                    new GrammarTypeDTO(
-                            g.getId(),
-                            g.getNameVi(),
-                            (int) g.getLevel(),
-                            grammarService.getGrammarsByGroup(g.getId()).size(),
-                            "Nhóm ngữ pháp số " + g.getGroupNo(),
-                            true
+                    new GrammarTypeDTO( // tạo mới GrammarTypeDTO
+                            g.getId(), // gọi g.getId()
+                            g.getNameVi(), // gọi g.getNameVi()
+                            (int) g.getLevel(), // gọi g.getLevel()
+                            grammarService.getGrammarsByGroup(g.getId()).size(), // gọi grammarService.getGrammarsByGroup()
+                            "Nhóm ngữ pháp số " + g.getGroupNo(), // tiếp chuỗi của dòng trên
+                            true // tiếp câu lệnh của dòng trên
                     )
-            ).collect(Collectors.toList());
-        } catch (Exception e) {
+            ).collect(Collectors.toList()); // tiếp câu lệnh của dòng trên
+        } catch (Exception e) { // nếu gặp lỗi Exception
+            // Lỗi -> rỗng
             return new ArrayList<>();
         }
     }
 
-    public boolean resolveReport(Long reportId) {
-        ContentReportDTO rep = reports.get(reportId);
-        if (rep != null) {
-            rep.setStatus("RESOLVED");
-            return true;
-        }
-        return false;
-    }
-
-    public boolean rejectReport(Long reportId) {
-        ContentReportDTO rep = reports.get(reportId);
-        if (rep != null) {
-            rep.setStatus("REJECTED");
-            return true;
-        }
-        return false;
-    }
-
+    // Đổi trạng thái phát hành đề (mẫu: chỉ trả true khi có id)
     public boolean toggleMockTestStatus(Long testId) {
-        return testId != null;
+        return testId != null; // trả testId != null
     }
 
+    // Nhập đề mẫu (chỉ trả lại số câu)
     public int importExamsMock(String fileName, int questionCount) {
-        return questionCount;
+        return questionCount; // trả questionCount
     }
 
+    // Tổng số câu hỏi trong ngân hàng (không có repository / lỗi -> 0)
     public int getTotalQuestionCount() {
-        if (questionRepository != null) {
-            try {
-                return (int) questionRepository.count();
-            } catch (Exception ignored) {}
+        if (questionRepository != null) { // nếu questionRepository có giá trị
+            try { // bắt lỗi cho khối lệnh bên dưới
+                return (int) questionRepository.count(); // trả kết quả của questionRepository.count()
+            } catch (Exception ignored) {} // nếu gặp lỗi Exception
         }
-        return 0;
+        return 0; // trả 0
     }
 }
-

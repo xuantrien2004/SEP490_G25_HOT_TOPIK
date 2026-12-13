@@ -42,10 +42,8 @@
     box-shadow: 0 1px 0 rgba(36, 54, 61, 0.03); overflow: visible;
 }
 .day-card.done { background: #F3FAF6; }
-.day-card.weekly { background: #FBFAFE; border: 1.5px dashed #C9B7E6; }
 .day-card.selected { border: 2.5px solid #1F6B56; }
 .day-card.selected.done { background: #F3FAF6; }
-.day-card.selected.weekly { background: #FBFAFE; }
 button.day-card-header { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; text-align: left; cursor: pointer; width: 100%; }
 .day-card-header { font-family: var(--font-heading); font-size: 15px; font-weight: 800; }
 .day-date { font-size: 11px; color: #7A888E; font-weight: 700; margin-top: -4px; }
@@ -87,7 +85,6 @@ button.task-block { font: inherit; text-align: left; cursor: pointer; width: 100
 .map-cell.done { background: #1F6B56; border-color: #1F6B56; color: #fff; }
 .map-cell.makeup { background: #F0B429; border-color: #F0B429; color: #fff; }
 .map-cell.today { border: 2.5px solid #24363D; }
-.map-cell.weekly { border: 1.5px dashed #C9B7E6; color: #7C62B5; background: #FBFAFE; }
 .map-cell.mini { background: #E8F3FB; border-color: #8FB7D6; color: #1D4E89; }
 .map-cell.full { background: #FDECEC; border-color: #E7B1B1; color: #9B2C2C; }
 .map-cell.selected { outline: 2px solid #24363D; outline-offset: 1px; }

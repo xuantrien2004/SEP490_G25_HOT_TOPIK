@@ -1,92 +1,101 @@
+// Gói chứa các Controller của hệ thống
 package com.hottopik.controller;
 
+// DTO 1 câu hỏi quiz "Đoán nghĩa từ mới" (từ Hán Việt + 4 phương án)
 import com.hottopik.dto.HanjaQuizQuestionDTO;
+// DTO 1 gốc Hán (chữ Hán, âm Hán Việt, nghĩa, danh sách từ cùng gốc)
 import com.hottopik.dto.HanjaRootDTO;
+// Service nghiệp vụ Hán Việt (đọc gốc, từ, tạo quiz, thống kê)
 import com.hottopik.service.HanjaService;
+// Annotation tiêm phụ thuộc
 import org.springframework.beans.factory.annotation.Autowired;
+// Response có mã HTTP + body
 import org.springframework.http.ResponseEntity;
+// Đánh dấu lớp là Spring MVC Controller
 import org.springframework.stereotype.Controller;
+// Model (không dùng trực tiếp ở đây nhưng giữ import như bản gốc)
 import org.springframework.ui.Model;
+// Các annotation @GetMapping, @RequestMapping, @RequestParam, @PathVariable, @ResponseBody
 import org.springframework.web.bind.annotation.*;
 
+// Kiểu danh sách
 import java.util.List;
+// Kiểu map key-value
 import java.util.Map;
 
-/**
- * Controller for the learner-facing Hanja (Cầu nối Hán Việt) pages.
- * Maps to /ly-thuyet/han-viet and /theory/hanja routes (shared with TheoryController).
- *
- * Provides:
- *  - Page view with initial data for server-side rendering
- *  - REST API for AJAX loading of roots, root details, and quiz questions
- */
+// Controller API JSON cho trang "Cầu nối Hán Việt" của học viên.
+// Trang HTML thật (/ly-thuyet/han-viet, /theory/hanja) do TheoryController.hanja() phục vụ;
+// controller này chỉ trả JSON cho JS trong templates/theory/hanja.html gọi bằng fetch()
 @Controller
+// Mọi URL trong lớp này đều bắt đầu bằng /api/learner/hanja
 @RequestMapping("/api/learner/hanja")
-public class LearnerHanjaController {
+public class LearnerHanjaController { // khai báo class LearnerHanjaController
 
+    // Service Hán Việt, tiêm qua constructor
     private final HanjaService hanjaService;
 
+    // Spring tiêm HanjaService vào constructor
     @Autowired
-    public LearnerHanjaController(HanjaService hanjaService) {
+    public LearnerHanjaController(HanjaService hanjaService) { // constructor LearnerHanjaController
+        // Gán service Hán Việt
         this.hanjaService = hanjaService;
     }
 
-    /**
-     * REST API: List all ACTIVE Hanja roots for learner view.
-     * GET /api/learner/hanja/roots?query=...
-     */
-    /*
-     * API dữ liệu bổ sung cho trang Hán Việt; trang HTML thật do TheoryController.hanja() phục vụ, controller này chỉ trả JSON.
-     */
+    // ===== DANH SÁCH GỐC HÁN ĐANG DÙNG =====
+    // URL: GET /api/learner/hanja/roots?query=...
+    // Gọi từ: hàm tải danh sách gốc trong theory/hanja.html (fetch '/api/learner/hanja/roots')
     @GetMapping("/roots")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<List<HanjaRootDTO>> getActiveRoots(
-            @RequestParam(value = "query", required = false) String query) {
+    public ResponseEntity<List<HanjaRootDTO>> getActiveRoots( // hàm getActiveRoots: lấy đang hoạt động Roots (trả ResponseEntity<List<HanjaRoot…)
+            @RequestParam(value = "query", required = false) String query) { // query = tham số query / form (không bắt buộc)
+        // Gọi HanjaService.getActiveHanjaRoots(): lấy các gốc trạng thái ACTIVE, lọc theo từ khóa nếu có
         List<HanjaRootDTO> roots = hanjaService.getActiveHanjaRoots(query);
+        // Trả HTTP 200 kèm danh sách gốc dạng JSON
         return ResponseEntity.ok(roots);
     }
 
-    /**
-     * REST API: Get single Hanja root detail (with related words) for learner.
-     * GET /api/learner/hanja/roots/{id}
-     */
-    /*
-     * Nạp chi tiết kèm từ liên quan, chỉ trả gốc ACTIVE; ID không có hoặc gốc nháp trả 404.
-     */
+    // ===== CHI TIẾT 1 GỐC HÁN =====
+    // URL: GET /api/learner/hanja/roots/{id}
+    // Trả chi tiết gốc kèm các từ liên quan; chỉ trả gốc ACTIVE, gốc không tồn tại hoặc đang nháp trả 404
     @GetMapping("/roots/{id}")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<?> getRootDetail(@PathVariable("id") Integer id) {
+    public ResponseEntity<?> getRootDetail(@PathVariable("id") Integer id) { // hàm getRootDetail: lấy gốc chi tiết (trả ResponseEntity<?>)
+        // Gọi HanjaService.getHanjaRootById(): nạp gốc theo id kèm danh sách từ
         HanjaRootDTO dto = hanjaService.getHanjaRootById(id);
+        // Không có gốc hoặc gốc chưa ACTIVE thì học viên không được xem
         if (dto == null || !"ACTIVE".equalsIgnoreCase(dto.getStatus())) {
+            // Trả HTTP 404
             return ResponseEntity.notFound().build();
         }
+        // Trả HTTP 200 kèm chi tiết gốc
         return ResponseEntity.ok(dto);
     }
 
-    /**
-     * REST API: Get randomized quiz questions for "Đoán nghĩa từ mới" mode.
-     * GET /api/learner/hanja/quiz?count=10
-     */
-    /*
-     * Giới hạn số câu yêu cầu vào 5..30 rồi tạo quiz; lượng trả thực tế có thể ít hơn khi dữ liệu chưa đủ.
-     */
+    // ===== CÂU HỎI QUIZ "ĐOÁN NGHĨA TỪ MỚI" =====
+    // URL: GET /api/learner/hanja/quiz?count=10
+    // Gọi từ: chế độ "Đoán nghĩa từ mới" trong theory/hanja.html (fetch '/api/learner/hanja/quiz?count=')
     @GetMapping("/quiz")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<List<HanjaQuizQuestionDTO>> getQuizQuestions(
-            @RequestParam(value = "count", defaultValue = "10") int count) {
-        // Clamp count between 5 and 30
+    public ResponseEntity<List<HanjaQuizQuestionDTO>> getQuizQuestions( // hàm getQuizQuestions: lấy trắc nghiệm câu hỏi (trả ResponseEntity<List<HanjaQuiz…)
+            @RequestParam(value = "count", defaultValue = "10") int count) { // count = tham số query / form (mặc định 10)
+        // Ép số câu yêu cầu vào khoảng 5..30 để tránh request quá lớn hoặc quá nhỏ
         int safeCount = Math.max(5, Math.min(30, count));
+        // Gọi HanjaService.getRandomQuizQuestions(): tạo ngẫu nhiên tối đa safeCount câu (có thể ít hơn nếu dữ liệu chưa đủ)
         List<HanjaQuizQuestionDTO> questions = hanjaService.getRandomQuizQuestions(safeCount);
+        // Trả HTTP 200 kèm danh sách câu hỏi
         return ResponseEntity.ok(questions);
     }
 
-    /**
-     * REST API: Stats for the learner Hanja page header.
-     * GET /api/learner/hanja/stats
-     */
+    // ===== THỐNG KÊ CHO HEADER TRANG HÁN VIỆT =====
+    // URL: GET /api/learner/hanja/stats
     @GetMapping("/stats")
+    // Trả JSON
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> getStats() {
+    public ResponseEntity<Map<String, Object>> getStats() { // hàm getStats: lấy thống kê (trả ResponseEntity<Map<String, Ob…)
+        // Gọi HanjaService.getLearnerStats(): số gốc, số từ... rồi trả HTTP 200
         return ResponseEntity.ok(hanjaService.getLearnerStats());
     }
 }

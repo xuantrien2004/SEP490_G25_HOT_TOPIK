@@ -1,24 +1,16 @@
-package com.hottopik.repository.exam;
+package com.hottopik.repository.exam; // gói com.hottopik.repository.exam
 
-import com.hottopik.entity.exam.StudyPlan;
-import org.springframework.data.jpa.repository.JpaRepository;
+import com.hottopik.entity.exam.StudyPlan; // entity StudyPlan
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
 
-import java.util.Optional;
-import java.util.List;
+import java.util.Optional; // kiểu Optional
+import java.util.List; // kiểu List
 
-/**
- * Truy cập bảng study_plans (lịch học của học viên). Spring Data JPA tự sinh câu SQL theo tên hàm.
- * Bảng chỉ lưu tham số lịch + danh sách ô đã học; lịch từng ngày được dựng lại khi cần.
- */
-public interface StudyPlanRepository extends JpaRepository<StudyPlan, Long> {
+// ===== StudyPlanRepository: KẾ HOẠCH HỌC CỦA HỌC VIÊN =====
+// Dùng ở LearnerRoadmapService, ProgramVersionSeeder
+public interface StudyPlanRepository extends JpaRepository<StudyPlan, Long> { // kế thừa CRUD sẵn
 
-    /**
-     * Lịch của một học viên theo email (mỗi email tối đa một lịch). SQL: SELECT … WHERE owner_email = ?
-     */
-    Optional<StudyPlan> findByOwnerEmail(String ownerEmail);
+    Optional<StudyPlan> findByOwnerEmail(String ownerEmail); // kế hoạch theo email học viên
 
-    /**
-     * Các lịch được tạo từ một bản lộ trình (ProgramVersionSeeder dùng khi khởi động để cập nhật các lịch của bản đó).
-     */
-    List<StudyPlan> findByProgramId(Long programId);
+    List<StudyPlan> findByProgramId(Long programId); // các kế hoạch đang theo 1 lộ trình
 }

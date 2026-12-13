@@ -1,31 +1,35 @@
+// Gói chứa các Controller của hệ thống
 package com.hottopik.controller;
 
+// Đánh dấu lớp là Spring MVC Controller
 import org.springframework.stereotype.Controller;
+// Annotation ánh xạ request GET
 import org.springframework.web.bind.annotation.GetMapping;
 
-/**
- * Các đường dẫn VIP cũ (giá viết cứng trong HTML, trang kết quả thanh toán giả) được chuyển sang module
- * gói học mới: giá lấy từ database và thanh toán qua VNPay Sandbox. Giữ URL cũ để link trong navbar
- * và các trang khác của nhóm vẫn hoạt động. Template vip/*.html cũ không bị xóa.
- */
+// Controller giữ lại các đường dẫn VIP cũ (trước đây giá viết cứng trong HTML, trang thanh toán giả).
+// Nay toàn bộ chuyển sang module Gói học mới (SubscriptionController): giá lấy từ database, thanh toán qua VNPay Sandbox.
+// Giữ URL cũ để các link trong navbar và các trang khác vẫn chạy. Các template vip/*.html cũ không bị xóa.
 @Controller
-public class VipController {
+public class VipController { // khai báo class VipController
 
-    /** Đường dẫn VIP cũ: chuyển sang bảng giá mới. */
+    // URL cũ: GET /vip hoặc /vip/thanh-toan
     @GetMapping({"/vip", "/vip/thanh-toan"})
-    public String vip() {
+    public String vip() { // hàm vip: VIP (trả String)
+        // Chuyển sang trang bảng giá gói học mới (SubscriptionController xử lý /subscription/plans)
         return "redirect:/subscription/plans";
     }
 
-    /** Trang kết quả VIP cũ: chuyển sang lịch sử giao dịch. */
+    // URL cũ: GET /vip/ket-qua (trang kết quả thanh toán giả)
     @GetMapping("/vip/ket-qua")
-    public String result() {
+    public String result() { // hàm result: kết quả (trả String)
+        // Chuyển sang trang lịch sử giao dịch thật (SubscriptionController xử lý /subscription/transactions)
         return "redirect:/subscription/transactions";
     }
 
-    /** Trang "Gói của tôi" cũ: chuyển sang trang gói hiện tại mới. */
+    // URL cũ: GET /goi-cua-toi hoặc /vip/my-package
     @GetMapping({"/goi-cua-toi", "/vip/my-package"})
-    public String myPackage() {
+    public String myPackage() { // hàm myPackage: my Package (trả String)
+        // Chuyển sang trang "Gói của tôi" mới (SubscriptionController xử lý /subscription/my-plan)
         return "redirect:/subscription/my-plan";
     }
 }

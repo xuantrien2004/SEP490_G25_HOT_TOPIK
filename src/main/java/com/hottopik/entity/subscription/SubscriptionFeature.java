@@ -1,66 +1,66 @@
-package com.hottopik.entity.subscription;
+package com.hottopik.entity.subscription; // gói com.hottopik.entity.subscription
 
-import com.hottopik.util.PaymentDateTimeUtil;
-import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-import org.hibernate.annotations.Nationalized;
+import com.hottopik.util.PaymentDateTimeUtil; // thời điểm hiện tại (giờ VN)
+import jakarta.persistence.*; // các class trong gói jakarta.persistence
+import lombok.Getter; // Lombok tạo getter
+import lombok.NoArgsConstructor; // Lombok tạo constructor rỗng
+import lombok.Setter; // Lombok tạo setter
+import org.hibernate.annotations.Nationalized; // cột Unicode (NVARCHAR)
 
-import java.time.LocalDateTime;
+import java.time.LocalDateTime; // ngày giờ
 
-/**
- * Quyền lợi học tập. Chỉ quyền lợi is_active = true mới được hiển thị/quảng cáo:
- * quyền lợi chưa được triển khai trong code được seed ở trạng thái tắt.
- */
-@Entity
-@Table(name = "subscription_features", schema = "dbo",
-        uniqueConstraints = @UniqueConstraint(name = "UQ_subscription_features_code", columnNames = "code"))
-@Getter
-@Setter
-@NoArgsConstructor
-public class SubscriptionFeature {
+// Quyền lợi học tập. Chỉ quyền lợi is_active = true mới được hiển thị/quảng cáo:
+// quyền lợi chưa được triển khai trong code được seed ở trạng thái tắt.
+// ===== SubscriptionFeature: BẢNG subscription_features (QUYỀN LỢI) =====
+// Seed ở SubscriptionDataSeeder; đọc ở SubscriptionAccessService, SubscriptionPlanService
+@Entity // entity JPA: class này ánh xạ 1 bảng trong DB
+@Table(name = "subscription_features", schema = "dbo", // ánh xạ tới bảng subscription_features
+        uniqueConstraints = @UniqueConstraint(name = "UQ_subscription_features_code", columnNames = "code")) // mã quyền lợi không trùng
+@Getter // Lombok tạo getter
+@Setter // Lombok tạo setter
+@NoArgsConstructor // Lombok tạo constructor rỗng (JPA / Spring cần)
+public class SubscriptionFeature { // khai báo entity
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @Id // khoá chính
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // id tự tăng do DB sinh (IDENTITY)
+    private Long id; // id (khoá chính)
 
-    @Column(nullable = false, length = 50)
-    private String code;
+    @Column(nullable = false, length = 50) // cấu hình cột, bắt buộc, tối đa 50 ký tự
+    private String code; // mã
 
-    @Nationalized
-    @Column(nullable = false, length = 150)
-    private String name;
+    @Nationalized // lưu Unicode (NVARCHAR) cho tiếng Hàn / Việt
+    @Column(nullable = false, length = 150) // cấu hình cột, bắt buộc, tối đa 150 ký tự
+    private String name; // tên
 
-    @Nationalized
-    @Column(length = 500)
-    private String description;
+    @Nationalized // lưu Unicode (NVARCHAR) cho tiếng Hàn / Việt
+    @Column(length = 500) // cấu hình cột, tối đa 500 ký tự
+    private String description; // mô tả
 
-    /** FREE = có trong mọi gói; PREMIUM = chỉ gói Premium. */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
-    private PlanTier tier;
+    // FREE = có trong mọi gói; PREMIUM = chỉ gói Premium.
+    @Enumerated(EnumType.STRING) // lưu enum dạng chuỗi (tên hằng)
+    @Column(nullable = false, length = 10) // cấu hình cột, bắt buộc, tối đa 10 ký tự
+    private PlanTier tier; // Free hay Premium
 
-    @Column(name = "is_active", nullable = false)
-    private boolean active;
+    @Column(name = "is_active", nullable = false) // cột is_active, bắt buộc
+    private boolean active; // đang bật?
 
-    @Column(name = "sort_order", nullable = false)
-    private int sortOrder;
+    @Column(name = "sort_order", nullable = false) // cột sort_order, bắt buộc
+    private int sortOrder; // thứ tự hiển thị
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false) // cột created_at, bắt buộc, không cho sửa
+    private LocalDateTime createdAt; // thời điểm tạo
 
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
+    @Column(name = "updated_at", nullable = false) // cột updated_at, bắt buộc
+    private LocalDateTime updatedAt; // thời điểm sửa
 
-    @PrePersist
-    void onCreate() {
-        createdAt = PaymentDateTimeUtil.now();
-        updatedAt = createdAt;
+    @PrePersist // JPA tự gọi trước khi INSERT
+    void onCreate() { // gán giá trị mặc định trước khi INSERT
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
+        updatedAt = createdAt; // thời điểm sửa = thời điểm tạo
     }
 
-    @PreUpdate
-    void onUpdate() {
-        updatedAt = PaymentDateTimeUtil.now();
+    @PreUpdate // JPA tự gọi trước khi UPDATE
+    void onUpdate() { // cập nhật thời điểm sửa trước khi UPDATE
+        updatedAt = PaymentDateTimeUtil.now(); // thời điểm sửa = bây giờ
     }
 }

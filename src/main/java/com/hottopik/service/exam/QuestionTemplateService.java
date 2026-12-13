@@ -1,89 +1,95 @@
-package com.hottopik.service.exam;
+package com.hottopik.service.exam; // Gói service/exam
 
-import com.hottopik.entity.exam.*;
-import com.hottopik.repository.exam.QuestionTemplateRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.hottopik.entity.exam.*; // Entity khuôn câu, enum Track/Skill/ResourceScope/TemplateStatus...
+import com.hottopik.repository.exam.QuestionTemplateRepository; // Repository khuôn
+import org.springframework.stereotype.Service; // Spring Bean
+import org.springframework.transaction.annotation.Transactional; // Transaction
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.ArrayList; // Danh sách động
+import java.util.List; // List
 
-@Service
+// Lớp QuestionTemplateService: đọc và sửa khuôn câu hỏi (dạng câu). Gọi từ các controller Content (ngân hàng câu, nhập đề).
+@Service // Spring Bean
 public class QuestionTemplateService {
 
-    private final QuestionTemplateRepository templates;
+    private final QuestionTemplateRepository templates; // Repository khuôn
 
+    // Constructor: Spring tiêm repository
     public QuestionTemplateService(QuestionTemplateRepository templates) {
-        this.templates = templates;
+        this.templates = templates; // Gán
     }
 
+    // ===== DANH SÁCH KHUÔN (lọc theo track/kỹ năng, null = không lọc) =====
     public List<QuestionTemplate> list(Track track, Skill skill) {
-        if (track != null && skill != null) return templates.findByTrackAndSkillOrderByCodeAsc(track, skill);
-        return templates.findAllByOrderByCodeAsc().stream()
-                .filter(t -> track == null || t.getTrack() == track)
-                .filter(t -> skill == null || t.getSkill() == skill)
+        if (track != null && skill != null) return templates.findByTrackAndSkillOrderByCodeAsc(track, skill); // Có cả 2 điều kiện -> truy vấn thẳng
+        return templates.findAllByOrderByCodeAsc().stream() // Lấy tất cả theo mã
+                .filter(t -> track == null || t.getTrack() == track) // Lọc track
+                .filter(t -> skill == null || t.getSkill() == skill) // Lọc kỹ năng
                 .toList();
     }
 
+    // ===== LẤY 1 KHUÔN THEO MÃ =====
     public QuestionTemplate get(String code) {
-        return templates.findByCode(code).orElseThrow(() -> new ExamDomainException("Không có dạng câu " + code + "."));
+        return templates.findByCode(code).orElseThrow(() -> new ExamDomainException("Không có dạng câu " + code + ".")); // Không có -> ExamDomainException
     }
 
-    /** Các ô form nhập câu phải hiện khi admin chọn khuôn này. */
+    // Các ô form nhập câu phải hiện khi admin chọn khuôn này (danh sách dòng mô tả hiển thị trên form).
     public List<String> fields(QuestionTemplate t) {
-        List<String> lines = new ArrayList<>();
-        lines.add("Đề dẫn của dạng lấy từ hướng dẫn chuẩn, hiện một lần khi sang dạng mới.");
-        if (t.isPromptRequired()) lines.add("Câu hỏi hoặc đề bài: bắt buộc, riêng từng câu.");
-        resource(lines, "File nghe", t.getAudioScope(), t.isAudioRequired());
-        resource(lines, "Ảnh hoặc biểu đồ", t.getImageScope(), t.isImageRequired());
-        resource(lines, "Đoạn văn", t.getPassageScope(), t.isPassageRequired());
-        resource(lines, "Phụ đề", t.getScriptScope(), false);
-        if (t.getScriptScope() == ResourceScope.GROUP) {
-            lines.add("Phụ đề thuộc nhóm, giấu khi đang làm bài, chỉ mở trong phần giải thích.");
+        List<String> lines = new ArrayList<>(); // Danh sách dòng
+        lines.add("Đề dẫn của dạng lấy từ hướng dẫn chuẩn, hiện một lần khi sang dạng mới."); // Dòng đề dẫn
+        if (t.isPromptRequired()) lines.add("Câu hỏi hoặc đề bài: bắt buộc, riêng từng câu."); // Câu hỏi bắt buộc
+        resource(lines, "File nghe", t.getAudioScope(), t.isAudioRequired()); // Hàm phụ resource(): mô tả file nghe
+        resource(lines, "Ảnh hoặc biểu đồ", t.getImageScope(), t.isImageRequired()); // Mô tả ảnh
+        resource(lines, "Đoạn văn", t.getPassageScope(), t.isPassageRequired()); // Mô tả đoạn văn
+        resource(lines, "Phụ đề", t.getScriptScope(), false); // Mô tả phụ đề
+        if (t.getScriptScope() == ResourceScope.GROUP) { // Phụ đề thuộc nhóm
+            lines.add("Phụ đề thuộc nhóm, giấu khi đang làm bài, chỉ mở trong phần giải thích."); // gọi lines.add()
         }
-        if (t.getOptionCount() != null) {
-            lines.add(t.getOptionCount() + " lựa chọn. Đáp án là một phương án, kiểu " + t.getAnswerType().getLabel() + ".");
-        } else {
-            lines.add("Không có bốn lựa chọn A/B/C/D. Đáp án kiểu " + t.getAnswerType().getLabel() + ".");
+        if (t.getOptionCount() != null) { // Có lựa chọn
+            lines.add(t.getOptionCount() + " lựa chọn. Đáp án là một phương án, kiểu " + t.getAnswerType().getLabel() + "."); // gọi lines.add()
+        } else { // Không có lựa chọn
+            lines.add("Không có bốn lựa chọn A/B/C/D. Đáp án kiểu " + t.getAnswerType().getLabel() + "."); // gọi lines.add()
         }
-        if (t.allowsSeveralChildren()) {
-            lines.add("Một bài có " + t.childLabel() + ". File nghe hoặc đoạn văn lưu một lần ở nhóm. Mỗi câu con vẫn tính là một câu.");
-        } else {
-            lines.add("Câu độc lập: nhóm chỉ có 1 câu, không cần schema nhóm riêng.");
+        if (t.allowsSeveralChildren()) { // Nhiều câu con
+            lines.add("Một bài có " + t.childLabel() + ". File nghe hoặc đoạn văn lưu một lần ở nhóm. Mỗi câu con vẫn tính là một câu."); // gọi lines.add()
+        } else { // Câu độc lập
+            lines.add("Câu độc lập: nhóm chỉ có 1 câu, không cần schema nhóm riêng."); // gọi lines.add()
         }
-        if (t.getMinChars() != null || t.getMaxChars() != null) {
-            lines.add("Độ dài bài viết " + t.getMinChars() + "–" + t.getMaxChars() + " chữ, theo hướng dẫn đề chuẩn.");
+        if (t.getMinChars() != null || t.getMaxChars() != null) { // Có giới hạn độ dài
+            lines.add("Độ dài bài viết " + t.getMinChars() + "–" + t.getMaxChars() + " chữ, theo hướng dẫn đề chuẩn."); // gọi lines.add()
         }
-        lines.add("Điểm trong một đề gắn ở vị trí câu. Dạng câu không ghi đè điểm đó.");
-        lines.add("Chấm: " + t.getGrading().getLabel() + ".");
-        return lines;
+        lines.add("Điểm trong một đề gắn ở vị trí câu. Dạng câu không ghi đè điểm đó."); // Ghi chú điểm
+        lines.add("Chấm: " + t.getGrading().getLabel() + "."); // Cách chấm
+        return lines; // Trả danh sách
     }
 
+    // Hàm phụ: thêm dòng mô tả 1 loại tài nguyên (bỏ qua nếu phạm vi NONE)
     private static void resource(List<String> lines, String label, ResourceScope scope, boolean required) {
-        if (scope == ResourceScope.NONE) return;
-        lines.add(label + ": " + scope.getLabel() + (required ? ", bắt buộc." : ", thêm khi bài có."));
+        if (scope == ResourceScope.NONE) return; // Không dùng
+        lines.add(label + ": " + scope.getLabel() + (required ? ", bắt buộc." : ", thêm khi bài có.")); // Thêm dòng
     }
 
-    @Transactional
+    // ===== CẬP NHẬT KHUÔN ===== Chỉ Content Manager; đổi tên, mô tả, trạng thái, phạm vi dùng; tăng phiên bản
+    @Transactional // Transaction (JPA tự lưu thay đổi khi commit)
     public void update(String code, String name, String description, TemplateStatus status,
-                       boolean allowMiniTest, boolean allowPractice, boolean allowRoadmap, Actor actor) {
-        if (!actor.isContentManager()) throw new ExamDomainException("Bạn chỉ có quyền xem dạng câu.");
-        QuestionTemplate t = get(code);
-        String nextName = name == null ? "" : name.trim();
-        if (nextName.length() < 3 || nextName.length() > 200) {
-            throw new ExamDomainException("Tên dạng câu dài từ 3 đến 200 ký tự.");
+                       boolean allowMiniTest, boolean allowPractice, boolean allowRoadmap, Actor actor) { // allowMiniTest = allow Mini đề; allowPractice = allow luyện tập; allowRoadmap = allow lộ trình; actor = người thực hiện
+        if (!actor.isContentManager()) throw new ExamDomainException("Chỉ Content Manager được sửa dạng câu."); // Không phải Content Manager -> lỗi
+        QuestionTemplate t = get(code); // Lấy khuôn
+        String nextName = name == null ? "" : name.trim(); // Tên mới
+        if (nextName.length() < 3 || nextName.length() > 200) { // Tên 3-200 ký tự
+            throw new ExamDomainException("Tên dạng câu dài từ 3 đến 200 ký tự."); // báo lỗi: Tên dạng câu dài từ 3 đến 200 ký tự.
         }
-        String nextDescription = description == null ? "" : description.trim();
-        if (nextDescription.length() < 5) throw new ExamDomainException("Mô tả dạng câu cần ít nhất 5 ký tự.");
-        if (status == null) throw new ExamDomainException("Chọn trạng thái dạng câu.");
-        t.setName(nextName);
-        t.setDescription(nextDescription);
-        t.setStatus(status);
-        t.setAllowMiniTest(allowMiniTest);
-        t.setAllowPractice(allowPractice);
-        t.setAllowRoadmap(allowRoadmap);
-        t.setCustomized(true);
-        t.setVersion(t.getVersion() + 1);
-        t.setUpdatedBy(actor.name());
+        String nextDescription = description == null ? "" : description.trim(); // Mô tả mới
+        if (nextDescription.length() < 5) throw new ExamDomainException("Mô tả dạng câu cần ít nhất 5 ký tự."); // Mô tả tối thiểu 5 ký tự
+        if (status == null) throw new ExamDomainException("Chọn trạng thái dạng câu."); // Bắt buộc trạng thái
+        t.setName(nextName); // Gán tên
+        t.setDescription(nextDescription); // Gán mô tả
+        t.setStatus(status); // Gán trạng thái
+        t.setAllowMiniTest(allowMiniTest); // Cho đề mini
+        t.setAllowPractice(allowPractice); // Cho luyện tập
+        t.setAllowRoadmap(allowRoadmap); // Cho lộ trình
+        t.setCustomized(true); // Đánh dấu đã sửa tay (seeder không ghi đè)
+        t.setVersion(t.getVersion() + 1); // Tăng phiên bản
+        t.setUpdatedBy(actor.name()); // Người cập nhật
     }
 }

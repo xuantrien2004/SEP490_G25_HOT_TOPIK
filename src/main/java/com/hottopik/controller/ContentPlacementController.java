@@ -1,128 +1,171 @@
+// Gói chứa các Controller của hệ thống
 package com.hottopik.controller;
 
+// DTO người dùng đang đăng nhập
 import com.hottopik.dto.UserDTO;
+// Service ghi nhật ký thao tác (audit log) của hệ thống
 import com.hottopik.service.AdminSystemService;
+// Service bài kiểm tra trình độ đầu vào (cấu trúc đề, bốc câu, chấm)
 import com.hottopik.service.PlacementService;
+// Annotation tiêm phụ thuộc
 import org.springframework.beans.factory.annotation.Autowired;
+// Hằng vai trò (ROLE_CONTENT, ROLE_ADMIN...) và thông tin người thao tác
 import com.hottopik.service.exam.Actor;
+// Ngoại lệ nghiệp vụ có thông báo tiếng Việt
 import com.hottopik.service.exam.ExamDomainException;
+// Tiện ích đọc người dùng từ session
 import com.hottopik.util.AuthHelper;
+// Request HTTP (đọc toàn bộ tham số form)
 import jakarta.servlet.http.HttpServletRequest;
+// Phiên đăng nhập
 import jakarta.servlet.http.HttpSession;
+// Đánh dấu lớp là Spring MVC Controller
 import org.springframework.stereotype.Controller;
+// Model truyền dữ liệu sang template
 import org.springframework.ui.Model;
+// Ánh xạ request GET
 import org.springframework.web.bind.annotation.GetMapping;
+// Ánh xạ request POST
 import org.springframework.web.bind.annotation.PostMapping;
+// Tiền tố URL chung của lớp
 import org.springframework.web.bind.annotation.RequestMapping;
+// Lấy tham số form/query
 import org.springframework.web.bind.annotation.RequestParam;
+// Gửi thông báo flash sang trang sau redirect
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+// Map giữ thứ tự thêm vào
 import java.util.LinkedHashMap;
+// Kiểu map key-value
 import java.util.Map;
 
-/**
- * ===================================================================================
- * CONTENT PLACEMENT CONTROLLER – MÀN HÌNH CẤU HÌNH ĐỀ KIỂM TRA TRÌNH ĐỘ (sơ đồ 3.2.2, BF-06)
- * ===================================================================================
- * Content Manager chốt khung đề 10 Nghe + 10 Đọc: mỗi dạng câu lấy mấy câu.
- *  - GET  /content/placement : editor() – xem bảng cấu hình (Admin cũng xem được nhưng không sửa).
- *  - POST /content/placement : save()   – lưu khung đề (chỉ Content Manager).
- * Controller chỉ lo QUYỀN và đọc form; luật nằm ở PlacementRules, lưu CSDL ở PlacementService.
- */
+// Controller cho Content Manager chốt cấu trúc 10 câu Nghe + 10 câu Đọc của từng bài kiểm tra trình độ
+// (URL /content/placement, menu "Đề kiểm tra trình độ" ở cổng Content)
 @Controller
+// Mọi URL trong lớp này bắt đầu bằng /content/placement (RoleSecurityInterceptor chỉ cho Content Manager vào)
 @RequestMapping("/content/placement")
-public class ContentPlacementController {
+public class ContentPlacementController { // khai báo class ContentPlacementController
 
-    private final PlacementService placement;  // service xử lý nghiệp vụ Placement
+    // Service bài kiểm tra trình độ, tiêm qua constructor
+    private final PlacementService placement;
 
+    // Tiêm service nhật ký nếu có (không bắt buộc)
     @Autowired(required = false)
-    private AdminSystemService adminSystemService;  // ghi nhật ký thao tác (có thể null khi test)
+    // Service ghi audit log
+    private AdminSystemService adminSystemService;
 
+    // Constructor: Spring truyền PlacementService vào
     public ContentPlacementController(PlacementService placement) {
+        // Gán service bài kiểm tra trình độ
         this.placement = placement;
     }
 
-    /**
-     * [3.2.2 bước 1–12] Mở màn hình cấu hình đề.
-     *  1. viewer(): chỉ Content Manager hoặc Admin mới vào được; người khác → denied().
-     *  2. canEdit = true chỉ với Content Manager (Admin chỉ xem).
-     *  3. placement.editor() trả bảng dạng câu, số câu đang chọn, số câu có sẵn trong ngân hàng.
-     * @return trang content/placement/editor.html
-     */
+    // ===== TRANG SOẠN CẤU TRÚC ĐỀ KIỂM TRA TRÌNH ĐỘ =====
+    // URL: GET /content/placement
+    // Trả về view content/placement/editor.html: mỗi bài (theo track) có bảng số câu cho từng dạng Nghe/Đọc
     @GetMapping
-    public String editor(HttpSession session, Model model) {
+    public String editor(HttpSession session, Model model) { // hàm editor: editor (trả String)
+        // Lấy người dùng có quyền xem (hàm viewer() bên dưới)
         UserDTO user = viewer(session);
+        // Không có quyền -> hàm denied() quyết định chuyển về /login hay /today
         if (user == null) return denied(session);
+        // Người dùng hiện tại cho thanh bên của cổng Content
         model.addAttribute("currentUser", user);
+        // Chỉ Content Manager được sửa (canEdit = true) để template bật/tắt các ô nhập
         model.addAttribute("canEdit", Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()));
+        // Tiêu đề tab trình duyệt
         model.addAttribute("pageTitle", "Đề kiểm tra trình độ");
+        // Gọi PlacementService.editor(): mỗi bài kiểm tra kèm số câu đã chốt cho từng dạng và số câu có sẵn trong ngân hàng
         model.addAttribute("papers", placement.editor());
+        // Trả về template src/main/resources/templates/content/placement/editor.html
         return "content/placement/editor";
     }
 
-    /**
-     * [3.2.2 bước 13–26] Lưu khung đề khi Content Manager bấm "Lưu".
-     *  1. Kiểm quyền: Admin bấm Lưu → báo "Chỉ Content Manager sửa được cấu trúc đề."
-     *  2. Đọc mọi ô trên form thành bảng mã dạng → số câu. Ô gõ chữ ghi thành -1 để Service báo lỗi.
-     *  3. placement.save(): kiểm luật 10 + 10 rồi xóa khung cũ, ghi khung mới (một transaction).
-     *  4. Ghi nhật ký UPDATE_PLACEMENT; báo xanh "Đã lưu…" hoặc báo đỏ câu lỗi từ ExamDomainException.
-     */
+    // ===== LƯU CẤU TRÚC ĐỀ =====
+    // URL: POST /content/placement (form ở content/placement/editor.html)
+    // Dữ liệu form: paper = mã bài; các field còn lại: <mã dạng> = <số câu>
     @PostMapping
-    public String save(@RequestParam String paper, HttpServletRequest request, HttpSession session, RedirectAttributes flash) {
+    public String save(@RequestParam String paper, HttpServletRequest request, HttpSession session, RedirectAttributes flash) { // hàm save: lưu (trả String)
+        // Lấy người dùng có quyền xem
         UserDTO user = viewer(session);
+        // Không có quyền -> chuyển hướng
         if (user == null) return denied(session);
+        // Chỉ Content Manager được lưu
         if (!Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole())) {
+            // Thông báo lỗi hiện ở trang soạn
             flash.addFlashAttribute("flashError", "Chỉ Content Manager sửa được cấu trúc đề.");
+            // Quay lại trang soạn
             return "redirect:/content/placement";
         }
-        // Đọc từng ô trên form: tên ô = mã dạng câu, giá trị = số câu. Bỏ qua ô "paper" và ô trống.
+        // Map <mã dạng, số câu> đọc từ form, giữ thứ tự
         Map<String, Integer> counts = new LinkedHashMap<>();
+        // Duyệt toàn bộ tham số của form
         request.getParameterMap().forEach((key, values) -> {
+            // Bỏ qua field "paper" và field rỗng
             if ("paper".equals(key) || values.length == 0 || values[0].isBlank()) return;
-            try {
+            try { // bắt lỗi cho khối lệnh bên dưới
+                // Chuyển giá trị sang số nguyên và lưu theo mã dạng
                 counts.put(key, Integer.parseInt(values[0]));
-            } catch (NumberFormatException ignored) {
-                counts.put(key, -1);  // ô không phải số → -1 để PlacementRules.normalize() báo lỗi
+            } catch (NumberFormatException ignored) { // nếu gặp lỗi NumberFormatException
+                // Không phải số thì ghi -1 để PlacementService.save() báo lỗi dữ liệu
+                counts.put(key, -1);
             }
         });
-        try {
-            // Gọi Service: sai luật sẽ ném ExamDomainException và nhảy xuống catch bên dưới
+        try { // bắt lỗi cho khối lệnh bên dưới
+            // Gọi PlacementService.save(): kiểm tra tổng đúng 10 Nghe + 10 Đọc, số câu không vượt ngân hàng, rồi lưu dbo.placement_lines
             placement.save(paper, counts);
+            // Có service nhật ký thì ghi lại thao tác
             if (adminSystemService != null) {
+                // Tóm tắt các dạng có số câu > 0, ví dụ "I-N1: 2, I-D1: 3"
                 String summary = counts.entrySet().stream()
+                        // Chỉ giữ dạng có số câu dương
                         .filter(e -> e.getValue() != null && e.getValue() > 0)
+                        // Chuyển thành chuỗi "mã: số"
                         .map(e -> e.getKey() + ": " + e.getValue())
+                        // Nối bằng dấu phẩy
                         .collect(java.util.stream.Collectors.joining(", "));
+                // Gọi AdminSystemService.logAction(): ghi 1 dòng vào nhật ký thao tác (xem ở trang Nhật ký)
                 adminSystemService.logAction(
+                        // Tên người thao tác
                         user.getFullName(),
+                        // Vai trò người thao tác
                         user.getRole(),
+                        // Mã hành động
                         "UPDATE_PLACEMENT",
+                        // Phân hệ
                         "PLACEMENT",
+                        // Mô tả chi tiết kèm tóm tắt số câu
                         "Cập nhật cấu trúc Đề kiểm tra trình độ (" + paper + ")" + (summary.isEmpty() ? "" : ": " + summary),
+                        // Địa chỉ IP (ghi cố định localhost)
                         "127.0.0.1",
+                        // Đường dẫn liên quan để mở lại từ nhật ký
                         "/content/placement"
                 );
             }
+            // Thông báo thành công
             flash.addFlashAttribute("flashOk", "Đã lưu cấu trúc 10 Nghe + 10 Đọc.");
-        } catch (ExamDomainException e) {
-            flash.addFlashAttribute("flashError", e.getMessage());  // hiện câu báo lỗi đỏ, CSDL không bị đụng tới
+        } catch (ExamDomainException e) { // nếu gặp lỗi ExamDomainException
+            // Dữ liệu không hợp lệ -> hiện thông báo lỗi từ PlacementService
+            flash.addFlashAttribute("flashError", e.getMessage());
         }
+        // Quay lại trang soạn (editor() ở trên)
         return "redirect:/content/placement";
     }
 
-    /**
-     * Người đang đăng nhập nếu là Content Manager hoặc Admin; các vai trò khác (hoặc chưa đăng nhập) trả null.
-     */
+    // Hàm phụ: trả người dùng nếu là Content Manager hoặc Admin, ngược lại null
+    // (Admin đã bị RoleSecurityInterceptor chặn khỏi /content trước khi tới đây)
     private static UserDTO viewer(HttpSession session) {
+        // Lấy người dùng từ session
         UserDTO user = AuthHelper.getLoggedInUser(session);
+        // Chưa đăng nhập -> null
         if (user == null) return null;
-        return Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) || Actor.ROLE_ADMIN.equalsIgnoreCase(user.getRole()) ? user : null;
+        // So vai trò với hằng trong Actor
+        return Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) ? user : null;
     }
 
-    /**
-     * Không đủ quyền: chưa đăng nhập → /login; đăng nhập sai vai trò (ví dụ học viên) → /today.
-     */
+    // Hàm phụ: nơi chuyển hướng khi không có quyền
     private static String denied(HttpSession session) {
+        // Chưa đăng nhập -> trang đăng nhập; đã đăng nhập nhưng sai vai trò -> trang Hôm nay của học viên
         return AuthHelper.getLoggedInUser(session) == null ? "redirect:/login" : "redirect:/today";
     }
 }

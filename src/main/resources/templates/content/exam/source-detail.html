@@ -768,9 +768,46 @@
         });
     });
 
-    function applyBlobToInput(input, blob) {
+    // Clipboard (Word, Figma, trang web...) đôi khi trả về SVG. Server chỉ nhận PNG/JPG/WEBP/GIF,
+    // nên SVG phải đổi sang PNG thật; nếu chỉ đổi đuôi thành .png thì ảnh lưu xong sẽ không hiển thị.
+    async function isSvgBlob(blob) {
+        if (blob.type === 'image/svg+xml') return true;
+        try {
+            const head = (await blob.slice(0, 512).text()).toLowerCase();
+            return head.includes('<svg');
+        } catch (e) { return false; }
+    }
+    function svgBlobToPng(blob) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(new Blob([blob], { type: 'image/svg+xml' }));
+            const img = new Image();
+            img.onload = () => {
+                const scale = 2;
+                const canvas = document.createElement('canvas');
+                canvas.width = (img.naturalWidth || 600) * scale;
+                canvas.height = (img.naturalHeight || 400) * scale;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+                canvas.toBlob(png => png ? resolve(png) : reject(new Error('toBlob')), 'image/png');
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('svg')); };
+            img.src = url;
+        });
+    }
+    async function applyBlobToInput(input, blob) {
         if (!blob || !input) return;
-        const ext = blob.type === 'image/jpeg' ? '.jpg' : (blob.type === 'image/gif' ? '.gif' : '.png');
+        if (await isSvgBlob(blob)) {
+            try {
+                blob = await svgBlobToPng(blob);
+            } catch (e) {
+                showToast('⚠️ Không đọc được ảnh SVG từ Clipboard. Hãy lưu thành PNG/JPG rồi chọn file.');
+                return;
+            }
+        }
+        const ext = blob.type === 'image/jpeg' ? '.jpg' : (blob.type === 'image/gif' ? '.gif' : (blob.type === 'image/webp' ? '.webp' : '.png'));
         const filename = 'clipboard_' + Date.now() + ext;
         const file = new File([blob], filename, { type: blob.type || 'image/png' });
         const dt = new DataTransfer();
@@ -793,7 +830,8 @@
                 navigator.clipboard.read().then(items => {
                     let found = false;
                     for (const item of items) {
-                        const imgType = item.types.find(t => t.startsWith('image/'));
+                        const imgType = item.types.find(t => t.startsWith('image/') && t !== 'image/svg+xml')
+                                || item.types.find(t => t.startsWith('image/'));
                         if (imgType) {
                             found = true;
                             item.getType(imgType).then(blob => {
@@ -828,9 +866,10 @@
         if (!e.clipboardData || !e.clipboardData.items) return;
         let imgItem = null;
         for (let i = 0; i < e.clipboardData.items.length; i++) {
-            if (e.clipboardData.items[i].type.indexOf('image') !== -1) {
-                imgItem = e.clipboardData.items[i];
-                break;
+            const t = e.clipboardData.items[i].type;
+            if (t.indexOf('image') !== -1) {
+                if (!imgItem || imgItem.type === 'image/svg+xml') imgItem = e.clipboardData.items[i];
+                if (t !== 'image/svg+xml') break;
             }
         }
         if (!imgItem) return;

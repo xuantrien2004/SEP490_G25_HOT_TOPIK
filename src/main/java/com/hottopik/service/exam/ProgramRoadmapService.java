@@ -1,444 +1,328 @@
-package com.hottopik.service.exam;
+package com.hottopik.service.exam; // Gói service/exam
 
-import com.hottopik.dto.ApprovalRequestDTO;
-import com.hottopik.entity.exam.*;
-import com.hottopik.repository.exam.ProgramVersionItemRepository;
-import com.hottopik.repository.exam.ProgramVersionRepository;
-import com.hottopik.repository.exam.QuestionTemplateRepository;
-import com.hottopik.service.AdminSystemService;
-import com.hottopik.service.ApprovalDecidedEvent;
-import com.hottopik.service.ApprovalService;
-import org.springframework.context.event.EventListener;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.hottopik.entity.exam.*; // Entity bản lộ trình, khuôn, enum...
+import com.hottopik.repository.exam.ProgramVersionItemRepository; // Repository mục lộ trình
+import com.hottopik.repository.exam.ProgramVersionRepository; // Repository bản lộ trình
+import com.hottopik.repository.exam.QuestionTemplateRepository; // Repository khuôn
+import com.hottopik.service.AdminSystemService; // Dịch vụ nhật ký hệ thống (audit log)
+import org.springframework.stereotype.Service; // Spring Bean
+import org.springframework.transaction.annotation.Transactional; // Transaction
 
-import java.time.LocalDateTime;
-import java.util.*;
+import java.time.LocalDateTime; // Thời điểm hiện tại
+import java.util.*; // List, Map, Set...
 
-/**
- * ===================================================================================
- * PROGRAM ROADMAP SERVICE – "BẢN LỘ TRÌNH" DO CONTENT MANAGER PHÁT HÀNH (khung chung cho mọi học viên)
- * ===================================================================================
- * Một bản lộ trình (ProgramVersion, mã v1, v2, …) gồm:
- *  - danh sách dạng câu Nghe / Đọc theo thứ tự cho từng track (bảng program_version_items),
- *  - mốc ôn (ví dụ "2,7,14"), số lần học mỗi dạng, số câu mỗi bài, tỉ lệ 3 chặng (ví dụ "30,40,30").
- * Vòng đời: DRAFT (nháp) → PUBLISHED (đang phát hành, chỉ có MỘT bản) → ARCHIVED (bản cũ).
- * Lịch của từng học viên (StudyPlan) luôn được dựng từ bản lộ trình này qua preview().
- *
- * Hai nhóm hàm:
- *  - Dựng lịch:  preview(), minimumDays()  → gọi RoadmapSketch (công thức lịch).
- *  - Sửa bản lộ trình (chỉ Content Manager, chỉ bản DRAFT): createDraft, saveSettings, move, remove, add,
- *    activateDirectly (phát hành). Mọi thao tác đều ghi nhật ký qua AdminSystemService.
- */
-@Service
+// Lớp ProgramRoadmapService: bản lộ trình Content Manager phát hành: thứ tự dạng Nghe và Đọc, mốc ôn, ba chặng.
+// Gọi từ ContentRoadmapController (/content/roadmap...) và LearnerRoadmapService (lấy bản đang phát hành).
+@Service // Spring Bean
 public class ProgramRoadmapService {
 
-    public static final String APPROVAL_TARGET = "PROGRAM";  // loại đối tượng trong yêu cầu duyệt
-    public static final String REQ_PUBLISH = "PUBLISH_PROGRAM";  // loại yêu cầu: phát hành bản lộ trình
+    private final ProgramVersionRepository programs; // Repository bản lộ trình
+    private final ProgramVersionItemRepository items; // Repository mục lộ trình
+    private final QuestionTemplateRepository templates; // Repository khuôn
+    private final AdminSystemService audit; // Ghi nhật ký
 
-    private final ProgramVersionRepository programs;
-    private final ProgramVersionItemRepository items;
-    private final QuestionTemplateRepository templates;
-    private final ApprovalService approvals;
-    private final AdminSystemService audit;
-
+    // Constructor: Spring tiêm phụ thuộc
     public ProgramRoadmapService(ProgramVersionRepository programs, ProgramVersionItemRepository items,
-                                 QuestionTemplateRepository templates, ApprovalService approvals,
-                                 AdminSystemService audit) {
-        this.programs = programs;
-        this.items = items;
-        this.templates = templates;
-        this.approvals = approvals;
-        this.audit = audit;
+                                 QuestionTemplateRepository templates, // templates = templates
+                                 AdminSystemService audit) { // audit = nhật ký
+        this.programs = programs; // Gán
+        this.items = items; // Gán
+        this.templates = templates; // Gán
+        this.audit = audit; // Gán
     }
 
-    /**
-     * Mọi bản lộ trình, bản mới nhất trước (màn hình danh sách của Content Manager).
-     */
+    // ===== DANH SÁCH BẢN LỘ TRÌNH (mới nhất trước) =====
     public List<ProgramVersion> list() {
-        return programs.findAllByOrderByIdDesc();
+        return programs.findAllByOrderByIdDesc(); // Truy vấn theo id giảm dần
     }
 
-    /**
-     * Bản đang phát hành (PUBLISHED) mới nhất; chưa có thì null. Học viên chỉ tạo được lịch khi có bản này.
-     */
+    // ===== BẢN ĐANG PHÁT HÀNH =====
     public ProgramVersion published() {
-        return programs.findFirstByStatusOrderByIdDesc(ProgramStatus.PUBLISHED).orElse(null);
+        return programs.findFirstByStatusOrderByIdDesc(ProgramStatus.PUBLISHED).orElse(null); // Bản PUBLISHED mới nhất (null nếu chưa có)
     }
 
-    /**
-     * Bản nháp hoặc bản đang chờ duyệt (nếu có) – mỗi lúc chỉ được có một bản đang sửa.
-     */
+    // ===== BẢN NHÁP ĐANG MỞ =====
     public ProgramVersion openCopy() {
-        return programs.findFirstByStatusInOrderByIdDesc(List.of(ProgramStatus.DRAFT, ProgramStatus.PENDING_APPROVAL))
+        return programs.findFirstByStatusInOrderByIdDesc(List.of(ProgramStatus.DRAFT, ProgramStatus.PENDING_APPROVAL)) // Bản DRAFT/PENDING_APPROVAL mới nhất
                 .orElse(null);
     }
 
-    /**
-     * Số dạng câu của từng bản lộ trình: id bản → số dạng.
-     */
+    // ===== SỐ DẠNG TRONG TỪNG BẢN =====
     public Map<Long, Long> itemCounts() {
-        Map<Long, Long> counts = new HashMap<>();
-        for (Object[] row : items.countByProgram()) {
-            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        Map<Long, Long> counts = new HashMap<>(); // Id bản -> số mục
+        for (Object[] row : items.countByProgram()) { // Gọi ProgramVersionItemRepository.countByProgram(): [id bản, số mục]
+            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue()); // Ghi vào map
         }
-        return counts;
+        return counts; // Trả map
     }
 
-    /**
-     * Tìm bản lộ trình theo id; không có → "Không tìm thấy bản lộ trình."
-     */
+    // ===== LẤY 1 BẢN THEO ID =====
     public ProgramVersion get(Long id) {
-        return programs.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy bản lộ trình."));
+        return programs.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy bản lộ trình.")); // Không có -> lỗi
     }
 
-    /**
-     * Danh sách dạng câu của một bản lộ trình (kèm thông tin khuôn câu QuestionTemplate).
-     */
+    // ===== CÁC MỤC CỦA 1 BẢN (kèm khuôn) =====
     public List<ProgramVersionItem> itemsOf(Long programId) {
-        return items.findWithTemplate(programId);
+        return items.findWithTemplate(programId); // Truy vấn JOIN FETCH khuôn
     }
 
-    /**
-     * Dạng câu còn thêm được vào lộ trình của một track:
-     * cùng track, không phải Viết, cho phép dùng trong lộ trình, đang ACTIVE, chưa có trong bản; xếp theo thứ tự danh mục.
-     */
+    // ===== DẠNG CÓ THỂ THÊM VÀO LỘ TRÌNH =====
+    // Khuôn cùng track, không phải Viết, cho phép lộ trình, ACTIVE, chưa có trong bản; sắp theo thứ tự thư viện
     public List<QuestionTemplate> addable(Track track, List<ProgramVersionItem> current) {
-        Set<Long> used = new HashSet<>();
-        for (ProgramVersionItem item : current) {
-            if (item.getTemplate().getTrack() == track) used.add(item.getTemplate().getId());
+        Set<Long> used = new HashSet<>(); // Id khuôn đã dùng
+        for (ProgramVersionItem item : current) { // Duyệt mục hiện có
+            if (item.getTemplate().getTrack() == track) used.add(item.getTemplate().getId()); // Cùng track -> ghi nhận
         }
-        Map<String, Integer> rank = catalogRank();
-        return templates.findAll().stream()
-                .filter(t -> t.getTrack() == track && t.getSkill() != Skill.WRITING && t.isAllowRoadmap())
-                .filter(t -> t.getStatus() == TemplateStatus.ACTIVE)
-                .filter(t -> !used.contains(t.getId()))
-                .sorted(Comparator.comparingInt(t -> rank.getOrDefault(t.getCode(), 1000)))
+        Map<String, Integer> rank = catalogRank(); // Mã khuôn -> thứ tự trong thư viện
+        return templates.findAll().stream() // Tất cả khuôn
+                .filter(t -> t.getTrack() == track && t.getSkill() != Skill.WRITING && t.isAllowRoadmap()) // Đúng track, không Viết, cho phép lộ trình
+                .filter(t -> t.getStatus() == TemplateStatus.ACTIVE) // Đang ACTIVE
+                .filter(t -> !used.contains(t.getId())) // Chưa dùng
+                .sorted(Comparator.comparingInt(t -> rank.getOrDefault(t.getCode(), 1000))) // Sắp theo thứ tự thư viện
                 .toList();
     }
 
-    /**
-     * Dựng lịch với số bài mặc định 2/ngày (tham số này công thức hiện không dùng).
-     */
+    // ===== XEM TRƯỚC LỊCH (mặc định 2 bài/ngày) =====
     public RoadmapSketch.Result preview(ProgramVersion program, Track track, int days) {
-        return preview(program, track, days, 2);
+        return preview(program, track, days, 2); // Gọi bản đầy đủ
     }
 
-    /**
-     * [3.3.3 bước 19–24] DỰNG LỊCH CHO MỘT TRACK từ bản lộ trình.
-     *  1. Lấy dạng câu của bản lộ trình thuộc đúng track (TOPIK I / II), giữ thứ tự Content Manager sắp.
-     *     (Dạng Viết không có ở đây vì add() đã chặn từ lúc thêm.)
-     *  2. Không có dạng nào → báo lỗi, yêu cầu liên hệ quản lý nội dung.
-     *  3. Gọi RoadmapSketch.build() với mốc ôn, số lần học mỗi dạng, tỉ lệ 3 chặng của bản lộ trình.
-     * Lưu ý: ở đây TypeRef tạo không kèm kỹ năng, nên kỹ năng được đoán từ mã dạng (mã như "TPL1-LIS-02" có "LIS" → Nghe).
-     */
+    // ===== XEM TRƯỚC LỊCH CỦA 1 TRACK =====
     public RoadmapSketch.Result preview(ProgramVersion program, Track track, int days, int perDay) {
-        List<RoadmapSketch.TypeRef> types = itemsOf(program.getId()).stream()
+        List<RoadmapSketch.TypeRef> types = itemsOf(program.getId()).stream() // Dạng của track theo thứ tự
                 .filter(i -> i.getTemplate().getTrack() == track)
-                .map(i -> new RoadmapSketch.TypeRef(i.getTemplate().getCode(), i.getTemplate().getName()))
-                .toList();
-        if (types.isEmpty()) {
-            throw new ExamDomainException("Bản lộ trình " + program.getVersionCode() + " chưa có dạng câu "
-                    + track.getLabel() + ". Vui lòng liên hệ quản lý nội dung để kiểm tra bản đã phát hành.");
+                .map(i -> new RoadmapSketch.TypeRef(i.getTemplate().getCode(), i.getTemplate().getName())) // chuyển đổi từng phần tử
+                .toList(); // ra danh sách
+        if (types.isEmpty()) { // Không có dạng
+            throw new ExamDomainException("Bản lộ trình " + program.getVersionCode() + " chưa có dạng câu " // báo lỗi: Bản lộ trình
+                    + track.getLabel() + ". Vui lòng liên hệ quản lý nội dung để kiểm tra bản đã phát hành."); // tiếp biểu thức của dòng trên
         }
-        return RoadmapSketch.build(types, days, perDay, ProgramRules.reviews(program.getReviewOffsets()),
+        return RoadmapSketch.build(types, days, perDay, ProgramRules.reviews(program.getReviewOffsets()), // Gọi RoadmapSketch.build() với mốc ôn và tỉ lệ chặng của bản
 
                 program.getSessionsPerType(), ProgramRules.phases(program.getPhaseSplit()));
     }
 
-    /**
-     * Số ngày tối thiểu để lịch của track này đủ chỗ cho mọi dạng (RoadmapSketch.minimumDays).
-     */
+    // ===== SỐ NGÀY TỐI THIỂU CHO 1 TRACK =====
     public int minimumDays(ProgramVersion program, Track track) {
-        return RoadmapSketch.minimumDays(typesOf(program, track), ProgramRules.reviews(program.getReviewOffsets()),
+        return RoadmapSketch.minimumDays(typesOf(program, track), ProgramRules.reviews(program.getReviewOffsets()), // Gọi RoadmapSketch.minimumDays()
                 program.getSessionsPerType(), ProgramRules.phases(program.getPhaseSplit()));
     }
 
-    /**
-     * Dạng câu của track (bỏ dạng Viết) kèm kỹ năng thật – dùng cho minimumDays().
-     */
+    // Hàm phụ: các dạng (không Viết) của 1 track trong bản, kèm kỹ năng
     private List<RoadmapSketch.TypeRef> typesOf(ProgramVersion program, Track track) {
-        return itemsOf(program.getId()).stream()
-                .filter(i -> i.getTemplate().getTrack() == track)
-                .filter(i -> i.getTemplate().getSkill() != Skill.WRITING)
-                .map(i -> new RoadmapSketch.TypeRef(i.getTemplate().getCode(), i.getTemplate().getName(),
+        return itemsOf(program.getId()).stream() // Mục của bản
+                .filter(i -> i.getTemplate().getTrack() == track) // Đúng track
+                .filter(i -> i.getTemplate().getSkill() != Skill.WRITING) // Không phải Viết
+                .map(i -> new RoadmapSketch.TypeRef(i.getTemplate().getCode(), i.getTemplate().getName(), // Chuyển sang TypeRef
                         i.getTemplate().getSkill().name()))
-                .toList();
+                .toList(); // ra danh sách
     }
 
-    /**
-     * Tạo bản nháp mới bằng cách nhân bản bản đang phát hành (cả tham số lẫn danh sách dạng).
-     * Chặn nếu đã có một bản nháp / bản chờ duyệt, hoặc chưa có bản phát hành nào.
-     */
-    @Transactional
+    // ===== TẠO BẢN NHÁP TỪ BẢN ĐANG PHÁT HÀNH =====
+    @Transactional // Transaction
     public ProgramVersion createDraft(Actor actor) {
-        requireContent(actor);
-        if (programs.existsByStatusIn(List.of(ProgramStatus.DRAFT, ProgramStatus.PENDING_APPROVAL))) {
-            throw new ExamDomainException("Đã có một bản nháp hoặc bản đang chờ duyệt. Hãy sửa bản đó trước.");
+        requireContent(actor); // Hàm phụ requireContent(): chỉ Content Manager
+        if (programs.existsByStatusIn(List.of(ProgramStatus.DRAFT, ProgramStatus.PENDING_APPROVAL))) { // Đã có bản nháp
+            throw new ExamDomainException("Đã có một bản nháp hoặc bản đang chờ duyệt. Hãy sửa bản đó trước."); // báo lỗi: Đã có một bản nháp hoặc bản đang chờ duyệt. Hãy s…
         }
-        ProgramVersion src = programs.findFirstByStatusOrderByIdDesc(ProgramStatus.PUBLISHED)
+        ProgramVersion src = programs.findFirstByStatusOrderByIdDesc(ProgramStatus.PUBLISHED) // Bản đang phát hành
                 .orElseThrow(() -> new ExamDomainException("Chưa có bản đang phát hành để nhân ra bản nháp."));
-        ProgramVersion copy = copyOf(src, actor.userId());
-        for (ProgramVersionItem item : itemsOf(src.getId())) {
-            ProgramVersionItem row = new ProgramVersionItem();
-            row.setProgram(copy);
-            row.setTemplate(item.getTemplate());
-            row.setOrderNo(item.getOrderNo());
-            items.save(row);
+        ProgramVersion copy = copyOf(src, actor.userId()); // Hàm phụ copyOf(): chép cấu hình sang bản mới
+        for (ProgramVersionItem item : itemsOf(src.getId())) { // Chép từng mục
+            ProgramVersionItem row = new ProgramVersionItem(); // Mục mới
+            row.setProgram(copy); // Thuộc bản nháp
+            row.setTemplate(item.getTemplate()); // Khuôn
+            row.setOrderNo(item.getOrderNo()); // Thứ tự
+            items.save(row); // Lưu
         }
-        log(actor, "CREATE_PROGRAM_DRAFT", "Tạo bản nháp " + copy.getVersionCode() + " từ " + src.getVersionCode(), "/content/roadmap/" + copy.getId());
-        return copy;
+        log(actor, "CREATE_PROGRAM_DRAFT", "Tạo bản nháp " + copy.getVersionCode() + " từ " + src.getVersionCode(), "/content/roadmap/" + copy.getId()); // Hàm phụ log(): ghi audit log
+        return copy; // Trả bản nháp
     }
 
-    /**
-     * Lưu tham số bản nháp: ghi chú, mốc ôn, tỉ lệ chặng, số lần học mỗi dạng, số câu mỗi bài, số câu ôn tuần.
-     * ProgramRules kiểm định dạng và giới hạn trước khi lưu.
-     */
-    @Transactional
+    // ===== LƯU CẤU HÌNH BẢN NHÁP =====
+    @Transactional // Transaction (JPA tự lưu khi commit)
     public void saveSettings(Long id, String note, String reviewOffsets, String phaseSplit,
-                             int sessions, int questions, int weekly, Actor actor) {
-        ProgramVersion program = editable(id, actor);
-        int[] reviews = ProgramRules.reviews(reviewOffsets);
-        int[] phases = ProgramRules.phases(phaseSplit);
-        ProgramRules.checkCounts(sessions, questions, weekly, reviews);
-        program.setNote(blankToNull(note));
-        program.setReviewOffsets(ProgramRules.join(reviews));
-        program.setPhaseSplit(ProgramRules.join(phases));
-        program.setSessionsPerType(sessions);
-        program.setQuestionsPerSession(questions);
-        program.setWeeklyReviewQuestions(weekly);
-        log(actor, "UPDATE_PROGRAM", program.getVersionCode() + ": mốc ôn " + program.getReviewOffsets()
+                             int sessions, int questions, Actor actor) { // sessions = sessions; questions = câu hỏi; actor = người thực hiện
+        ProgramVersion program = editable(id, actor); // Hàm phụ editable(): kiểm tra quyền và bản phải là nháp
+        int[] reviews = ProgramRules.reviews(reviewOffsets); // Kiểm tra mốc ôn
+        int[] phases = ProgramRules.phases(phaseSplit); // Kiểm tra tỉ lệ chặng
+        ProgramRules.checkCounts(sessions, questions, reviews); // Kiểm tra số lần học, số câu
+        program.setNote(blankToNull(note)); // Ghi chú
+        program.setReviewOffsets(ProgramRules.join(reviews)); // Mốc ôn dạng chuỗi
+        program.setPhaseSplit(ProgramRules.join(phases)); // Tỉ lệ chặng
+        program.setSessionsPerType(sessions); // Số lần học mỗi dạng
+        program.setQuestionsPerSession(questions); // Số câu mỗi bài
+        log(actor, "UPDATE_PROGRAM", program.getVersionCode() + ": mốc ôn " + program.getReviewOffsets() // Ghi audit log
                 + ", chặng " + program.getPhaseSplit() + ", " + sessions + " lần/dạng, " + questions + " câu/bài", "/content/roadmap/" + program.getId());
     }
 
-    /**
-     * Đổi thứ tự một dạng câu trong cột của track: delta −1 = lên, +1 = xuống (đổi orderNo với dạng kề bên).
-     */
-    @Transactional
+    // ===== ĐỔI THỨ TỰ 1 DẠNG (lên/xuống 1 bậc trong cùng track) =====
+    @Transactional // Transaction
     public void move(Long programId, Long itemId, int delta, Actor actor) {
-        editable(programId, actor);
-        if (delta != -1 && delta != 1) return;
-        List<ProgramVersionItem> all = itemsOf(programId);
-        ProgramVersionItem item = findItem(all, itemId);
-        Track track = item.getTemplate().getTrack();
-        List<ProgramVersionItem> column = all.stream()
+        editable(programId, actor); // Kiểm tra quyền và bản nháp
+        if (delta != -1 && delta != 1) return; // Chỉ nhận -1 hoặc 1
+        List<ProgramVersionItem> all = itemsOf(programId); // Mục của bản
+        ProgramVersionItem item = findItem(all, itemId); // Mục cần đổi
+        Track track = item.getTemplate().getTrack(); // Track của mục
+        List<ProgramVersionItem> column = all.stream() // Các mục cùng track theo thứ tự
                 .filter(i -> i.getTemplate().getTrack() == track)
-                .sorted(Comparator.comparingInt(ProgramVersionItem::getOrderNo))
-                .toList();
-        int index = column.indexOf(item);
-        int target = index + delta;
-        if (index < 0 || target < 0 || target >= column.size()) return;
-        ProgramVersionItem neighbor = column.get(target);
-        int order = item.getOrderNo();
-        item.setOrderNo(neighbor.getOrderNo());
-        neighbor.setOrderNo(order);
-        log(actor, "MOVE_PROGRAM_ITEM", item.getTemplate().getCode() + (delta < 0 ? " lên" : " xuống"), "/content/roadmap/" + programId);
+                .sorted(Comparator.comparingInt(ProgramVersionItem::getOrderNo)) // sắp xếp
+                .toList(); // ra danh sách
+        int index = column.indexOf(item); // Vị trí hiện tại
+        int target = index + delta; // Vị trí đích
+        if (index < 0 || target < 0 || target >= column.size()) return; // Ra ngoài -> thôi
+        ProgramVersionItem neighbor = column.get(target); // Mục láng giềng
+        int order = item.getOrderNo(); // Thứ tự cũ
+        item.setOrderNo(neighbor.getOrderNo()); // Hoán đổi thứ tự
+        neighbor.setOrderNo(order); // Hoán đổi
+        log(actor, "MOVE_PROGRAM_ITEM", item.getTemplate().getCode() + (delta < 0 ? " lên" : " xuống"), "/content/roadmap/" + programId); // Ghi audit log
     }
 
-    /**
-     * Gỡ một dạng câu khỏi bản nháp.
-     */
-    @Transactional
+    // ===== GỠ 1 DẠNG KHỎI BẢN NHÁP =====
+    @Transactional // Transaction
     public void remove(Long programId, Long itemId, Actor actor) {
-        editable(programId, actor);
-        ProgramVersionItem item = findItem(itemsOf(programId), itemId);
-        String code = item.getTemplate().getCode();
-        items.delete(item);
-        log(actor, "REMOVE_PROGRAM_ITEM", "Gỡ " + code + " khỏi lộ trình", "/content/roadmap/" + programId);
+        editable(programId, actor); // Kiểm tra
+        ProgramVersionItem item = findItem(itemsOf(programId), itemId); // Tìm mục
+        String code = item.getTemplate().getCode(); // Mã khuôn
+        items.delete(item); // Xóa DB
+        log(actor, "REMOVE_PROGRAM_ITEM", "Gỡ " + code + " khỏi lộ trình", "/content/roadmap/" + programId); // Ghi audit log
     }
 
-    /**
-     * Thêm một dạng câu vào cuối bản nháp.
-     * Chặn: dạng Viết hoặc dạng không cho dùng trong lộ trình, dạng không ACTIVE, dạng đã có.
-     */
-    @Transactional
+    // ===== THÊM 1 DẠNG VÀO BẢN NHÁP =====
+    @Transactional // Transaction
     public void add(Long programId, Long templateId, Actor actor) {
-        ProgramVersion program = editable(programId, actor);
-        QuestionTemplate template = templates.findById(templateId)
+        ProgramVersion program = editable(programId, actor); // Kiểm tra quyền
+        QuestionTemplate template = templates.findById(templateId) // Lấy khuôn
                 .orElseThrow(() -> new ExamDomainException("Không tìm thấy dạng câu."));
-        if (template.getSkill() == Skill.WRITING || !template.isAllowRoadmap()) {
-            throw new ExamDomainException("Dạng Viết không xếp vào lịch học theo ngày.");
+        if (template.getSkill() == Skill.WRITING || !template.isAllowRoadmap()) { // Viết hoặc không cho dùng lộ trình
+            throw new ExamDomainException("Dạng Viết không xếp vào lịch học theo ngày."); // báo lỗi: Dạng Viết không xếp vào lịch học theo ngày.
         }
-        if (template.getStatus() != TemplateStatus.ACTIVE) {
-            throw new ExamDomainException("Chỉ thêm được dạng đang dùng.");
+        if (template.getStatus() != TemplateStatus.ACTIVE) { // Khuôn không ACTIVE
+            throw new ExamDomainException("Chỉ thêm được dạng đang dùng."); // báo lỗi: Chỉ thêm được dạng đang dùng.
         }
-        List<ProgramVersionItem> current = itemsOf(programId);
-        boolean exists = current.stream().anyMatch(i -> i.getTemplate().getId().equals(templateId));
-        if (exists) throw new ExamDomainException("Dạng này đã có trong lộ trình.");
-        int next = current.stream().mapToInt(ProgramVersionItem::getOrderNo).max().orElse(0) + 1;
-        ProgramVersionItem row = new ProgramVersionItem();
-        row.setProgram(program);
-        row.setTemplate(template);
-        row.setOrderNo(next);
-        items.save(row);
-        log(actor, "ADD_PROGRAM_ITEM", "Thêm " + template.getCode() + " vào " + program.getVersionCode(), "/content/roadmap/" + program.getId());
+        List<ProgramVersionItem> current = itemsOf(programId); // Mục hiện có
+        boolean exists = current.stream().anyMatch(i -> i.getTemplate().getId().equals(templateId)); // Đã có khuôn này?
+        if (exists) throw new ExamDomainException("Dạng này đã có trong lộ trình."); // Trùng -> lỗi
+        int next = current.stream().mapToInt(ProgramVersionItem::getOrderNo).max().orElse(0) + 1; // Thứ tự cuối + 1
+        ProgramVersionItem row = new ProgramVersionItem(); // Mục mới
+        row.setProgram(program); // Thuộc bản
+        row.setTemplate(template); // Khuôn
+        row.setOrderNo(next); // Thứ tự
+        items.save(row); // Lưu DB
+        log(actor, "ADD_PROGRAM_ITEM", "Thêm " + template.getCode() + " vào " + program.getVersionCode(), "/content/roadmap/" + program.getId()); // Ghi audit log
     }
 
-    /**
-     * Nút "Phát hành": hiện phát hành thẳng (không qua Admin duyệt) – gọi activateDirectly().
-     */
-    @Transactional
+    // ===== GỬI PHÁT HÀNH ===== (đã bỏ luồng Admin duyệt: kích hoạt trực tiếp)
+    @Transactional // Transaction
     public void submitForPublish(Long id, Actor actor) {
-        activateDirectly(id, actor);
+        activateDirectly(id, actor); // Gọi activateDirectly()
     }
 
-    /**
-     * Phát hành bản nháp.
-     * Kiểm: có ít nhất một dạng; mỗi track (TOPIK I, TOPIK II) đều có dạng; tham số hợp lệ.
-     * Bản đang phát hành cũ → ARCHIVED; bản này → PUBLISHED. Lịch học viên dựng lại theo bản mới ở lần mở trang tiếp theo.
-     */
-    @Transactional
+    // ===== CONTENT MANAGER KÍCH HOẠT PHÁT HÀNH TRỰC TIẾP =====
+    @Transactional // Transaction
     public void activateDirectly(Long id, Actor actor) {
-        ProgramVersion program = editable(id, actor);
-        List<ProgramVersionItem> rows = itemsOf(id);
-        if (rows.isEmpty()) throw new ExamDomainException("Lộ trình chưa có dạng nào.");
-        for (Track track : Track.values()) {
-            boolean any = rows.stream().anyMatch(i -> i.getTemplate().getTrack() == track && i.getTemplate().getSkill() != Skill.WRITING);
-            if (!any) throw new ExamDomainException(track.getLabel() + " chưa có dạng nào trong lộ trình.");
+        ProgramVersion program = editable(id, actor); // Kiểm tra quyền và bản nháp
+        List<ProgramVersionItem> rows = itemsOf(id); // Mục của bản
+        if (rows.isEmpty()) throw new ExamDomainException("Lộ trình chưa có dạng nào."); // Không có mục
+        for (Track track : Track.values()) { // Mỗi track phải có ít nhất 1 dạng Nghe/Đọc
+            boolean any = rows.stream().anyMatch(i -> i.getTemplate().getTrack() == track && i.getTemplate().getSkill() != Skill.WRITING); // Có dạng?
+            if (!any) throw new ExamDomainException(track.getLabel() + " chưa có dạng nào trong lộ trình."); // Thiếu -> lỗi
         }
-        ProgramRules.checkCounts(program.getSessionsPerType(), program.getQuestionsPerSession(),
-                program.getWeeklyReviewQuestions(), ProgramRules.reviews(program.getReviewOffsets()));
-        ProgramRules.phases(program.getPhaseSplit());
+        ProgramRules.checkCounts(program.getSessionsPerType(), program.getQuestionsPerSession(), // Kiểm tra số lần học, số câu, mốc ôn
+                ProgramRules.reviews(program.getReviewOffsets()));
+        ProgramRules.phases(program.getPhaseSplit()); // Kiểm tra tỉ lệ chặng
 
-        for (ProgramVersion other : programs.findByStatus(ProgramStatus.PUBLISHED)) {
-            if (!other.getId().equals(program.getId())) other.setStatus(ProgramStatus.ARCHIVED);
+        for (ProgramVersion other : programs.findByStatus(ProgramStatus.PUBLISHED)) { // Các bản đang phát hành khác
+            if (!other.getId().equals(program.getId())) other.setStatus(ProgramStatus.ARCHIVED); // -> lưu trữ (ARCHIVED)
         }
-        program.setStatus(ProgramStatus.PUBLISHED);
-        program.setPublishedAt(LocalDateTime.now());
-        program.setPendingAction(null);
-        program.setApprovalRequestId(null);
-        programs.save(program);
-        log(actor, "PUBLISH_PROGRAM", "Content Manager kích hoạt phát hành " + program.getVersionCode(), "/content/roadmap/" + program.getId());
+        program.setStatus(ProgramStatus.PUBLISHED); // Bản này -> PUBLISHED
+        program.setPublishedAt(LocalDateTime.now()); // Thời điểm phát hành
+        program.setPendingAction(null); // Xóa dấu chờ duyệt
+        program.setApprovalRequestId(null); // Xóa id yêu cầu duyệt
+        programs.save(program); // Lưu DB
+        log(actor, "PUBLISH_PROGRAM", "Content Manager kích hoạt phát hành " + program.getVersionCode(), "/content/roadmap/" + program.getId()); // Ghi audit log
     }
 
-    /**
-     * Nhận kết quả Admin duyệt (luồng duyệt cũ): từ chối → bản trở lại DRAFT; đồng ý → phát hành, lưu trữ bản cũ.
-     * Chỉ xử lý yêu cầu có loại PROGRAM.
-     */
-    @EventListener
-    @Transactional
-    public void onApprovalDecided(ApprovalDecidedEvent ev) {
-        ApprovalRequestDTO req = ev.request();
-        if (!APPROVAL_TARGET.equals(req.getTargetType()) || req.getTargetId() == null) return;
-        ProgramVersion program = get(req.getTargetId());
-        if (program.getStatus() != ProgramStatus.PENDING_APPROVAL) {
-            throw new ExamDomainException("Bản " + program.getVersionCode() + " không còn chờ duyệt.");
-        }
-        Actor admin = new Actor(ev.decidedBy() == null ? "Admin" : ev.decidedBy(), Actor.ROLE_ADMIN);
-        program.setPendingAction(null);
-        program.setApprovalRequestId(null);
-        if (!ev.approved()) {
-            program.setStatus(ProgramStatus.DRAFT);
-            log(admin, "REJECT_PROGRAM_PUBLISH", "Từ chối phát hành " + program.getVersionCode()
-                    + (ev.note() != null ? " — " + ev.note() : ""));
-            return;
-        }
-        for (ProgramVersion other : programs.findByStatus(ProgramStatus.PUBLISHED)) {
-            if (!other.getId().equals(program.getId())) other.setStatus(ProgramStatus.ARCHIVED);
-        }
-        program.setStatus(ProgramStatus.PUBLISHED);
-        program.setPublishedAt(LocalDateTime.now());
-        log(admin, "PUBLISH_PROGRAM", "Phát hành " + program.getVersionCode());
-    }
-
-    /**
-     * Tạo bản ProgramVersion mới (DRAFT, mã kế tiếp) chép tham số của bản nguồn.
-     */
+    // Hàm phụ: tạo bản nháp mới chép cấu hình từ bản nguồn
     private ProgramVersion copyOf(ProgramVersion src, Long creatorId) {
-        ProgramVersion copy = new ProgramVersion();
-        copy.setVersionCode(nextCode());
-        copy.setNote(src.getNote());
-        copy.setStatus(ProgramStatus.DRAFT);
-        copy.setReviewOffsets(src.getReviewOffsets());
-        copy.setWeeklyReviewQuestions(src.getWeeklyReviewQuestions());
-        copy.setPhaseSplit(src.getPhaseSplit());
-        copy.setSessionsPerType(src.getSessionsPerType());
-        copy.setQuestionsPerSession(src.getQuestionsPerSession());
-        copy.setCreatedBy(creatorId);
-        return programs.save(copy);
+        ProgramVersion copy = new ProgramVersion(); // Bản mới
+        copy.setVersionCode(nextCode()); // Mã phiên bản tiếp theo
+        copy.setNote(src.getNote()); // Ghi chú
+        copy.setStatus(ProgramStatus.DRAFT); // DRAFT
+        copy.setReviewOffsets(src.getReviewOffsets()); // Mốc ôn
+        copy.setWeeklyReviewQuestions(src.getWeeklyReviewQuestions()); // Số câu ôn tuần
+        copy.setPhaseSplit(src.getPhaseSplit()); // Tỉ lệ chặng
+        copy.setSessionsPerType(src.getSessionsPerType()); // Số lần học
+        copy.setQuestionsPerSession(src.getQuestionsPerSession()); // Số câu mỗi bài
+        copy.setCreatedBy(creatorId); // Người tạo
+        return programs.save(copy); // Lưu DB
     }
 
-    /**
-     * Mã bản tiếp theo: tìm số lớn nhất trong các mã "vN" rồi +1 (v1, v2, v3…).
-     */
+    // Hàm phụ: mã phiên bản tiếp theo ("v" + số lớn nhất + 1)
     private String nextCode() {
-        int max = 0;
-        for (ProgramVersion program : programs.findAll()) {
-            String code = program.getVersionCode();
-            if (code != null && code.matches("v\\d+")) {
-                max = Math.max(max, Integer.parseInt(code.substring(1)));
+        int max = 0; // Số lớn nhất
+        for (ProgramVersion program : programs.findAll()) { // Duyệt các bản
+            String code = program.getVersionCode(); // Mã
+            if (code != null && code.matches("v\\d+")) { // Dạng "v<số>"
+                max = Math.max(max, Integer.parseInt(code.substring(1))); // Cập nhật số lớn nhất
             }
         }
-        return "v" + (max + 1);
+        return "v" + (max + 1); // Trả mã mới
     }
 
-    /**
-     * Kiểm được sửa: người làm là Content Manager và bản đang là DRAFT (bản chờ duyệt / phát hành / lưu trữ thì không sửa được).
-     */
+    // Hàm phụ: kiểm tra quyền + lấy bản; bản chờ duyệt cũ được đưa về nháp; chỉ cho sửa bản nháp
     private ProgramVersion editable(Long id, Actor actor) {
-        requireContent(actor);
-        ProgramVersion program = get(id);
-        if (program.getStatus() == ProgramStatus.PENDING_APPROVAL) {
+        requireContent(actor); // Chỉ Content Manager
+        ProgramVersion program = get(id); // Lấy bản
+        if (program.getStatus() == ProgramStatus.PENDING_APPROVAL) { // Bản đang chờ duyệt (dữ liệu cũ)
             // Đã bỏ luồng Admin duyệt: bản "chờ duyệt" cũ được đưa về nháp để Content Manager sửa / kích hoạt trực tiếp.
-            program.setStatus(ProgramStatus.DRAFT);
-            program.setPendingAction(null);
-            program.setApprovalRequestId(null);
+            program.setStatus(ProgramStatus.DRAFT); // Về nháp
+            program.setPendingAction(null); // Xóa dấu chờ
+            program.setApprovalRequestId(null); // Xóa id yêu cầu
         }
-        if (program.getStatus() != ProgramStatus.DRAFT) {
-            throw new ExamDomainException("Chỉ sửa được bản nháp. Hãy tạo bản nháp từ bản đang phát hành.");
+        if (program.getStatus() != ProgramStatus.DRAFT) { // Không phải nháp
+            throw new ExamDomainException("Chỉ sửa được bản nháp. Hãy tạo bản nháp từ bản đang phát hành."); // báo lỗi: Chỉ sửa được bản nháp. Hãy tạo bản nháp từ bản đa…
         }
-        return program;
+        return program; // Trả bản
     }
 
-    /**
-     * Tìm một dòng dạng câu theo id trong danh sách; không có → lỗi.
-     */
+    // Hàm phụ: tìm mục theo id
     private static ProgramVersionItem findItem(List<ProgramVersionItem> rows, Long itemId) {
-        return rows.stream().filter(i -> i.getId().equals(itemId)).findFirst()
+        return rows.stream().filter(i -> i.getId().equals(itemId)).findFirst() // Tìm
                 .orElseThrow(() -> new ExamDomainException("Không tìm thấy dạng trong lộ trình."));
     }
+// Hàm phụ: chỉ Content Manager được sửa lộ trình
 
-    /**
-     * Chỉ Content Manager được sửa lộ trình (Admin chỉ xem và duyệt).
-     */
     private static void requireContent(Actor actor) {
-        if (actor == null || !actor.isContentManager()) {
-            throw new ExamDomainException("Chỉ Content Manager được sửa lộ trình (Admin chỉ xem và duyệt).");
+        if (actor == null || !actor.isContentManager()) { // Không phải Content Manager
+            throw new ExamDomainException("Chỉ Content Manager được sửa lộ trình."); // báo lỗi: Chỉ Content Manager được sửa lộ trình.
         }
     }
 
-    /**
-     * Chuỗi rỗng / toàn khoảng trắng → null.
-     */
+    // Hàm phụ: chuỗi rỗng -> null
     private static String blankToNull(String value) {
-        if (value == null) return null;
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        if (value == null) return null; // Null
+        String trimmed = value.trim(); // Cắt khoảng trắng
+        return trimmed.isEmpty() ? null : trimmed; // Rỗng -> null
     }
 
-    /**
-     * Thứ tự chuẩn của các khuôn câu trong danh mục: mã → vị trí (để sắp xếp danh sách dạng thêm được).
-     */
+    // Hàm phụ: mã khuôn -> thứ tự trong thư viện
     private static Map<String, Integer> catalogRank() {
-        Map<String, Integer> rank = new HashMap<>();
-        int index = 0;
-        for (QuestionTemplateCatalog.Seed seed : QuestionTemplateCatalog.all()) {
-            rank.put(seed.code(), index++);
+        Map<String, Integer> rank = new HashMap<>(); // Kết quả
+        int index = 0; // Chỉ số
+        for (QuestionTemplateCatalog.Seed seed : QuestionTemplateCatalog.all()) { // Duyệt thư viện
+            rank.put(seed.code(), index++); // Ghi thứ tự
         }
-        return rank;
+        return rank; // Trả map
     }
 
-    /**
-     * Ghi nhật ký thao tác không kèm đường dẫn.
-     */
+    // Hàm phụ: ghi audit log không có link
     private void log(Actor actor, String action, String details) {
-        log(actor, action, details, null);
+        log(actor, action, details, null); // Gọi bản có link
     }
 
-    /**
-     * Ghi nhật ký thao tác (đối tượng PROGRAM) kèm đường dẫn tới bản lộ trình.
-     */
+    // Hàm phụ: ghi audit log qua AdminSystemService.logAction() (đối tượng "PROGRAM")
     private void log(Actor actor, String action, String details, String targetUrl) {
-        audit.logAction(actor.name(), actor.role(), action, "PROGRAM", details, "127.0.0.1", targetUrl);
+        audit.logAction(actor.name(), actor.role(), action, "PROGRAM", details, "127.0.0.1", targetUrl); // Ghi nhật ký
     }
 }

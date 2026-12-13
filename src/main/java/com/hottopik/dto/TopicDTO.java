@@ -1,71 +1,73 @@
-package com.hottopik.dto;
+package com.hottopik.dto; // gói com.hottopik.dto
 
-public class TopicDTO {
-    private Long id;
-    private String name;
-    private Integer topikLevel;
-    private String description;
-    private int wordCount;
-    private int activeCount;
+// ===== TopicDTO: CHỦ ĐỀ TỪ VỰNG CHO GIAO DIỆN =====
+// Dùng ở VocabularyService, ContentVocabularyController, TheoryController
+public class TopicDTO { // class DTO
+    private Long id; // id (khoá chính)
+    private String name; // tên
+    private Integer topikLevel; // cấp TOPIK
+    private String description; // mô tả
+    private int wordCount; // số lượng từ
+    private int activeCount; // số lượng đang bật
     private String status; // ACTIVE / INACTIVE
 
-    public TopicDTO() {
-        this.status = "ACTIVE";
+    public TopicDTO() { // constructor rỗng (JPA / Spring cần)
+        this.status = "ACTIVE"; // mặc định ACTIVE
     }
 
-    public TopicDTO(Long id, String name, Integer topikLevel, String description, int wordCount, int activeCount, String status) {
-        this.id = id;
-        this.name = name;
-        this.topikLevel = topikLevel;
-        this.description = description;
-        this.wordCount = wordCount;
-        this.activeCount = activeCount;
-        this.status = (status != null && !status.isEmpty()) ? status : "ACTIVE";
+    public TopicDTO(Long id, String name, Integer topikLevel, String description, int wordCount, int activeCount, String status) { // constructor đầy đủ
+        this.id = id; // gán id
+        this.name = name; // gán name
+        this.topikLevel = topikLevel; // gán topikLevel
+        this.description = description; // gán description
+        this.wordCount = wordCount; // gán wordCount
+        this.activeCount = activeCount; // gán activeCount
+        this.status = (status != null && !status.isEmpty()) ? status : "ACTIVE"; // trống -> ACTIVE
     }
 
-    public Long getId() {
-        return id;
+    public Long getId() { // getter id
+        return id; // trả id
     }
-    public void setId(Long id) {
-        this.id = id;
+    public void setId(Long id) { // setter id
+        this.id = id; // gán id
     }
-    public String getName() {
-        return name;
+    public String getName() { // getter name
+        return name; // trả name
     }
-    public void setName(String name) {
-        this.name = name;
+    public void setName(String name) { // setter name
+        this.name = name; // gán name
     }
-    public Integer getTopikLevel() {
-        return topikLevel;
+    public Integer getTopikLevel() { // getter topikLevel
+        return topikLevel; // trả topikLevel
     }
-    public void setTopikLevel(Integer topikLevel) {
-        this.topikLevel = topikLevel;
+    public void setTopikLevel(Integer topikLevel) { // setter topikLevel
+        this.topikLevel = topikLevel; // gán topikLevel
     }
-    public String getDescription() {
-        return description;
+    public String getDescription() { // getter description
+        return description; // trả description
     }
-    public void setDescription(String description) {
-        this.description = description;
+    public void setDescription(String description) { // setter description
+        this.description = description; // gán description
     }
-    public int getWordCount() {
-        return wordCount;
+    public int getWordCount() { // getter wordCount
+        return wordCount; // trả wordCount
     }
-    public void setWordCount(int wordCount) {
-        this.wordCount = wordCount;
+    public void setWordCount(int wordCount) { // setter wordCount
+        this.wordCount = wordCount; // gán wordCount
     }
-    public int getActiveCount() {
-        return activeCount;
+    public int getActiveCount() { // getter activeCount
+        return activeCount; // trả activeCount
     }
-    public void setActiveCount(int activeCount) {
-        this.activeCount = activeCount;
+    public void setActiveCount(int activeCount) { // setter activeCount
+        this.activeCount = activeCount; // gán activeCount
     }
-    public String getStatus() {
-        return status;
+    public String getStatus() { // getter status
+        return status; // trả status
     }
-    public void setStatus(String status) {
-        this.status = status;
+    public void setStatus(String status) { // setter status
+        this.status = status; // gán status
     }
-    public boolean isActive() {
-        return "ACTIVE".equalsIgnoreCase(this.status);
+    public boolean isActive() { // getter active
+        return "ACTIVE".equalsIgnoreCase(this.status); // đang hiển thị
     }
 }

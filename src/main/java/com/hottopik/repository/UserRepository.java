@@ -1,31 +1,34 @@
-package com.hottopik.repository;
+package com.hottopik.repository; // gói com.hottopik.repository
 
-import com.hottopik.entity.User;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
+import com.hottopik.entity.User; // entity người dùng
+import jakarta.persistence.LockModeType; // kiểu khoá
+import org.springframework.data.jpa.repository.JpaRepository; // repository CRUD sẵn của Spring Data
+import org.springframework.data.jpa.repository.Lock; // khoá bản ghi khi đọc
+import org.springframework.data.jpa.repository.Query; // truy vấn tự viết
+import org.springframework.data.repository.query.Param; // đặt tên tham số truy vấn
+import org.springframework.stereotype.Repository; // đánh dấu bean repository
 
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
+import java.time.LocalDateTime; // ngày giờ
+import java.util.List; // kiểu List
+import java.util.Optional; // kiểu Optional
 
-@Repository
-public interface UserRepository extends JpaRepository<User, Long> {
-    Optional<User> findByEmail(String email);
-    boolean existsByEmail(String email);
-    List<User> findByRoleIn(List<String> roles);
+@Repository // Spring bean repository
+// ===== UserRepository: TRUY VẤN BẢNG users =====
+// Dùng ở UserService, CoinService, OperationService, PaymentService, ReviewService, SubscriptionNotifier...
+public interface UserRepository extends JpaRepository<User, Long> { // kế thừa CRUD sẵn
+    Optional<User> findByEmail(String email); // đăng nhập / quên mật khẩu
+    boolean existsByEmail(String email); // kiểm tra email đã đăng ký
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u WHERE u.id = :id")
-    Optional<User> findForUpdate(@Param("id") Long id);
+    // Đọc user và khoá ghi (cộng / trừ xu an toàn)
+    @Lock(LockModeType.PESSIMISTIC_WRITE) // khoá ghi bản ghi khi đọc (SELECT ... WITH UPDLOCK) chống xử lý trùng
+    @Query("SELECT u FROM User u WHERE u.id = :id") // câu JPQL tự viết
+    Optional<User> findForUpdate(@Param("id") Long id); // id = id user
 
-    @Query(value = "SELECT COUNT(*) FROM dbo.subscriptions WHERE user_id = :userId AND status = 'ACTIVE' "
-            + "AND starts_at <= :now AND (ends_at IS NULL OR ends_at > :now)", nativeQuery = true)
-    long countActiveSubscriptions(Long userId, LocalDateTime now);
+    // Đếm Premium còn hiệu lực trong bảng subscriptions (SQL thuần)
+    @Query(value = "SELECT COUNT(*) FROM dbo.subscriptions WHERE user_id = :userId AND status = 'ACTIVE' " // ACTIVE
+            + "AND starts_at <= :now AND (ends_at IS NULL OR ends_at > :now)", nativeQuery = true) // đã bắt đầu, chưa hết hạn
+    long countActiveSubscriptions(Long userId, LocalDateTime now); // userId, now = thời điểm hiện tại
 
     // Module gói học: tìm người mua theo email / tên khi lọc giao dịch
-    List<User> findTop200ByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(String email, String displayName);
+    List<User> findTop200ByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(String email, String displayName); // SELECT tối đa 200 bản theo email chứa (không phân biệt hoa thường) hoặc displayName chứa (không phân biệt hoa thường)
 }

@@ -1,48 +1,50 @@
-package com.hottopik.dto.subscription;
+package com.hottopik.dto.subscription; // gói com.hottopik.dto.subscription
 
-import com.hottopik.util.PaymentAmountUtil;
-import com.hottopik.util.PaymentDateTimeUtil;
+import com.hottopik.util.PaymentAmountUtil; // định dạng số tiền
+import com.hottopik.util.PaymentDateTimeUtil; // thời điểm hiện tại (giờ VN)
 
-import java.time.LocalDateTime;
+import java.time.LocalDateTime; // ngày giờ
 
-/** Một lần thanh toán Sandbox (dùng cho Transaction Management và lịch sử giao dịch). */
-public record PaymentTransactionDTO(
-        Long id,
-        String orderCode,
-        String txnRef,
-        String transactionNo,
-        Long userId,
-        String buyerName,
-        String buyerEmail,
-        String planName,
-        Long expectedAmount,
-        Long paidAmount,
-        String bankCode,
-        String responseCode,
-        String transactionStatus,
-        String status,
-        String statusLabel,
-        String orderStatus,
-        String orderStatusLabel,
-        String failureReason,
-        String environment,
-        LocalDateTime createdAt,
-        LocalDateTime paidAt
-) {
+// ===== PaymentTransactionDTO: 1 GIAO DỊCH CHO TRANG QUẢN LÝ / BÁO CÁO =====
+// Tạo ở PaymentService.toDTOs(); dùng ở BillingPageSupport, RevenueService
+// Một lần thanh toán Sandbox (dùng cho Transaction Management và lịch sử giao dịch).
+public record PaymentTransactionDTO( // record bất biến
+        Long id, // id giao dịch
+        String orderCode, // mã đơn
+        String txnRef, // vnp_TxnRef
+        String transactionNo, // mã giao dịch VNPay
+        Long userId, // id người mua
+        String buyerName, // tên người mua
+        String buyerEmail, // email người mua
+        String planName, // tên gói
+        Long expectedAmount, // số tiền dự kiến
+        Long paidAmount, // số tiền đã trả
+        String bankCode, // ngân hàng
+        String responseCode, // mã phản hồi VNPay
+        String transactionStatus, // trạng thái giao dịch VNPay
+        String status, // trạng thái giao dịch (enum)
+        String statusLabel, // nhãn trạng thái giao dịch
+        String orderStatus, // trạng thái đơn
+        String orderStatusLabel, // nhãn trạng thái đơn
+        String failureReason, // lý do thất bại
+        String environment, // môi trường (SANDBOX)
+        LocalDateTime createdAt, // lúc tạo
+        LocalDateTime paidAt // lúc trả
+) { // thân record
 
-    public String getAmountText() {
-        return PaymentAmountUtil.format(expectedAmount);
+    public String getAmountText() { // getter amountText
+        return PaymentAmountUtil.format(expectedAmount); // định dạng số tiền dự kiến
     }
 
-    public String getPaidAmountText() {
-        return PaymentAmountUtil.format(paidAmount);
+    public String getPaidAmountText() { // getter paidAmountText
+        return PaymentAmountUtil.format(paidAmount); // định dạng số tiền đã trả
     }
 
-    public String getCreatedAtText() {
-        return PaymentDateTimeUtil.display(createdAt);
+    public String getCreatedAtText() { // getter createdAtText
+        return PaymentDateTimeUtil.display(createdAt); // định dạng lúc tạo
     }
 
-    public String getPaidAtText() {
-        return PaymentDateTimeUtil.display(paidAt);
+    public String getPaidAtText() { // getter paidAtText
+        return PaymentDateTimeUtil.display(paidAt); // định dạng lúc trả
     }
 }

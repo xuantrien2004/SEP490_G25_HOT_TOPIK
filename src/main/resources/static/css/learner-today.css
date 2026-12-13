@@ -66,7 +66,6 @@
 .td-cell.done .mark { background: #2E7D67; color: #fff; }
 .td-cell.makeup .mark { background: #F5A623; color: #fff; }
 .td-cell.today .mark { box-shadow: inset 0 0 0 2px #2E7D67; background: #fff; color: #24363D; }
-.td-cell.weekly .mark { background: #F4EEFB; color: #8E71C8; }
 .td-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 12px; font-weight: 700; color: #53646C; }
 .td-legend .ok { color: #2E7D67; }
 .td-legend .late { color: #D97706; }

@@ -12,9 +12,10 @@
         
         <!-- Profile Card Top -->
         <div style="padding: 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; border-bottom: 1px solid #F1EEE6;">
-            <!-- Mascot Avatar -->
-            <div style="width: 80px; height: 80px; border-radius: 50%; background: #E8F5E9; border: 2px solid #C1E4D2; display: flex; align-items: center; justify-content: center; font-size: 42px;">
-                🌱
+            <!-- Avatar: ảnh đã upload (/api/user/avatar/...) hoặc mascot 🌱 mặc định -->
+            <div id="sidebarAvatarBox" style="width: 80px; height: 80px; border-radius: 50%; background: #E8F5E9; border: 2px solid #C1E4D2; display: flex; align-items: center; justify-content: center; font-size: 42px; overflow: hidden;">
+                <img th:if="${user != null and user.avatar != null and #strings.startsWith(user.avatar, '/api/user/avatar/')}" th:src="${user.avatar}" alt="Ảnh đại diện" style="width: 100%; height: 100%; object-fit: cover;">
+                <th:block th:unless="${user != null and user.avatar != null and #strings.startsWith(user.avatar, '/api/user/avatar/')}">🌱</th:block>
             </div>
 
             <div style="text-align: center;">
@@ -91,7 +92,7 @@
                                 Xóa số điện thoại
                             </button>
                         </div>
-                        <input type="tel" id="inputPhone" th:value="${user != null ? user.phone : ''}" placeholder="VD: 0956789012"
+                        <input type="tel" id="inputPhone" autocomplete="tel" inputmode="tel" th:value="${user != null ? user.phone : ''}" placeholder="VD: 0956789012"
                                style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; font-family: inherit; box-sizing: border-box;">
                     </div>
 
@@ -277,21 +278,23 @@
             <div style="background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 20px; padding: 30px; box-shadow: 0 2px 6px rgba(0,0,0,0.02); display: flex; flex-direction: column; gap: 22px;">
                 <h2 style="margin: 0; font-family: var(--font-heading); font-size: 22px; font-weight: 800;">Đổi mật khẩu</h2>
 
-                <div style="max-width: 460px; display: flex; flex-direction: column; gap: 16px;">
+                <!-- Form riêng có ô username ẩn: trình duyệt chỉ điền mật khẩu đã lưu vào đây, không điền nhầm email vào ô Số điện thoại -->
+                <form onsubmit="return false;" style="max-width: 460px; display: flex; flex-direction: column; gap: 16px;">
+                    <input type="text" name="username" autocomplete="username" th:value="${user != null ? user.email : ''}" readonly hidden>
                     <div>
                         <label style="display: block; font-size: 12px; font-weight: 800; color: #53646C; margin-bottom: 6px;">MẬT KHẨU HIỆN TẠI</label>
-                        <input type="password" id="oldPw" style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; box-sizing: border-box;">
+                        <input type="password" id="oldPw" autocomplete="current-password" style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; box-sizing: border-box;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 12px; font-weight: 800; color: #53646C; margin-bottom: 6px;">MẬT KHẨU MỚI (≥ 8 ký tự)</label>
-                        <input type="password" id="newPw" minlength="8" style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; box-sizing: border-box;">
+                        <input type="password" id="newPw" autocomplete="new-password" minlength="8" style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; box-sizing: border-box;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 12px; font-weight: 800; color: #53646C; margin-bottom: 6px;">NHẬP LẠI MẬT KHẨU MỚI</label>
-                        <input type="password" id="confirmPw" style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; box-sizing: border-box;">
+                        <input type="password" id="confirmPw" autocomplete="new-password" style="width: 100%; height: 46px; border-radius: 12px; border: 1.5px solid #E8E5DC; padding: 0 16px; font-size: 15px; outline: none; box-sizing: border-box;">
                     </div>
                     <button type="button" class="btn-profile-primary" onclick="changePw()">Xác nhận đổi mật khẩu</button>
-                </div>
+                </form>
             </div>
         </div>
 
@@ -381,7 +384,8 @@ function saveProfile() {
             const topbarName = document.querySelector('.ssak-user-name');
             if (topbarName) topbarName.textContent = data.displayName;
             const topbarCircle = document.querySelector('.ssak-avatar-circle');
-            if (topbarCircle && data.displayName.length > 0) topbarCircle.textContent = data.displayName.charAt(0);
+            // Chỉ đổi chữ cái đầu khi navbar chưa hiển thị ảnh đại diện
+            if (topbarCircle && !topbarCircle.querySelector('img') && data.displayName.length > 0) topbarCircle.textContent = data.displayName.charAt(0);
             showToast('✅ ' + data.message);
         } else {
             alert('⚠️ ' + data.message);
@@ -424,6 +428,10 @@ function resetLearnerAvatar() {
     .then(res => res.json())
     .then(data => {
         if (data.success) {
+            // Về mascot mặc định ở thanh bên và chữ cái đầu trên navbar
+            document.getElementById('sidebarAvatarBox').textContent = '🌱';
+            const topbarCircle = document.querySelector('.ssak-avatar-circle');
+            if (topbarCircle) topbarCircle.textContent = document.getElementById('sidebarName').textContent.trim().charAt(0);
             showToast('✅ ' + data.message);
         } else {
             alert('⚠️ ' + data.message);
@@ -431,11 +439,27 @@ function resetLearnerAvatar() {
     });
 }
 
+// Upload ảnh đại diện: POST /api/user/avatar (multipart), thành công thì thay ảnh ở thanh bên và navbar
 function handleAvatar(input) {
-    if (input.files[0] && input.files[0].size > 2 * 1024 * 1024) {
-        alert('Ảnh vượt quá 2 MB. Vui lòng chọn lại.'); return;
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+        alert('Ảnh vượt quá 2 MB. Vui lòng chọn lại.'); input.value = ''; return;
     }
-    showToast('✅ Đã cập nhật ảnh đại diện!');
+    const formData = new FormData();
+    formData.append('file', file);
+    fetch('/api/user/avatar', { method: 'POST', body: formData })
+    .then(res => res.json())
+    .then(data => {
+        input.value = '';
+        if (!data.success) { alert('⚠️ ' + data.message); return; }
+        const imgTag = '<img src="' + data.avatar + '" alt="Ảnh đại diện" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">';
+        document.getElementById('sidebarAvatarBox').innerHTML = imgTag;
+        const topbarCircle = document.querySelector('.ssak-avatar-circle');
+        if (topbarCircle) topbarCircle.innerHTML = imgTag;
+        showToast('✅ ' + data.message);
+    })
+    .catch(() => { input.value = ''; alert('Có lỗi xảy ra khi tải ảnh lên, vui lòng thử lại!'); });
 }
 
 function saveHabit() { showToast('✅ Đã lưu cài đặt thói quen học!'); }

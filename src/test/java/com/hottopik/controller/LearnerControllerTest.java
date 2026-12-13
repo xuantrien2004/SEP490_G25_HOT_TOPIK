@@ -71,11 +71,19 @@ class LearnerControllerTest {
     // ══════════════════════════════════════════
 
     @Test
-    @DisplayName("GET /today – chưa đăng nhập → vẫn hiển thị giao diện hôm nay (200)")
-    void getToday_noSession_returnsView() throws Exception {
+    @DisplayName("POST /practice/start – khách chưa đăng nhập → chuyển về /login, không tạo lượt luyện tập")
+    void startPractice_noSession_redirectsToLogin() throws Exception {
+        mvc.perform(post("/practice/start").param("typeCode", "I-N1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+    }
+
+    @Test
+    @DisplayName("GET /today – chưa đăng nhập → chuyển về /login")
+    void getToday_noSession_redirectsToLogin() throws Exception {
         mvc.perform(get("/today"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("learner/today"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
     }
 
     @Test
@@ -106,7 +114,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /trang-chu – chuyển hướng về /hom-nay (302)")
     void getTrangChu_redirectsToHomNay() throws Exception {
-        mvc.perform(get("/trang-chu"))
+        mvc.perform(get("/trang-chu").session(sessionWith(studentUser())))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/hom-nay"));
     }
@@ -114,7 +122,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /learner/home – chuyển hướng về /hom-nay (302)")
     void getLearnerHome_redirectsToHomNay() throws Exception {
-        mvc.perform(get("/learner/home"))
+        mvc.perform(get("/learner/home").session(sessionWith(studentUser())))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/hom-nay"));
     }
@@ -124,11 +132,11 @@ class LearnerControllerTest {
     // ══════════════════════════════════════════
 
     @Test
-    @DisplayName("GET /progress – chưa đăng nhập → vẫn trả về view progress/index")
-    void getProgress_noSession_returnsView() throws Exception {
+    @DisplayName("GET /progress – chưa đăng nhập → chuyển về /login")
+    void getProgress_noSession_redirectsToLogin() throws Exception {
         mvc.perform(get("/progress"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("progress/index"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
     }
 
     @Test
@@ -143,7 +151,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /tien-do – alias của /progress → cùng trả về view progress/index")
     void getTienDo_aliasForProgress_returnsView() throws Exception {
-        mvc.perform(get("/tien-do"))
+        mvc.perform(get("/tien-do").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("progress/index"));
     }
@@ -151,7 +159,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /history – hiển thị lịch sử làm bài (progress/history)")
     void getHistory_returnsView() throws Exception {
-        mvc.perform(get("/history"))
+        mvc.perform(get("/history").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("progress/history"))
                 .andExpect(model().attribute("activePage", "history"));
@@ -160,7 +168,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /lich-su – alias của /history → cùng trả về view progress/history")
     void getLichSu_aliasForHistory_returnsView() throws Exception {
-        mvc.perform(get("/lich-su"))
+        mvc.perform(get("/lich-su").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("progress/history"));
     }
@@ -170,12 +178,11 @@ class LearnerControllerTest {
     // ══════════════════════════════════════════
 
     @Test
-    @DisplayName("GET /profile – chưa đăng nhập → trả về view learner/profile")
-    void getProfile_noSession_returnsViewWithoutUser() throws Exception {
+    @DisplayName("GET /profile – chưa đăng nhập → chuyển về /login")
+    void getProfile_noSession_redirectsToLogin() throws Exception {
         mvc.perform(get("/profile"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("learner/profile"))
-                .andExpect(model().attribute("activePage", "profile"));
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
     }
 
     @Test
@@ -190,7 +197,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /ho-so – alias của /profile → cùng trả về view learner/profile")
     void getHoSo_aliasForProfile_returnsView() throws Exception {
-        mvc.perform(get("/ho-so"))
+        mvc.perform(get("/ho-so").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("learner/profile"));
     }
@@ -198,7 +205,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /settings – hiển thị trang cài đặt (learner/settings)")
     void getSettings_returnsView() throws Exception {
-        mvc.perform(get("/settings"))
+        mvc.perform(get("/settings").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("learner/settings"))
                 .andExpect(model().attribute("activePage", "settings"));
@@ -207,7 +214,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /cai-dat – alias của /settings → cùng trả về view learner/settings")
     void getCaiDat_aliasForSettings_returnsView() throws Exception {
-        mvc.perform(get("/cai-dat"))
+        mvc.perform(get("/cai-dat").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("learner/settings"));
     }
@@ -215,7 +222,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /coins – hiển thị trang số dư Xu và quà tặng (learner/coins)")
     void getCoins_returnsView() throws Exception {
-        mvc.perform(get("/coins"))
+        mvc.perform(get("/coins").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("learner/coins"))
                 .andExpect(model().attribute("activePage", "coins"));
@@ -224,7 +231,7 @@ class LearnerControllerTest {
     @Test
     @DisplayName("GET /xu – alias của /coins → cùng trả về view learner/coins")
     void getXu_aliasForCoins_returnsView() throws Exception {
-        mvc.perform(get("/xu"))
+        mvc.perform(get("/xu").session(sessionWith(studentUser())))
                 .andExpect(status().isOk())
                 .andExpect(view().name("learner/coins"));
     }
@@ -377,11 +384,11 @@ class LearnerControllerTest {
     // ══════════════════════════════════════════
 
     @Test
-    @DisplayName("GET /api/notifications/unread-count – chưa đăng nhập → trả về count=0")
-    void getUnreadNotificationCount_noSession_returnsZero() throws Exception {
+    @DisplayName("GET /api/notifications/unread-count – chưa đăng nhập → 401 Unauthorized")
+    void getUnreadNotificationCount_noSession_returns401() throws Exception {
         mvc.perform(get("/api/notifications/unread-count"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.count").value(0));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.success").value(false));
     }
 
     @Test

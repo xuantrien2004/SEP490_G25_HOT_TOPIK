@@ -1,17 +1,18 @@
-package com.hottopik.entity.exam;
+package com.hottopik.entity.exam; // gói com.hottopik.entity.exam
 
-public enum Skill {
-    LISTENING("Nghe"),
-    READING("Đọc"),
-    WRITING("Viết");
+// ===== Skill: KỸ NĂNG NGHE / ĐỌC / VIẾT =====
+public enum Skill { // enum
+    LISTENING("Nghe"), // hằng LISTENING: Nghe
+    READING("Đọc"), // hằng READING: Đọc
+    WRITING("Viết"); // hằng WRITING: Viết
 
-    private final String label;
+    private final String label; // nhãn tiếng Việt để hiển thị
 
-    Skill(String label) {
-        this.label = label;
+    Skill(String label) { // constructor enum: nhận nhãn
+        this.label = label; // gán label
     }
 
-    public String getLabel() {
-        return label;
+    public String getLabel() { // getter label
+        return label; // trả label
     }
 }
