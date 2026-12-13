@@ -1,38 +1,69 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/plan-detail.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.planDetail() dòng 128 [GET /subscription/plans/{id}] → controller trả về view "subscription/plan-detail" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← SubscriptionController.planDetail() dòng 140 gán = plan.name() (Tiêu đề tab = tên gói)
+  - plan ← SubscriptionController.planDetail() dòng 142 gán = SubscriptionPlanService.getPlanDetail(id) (Dữ liệu gói cho template)
+  - currentSub ← SubscriptionController.planDetail() dòng 146 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng)
+  - errorMessage ← SubscriptionController.planDetail() dòng 152 gán = e.getMessage() (Gói không tồn tại / ngừng bán -> thông báo lỗi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container narrow">
+        <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
+        <!--/* [Luồng] th:text hiển thị: plan.name ← Model "plan" do SubscriptionController.planDetail() dòng 142 gán = SubscriptionPlanService.getPlanDetail(id) (Dữ liệu gói cho template) — name được gán ở SubscriptionPlanService.createDraft() dòng 142, SubscriptionPlanService.updatePlan() dòng 167 */-->
         <div class="bl-crumb"><a th:href="@{/subscription/plans}">Gói học</a> › <span th:text="${plan.name}">Gói</span></div>
+        <!--/* [Luồng] th:text hiển thị: plan.name ← Model "plan" (xem đầu file) — name được gán ở SubscriptionPlanService.createDraft() dòng 142, SubscriptionPlanService.updatePlan() dòng 167 */-->
         <h1 class="bl-title" th:text="${plan.name}">Premium</h1>
+        <!--/* [Luồng] th:text hiển thị: plan.description ← Model "plan" (xem đầu file) — description được gán ở SubscriptionPlanService.createDraft() dòng 143, SubscriptionPlanService.updatePlan() dòng 168 */-->
         <p class="bl-subtitle" th:text="${plan.description}"></p>
+        <!--/* [Luồng] chèn fragment "sandboxNotice" từ templates/fragments/billing.html dòng 12 */-->
         <div th:replace="~{fragments/billing :: sandboxNotice}"></div>
 
         <div class="bl-card">
             <dl class="bl-detail-list">
+                <!--/* [Luồng] th:text hiển thị: plan.priceText ← Model "plan" (xem đầu file) */-->
                 <dt>Giá hiện tại</dt><dd th:text="${plan.priceText}">99.000đ</dd>
+                <!--/* [Luồng] th:text hiển thị: plan.durationText ← Model "plan" (xem đầu file) */-->
                 <dt>Thời hạn</dt><dd th:text="${plan.durationText}">30 ngày</dd>
+                <!--/* [Luồng] th:if chỉ hiện khi: plan.monthlyPriceText ← Model "plan" (xem đầu file) */-->
+                <!--/* [Luồng] th:if chỉ hiện khi: plan.monthlyPriceText ← Model "plan" (xem đầu file) */-->
+                <!--/* [Luồng] th:text hiển thị: plan.monthlyPriceText ← Model "plan" (xem đầu file) */-->
                 <dt th:if="${plan.monthlyPriceText != null}">Quy đổi</dt><dd th:if="${plan.monthlyPriceText != null}" th:text="${plan.monthlyPriceText}"></dd>
             </dl>
             <h2 style="font-family:var(--font-heading);font-size:18px;font-weight:800;">Quyền lợi</h2>
             <ul class="bl-features">
+                <!--/* [Luồng] th:each lặp qua: plan.features ← Model "plan" (xem đầu file) */-->
+                <!--/* [Luồng] th:classappend thêm class theo: f.premiumOnly ← phần tử của ${plan.features} (th:each) (plan ← Model, xem đầu file) */-->
                 <li th:each="f : ${plan.features}" th:classappend="${f.premiumOnly} ? 'premium'">
+                    <!--/* [Luồng] th:text hiển thị: f.name ← phần tử của ${plan.features} (th:each) (plan ← Model, xem đầu file) — name được gán ở SubscriptionPlanService.createDraft() dòng 142, SubscriptionPlanService.updatePlan() dòng 167 */-->
                     <span th:text="${f.name}"></span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: f.premiumOnly ← phần tử của ${plan.features} (th:each) (plan ← Model, xem đầu file) */-->
                     <span th:if="${f.premiumOnly}" class="bl-status st-ACTIVE" style="margin-left:6px;">Premium</span>
                 </li>
             </ul>
+            <!--/* [Luồng] th:if chỉ hiện khi: plan.premium ← Model "plan" (xem đầu file) */-->
             <div style="margin-top:18px;" th:if="${plan.premium}">
+                <!--/* [Luồng] liên kết: GET /subscription/checkout/{id} → SubscriptionController.checkout() dòng 185 */-->
+                <!--/* [Luồng] th:href href: plan.id ← Model "plan" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                <!--/* [Luồng] th:text hiển thị: currentSub ← Model "currentSub" do SubscriptionController.planDetail() dòng 146 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng) | currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                 <a th:href="@{/subscription/checkout/{id}(id=${plan.id})}" class="bl-btn primary"
                    th:text="${currentSub != null and currentSub.premium} ? 'Gia hạn bằng gói này' : 'Đăng ký ngay'">Đăng ký ngay</a>
+                <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
                 <a th:href="@{/subscription/plans}" class="bl-btn">← Xem các gói khác</a>
             </div>
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 </body>

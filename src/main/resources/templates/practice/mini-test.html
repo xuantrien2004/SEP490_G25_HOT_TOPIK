@@ -1,11 +1,21 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/practice/mini-test.html =====
+  Trang này được render khi trình duyệt gọi: PracticeController.miniTest() dòng 777 [GET /practice/mini-test] → controller trả về view "practice/mini-test" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← PracticeController.miniTest() dòng 779 gán = "Mini Test TOPIK" (Tiêu đề tab trình duyệt)
+  - activePage ← PracticeController.miniTest() dòng 781 gán = "exam" (Mục navbar đang sáng là "Thi thử")
+  - skill ← PracticeController.miniTest() dòng 777 (Kỹ năng được chọn (mặc định reading))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Làm bài luyện tập · HOT TOPIK')}"><title>Làm bài luyện tập · HOT TOPIK</title></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); display: flex; flex-direction: column;">
 
     <!-- Exam Header -->
     <header style="height: 76px; padding: 0 36px; background: #FFFFFF; border-bottom: 2px solid var(--ssak-border); display: flex; align-items: center; gap: 20px;">
+        <!--/* [Luồng] liên kết: GET /practice → PracticeController.practiceIndex() dòng 114 */-->
         <a th:href="@{/practice}" class="btn-ssak-light" style="height: 42px; padding: 0 16px; font-size: 14px;">
             ← Thoát bài
         </a>
@@ -98,6 +108,7 @@
 
                 <!-- Instant Feedback Card (Shown after checking in practice mode) -->
                 <div id="feedbackCard" style="display: none; padding: 20px 24px; border-radius: 22px; background: var(--ssak-primary-light); gap: 16px; align-items: flex-start;">
+                    <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                     <div th:replace="~{fragments/ssak :: mascot('cheer', 'sprout', 60, 'Ssak reo mừng')}"></div>
                     <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 8px;">
                         <span style="font-family: var(--font-heading), sans-serif; font-size: 20px; font-weight: 800; color: var(--ssak-primary-dark);">
@@ -107,6 +118,7 @@
                             <b>Giải thích:</b> (나) đưa ra bối cảnh mở đầu (ngày nay người đi xe đạp tăng lên) → (라) kết quả tự nhiên từ bối cảnh (vì thế chính phủ mở rộng đường xe đạp) → (가) liên từ tương phản "그러나" nêu lên bất cập còn tồn tại → (다) đề xuất giải pháp kết luận.
                         </p>
                         <div style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap;">
+                            <!--/* [Luồng] liên kết: GET /theory/grammar → TheoryController.grammarDetail() dòng 381 */-->
                             <a th:href="@{/theory/grammar(id='1')}" class="ssak-badge badge-sky" style="text-decoration: none;">Liên từ nối: 그러나 / 그래서</a>
                             <button type="button" class="btn-ssak-light" style="height: 32px; padding: 0 12px; font-size: 12px;" onclick="toggleTranslation()">Xem bản dịch tiếng Việt</button>
                         </div>
@@ -216,6 +228,7 @@
         </p>
         <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px;">
             <button type="button" class="btn-ssak-outline" style="height: 46px; padding: 0 20px;" onclick="closeSubmitConfirm()">Làm tiếp</button>
+            <!--/* [Luồng] liên kết: GET /practice/result (không thấy controller xử lý) */-->
             <a th:href="@{/practice/result}" class="btn-ssak-primary" style="height: 46px; padding: 0 24px; text-decoration: none;">Xác nhận nộp</a>
         </div>
     </div>
@@ -382,6 +395,7 @@
         formData.append('issueType', 'Nội dung câu hỏi có lỗi');
         formData.append('details', details);
 
+        // [Luồng] gọi AJAX POST /api/question-reports → QuestionReportController.submitReport() dòng 85
         fetch('/api/question-reports', {
             method: 'POST',
             body: formData

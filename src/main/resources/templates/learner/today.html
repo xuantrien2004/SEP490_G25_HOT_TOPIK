@@ -1,78 +1,127 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/learner/today.html =====
+  Trang này được render khi trình duyệt gọi: LearnerController.today() dòng 119 [GET /hom-nay, GET /today] → controller trả về view "learner/today" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← LearnerController.today() dòng 121 gán = "Nhiệm vụ hôm nay · HOT TOPIK" (Tiêu đề tab)
+  - activePage ← LearnerController.today() dòng 123 gán = "today" (Mục navbar đang sáng)
+  - currentUser ← LearnerController.today() dòng 128 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - isVip ← LearnerController.today() dòng 130 gán = user != null && user.isVip() (Cờ VIP)
+  - practiceQuota ← LearnerController.today() dòng 134 gán = LearnerQuotaService.getPracticeQuota(user) (Gọi LearnerQuotaService.getPracticeQuota() dòng 139: số lượt luyện tập còn lại hôm nay)
+  - vocabularies ← LearnerController.today() dòng 145 gán = VocabularyRepository.findAll() (Danh sách từ vựng cho template)
+  - board ← LearnerController.today() dòng 152 gán = LearnerRoadmapService.todayBoard(plan, LearnerRoadmapService.givenName(displayName(session))) (Gọi LearnerRoadmapService.todayBoard() dòng 292: bài hôm nay, bài làm bù, tiến độ tuần, lời chào theo tên)
+  - loadError ← LearnerController.today() dòng 155 gán = e.getMessage() (Lỗi (vd chưa có bản chương trình) -> thông báo trên trang)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0;">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('today')}"></div>
 <link rel="stylesheet" th:href="@{/css/learner-today.css}">
 
 <main class="td-wrap">
+    <!--/* [Luồng] th:if chỉ hiện khi: loadError ← Model "loadError" do LearnerController.today() dòng 155 gán = e.getMessage() (Lỗi (vd chưa có bản chương trình) -> thông báo trên trang) */-->
     <section th:if="${loadError != null}" class="td-empty">
         <h1>Chưa mở được ngày học</h1>
+        <!--/* [Luồng] th:text hiển thị: loadError ← Model "loadError" (xem đầu file) */-->
         <p th:text="${loadError}">Chưa có lộ trình đã phát hành.</p>
+        <!--/* [Luồng] liên kết: GET /lo-trinh/tao → RoadmapController.createForm() dòng 143 */-->
         <a class="td-link" th:href="@{/lo-trinh/tao}">Tạo lộ trình</a>
     </section>
 
+    <!--/* [Luồng] th:if chỉ hiện khi: board ← Model "board" do LearnerController.today() dòng 152 gán = LearnerRoadmapService.todayBoard(plan, LearnerRoadmapService.givenName(displayName(session))) (Gọi LearnerRoadmapService.todayBoard() dòng 292: bài hôm nay, bài làm bù, tiến độ tuần, lời chào theo tên) */-->
     <div class="td-grid" th:if="${board != null}">
         <div class="td-main">
             <section class="td-hero">
                 <div>
                     <span class="td-kicker">
+                        <!--/* [Luồng] th:text hiển thị: board.day ← Model "board" (xem đầu file) */-->
                         Ngày <span th:text="${board.day}">1</span> của lộ trình
+                        <!--/* [Luồng] th:text hiển thị: board.date ← Model "board" (xem đầu file) */-->
                         · <span th:text="${board.date}">01/01</span>
+                        <!--/* [Luồng] th:text hiển thị: board.week ← Model "board" (xem đầu file) */-->
                         · Tuần <span th:text="${board.week}">1</span>
                     </span>
                     <h1>
+                        <!--/* [Luồng] th:text hiển thị: board.name ← Model "board" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         Chào <span th:text="${board.name}">bạn</span>,
+                        <!--/* [Luồng] th:if chỉ hiện khi: board.totalToday ← Model "board" (xem đầu file) */-->
                         <th:block th:if="${board.totalToday == 0}">hôm nay lịch chưa xếp bài.</th:block>
+                        <!--/* [Luồng] th:if chỉ hiện khi: board.totalToday ← Model "board" (xem đầu file) | board.doneToday ← Model "board" (xem đầu file) */-->
                         <th:block th:if="${board.totalToday > 0 and board.doneToday >= board.totalToday}">hôm nay mình đã xong hết bài.</th:block>
+                        <!--/* [Luồng] th:if chỉ hiện khi: board.totalToday ← Model "board" (xem đầu file) | board.doneToday ← Model "board" (xem đầu file) */-->
                         <th:block th:if="${board.totalToday > 0 and board.doneToday < board.totalToday}">
                             hôm nay mình học nhẹ nhàng
+                            <!--/* [Luồng] th:text hiển thị: board.totalToday ← Model "board" (xem đầu file) | board.doneToday ← Model "board" (xem đầu file) */-->
                             <span th:text="${board.totalToday - board.doneToday}">2</span> bài nhé.
                         </th:block>
                     </h1>
                     <div class="td-meta">
                         <span style="display:flex; align-items:center; gap:8px;">
                             <span class="td-track">
+                                <!--/* [Luồng] th:style style theo: board.totalToday ← Model "board" (xem đầu file) | board.doneToday ← Model "board" (xem đầu file) */-->
                                 <i th:style="'width:' + (${board.totalToday == 0 ? 0 : board.doneToday * 100 / board.totalToday}) + '%'"></i>
                             </span>
+                            <!--/* [Luồng] th:text hiển thị: board.doneToday ← Model "board" (xem đầu file) | board.totalToday ← Model "board" (xem đầu file) */-->
                             <span th:text="${board.doneToday} + '/' + ${board.totalToday} + ' bài'">0/2 bài</span>
                         </span>
+                        <!--/* [Luồng] th:text hiển thị: board.minutes ← Model "board" (xem đầu file) */-->
                         <span class="td-goal" th:text="'Mục tiêu ' + ${board.minutes} + ' phút hôm nay'">Mục tiêu 20 phút hôm nay</span>
                     </div>
                 </div>
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('cheer', 'sprout', 150, 'Bé Ssak')}"></div>
             </section>
 
             <div class="td-head">
                 <h2>Bài hôm nay</h2>
+                <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                 <a class="td-link" th:href="@{/lo-trinh}">Xem cả tuần trong Lộ trình →</a>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: board.lessons ← Model "board" (xem đầu file) */-->
             <p th:if="${#lists.isEmpty(board.lessons)}" class="td-note" style="margin:0;">Hôm nay không có bài trong lịch.</p>
 
+            <!--/* [Luồng] th:each lặp qua: board.lessons ← Model "board" (xem đầu file) */-->
+            <!--/* [Luồng] th:classappend thêm class theo: lesson.done ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
             <article th:each="lesson, stat : ${board.lessons}" class="td-lesson" th:classappend="${lesson.done} ? 'done' : ''">
+                <!--/* [Luồng] th:text hiển thị: lesson.done ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 | stat.count ← trạng thái vòng lặp của lesson (index/count) */-->
                 <div class="td-num" th:text="${lesson.done ? '✓' : stat.count}">1</div>
                 <div class="td-copy">
+                    <!--/* [Luồng] th:text hiển thị: lesson.label ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) */-->
                     <div class="label" th:text="${lesson.label}">Lần 1 · mới</div>
                     <h3>
+                        <!--/* [Luồng] th:text hiển thị: lesson.title ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
                         <span th:text="${lesson.title}">Nghe 1–3</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: lesson.name ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | lesson.title ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+                        <!--/* [Luồng] th:text hiển thị: lesson.name ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <span th:if="${lesson.name != null and lesson.name != lesson.title}" th:text="' · ' + ${lesson.name}"> · tên đầy đủ</span>
                     </h3>
                 </div>
+                <!--/* [Luồng] th:classappend thêm class theo: lesson.done ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
+                <!--/* [Luồng] th:href href: lesson.href ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:text hiển thị: lesson.done ← phần tử của ${board.lessons} (th:each) (board ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                 <a class="td-go" th:classappend="${lesson.done} ? 'ghost' : ''" th:href="${lesson.href}"
                    th:text="${lesson.done} ? 'Làm lại' : 'Bắt đầu'">Bắt đầu</a>
             </article>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: board.makeup ← Model "board" (xem đầu file) */-->
             <article class="td-lesson makeup" th:if="${board.makeup != null}">
                 <div class="td-num">!</div>
                 <div class="td-copy">
                     <h3>
+                        <!--/* [Luồng] th:text hiển thị: board.makeupCount ← Model "board" (xem đầu file) */-->
                         Còn <span th:text="${board.makeupCount}">1</span> bài làm bù:
+                        <!--/* [Luồng] th:text hiển thị: board.makeup.title ← Model "board" (xem đầu file) */-->
                         <span th:text="${board.makeup.title}">Nghe 1–3</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: board.makeup.name ← Model "board" (xem đầu file) | board.makeup.title ← Model "board" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: board.makeup.name ← Model "board" (xem đầu file) */-->
                         <span th:if="${board.makeup.name != null and board.makeup.name != board.makeup.title}"
                               th:text="' · ' + ${board.makeup.name}"></span>
                     </h3>
                 </div>
+                <!--/* [Luồng] th:href href: board.makeup.href ← Model "board" (xem đầu file) */-->
                 <a class="td-go ghost" th:href="${board.makeup.href}">Làm bù</a>
             </article>
         </div>
@@ -80,55 +129,83 @@
         <aside class="td-side">
             <section class="td-card">
                 <div class="td-card-top">
+                    <!--/* [Luồng] th:text hiển thị: board.week ← Model "board" (xem đầu file) */-->
                     <h2>Tuần <span th:text="${board.week}">1</span> của bạn</h2>
+                    <!--/* [Luồng] th:if chỉ hiện khi: board.weekCells ← Model "board" (xem đầu file) */-->
                     <span th:if="${!#lists.isEmpty(board.weekCells)}">
+                        <!--/* [Luồng] th:text hiển thị: board.weekCells ← Model "board" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: board.weekCells ← Model "board" (xem đầu file) */-->
                         Ngày <span th:text="${board.weekCells[0].day}">1</span>–<span th:text="${board.weekCells[#lists.size(board.weekCells) - 1].day}">7</span>
                     </span>
                 </div>
                 <div class="td-week">
+                    <!--/* [Luồng] th:each lặp qua: board.weekCells ← Model "board" (xem đầu file) */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: cell.state ← phần tử của ${board.weekCells} (th:each) (board ← Model, xem đầu file) */-->
                     <div th:each="cell : ${board.weekCells}" class="td-cell" th:classappend="${cell.state}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: cell.state ← phần tử của ${board.weekCells} (th:each) (board ← Model, xem đầu file) */-->
                         <span class="mark" th:if="${cell.state == 'done'}">✓</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: cell.state ← phần tử của ${board.weekCells} (th:each) (board ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: cell.total ← phần tử của ${board.weekCells} (th:each) (board ← Model, xem đầu file) — total được gán ở PlacementService.start() dòng 184, PracticeService.start() dòng 158 … | cell.done ← phần tử của ${board.weekCells} (th:each) (board ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                         <span class="mark" th:if="${cell.state != 'done'}"
                               th:text="${cell.total == 0 ? '' : cell.done + '/' + cell.total}">0/2</span>
+                        <!--/* [Luồng] th:text hiển thị: cell.label ← phần tử của ${board.weekCells} (th:each) (board ← Model, xem đầu file) */-->
                         <span th:text="${cell.label}">N1</span>
                     </div>
                 </div>
                 <div class="td-legend">
+                    <!--/* [Luồng] th:text hiển thị: board.weekDone ← Model "board" (xem đầu file) */-->
                     <span class="ok">✓ <span th:text="${board.weekDone}">0</span> xong</span>
+                    <!--/* [Luồng] th:text hiển thị: board.weekLate ← Model "board" (xem đầu file) */-->
                     <span class="late"><span th:text="${board.weekLate}">0</span> làm bù</span>
+                    <!--/* [Luồng] th:text hiển thị: board.weekAhead ← Model "board" (xem đầu file) */-->
                     <span><span th:text="${board.weekAhead}">0</span> chưa tới</span>
                 </div>
                 <div class="td-bar">
+                    <!--/* [Luồng] th:style style theo: board.weekTotal ← Model "board" (xem đầu file) | board.weekDone ← Model "board" (xem đầu file) */-->
                     <i th:style="'width:' + (${board.weekTotal == 0 ? 0 : board.weekDone * 100 / board.weekTotal}) + '%'"></i>
                 </div>
             </section>
 
             <section class="td-card">
                 <div class="td-goal-row">
+                    <!--/* [Luồng] th:style style theo: board.percent ← Model "board" (xem đầu file) */-->
                     <div class="td-ring" th:style="'--p:' + ${board.percent}">
+                        <!--/* [Luồng] th:text hiển thị: board.percent ← Model "board" (xem đầu file) */-->
                         <span th:text="${board.percent} + '%'">0%</span>
                     </div>
                     <div>
+                        <!--/* [Luồng] th:text hiển thị: board.daysLeft ← Model "board" (xem đầu file) */-->
                         <strong>Còn <span th:text="${board.daysLeft}">59</span> ngày</strong>
+                        <!--/* [Luồng] th:text hiển thị: board.track ← Model "board" (xem đầu file) — track được gán ở LearnerRoadmapService.open() dòng 94, LearnerRoadmapService.reshape() dòng 120 */-->
                         <p>Mục tiêu <span th:text="${board.track}">TOPIK II</span></p>
                     </div>
                 </div>
+                <!--/* [Luồng] th:text hiển thị: board.studiedDays ← Model "board" (xem đầu file) — studiedDays được gán ở UserService.mapToDTO() dòng 746 */-->
                 <div class="td-studied">Đã học <span th:text="${board.studiedDays}">0</span> ngày</div>
                 <div class="td-bar gold">
+                    <!--/* [Luồng] th:style style theo: board.totalDays ← Model "board" (xem đầu file) — totalDays được gán ở LearnerRoadmapService.open() dòng 95, LearnerRoadmapService.reshape() dòng 121 | board.studiedDays ← Model "board" (xem đầu file) — studiedDays được gán ở UserService.mapToDTO() dòng 746 */-->
                     <i th:style="'width:' + (${board.totalDays == 0 ? 0 : board.studiedDays * 100 / board.totalDays}) + '%'"></i>
                 </div>
+                <!--/* [Luồng] th:text hiển thị: board.doneToday ← Model "board" (xem đầu file) | board.totalToday ← Model "board" (xem đầu file) | board.minutes ← Model "board" (xem đầu file) */-->
                 <p class="td-note" th:text="${board.doneToday} + '/' + ${board.totalToday} + ' bài hôm nay · mục tiêu ' + ${board.minutes} + ' phút'">0/2 bài hôm nay</p>
             </section>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: board.weak ← Model "board" (xem đầu file) */-->
             <section class="td-card td-weak" th:if="${board.weak != null}">
                 <h2>Nên luyện thêm</h2>
+                <!--/* [Luồng] th:text hiển thị: board.weak.title ← Model "board" (xem đầu file) */-->
                 <h3 th:text="${board.weak.title}">Nghe 1–3</h3>
                 <p class="td-note" style="margin:0;">
+                    <!--/* [Luồng] th:text hiển thị: board.weak.done ← Model "board" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: board.weak.seen ← Model "board" (xem đầu file) */-->
                     Đã làm <span th:text="${board.weak.done}">0</span>/<span th:text="${board.weak.seen}">1</span> lần
+                    <!--/* [Luồng] th:text hiển thị: board.weak.percent ← Model "board" (xem đầu file) */-->
                     · <span th:text="${board.weak.percent}">0</span>%
                 </p>
                 <div class="td-weak-actions">
+                    <!--/* [Luồng] th:href href: board.weak.href ← Model "board" (xem đầu file) */-->
                     <a class="td-go" th:href="${board.weak.href}">Luyện thử</a>
+                    <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                     <a class="td-link" th:href="@{/lo-trinh}">Xem trong lộ trình →</a>
                 </div>
             </section>
@@ -136,6 +213,7 @@
     </div>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

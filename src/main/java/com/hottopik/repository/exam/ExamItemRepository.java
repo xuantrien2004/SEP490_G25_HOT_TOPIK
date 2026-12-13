@@ -11,6 +11,7 @@ import java.util.List; // kiểu List
 public interface ExamItemRepository extends JpaRepository<ExamItem, Long> { // kế thừa CRUD sẵn
 
     // Các đề đang dùng 1 câu hỏi: [id đề, tên đề, trạng thái] (chặn xoá / cảnh báo khi sửa)
+    // [Luồng] Gọi từ: QuestionBankService.usages() dòng 160
     @Query("select i.exam.id, i.exam.name, i.exam.status from ExamItem i where i.question.id = ?1") // câu JPQL tự viết
     List<Object[]> findExamUsages(Long questionId); // questionId
 }

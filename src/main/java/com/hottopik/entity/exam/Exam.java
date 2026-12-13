@@ -143,7 +143,7 @@ public class Exam { // khai báo entity
 
     // ===== TỔNG SỐ CÂU =====
     public int questionCount() {
-        int writing = (kind == ExamKind.FULL || kind == ExamKind.WRITING) ? writingPrompts().size() : 0; // số câu Viết (đề Full / Mini Viết)
+        int writing = (kind == ExamKind.FULL || kind == ExamKind.WRITING) ? writingPrompts().size() : 0; // số câu Viết (đề Full / Mini Viết) → Exam.writingPrompts() dòng 120
         return items.size() + writing; // câu trắc nghiệm + câu Viết
     }
 }

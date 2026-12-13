@@ -1,24 +1,54 @@
 <!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* ===== [Luồng] templates/report/correction.html =====
+  Trang này được render khi trình duyệt gọi: QuestionCorrectionController.detail() dòng 48 [GET /cau-hoi-da-sua/{id}] → controller trả về view "report/correction" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - revision ← QuestionCorrectionController.detail() dòng 55 gán = QuestionCorrectionService.owned(id,user.getId(),user.isContentManager()) (Bản ghi sửa câu (loại sửa, thời điểm, ghi chú) cho template)
+  - beforeQuestion ← QuestionCorrectionController.detail() dòng 57 gán = QuestionCorrectionService.read(r.getBeforeJson()) (Đọc JSON nội dung câu TRƯỚC khi sửa (cột before_json) thành đối tượng hiển thị)
+  - afterQuestion ← QuestionCorrectionController.detail() dòng 59 gán = QuestionCorrectionService.read(r.getAfterJson()) (Đọc JSON nội dung câu SAU khi sửa (cột after_json))
+  - adjustments ← QuestionCorrectionController.detail() dòng 61 gán = QuestionCorrectionService.adjustments(id,user.getId()) (Gọi QuestionCorrectionService.adjustments() dòng 214: các lần điều chỉnh điểm của người học do lần sửa này)
+  - currentUser ← QuestionCorrectionController.detail() dòng 63 gán = user);model.addAttribute("showAnswers",true (Người dùng hiện tại; showAnswers = true để template hiện đáp án đúng của cả 2 phiên bản)
+  - pageTitle ← QuestionCorrectionController.detail() dòng 65 gán = "Câu hỏi đã được sửa · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head><body>
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('notifications')}"></div>
 <main class="container py-4" style="max-width:1200px">
+    <!--/* [Luồng] liên kết: GET /thong-bao → QuestionReportController.viewNotifications() dòng 199 */-->
     <a th:href="@{/thong-bao}" class="btn btn-outline-secondary mb-3">Về thông báo</a>
+    <!--/* [Luồng] th:text hiển thị: revision.note ← Model "revision" do QuestionCorrectionController.detail() dòng 55 gán = QuestionCorrectionService.owned(id,user.getId(),user.isContentManager()) (Bản ghi sửa câu (loại sửa, thời điểm, ghi chú) cho template) — note được gán ở ExamImportService.createSource() dòng 221, PlacementBankSeeder.newSource() dòng 173 … */-->
     <h1 class="h4">Câu hỏi bạn đã làm được cập nhật</h1><p style="white-space:pre-wrap" th:text="${revision.note}"></p>
+    <!--/* [Luồng] chèn fragment "comparison" từ templates/report/correction.html dòng 28 */-->
     <th:block th:replace="~{report/correction :: comparison}"></th:block>
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 </main><div th:replace="~{fragments/footer :: footer}"></div></body>
+<!--/* [Luồng] định nghĩa fragment "comparison" */-->
+<!--/* [Luồng] được chèn ở: report/correction, report/detail */-->
 <th:block th:fragment="comparison">
+    <!--/* [Luồng] th:if chỉ hiện khi: adjustments ← Model "adjustments" do QuestionCorrectionController.detail() dòng 61 gán = QuestionCorrectionService.adjustments(id,user.getId()) (Gọi QuestionCorrectionService.adjustments() dòng 214: các lần điều chỉnh điểm của người học do lần sửa này) | adjustments ← Model "adjustments" (xem đầu file) */-->
     <section th:if="${adjustments != null and !#lists.isEmpty(adjustments)}" class="alert alert-info">
         <h2 class="h6">Kết quả bài làm của bạn</h2>
+        <!--/* [Luồng] th:each lặp qua: adjustments ← Model "adjustments" (xem đầu file) */-->
+        <!--/* [Luồng] th:href href: a.link ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) — link được gán ở QuestionReportService.resolveReport() dòng 239, QuestionReportService.rejectReport() dòng 274 … */-->
+        <!--/* [Luồng] th:text hiển thị: a.kind ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … | a.attemptId ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) — attemptId được gán ở QuestionReportService.createReport() dòng 90 */-->
         <p th:each="a : ${adjustments}"><a th:href="${a.link}" th:text="${a.kind + ' #' + a.attemptId}"></a>:
+            <!--/* [Luồng] th:text hiển thị: a.before ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) | a.after ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) | a.total ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) — total được gán ở PlacementService.start() dòng 184, PracticeService.start() dòng 158 … */-->
             <strong th:text="${a.before + ' → ' + a.after + ' / ' + a.total}"></strong>
+            <!--/* [Luồng] th:if chỉ hiện khi: a.before ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) | a.after ← phần tử của ${adjustments} (th:each) (adjustments ← Model, xem đầu file) */-->
             <span th:if="${a.before == a.after}"> (Điểm giữ nguyên)</span>
         </p>
     </section>
+    <!--/* [Luồng] th:if chỉ hiện khi: beforeQuestion ← Model "beforeQuestion" do QuestionCorrectionController.detail() dòng 57 gán = QuestionCorrectionService.read(r.getBeforeJson()) (Đọc JSON nội dung câu TRƯỚC khi sửa (cột before_json) thành đối tượng hiển thị) | afterQuestion ← Model "afterQuestion" do QuestionCorrectionController.detail() dòng 59 gán = QuestionCorrectionService.read(r.getAfterJson()) (Đọc JSON nội dung câu SAU khi sửa (cột after_json)) */-->
     <div class="row g-4 mb-4" th:if="${beforeQuestion != null and afterQuestion != null}">
         <section class="col-md-6"><div class="bg-white border rounded-4 p-3 h-100"><h2 class="h5">Trước khi sửa</h2>
+            <!--/* [Luồng] th:with khai báo biến: beforeQuestion ← Model "beforeQuestion" (xem đầu file) */-->
+            <!--/* [Luồng] chèn fragment "content" từ templates/report/question.html dòng 14 */-->
             <th:block th:with="question=${beforeQuestion}" th:insert="~{report/question :: content}"></th:block>
         </div></section>
         <section class="col-md-6"><div class="bg-white border rounded-4 p-3 h-100"><h2 class="h5">Sau khi sửa</h2>
+            <!--/* [Luồng] th:with khai báo biến: afterQuestion ← Model "afterQuestion" (xem đầu file) */-->
+            <!--/* [Luồng] chèn fragment "content" từ templates/report/question.html dòng 14 */-->
             <th:block th:with="question=${afterQuestion}" th:insert="~{report/question :: content}"></th:block>
         </div></section>
     </div>

@@ -113,7 +113,9 @@ class ExamLibraryRegressionTest {
         assertTrue(learners.library(owner, true).get("II").get("full").stream()
                 .filter(c -> c.id().equals(full.getId())).findFirst().orElseThrow().inProgress());
         assertEquals(fullAttempt.getId(), learners.start(owner, full.getId(), false, true).getId());
-        learners.save(owner, fullAttempt.getId(), Map.of(), false, true);
+        // Full Mock nộp theo từng phần (Nghe → Đọc → Viết): mỗi lần nộp chuyển sang phần kế tiếp cho tới khi hoàn tất
+        for (int i = 0; i < 3 && attempts.findById(fullAttempt.getId()).orElseThrow().getCompletedAt() == null; i++)
+            learners.save(owner, fullAttempt.getId(), Map.of(), false, true);
         assertEquals(1, learners.result(owner, fullAttempt.getId()).history().size());
         learners.start(owner, mini.getId(), true, true);
         assertFalse(learners.library(owner, true).get("II").get("full").stream()
@@ -291,7 +293,7 @@ class ExamLibraryRegressionTest {
         assertEquals(text, result.writing().get(0).selected());
         assertNotNull(result.writing().get(0).modelAnswer());
         mvc.perform(get("/ket-qua/{id}", attempt.getId()).sessionAttr(AuthHelper.SESSION_KEY, user(owner, "STUDENT")))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("phần tự luận chưa được tính điểm")));
+                .andExpect(status().isOk()).andExpect(content().string(containsString("신청하세요"))); // trang kết quả hiện bài Viết đã lưu (điểm AI chỉ mang tính tham khảo)
         mvc.perform(get("/exam/media/{source}/{filename}", full.getSource().getId(), "v" + VARIANT.get() + "_L1.mp3")
                         .sessionAttr(AuthHelper.SESSION_KEY, user(owner, "STUDENT"))).andExpect(status().isOk());
     }

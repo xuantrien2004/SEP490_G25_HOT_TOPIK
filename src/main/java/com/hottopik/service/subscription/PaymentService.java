@@ -56,6 +56,7 @@ public class PaymentService { // khai báo class
     private PaymentService self; // chính bean này (gọi qua proxy để @Transactional có hiệu lực)
 
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean PaymentService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public PaymentService(PaymentGateway gateway, PaymentProperties props, SubscriptionOrderRepository orders, // cổng, cấu hình, repo đơn
                           PaymentTransactionRepository transactions, SubscriptionOrderService orderService, // repo giao dịch, service đơn
                           UserSubscriptionService userSubscriptionService, SubscriptionAccessService access, // service Premium, kiểm tra
@@ -84,30 +85,30 @@ public class PaymentService { // khai báo class
     // Tạo một lần thanh toán mới cho đơn (lần đầu hoặc thử lại) và trả về URL VNPay Sandbox.
     @Transactional // giao dịch DB
     public String createPayment(String orderCode, Long userId, String ipAddr) { // orderCode = mã đơn, userId = học viên, ipAddr = IP khách
-        gateway.assertReady(); // kiểm tra cấu hình VNPay
-        SubscriptionOrder found = orderService.getOrderForUser(orderCode, userId); // lấy đơn (chống IDOR)
-        SubscriptionOrder order = orders.findByIdForUpdate(found.getId()).orElseThrow(); // khoá ghi đơn
-        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại
+        gateway.assertReady(); // kiểm tra cấu hình VNPay → VNPaySandboxPaymentGateway.assertReady() dòng 63
+        SubscriptionOrder found = orderService.getOrderForUser(orderCode, userId); // lấy đơn (chống IDOR) → SubscriptionOrderService.getOrderForUser() dòng 123
+        SubscriptionOrder order = orders.findByIdForUpdate(found.getId()).orElseThrow(); // khoá ghi đơn → SubscriptionOrderRepository.findByIdForUpdate() dòng 30
+        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại → PaymentDateTimeUtil.now() dòng 23
         if (!order.isPendingPayment()) throw new IllegalStateException("Đơn hàng không còn ở trạng thái chờ thanh toán."); // đơn phải đang chờ thanh toán
         if (order.isExpiredAt(now)) throw new IllegalStateException("Đơn hàng đã hết hạn thanh toán. Vui lòng tạo đơn mới."); // đơn chưa hết hạn
-        int attempt = (int) transactions.countByOrder_Id(order.getId()) + 1; // lần thử thứ mấy
+        int attempt = (int) transactions.countByOrder_Id(order.getId()) + 1; // lần thử thứ mấy → PaymentTransactionRepository.countByOrder_Id() dòng 44
         if (attempt > 10) throw new IllegalStateException("Bạn đã thử thanh toán quá nhiều lần cho đơn này. Vui lòng tạo đơn mới."); // tối đa 10 lần
 
-        LocalDateTime expire = order.getExpiresAt().isBefore(now.plusMinutes(props.getExpirationMinutes())) // hạn của lần thanh toán: không vượt hạn đơn
-                ? order.getExpiresAt() : now.plusMinutes(props.getExpirationMinutes()); // chọn mốc sớm hơn
+        LocalDateTime expire = order.getExpiresAt().isBefore(now.plusMinutes(props.getExpirationMinutes())) // hạn của lần thanh toán: không vượt hạn đơn → PaymentProperties.getExpirationMinutes() dòng 118
+                ? order.getExpiresAt() : now.plusMinutes(props.getExpirationMinutes()); // chọn mốc sớm hơn → PaymentProperties.getExpirationMinutes() dòng 118
         PaymentTransaction txn = new PaymentTransaction(); // giao dịch mới
         txn.setOrder(order); // đơn
         txn.setPaymentProvider(PaymentProperties.PROVIDER); // VNPAY
         txn.setPaymentEnvironment(PaymentProperties.ENVIRONMENT); // SANDBOX
-        txn.setProviderTxnRef(OrderCodeGenerator.txnRef(order.getOrderCode(), attempt)); // mã giao dịch = mã đơn + số lần thử
-        txn.setProviderCreateDate(PaymentDateTimeUtil.toVnp(now)); // ngày tạo dạng VNPay
+        txn.setProviderTxnRef(OrderCodeGenerator.txnRef(order.getOrderCode(), attempt)); // mã giao dịch = mã đơn + số lần thử → OrderCodeGenerator.txnRef() dòng 27
+        txn.setProviderCreateDate(PaymentDateTimeUtil.toVnp(now)); // ngày tạo dạng VNPay → PaymentDateTimeUtil.toVnp() dòng 30
         txn.setExpectedAmount(order.getTotalAmount()); // số tiền mong đợi
         txn.setCurrency(order.getCurrency()); // tiền tệ
         txn.setStatus(PaymentStatus.PENDING); // PENDING
         transactions.saveAndFlush(txn); // INSERT
 
-        return gateway.createPaymentUrl(new PaymentGateway.PaymentUrlRequest(txn.getProviderTxnRef(), order.getTotalAmount(), // tạo URL qua VNPaySandboxPaymentGateway.createPaymentUrl()
-                orderInfo(order), safeIp(ipAddr), txn.getProviderCreateDate(), PaymentDateTimeUtil.toVnp(expire))); // mô tả, IP, ngày tạo, ngày hết hạn
+        return gateway.createPaymentUrl(new PaymentGateway.PaymentUrlRequest(txn.getProviderTxnRef(), order.getTotalAmount(), // tạo URL qua VNPaySandboxPaymentGateway.createPaymentUrl() dòng 78
+                orderInfo(order), safeIp(ipAddr), txn.getProviderCreateDate(), PaymentDateTimeUtil.toVnp(expire))); // mô tả, IP, ngày tạo, ngày hết hạn → PaymentService.orderInfo() dòng 677 → PaymentService.safeIp() dòng 684 → PaymentDateTimeUtil.toVnp() dòng 30
     }
 
     // ------------------------------------------------------------------ IPN
@@ -116,19 +117,19 @@ public class PaymentService { // khai báo class
     // Gọi từ VNPayPaymentController (GET /vnpay/ipn)
     // VNPay gọi server-to-server. Không cần đăng nhập nhưng bắt buộc chữ ký hợp lệ.
     public IpnResponse handleIpn(Map<String, String> params) { // params = tham số VNPay gửi
-        Long logId = callbackLog.received("IPN", params); // ghi nhật ký callback
-        if (!gateway.verifyCallback(params)) { // sai chữ ký
+        Long logId = callbackLog.received("IPN", params); // ghi nhật ký callback → PaymentCallbackLogService.received() dòng 33
+        if (!gateway.verifyCallback(params)) { // sai chữ ký → VNPaySandboxPaymentGateway.verifyCallback() dòng 103
             log.warn("[SECURITY][VNPay Sandbox IPN] Sai chữ ký, txnRef={}", params.get("vnp_TxnRef")); // cảnh báo bảo mật
-            callbackLog.finish(logId, "INVALID_SIGNATURE", "Chữ ký không hợp lệ"); // cập nhật nhật ký
+            callbackLog.finish(logId, "INVALID_SIGNATURE", "Chữ ký không hợp lệ"); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return new IpnResponse("97", "Invalid Checksum"); // trả mã 97
         }
         try { // thử xử lý
-            IpnResponse r = self.processIpn(params); // xử lý qua proxy (processIpn trong transaction)
-            callbackLog.finish(logId, "00".equals(r.rspCode()) ? "PROCESSED" : ("02".equals(r.rspCode()) ? "DUPLICATE" : "REJECTED"), r.message()); // cập nhật nhật ký theo mã
+            IpnResponse r = self.processIpn(params); // xử lý qua proxy (processIpn trong transaction) → PaymentService.processIpn() dòng 141
+            callbackLog.finish(logId, "00".equals(r.rspCode()) ? "PROCESSED" : ("02".equals(r.rspCode()) ? "DUPLICATE" : "REJECTED"), r.message()); // cập nhật nhật ký theo mã → PaymentCallbackLogService.finish() dòng 55
             return r; // trả phản hồi
         } catch (Exception e) { // lỗi
             log.error("[VNPay Sandbox IPN] Lỗi xử lý txnRef={}: {}", params.get("vnp_TxnRef"), e.getMessage()); // ghi lỗi
-            callbackLog.finish(logId, "ERROR", e.getMessage()); // cập nhật nhật ký
+            callbackLog.finish(logId, "ERROR", e.getMessage()); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return new IpnResponse("99", "Unknown error"); // trả mã 99
         }
     }
@@ -138,24 +139,24 @@ public class PaymentService { // khai báo class
     // Xử lý IPN đã đúng chữ ký: kiểm tra merchant, giao dịch, số tiền, trạng thái rồi ghi nhận kết quả (idempotent).
     @Transactional // giao dịch DB
     public IpnResponse processIpn(Map<String, String> p) { // p = tham số VNPay
-        if (!gateway.merchantCode().equals(p.get("vnp_TmnCode"))) { // sai mã merchant
+        if (!gateway.merchantCode().equals(p.get("vnp_TmnCode"))) { // sai mã merchant → VNPaySandboxPaymentGateway.merchantCode() dòng 70
             log.warn("[SECURITY][VNPay Sandbox IPN] Sai mã merchant cho txnRef={}", p.get("vnp_TxnRef")); // cảnh báo
             return new IpnResponse("99", "Invalid merchant"); // trả mã 99
         }
-        Optional<PaymentTransaction> found = transactions.findByTxnRefForUpdate( // khoá ghi giao dịch theo mã
+        Optional<PaymentTransaction> found = transactions.findByTxnRefForUpdate( // khoá ghi giao dịch theo mã → PaymentTransactionRepository.findByTxnRefForUpdate() dòng 26
                 PaymentProperties.PROVIDER, PaymentProperties.ENVIRONMENT, p.get("vnp_TxnRef")); // tham số
         if (found.isEmpty()) return new IpnResponse("01", "Order not found"); // không có -> mã 01
         PaymentTransaction txn = found.get(); // giao dịch
         PaymentGateway.GatewayResult r = new PaymentGateway.GatewayResult(true, "00", null, p.get("vnp_TxnRef"), // dựng kết quả từ tham số IPN
                 p.get("vnp_TmnCode"), p.get("vnp_ResponseCode"), p.get("vnp_TransactionStatus"), p.get("vnp_TransactionNo"), // mã phản hồi, trạng thái, mã VNPay
-                p.get("vnp_BankCode"), PaymentAmountUtil.fromVnpAmount(p.get("vnp_Amount")), p.get("vnp_PayDate")); // ngân hàng, số tiền, ngày thanh toán
+                p.get("vnp_BankCode"), PaymentAmountUtil.fromVnpAmount(p.get("vnp_Amount")), p.get("vnp_PayDate")); // ngân hàng, số tiền, ngày thanh toán → PaymentAmountUtil.fromVnpAmount() dòng 22
 
         if (r.amountVnd() == null || !r.amountVnd().equals(txn.getExpectedAmount())) { // sai số tiền
-            markAmountMismatch(txn, r); // đánh dấu cần đối soát
+            markAmountMismatch(txn, r); // đánh dấu cần đối soát → PaymentService.markAmountMismatch() dòng 391
             return new IpnResponse("04", "Invalid amount"); // trả mã 04
         }
-        if (!canApply(txn, r)) return new IpnResponse("02", "Order already confirmed"); // đã xử lý rồi -> mã 02
-        applyResult(txn, r, null, BillingActor.VNPAY_IPN); // ghi nhận kết quả (applyResult)
+        if (!canApply(txn, r)) return new IpnResponse("02", "Order already confirmed"); // đã xử lý rồi -> mã 02 → PaymentService.canApply() dòng 303
+        applyResult(txn, r, null, BillingActor.VNPAY_IPN); // ghi nhận kết quả (applyResult) → PaymentService.applyResult() dòng 314
         return new IpnResponse("00", "Confirm Success"); // trả mã 00
     }
 
@@ -166,36 +167,36 @@ public class PaymentService { // khai báo class
     // Return URL: xác minh chữ ký rồi đối soát bằng QueryDR (phương án dùng được trên localhost khi VNPay không gọi
     // được IPN). Trả về mã đơn để hiển thị, hoặc null nếu dữ liệu không hợp lệ.
     public String handleReturn(Map<String, String> params, String ipAddr) { // params, IP khách
-        Long logId = callbackLog.received("RETURN", params); // ghi nhật ký
-        if (!gateway.verifyCallback(params)) { // sai chữ ký
+        Long logId = callbackLog.received("RETURN", params); // ghi nhật ký → PaymentCallbackLogService.received() dòng 33
+        if (!gateway.verifyCallback(params)) { // sai chữ ký → VNPaySandboxPaymentGateway.verifyCallback() dòng 103
             log.warn("[SECURITY][VNPay Sandbox Return] Sai chữ ký, txnRef={}", params.get("vnp_TxnRef")); // cảnh báo
-            callbackLog.finish(logId, "INVALID_SIGNATURE", "Chữ ký không hợp lệ"); // cập nhật nhật ký
+            callbackLog.finish(logId, "INVALID_SIGNATURE", "Chữ ký không hợp lệ"); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return null; // trả null
         }
-        Optional<PaymentTransaction> txn = transactions.findByProviderTxnRef(params.get("vnp_TxnRef")); // tìm giao dịch
+        Optional<PaymentTransaction> txn = transactions.findByProviderTxnRef(params.get("vnp_TxnRef")); // tìm giao dịch → PaymentTransactionRepository.findByProviderTxnRef() dòng 35
         if (txn.isEmpty()) { // không có
-            callbackLog.finish(logId, "REJECTED", "Không tìm thấy giao dịch"); // cập nhật nhật ký
+            callbackLog.finish(logId, "REJECTED", "Không tìm thấy giao dịch"); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return null; // trả null
         }
         if (txn.get().isPending()) { // giao dịch đang chờ
             try { // thử
                 // Ghi nhận tín hiệu từ Return URL (chỉ để không hết hạn nhầm đơn đã trả tiền; không kích hoạt Premium).
-                self.recordReturnResult(txn.get().getId(), params.get("vnp_ResponseCode"), params.get("vnp_TransactionStatus")); // lưu mã kết quả từ Return URL
-                self.reconcile(txn.get().getId(), ipAddr, params.get("vnp_ResponseCode"), BillingActor.SYSTEM, true); // đối soát ngay bằng QueryDR (reconcile)
+                self.recordReturnResult(txn.get().getId(), params.get("vnp_ResponseCode"), params.get("vnp_TransactionStatus")); // lưu mã kết quả từ Return URL → PaymentService.recordReturnResult() dòng 234
+                self.reconcile(txn.get().getId(), ipAddr, params.get("vnp_ResponseCode"), BillingActor.SYSTEM, true); // đối soát ngay bằng QueryDR (reconcile) → PaymentService.reconcile() dòng 255
             } catch (Exception e) { // lỗi
                 log.warn("[VNPay Sandbox] Đối soát sau Return URL thất bại: {}", e.getMessage()); // cảnh báo
             }
         }
         String note = null; // ghi chú
-        if (props.isAcceptSignedReturn()) { // cấu hình cho phép tin Return URL có chữ ký
+        if (props.isAcceptSignedReturn()) { // cấu hình cho phép tin Return URL có chữ ký → PaymentProperties.isAcceptSignedReturn() dòng 60
             try { // thử
-                note = self.confirmFromSignedReturn(params); // xác nhận từ Return URL
+                note = self.confirmFromSignedReturn(params); // xác nhận từ Return URL → PaymentService.confirmFromSignedReturn() dòng 208
             } catch (Exception e) { // lỗi
                 log.warn("[VNPay Sandbox] Không xác nhận được từ Return URL: {}", e.getMessage()); // cảnh báo
                 note = "Lỗi xác nhận từ Return URL"; // ghi chú
             }
         }
-        callbackLog.finish(logId, "PROCESSED", note); // cập nhật nhật ký
+        callbackLog.finish(logId, "PROCESSED", note); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
         return txn.get().getOrder().getOrderCode(); // trả mã đơn để controller chuyển tới trang kết quả
     }
 
@@ -205,23 +206,23 @@ public class PaymentService { // khai báo class
     // merchant, số tiền, trạng thái giao dịch rồi ghi nhận kết quả giống IPN (cùng transaction, cùng khóa ghi, idempotent).
     @Transactional // giao dịch DB
     public String confirmFromSignedReturn(Map<String, String> p) { // p = tham số
-        if (!gateway.verifyCallback(p)) return "Sai chữ ký"; // kiểm chữ ký lại
-        if (!gateway.merchantCode().equals(p.get("vnp_TmnCode"))) return "Sai mã merchant"; // sai merchant
-        Optional<PaymentTransaction> found = transactions.findByTxnRefForUpdate( // khoá ghi giao dịch
+        if (!gateway.verifyCallback(p)) return "Sai chữ ký"; // kiểm chữ ký lại → VNPaySandboxPaymentGateway.verifyCallback() dòng 103
+        if (!gateway.merchantCode().equals(p.get("vnp_TmnCode"))) return "Sai mã merchant"; // sai merchant → VNPaySandboxPaymentGateway.merchantCode() dòng 70
+        Optional<PaymentTransaction> found = transactions.findByTxnRefForUpdate( // khoá ghi giao dịch → PaymentTransactionRepository.findByTxnRefForUpdate() dòng 26
                 PaymentProperties.PROVIDER, PaymentProperties.ENVIRONMENT, p.get("vnp_TxnRef")); // tham số
         if (found.isEmpty()) return "Không tìm thấy giao dịch"; // không có
         PaymentTransaction txn = found.get(); // giao dịch
         PaymentGateway.GatewayResult r = new PaymentGateway.GatewayResult(true, "00", null, p.get("vnp_TxnRef"), // dựng kết quả
                 p.get("vnp_TmnCode"), p.get("vnp_ResponseCode"), p.get("vnp_TransactionStatus"), p.get("vnp_TransactionNo"), // mã, trạng thái, mã VNPay
-                p.get("vnp_BankCode"), PaymentAmountUtil.fromVnpAmount(p.get("vnp_Amount")), p.get("vnp_PayDate")); // ngân hàng, số tiền, ngày
+                p.get("vnp_BankCode"), PaymentAmountUtil.fromVnpAmount(p.get("vnp_Amount")), p.get("vnp_PayDate")); // ngân hàng, số tiền, ngày → PaymentAmountUtil.fromVnpAmount() dòng 22
         if (r.amountVnd() == null || !r.amountVnd().equals(txn.getExpectedAmount())) { // sai số tiền
-            markAmountMismatch(txn, r); // đánh dấu cần đối soát
+            markAmountMismatch(txn, r); // đánh dấu cần đối soát → PaymentService.markAmountMismatch() dòng 391
             return "Sai số tiền"; // trả ghi chú
         }
-        if (!canApply(txn, r)) return "Giao dịch đã được xử lý"; // đã xử lý
+        if (!canApply(txn, r)) return "Giao dịch đã được xử lý"; // đã xử lý → PaymentService.canApply() dòng 303
         BillingActor actor = new BillingActor(null, "VNPay Sandbox (Return URL có chữ ký)", "SYSTEM"); // người thực hiện
-        applyResult(txn, r, null, actor); // ghi nhận kết quả
-        audit.log(actor, "PAYMENT_CONFIRMED_BY_SIGNED_RETURN", "PAYMENT_TRANSACTION", txn.getId(), null, txn.getStatus().name(), // ghi audit log
+        applyResult(txn, r, null, actor); // ghi nhận kết quả → PaymentService.applyResult() dòng 314
+        audit.log(actor, "PAYMENT_CONFIRMED_BY_SIGNED_RETURN", "PAYMENT_TRANSACTION", txn.getId(), null, txn.getStatus().name(), // ghi audit log → BillingAuditService.log() dòng 25
                 "Xác nhận giao dịch " + txn.getProviderTxnRef() + " bằng dữ liệu Return URL có chữ ký (VNPAY_ACCEPT_SIGNED_RETURN=true)"); // mô tả
         return "Xác nhận bằng Return URL có chữ ký"; // trả ghi chú
     }
@@ -231,13 +232,14 @@ public class PaymentService { // khai báo class
     // Lưu mã kết quả VNPay ghi trên Return URL (đã kiểm tra chữ ký) để không hết hạn nhầm đơn đã trả tiền.
     @Transactional // giao dịch DB
     public void recordReturnResult(Long txnId, String responseCode, String transactionStatus) { // txnId, mã phản hồi, trạng thái
-        PaymentTransaction txn = transactions.findByIdForUpdate(txnId).orElseThrow(); // khoá ghi giao dịch
+        PaymentTransaction txn = transactions.findByIdForUpdate(txnId).orElseThrow(); // khoá ghi giao dịch → PaymentTransactionRepository.findByIdForUpdate() dòng 32
         if (!txn.isPending()) return; // không còn chờ thì bỏ
-        txn.setReturnResponseCode(cut(responseCode, 10)); // lưu mã phản hồi
-        txn.setReturnTransactionStatus(cut(transactionStatus, 10)); // lưu trạng thái
+        txn.setReturnResponseCode(cut(responseCode, 10)); // lưu mã phản hồi → PaymentService.cut() dòng 243
+        txn.setReturnTransactionStatus(cut(transactionStatus, 10)); // lưu trạng thái → PaymentService.cut() dòng 243
     }
 
     // Hàm phụ: cắt chuỗi tối đa max ký tự
+    // [Luồng] Gọi từ: PaymentService.recordReturnResult() dòng 237, 238
     private static String cut(String s, int max) {
         return s == null ? null : (s.length() <= max ? s : s.substring(0, max)); // cắt
     }
@@ -251,57 +253,58 @@ public class PaymentService { // khai báo class
     // @param force true = bỏ qua giới hạn tần suất 10 giây.
     @Transactional // giao dịch DB
     public PaymentGateway.GatewayResult reconcile(Long txnId, String ipAddr, String responseCodeHint, BillingActor actor, boolean force) { // txnId, IP, mã gợi ý, người làm, bỏ giới hạn tần suất?
-        PaymentTransaction txn = transactions.findByIdForUpdate(txnId) // khoá ghi giao dịch
+        PaymentTransaction txn = transactions.findByIdForUpdate(txnId) // khoá ghi giao dịch → PaymentTransactionRepository.findByIdForUpdate() dòng 32
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy giao dịch.")); // không có -> lỗi
-        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại
+        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại → PaymentDateTimeUtil.now() dòng 23
         if (!force && txn.getLastQueriedAt() != null && Duration.between(txn.getLastQueriedAt(), now).getSeconds() < 10) { // hỏi chưa đến 10 giây
             return null; // bỏ qua
         }
         txn.setLastQueriedAt(now); // lưu lần hỏi
         SubscriptionOrder order = txn.getOrder(); // đơn
-        PaymentGateway.GatewayResult q = gateway.queryTransaction(txn.getProviderTxnRef(), txn.getProviderCreateDate(), // gọi VNPaySandboxPaymentGateway.queryTransaction()
-                orderInfo(order), safeIp(ipAddr)); // mô tả, IP
+        PaymentGateway.GatewayResult q = gateway.queryTransaction(txn.getProviderTxnRef(), txn.getProviderCreateDate(), // gọi VNPaySandboxPaymentGateway.queryTransaction() dòng 111
+                orderInfo(order), safeIp(ipAddr)); // mô tả, IP → PaymentService.orderInfo() dòng 677 → PaymentService.safeIp() dòng 684
         Map<String, String> logParams = new HashMap<>(); // tham số ghi nhật ký
         logParams.put("vnp_TxnRef", txn.getProviderTxnRef()); // mã giao dịch
         logParams.put("vnp_TransactionNo", q.transactionNo()); // mã VNPay
         logParams.put("vnp_ResponseCode", q.apiCode()); // mã API
         logParams.put("vnp_TransactionStatus", q.transactionStatus()); // trạng thái
-        Long logId = callbackLog.received("QUERY", logParams); // ghi nhật ký QUERY
+        Long logId = callbackLog.received("QUERY", logParams); // ghi nhật ký QUERY → PaymentCallbackLogService.received() dòng 33
         if (!q.queryOk()) { // truy vấn thất bại
-            callbackLog.finish(logId, "REJECTED", q.message()); // cập nhật nhật ký
+            callbackLog.finish(logId, "REJECTED", q.message()); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return q; // trả kết quả
         }
-        if (q.tmnCode() != null && !q.tmnCode().isBlank() && !gateway.merchantCode().equals(q.tmnCode())) { // sai merchant
-            callbackLog.finish(logId, "REJECTED", "Sai mã merchant"); // cập nhật nhật ký
+        if (q.tmnCode() != null && !q.tmnCode().isBlank() && !gateway.merchantCode().equals(q.tmnCode())) { // sai merchant → VNPaySandboxPaymentGateway.merchantCode() dòng 70
+            callbackLog.finish(logId, "REJECTED", "Sai mã merchant"); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return q; // trả kết quả
         }
         if ("01".equals(q.transactionStatus())) { // giao dịch chưa hoàn tất
-            callbackLog.finish(logId, "PROCESSED", "Giao dịch chưa hoàn tất"); // cập nhật nhật ký
+            callbackLog.finish(logId, "PROCESSED", "Giao dịch chưa hoàn tất"); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return q; // chưa hoàn tất: giữ trạng thái đang xác minh
         }
-        if (q.isSuccess() && (q.amountVnd() == null || !q.amountVnd().equals(txn.getExpectedAmount()))) { // thành công nhưng sai số tiền
-            markAmountMismatch(txn, q); // đánh dấu cần đối soát
-            callbackLog.finish(logId, "PROCESSED", "Sai số tiền"); // cập nhật nhật ký
+        if (q.isSuccess() && (q.amountVnd() == null || !q.amountVnd().equals(txn.getExpectedAmount()))) { // thành công nhưng sai số tiền → PaymentGateway.GatewayResult.isSuccess() dòng 47
+            markAmountMismatch(txn, q); // đánh dấu cần đối soát → PaymentService.markAmountMismatch() dòng 391
+            callbackLog.finish(logId, "PROCESSED", "Sai số tiền"); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
             return q; // trả kết quả
         }
-        if (canApply(txn, q)) { // được phép áp dụng
-            applyResult(txn, q, responseCodeHint, actor); // ghi nhận kết quả
+        if (canApply(txn, q)) { // được phép áp dụng → PaymentService.canApply() dòng 303
+            applyResult(txn, q, responseCodeHint, actor); // ghi nhận kết quả → PaymentService.applyResult() dòng 314
             if (!"SYSTEM".equals(actor.role())) { // người làm không phải hệ thống
-                audit.log(actor, "PAYMENT_RECONCILED", "PAYMENT_TRANSACTION", txn.getId(), null, txn.getStatus().name(), // ghi audit log
+                audit.log(actor, "PAYMENT_RECONCILED", "PAYMENT_TRANSACTION", txn.getId(), null, txn.getStatus().name(), // ghi audit log → BillingAuditService.log() dòng 25
                         "Đối soát VNPay Sandbox giao dịch " + txn.getProviderTxnRef()); // mô tả
             }
         }
-        callbackLog.finish(logId, "PROCESSED", null); // cập nhật nhật ký
+        callbackLog.finish(logId, "PROCESSED", null); // cập nhật nhật ký → PaymentCallbackLogService.finish() dòng 55
         return q; // trả kết quả
     }
 
     // Hàm phụ: kết quả này có được áp dụng không
     // Không ghi đè SUCCESS; chỉ áp dụng cho giao dịch đang chờ, hoặc thanh toán thành công đến muộn (để đưa vào đối soát).
+    // [Luồng] Gọi từ: PaymentService.processIpn() dòng 158, PaymentService.confirmFromSignedReturn() dòng 222, PaymentService.reconcile() dòng 289
     private boolean canApply(PaymentTransaction txn, PaymentGateway.GatewayResult r) {
         if (txn.getStatus() == PaymentStatus.PENDING) return true; // đang chờ -> được
         // Đơn đang "cần đối soát" chỉ vì chờ xác nhận chính thức: IPN / QueryDR thành công đến muộn vẫn được áp dụng.
-        if (r.isSuccess() && txn.isAwaitingConfirmation()) return true; // đang chờ xác nhận chính thức -> được
-        return r.isSuccess() && (txn.getStatus() == PaymentStatus.EXPIRED || txn.getStatus() == PaymentStatus.CANCELLED // thành công đến muộn sau khi hết hạn / huỷ / thất bại
+        if (r.isSuccess() && txn.isAwaitingConfirmation()) return true; // đang chờ xác nhận chính thức -> được → PaymentGateway.GatewayResult.isSuccess() dòng 47
+        return r.isSuccess() && (txn.getStatus() == PaymentStatus.EXPIRED || txn.getStatus() == PaymentStatus.CANCELLED // thành công đến muộn sau khi hết hạn / huỷ / thất bại → PaymentGateway.GatewayResult.isSuccess() dòng 47
                 || txn.getStatus() == PaymentStatus.FAILED); // -> được (để đưa vào đối soát)
     }
 
@@ -309,18 +312,18 @@ public class PaymentService { // khai báo class
     // Gọi từ processIpn, confirmFromSignedReturn, reconcile
     // Ghi nhận kết quả đã xác thực. Gọi trong transaction, giao dịch đã bị khóa ghi.
     private void applyResult(PaymentTransaction txn, PaymentGateway.GatewayResult r, String responseCodeHint, BillingActor actor) { // txn = giao dịch, r = kết quả, mã gợi ý, người làm
-        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại
+        LocalDateTime now = PaymentDateTimeUtil.now(); // hiện tại → PaymentDateTimeUtil.now() dòng 23
         txn.setResponseCode(r.responseCode()); // mã phản hồi
         txn.setTransactionStatus(r.transactionStatus()); // trạng thái giao dịch
         if (r.transactionNo() != null && !r.transactionNo().isBlank() && !"0".equals(r.transactionNo())) { // có mã giao dịch VNPay
             txn.setProviderTransactionNo(r.transactionNo()); // lưu
         }
         if (r.bankCode() != null) txn.setBankCode(r.bankCode()); // ngân hàng
-        SubscriptionOrder order = orders.findByIdForUpdate(txn.getOrder().getId()).orElseThrow(); // khoá ghi đơn
+        SubscriptionOrder order = orders.findByIdForUpdate(txn.getOrder().getId()).orElseThrow(); // khoá ghi đơn → SubscriptionOrderRepository.findByIdForUpdate() dòng 30
 
-        if (r.isSuccess()) { // thanh toán thành công
+        if (r.isSuccess()) { // thanh toán thành công → PaymentGateway.GatewayResult.isSuccess() dòng 47
             boolean awaiting = txn.isAwaitingConfirmation() && order.getStatus() == OrderStatus.REQUIRES_REVIEW; // đơn đang chờ xác nhận chính thức
-            LocalDateTime paidAt = Optional.ofNullable(PaymentDateTimeUtil.fromVnp(r.payDate())).orElse(now); // thời điểm thanh toán
+            LocalDateTime paidAt = Optional.ofNullable(PaymentDateTimeUtil.fromVnp(r.payDate())).orElse(now); // thời điểm thanh toán → PaymentDateTimeUtil.fromVnp() dòng 37
             txn.setPaidAmount(r.amountVnd()); // số tiền đã trả
             txn.setPaidAt(paidAt); // thời điểm
             if (order.getStatus() == OrderStatus.PENDING_PAYMENT || awaiting) { // đơn còn chờ thanh toán (hoặc chờ xác nhận)
@@ -330,15 +333,15 @@ public class PaymentService { // khai báo class
                 order.setPaidAt(paidAt); // thời điểm trả
                 orders.save(order); // UPDATE đơn
                 transactions.saveAndFlush(txn); // UPDATE giao dịch
-                userSubscriptionService.activateOrRenew(order); // cấp / gia hạn Premium qua UserSubscriptionService.activateOrRenew()
-                audit.log(actor, "PAYMENT_SUCCESS", "SUBSCRIPTION_ORDER", order.getId(), null, // ghi audit log
-                        PaymentAmountUtil.format(r.amountVnd()), "Thanh toán thử nghiệm thành công đơn " + order.getOrderCode() // số tiền, mô tả
+                userSubscriptionService.activateOrRenew(order); // cấp / gia hạn Premium qua UserSubscriptionService.activateOrRenew() dòng 72
+                audit.log(actor, "PAYMENT_SUCCESS", "SUBSCRIPTION_ORDER", order.getId(), null, // ghi audit log → BillingAuditService.log() dòng 25
+                        PaymentAmountUtil.format(r.amountVnd()), "Thanh toán thử nghiệm thành công đơn " + order.getOrderCode() // số tiền, mô tả → PaymentAmountUtil.format() dòng 36
                                 + " (mã VNPay " + txn.getProviderTransactionNo() + ")"); // mã VNPay
                 Long userId = order.getUserId(); // học viên
                 String msg = "Đơn " + order.getOrderCode() + " – " + order.getPlanNameSnapshot() + " đã thanh toán thử nghiệm thành công " // nội dung thông báo
-                        + PaymentAmountUtil.format(r.amountVnd()) + " (VNPay Sandbox, không phát sinh tiền thật)."; // ghi chú Sandbox
+                        + PaymentAmountUtil.format(r.amountVnd()) + " (VNPay Sandbox, không phát sinh tiền thật)."; // ghi chú Sandbox → PaymentAmountUtil.format() dòng 36
                 String link = "/subscription/payment/result?orderCode=" + order.getOrderCode(); // link
-                notifier.afterCommit(() -> notifier.notifyUser(userId, "PAYMENT_SUCCESS", "Thanh toán thử nghiệm thành công", msg, link)); // gửi thông báo sau commit
+                notifier.afterCommit(() -> notifier.notifyUser(userId, "PAYMENT_SUCCESS", "Thanh toán thử nghiệm thành công", msg, link)); // gửi thông báo sau commit → SubscriptionNotifier.afterCommit() dòng 34 → SubscriptionNotifier.notifyUser() dòng 58
             } else { // đơn đã ở trạng thái khác
                 txn.setStatus(PaymentStatus.REQUIRES_REVIEW); // giao dịch -> cần đối soát
                 txn.setFailureReason(order.getStatus() == OrderStatus.PAID // lý do
@@ -348,7 +351,7 @@ public class PaymentService { // khai báo class
                     order.setStatus(OrderStatus.REQUIRES_REVIEW); // -> cần đối soát
                     orders.save(order); // UPDATE
                 }
-                audit.log(actor, "PAYMENT_REQUIRES_REVIEW", "PAYMENT_TRANSACTION", txn.getId(), null, null, // ghi audit log
+                audit.log(actor, "PAYMENT_REQUIRES_REVIEW", "PAYMENT_TRANSACTION", txn.getId(), null, null, // ghi audit log → BillingAuditService.log() dòng 25
                         txn.getFailureReason() + " Đơn " + order.getOrderCode()); // mô tả
             }
             return; // xong
@@ -358,9 +361,9 @@ public class PaymentService { // khai báo class
         if ("07".equals(code)) { // mã 07 (nghi ngờ)
             // VNPay: trừ tiền thành công nhưng giao dịch bị nghi ngờ – không cấp Premium, chờ đối soát.
             txn.setStatus(PaymentStatus.REQUIRES_REVIEW); // -> cần đối soát
-            txn.setFailureReason(describe(code)); // lý do
+            txn.setFailureReason(describe(code)); // lý do → PaymentService.describe() dòng 692
             if (order.getStatus() == OrderStatus.PENDING_PAYMENT) order.setStatus(OrderStatus.REQUIRES_REVIEW); // đơn -> cần đối soát
-            audit.log(actor, "PAYMENT_REQUIRES_REVIEW", "PAYMENT_TRANSACTION", txn.getId(), null, null, describe(code)); // ghi audit log
+            audit.log(actor, "PAYMENT_REQUIRES_REVIEW", "PAYMENT_TRANSACTION", txn.getId(), null, null, describe(code)); // ghi audit log → BillingAuditService.log() dòng 25 → PaymentService.describe() dòng 692
             return; // xong
         }
         String reasonCode = responseCodeHint != null && !"00".equals(responseCodeHint) && !"00".equals(code) ? responseCodeHint : code; // ưu tiên mã từ Return URL để phân biệt huỷ / thất bại
@@ -368,22 +371,23 @@ public class PaymentService { // khai báo class
                 : "11".equals(reasonCode) ? PaymentStatus.EXPIRED : PaymentStatus.FAILED; // 11 = hết hạn, còn lại = thất bại
         if (txn.getStatus() != PaymentStatus.PENDING) return; // kết quả thất bại đến muộn: giữ nguyên
         txn.setStatus(status); // đặt trạng thái
-        txn.setFailureReason(describe(reasonCode)); // lý do
+        txn.setFailureReason(describe(reasonCode)); // lý do → PaymentService.describe() dòng 692
         // Chính sách thử lại: đơn vẫn chờ thanh toán đến khi hết hạn để học viên thử lại.
         if (order.getStatus() == OrderStatus.PENDING_PAYMENT && order.isExpiredAt(now)) { // đơn đã quá hạn
             order.setStatus(OrderStatus.EXPIRED); // -> EXPIRED
         }
-        audit.log(actor, status == PaymentStatus.CANCELLED ? "PAYMENT_CANCELLED" : "PAYMENT_FAILED", "PAYMENT_TRANSACTION", // ghi audit log
-                txn.getId(), null, null, "Đơn " + order.getOrderCode() + ": " + describe(reasonCode)); // mô tả
+        audit.log(actor, status == PaymentStatus.CANCELLED ? "PAYMENT_CANCELLED" : "PAYMENT_FAILED", "PAYMENT_TRANSACTION", // ghi audit log → BillingAuditService.log() dòng 25
+                txn.getId(), null, null, "Đơn " + order.getOrderCode() + ": " + describe(reasonCode)); // mô tả → PaymentService.describe() dòng 692
         if (status == PaymentStatus.FAILED) { // thất bại
             Long userId = order.getUserId(); // học viên
-            String msg = "Đơn " + order.getOrderCode() + ": " + describe(reasonCode) + " Bạn có thể thử thanh toán lại."; // nội dung
+            String msg = "Đơn " + order.getOrderCode() + ": " + describe(reasonCode) + " Bạn có thể thử thanh toán lại."; // nội dung → PaymentService.describe() dòng 692
             String link = "/subscription/payment/" + order.getOrderCode(); // link thanh toán lại
-            notifier.afterCommit(() -> notifier.notifyUser(userId, "PAYMENT_FAILED", "Thanh toán thử nghiệm thất bại", msg, link)); // gửi thông báo sau commit
+            notifier.afterCommit(() -> notifier.notifyUser(userId, "PAYMENT_FAILED", "Thanh toán thử nghiệm thất bại", msg, link)); // gửi thông báo sau commit → SubscriptionNotifier.afterCommit() dòng 34 → SubscriptionNotifier.notifyUser() dòng 58
         }
     }
 
     // Hàm phụ: số tiền VNPay trả khác đơn -> cần đối soát
+    // [Luồng] Gọi từ: PaymentService.processIpn() dòng 155, PaymentService.confirmFromSignedReturn() dòng 219, PaymentService.reconcile() dòng 285
     private void markAmountMismatch(PaymentTransaction txn, PaymentGateway.GatewayResult r) {
         if (txn.getStatus() == PaymentStatus.SUCCESS) return; // đã SUCCESS thì giữ
         txn.setStatus(PaymentStatus.REQUIRES_REVIEW); // -> cần đối soát
@@ -391,11 +395,11 @@ public class PaymentService { // khai báo class
         txn.setResponseCode(r.responseCode()); // mã phản hồi
         txn.setTransactionStatus(r.transactionStatus()); // trạng thái
         if (r.transactionNo() != null && !"0".equals(r.transactionNo())) txn.setProviderTransactionNo(r.transactionNo()); // mã VNPay
-        txn.setFailureReason("Số tiền VNPay trả về (" + PaymentAmountUtil.format(r.amountVnd()) + ") khác số tiền đơn hàng (" // lý do
-                + PaymentAmountUtil.format(txn.getExpectedAmount()) + ")."); // số tiền đơn
-        SubscriptionOrder order = orders.findByIdForUpdate(txn.getOrder().getId()).orElseThrow(); // khoá ghi đơn
+        txn.setFailureReason("Số tiền VNPay trả về (" + PaymentAmountUtil.format(r.amountVnd()) + ") khác số tiền đơn hàng (" // lý do → PaymentAmountUtil.format() dòng 36
+                + PaymentAmountUtil.format(txn.getExpectedAmount()) + ")."); // số tiền đơn → PaymentAmountUtil.format() dòng 36
+        SubscriptionOrder order = orders.findByIdForUpdate(txn.getOrder().getId()).orElseThrow(); // khoá ghi đơn → SubscriptionOrderRepository.findByIdForUpdate() dòng 30
         if (order.getStatus() == OrderStatus.PENDING_PAYMENT) order.setStatus(OrderStatus.REQUIRES_REVIEW); // đơn -> cần đối soát
-        audit.log(BillingActor.VNPAY_IPN, "PAYMENT_REQUIRES_REVIEW", "PAYMENT_TRANSACTION", txn.getId(), // ghi audit log
+        audit.log(BillingActor.VNPAY_IPN, "PAYMENT_REQUIRES_REVIEW", "PAYMENT_TRANSACTION", txn.getId(), // ghi audit log → BillingAuditService.log() dòng 25
                 String.valueOf(txn.getExpectedAmount()), String.valueOf(r.amountVnd()), txn.getFailureReason()); // số tiền cũ / mới, lý do
     }
 
@@ -405,21 +409,21 @@ public class PaymentService { // khai báo class
     // Gọi từ SubscriptionController, VNPayPaymentController (trang kết quả gọi định kỳ)
     // Polling từ trang kết quả: chỉ đọc trạng thái trong DB; nếu đang chờ thì thử đối soát QueryDR (giới hạn 10 giây/lần).
     public PaymentStatusDTO getPaymentStatus(String orderCode, Long userId, String ipAddr) { // orderCode, userId, IP
-        SubscriptionOrder order = orderService.getOrderForUser(orderCode, userId); // lấy đơn của học viên
-        if (order.isPendingPayment() && gateway.isConfigured()) { // đơn đang chờ và đã cấu hình VNPay
-            for (PaymentTransaction t : orderService.getAttempts(order.getId())) { // các lần thanh toán
-                if (t.isPending() && Duration.between(t.getCreatedAt(), PaymentDateTimeUtil.now()).getSeconds() >= 5) { // đang chờ và đã quá 5 giây
+        SubscriptionOrder order = orderService.getOrderForUser(orderCode, userId); // lấy đơn của học viên → SubscriptionOrderService.getOrderForUser() dòng 123
+        if (order.isPendingPayment() && gateway.isConfigured()) { // đơn đang chờ và đã cấu hình VNPay → VNPaySandboxPaymentGateway.isConfigured() dòng 56
+            for (PaymentTransaction t : orderService.getAttempts(order.getId())) { // các lần thanh toán → SubscriptionOrderService.getAttempts() dòng 141
+                if (t.isPending() && Duration.between(t.getCreatedAt(), PaymentDateTimeUtil.now()).getSeconds() >= 5) { // đang chờ và đã quá 5 giây → PaymentDateTimeUtil.now() dòng 23
                     try { // thử
-                        self.reconcile(t.getId(), ipAddr, null, BillingActor.SYSTEM, false); // đối soát (giới hạn 10 giây)
+                        self.reconcile(t.getId(), ipAddr, null, BillingActor.SYSTEM, false); // đối soát (giới hạn 10 giây) → PaymentService.reconcile() dòng 255
                     } catch (Exception e) { // lỗi
                         log.debug("Đối soát khi polling thất bại: {}", e.getMessage()); // ghi debug
                     }
                     break; // chỉ đối soát 1 lần
                 }
             }
-            order = orderService.getOrderForUser(orderCode, userId); // đọc lại đơn sau đối soát
+            order = orderService.getOrderForUser(orderCode, userId); // đọc lại đơn sau đối soát → SubscriptionOrderService.getOrderForUser() dòng 123
         }
-        return toStatus(order, orderService.getAttempts(order.getId())); // chuyển sang DTO trạng thái (toStatus)
+        return toStatus(order, orderService.getAttempts(order.getId())); // chuyển sang DTO trạng thái (toStatus) → PaymentService.toStatus() dòng 432 → SubscriptionOrderService.getAttempts() dòng 141
     }
 
     // ===== ĐỔI SANG TRẠNG THÁI HIỂN THỊ =====
@@ -461,7 +465,7 @@ public class PaymentService { // khai báo class
                 message = "Thanh toán thất bại."; // thông điệp
             }
             default -> { // đơn đang chờ thanh toán
-                boolean orderOpen = !order.isExpiredAt(PaymentDateTimeUtil.now()); // đơn còn hạn
+                boolean orderOpen = !order.isExpiredAt(PaymentDateTimeUtil.now()); // đơn còn hạn → PaymentDateTimeUtil.now() dòng 23
                 if (latest == null) { // chưa thanh toán lần nào
                     state = "PENDING"; // PENDING
                     message = "Đơn hàng đang chờ thanh toán."; // thông điệp
@@ -492,16 +496,16 @@ public class PaymentService { // khai báo class
         String premiumStart = null; // ngày bắt đầu Premium
         String premiumEnd = null; // ngày hết hạn
         if (order.getStatus() == OrderStatus.PAID) { // đã thanh toán
-            Optional<UserSubscription> sub = access.getValidSubscription(order.getUserId()); // Premium hiện tại
+            Optional<UserSubscription> sub = access.getValidSubscription(order.getUserId()); // Premium hiện tại → SubscriptionAccessService.getValidSubscription() dòng 44
             if (sub.isPresent()) { // có
-                premiumStart = PaymentDateTimeUtil.display(sub.get().getStartsAt()); // bắt đầu
-                premiumEnd = sub.get().getEndsAt() == null ? "Không thời hạn" : PaymentDateTimeUtil.display(sub.get().getEndsAt()); // hết hạn
+                premiumStart = PaymentDateTimeUtil.display(sub.get().getStartsAt()); // bắt đầu → PaymentDateTimeUtil.display() dòng 49
+                premiumEnd = sub.get().getEndsAt() == null ? "Không thời hạn" : PaymentDateTimeUtil.display(sub.get().getEndsAt()); // hết hạn → PaymentDateTimeUtil.display() dòng 49
             }
         }
         return new PaymentStatusDTO(order.getOrderCode(), state, finalState, message, order.getStatus().name(), // dựng PaymentStatusDTO
                 shown == null ? null : shown.getStatus().name(), order.getPlanNameSnapshot(), order.getTotalAmount(), // trạng thái giao dịch, gói, số tiền
-                PaymentAmountUtil.format(order.getTotalAmount()), shown == null ? null : shown.getProviderTransactionNo(), // số tiền chữ, mã VNPay
-                shown == null || shown.getPaidAt() == null ? null : PaymentDateTimeUtil.display(shown.getPaidAt()), // thời điểm trả
+                PaymentAmountUtil.format(order.getTotalAmount()), shown == null ? null : shown.getProviderTransactionNo(), // số tiền chữ, mã VNPay → PaymentAmountUtil.format() dòng 36
+                shown == null || shown.getPaidAt() == null ? null : PaymentDateTimeUtil.display(shown.getPaidAt()), // thời điểm trả → PaymentDateTimeUtil.display() dòng 49
                 premiumStart, premiumEnd, shown == null ? null : shown.getFailureReason(), canRetry); // Premium, lý do lỗi, cho thử lại
     }
 
@@ -509,20 +513,20 @@ public class PaymentService { // khai báo class
     // Gọi từ SubscriptionController
     // Học viên hủy đơn chưa thanh toán. Trước khi hủy, đối soát các lần thanh toán đang chờ để tránh hủy nhầm đơn đã trả.
     public void cancelOrder(String orderCode, Long userId, String ipAddr) { // orderCode, userId, IP
-        SubscriptionOrder order = orderService.getOrderForUser(orderCode, userId); // lấy đơn của học viên
+        SubscriptionOrder order = orderService.getOrderForUser(orderCode, userId); // lấy đơn của học viên → SubscriptionOrderService.getOrderForUser() dòng 123
         if (!order.isPendingPayment()) throw new IllegalStateException("Chỉ hủy được đơn hàng đang chờ thanh toán."); // chỉ đơn đang chờ
-        if (gateway.isConfigured()) { // đã cấu hình VNPay
-            for (PaymentTransaction t : orderService.getAttempts(order.getId())) { // các lần thanh toán
+        if (gateway.isConfigured()) { // đã cấu hình VNPay → VNPaySandboxPaymentGateway.isConfigured() dòng 56
+            for (PaymentTransaction t : orderService.getAttempts(order.getId())) { // các lần thanh toán → SubscriptionOrderService.getAttempts() dòng 141
                 if (t.isPending()) { // đang chờ
                     try { // thử
-                        self.reconcile(t.getId(), ipAddr, null, BillingActor.SYSTEM, true); // đối soát trước khi huỷ
+                        self.reconcile(t.getId(), ipAddr, null, BillingActor.SYSTEM, true); // đối soát trước khi huỷ → PaymentService.reconcile() dòng 255
                     } catch (Exception e) { // lỗi
                         log.debug("Đối soát trước khi hủy thất bại: {}", e.getMessage()); // ghi debug
                     }
                 }
             }
         }
-        self.doCancel(order.getId(), userId); // huỷ trong transaction (doCancel)
+        self.doCancel(order.getId(), userId); // huỷ trong transaction (doCancel) → PaymentService.doCancel() dòng 536
     }
 
     // ===== HUỶ ĐƠN (TRONG TRANSACTION) =====
@@ -530,41 +534,42 @@ public class PaymentService { // khai báo class
     // Hủy đơn trong transaction (khóa ghi đơn); các lần thanh toán đang chờ chuyển sang CANCELLED.
     @Transactional // giao dịch DB
     public void doCancel(Long orderId, Long userId) { // orderId, userId
-        SubscriptionOrder order = orders.findByIdForUpdate(orderId).orElseThrow(); // khoá ghi đơn
+        SubscriptionOrder order = orders.findByIdForUpdate(orderId).orElseThrow(); // khoá ghi đơn → SubscriptionOrderRepository.findByIdForUpdate() dòng 30
         if (!userId.equals(order.getUserId())) throw new NoSuchElementException("Không tìm thấy đơn hàng."); // không phải đơn của mình
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) { // đơn vừa đổi trạng thái
             throw new IllegalStateException("Đơn hàng vừa được cập nhật trạng thái (" + order.getStatus().getLabel() + "), không thể hủy."); // báo lỗi
         }
         order.setStatus(OrderStatus.CANCELLED); // -> CANCELLED
-        order.setCancelledAt(PaymentDateTimeUtil.now()); // thời điểm huỷ
-        for (PaymentTransaction t : transactions.findByOrder_IdAndStatus(orderId, PaymentStatus.PENDING)) { // giao dịch đang chờ
+        order.setCancelledAt(PaymentDateTimeUtil.now()); // thời điểm huỷ → PaymentDateTimeUtil.now() dòng 23
+        for (PaymentTransaction t : transactions.findByOrder_IdAndStatus(orderId, PaymentStatus.PENDING)) { // giao dịch đang chờ → PaymentTransactionRepository.findByOrder_IdAndStatus() dòng 42
             t.setStatus(PaymentStatus.CANCELLED); // -> CANCELLED
             t.setFailureReason("Học viên hủy đơn hàng trên HOT TOPIK."); // lý do
         }
-        audit.log(new BillingActor(userId, "Học viên #" + userId, "STUDENT"), "PAYMENT_CANCELLED", "SUBSCRIPTION_ORDER", // ghi audit log
+        audit.log(new BillingActor(userId, "Học viên #" + userId, "STUDENT"), "PAYMENT_CANCELLED", "SUBSCRIPTION_ORDER", // ghi audit log → BillingAuditService.log() dòng 25
                 orderId, null, null, "Học viên hủy đơn " + order.getOrderCode()); // mô tả
     }
 
     // ===== JOB: XỬ LÝ ĐƠN HẾT HẠN =====
     // Mỗi phút: đơn quá hạn (thêm 5 phút chờ IPN đến muộn) được đối soát rồi chuyển EXPIRED nếu vẫn chưa thanh toán.
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Scheduled(fixedDelay = 60_000, initialDelay = 45_000) // chạy mỗi 60 giây (chờ 45 giây sau khởi động)
     public void expireOrders() { // hàm
         List<SubscriptionOrder> due; // các đơn đến hạn
         try { // thử truy vấn
-            due = orders.findTop100ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(OrderStatus.PENDING_PAYMENT, // tối đa 100 đơn chờ đã quá hạn
-                    PaymentDateTimeUtil.now().minusMinutes(5)); // thêm 5 phút chờ IPN đến muộn
+            due = orders.findTop100ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(OrderStatus.PENDING_PAYMENT, // tối đa 100 đơn chờ đã quá hạn → SubscriptionOrderRepository.findTop100ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc() dòng 43
+                    PaymentDateTimeUtil.now().minusMinutes(5)); // thêm 5 phút chờ IPN đến muộn → PaymentDateTimeUtil.now() dòng 23
         } catch (Exception e) { // lỗi
             log.debug("Bỏ qua kiểm tra đơn hết hạn: {}", e.getMessage()); // ghi debug
             return; // bỏ qua
         }
         for (SubscriptionOrder o : due) { // duyệt
             try { // thử
-                if (gateway.isConfigured()) { // đã cấu hình VNPay
-                    for (PaymentTransaction t : transactions.findByOrder_IdAndStatus(o.getId(), PaymentStatus.PENDING)) { // giao dịch đang chờ
-                        self.reconcile(t.getId(), "127.0.0.1", null, BillingActor.SYSTEM, true); // đối soát lần cuối
+                if (gateway.isConfigured()) { // đã cấu hình VNPay → VNPaySandboxPaymentGateway.isConfigured() dòng 56
+                    for (PaymentTransaction t : transactions.findByOrder_IdAndStatus(o.getId(), PaymentStatus.PENDING)) { // giao dịch đang chờ → PaymentTransactionRepository.findByOrder_IdAndStatus() dòng 42
+                        self.reconcile(t.getId(), "127.0.0.1", null, BillingActor.SYSTEM, true); // đối soát lần cuối → PaymentService.reconcile() dòng 255
                     }
                 }
-                self.expireOrder(o.getId()); // chuyển hết hạn (expireOrder)
+                self.expireOrder(o.getId()); // chuyển hết hạn (expireOrder) → PaymentService.expireOrder() dòng 583
             } catch (Exception e) { // lỗi
                 log.warn("Không xử lý được đơn hết hạn {}: {}", o.getOrderCode(), e.getMessage()); // cảnh báo
             }
@@ -576,9 +581,9 @@ public class PaymentService { // khai báo class
     // Chuyển đơn quá hạn sang EXPIRED, hoặc REQUIRES_REVIEW nếu VNPay đã báo thành công trên Return URL.
     @Transactional // giao dịch DB
     public void expireOrder(Long orderId) { // orderId
-        SubscriptionOrder order = orders.findByIdForUpdate(orderId).orElseThrow(); // khoá ghi đơn
+        SubscriptionOrder order = orders.findByIdForUpdate(orderId).orElseThrow(); // khoá ghi đơn → SubscriptionOrderRepository.findByIdForUpdate() dòng 30
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) return; // không còn chờ thì bỏ
-        List<PaymentTransaction> pending = transactions.findByOrder_IdAndStatus(orderId, PaymentStatus.PENDING); // giao dịch đang chờ
+        List<PaymentTransaction> pending = transactions.findByOrder_IdAndStatus(orderId, PaymentStatus.PENDING); // giao dịch đang chờ → PaymentTransactionRepository.findByOrder_IdAndStatus() dòng 42
         boolean reportedPaid = pending.stream().anyMatch(PaymentTransaction::isReturnReportedSuccess); // Return URL đã báo thành công?
         // Khách đã được VNPay báo thành công (Return URL có chữ ký) nhưng chưa có IPN/QueryDR: không hết hạn nhầm,
         // chuyển sang cần đối soát; IPN / QueryDR thành công đến sau vẫn kích hoạt Premium.
@@ -594,7 +599,7 @@ public class PaymentService { // khai báo class
             }
         }
         if (reportedPaid) { // có báo thành công
-            audit.log(BillingActor.SYSTEM, "PAYMENT_REQUIRES_REVIEW", "SUBSCRIPTION_ORDER", orderId, null, null, // ghi audit log
+            audit.log(BillingActor.SYSTEM, "PAYMENT_REQUIRES_REVIEW", "SUBSCRIPTION_ORDER", orderId, null, null, // ghi audit log → BillingAuditService.log() dòng 25
                     "Đơn " + order.getOrderCode() + " chưa xác nhận được qua IPN/QueryDR dù VNPay báo thành công trên Return URL"); // mô tả
         }
     }
@@ -611,12 +616,12 @@ public class PaymentService { // khai báo class
         List<Long> userIds = new ArrayList<>(); // id user khớp từ khoá
         userIds.add(-1L); // tránh IN () rỗng
         if (kw != null) { // có từ khoá
-            userRepository.findTop200ByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(kw, kw) // tìm user theo email / tên
+            userRepository.findTop200ByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(kw, kw) // tìm user theo email / tên → UserRepository.findTop200ByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase() dòng 38
                     .forEach(u -> userIds.add(u.getId())); // thêm id
         }
-        Page<PaymentTransaction> result = transactions.search(kw, userIds, status, planId, from, to, // query tìm kiếm
+        Page<PaymentTransaction> result = transactions.search(kw, userIds, status, planId, from, to, // query tìm kiếm → PaymentTransactionRepository.search() dòng 61
                 PageRequest.of(Math.max(page, 0), size, Sort.by(Sort.Direction.DESC, "createdAt"))); // mới nhất trước
-        return toDTOs(result); // chuyển DTO
+        return toDTOs(result); // chuyển DTO → PaymentService.toDTOs() dòng 652
     }
 
     // ===== CHI TIẾT GIAO DỊCH =====
@@ -624,7 +629,7 @@ public class PaymentService { // khai báo class
     // Chi tiết một giao dịch.
     @Transactional(readOnly = true) // chỉ đọc
     public Optional<PaymentTransactionDTO> getTransaction(Long id) { // id
-        return transactions.findDetailById(id).map(t -> toDTOs(List.of(t)).get(0)); // tìm và chuyển DTO
+        return transactions.findDetailById(id).map(t -> toDTOs(List.of(t)).get(0)); // tìm và chuyển DTO → PaymentTransactionRepository.findDetailById() dòng 38 → PaymentService.toDTOs() dòng 652
     }
 
     // ===== THỐNG KÊ GIAO DỊCH =====
@@ -634,21 +639,23 @@ public class PaymentService { // khai báo class
     public Map<String, Long> transactionSummary() {
         Map<String, Long> m = new LinkedHashMap<>(); // map kết quả
         m.put("total", transactions.count()); // tổng
-        m.put("success", transactions.countByStatus(PaymentStatus.SUCCESS)); // thành công
-        m.put("pending", transactions.countByStatus(PaymentStatus.PENDING)); // đang chờ
-        m.put("failed", transactions.countByStatus(PaymentStatus.FAILED) + transactions.countByStatus(PaymentStatus.CANCELLED) // thất bại + huỷ
-                + transactions.countByStatus(PaymentStatus.EXPIRED)); // + hết hạn
-        m.put("review", transactions.countByStatus(PaymentStatus.REQUIRES_REVIEW)); // cần đối soát
+        m.put("success", transactions.countByStatus(PaymentStatus.SUCCESS)); // thành công → PaymentTransactionRepository.countByStatus() dòng 46
+        m.put("pending", transactions.countByStatus(PaymentStatus.PENDING)); // đang chờ → PaymentTransactionRepository.countByStatus() dòng 46
+        m.put("failed", transactions.countByStatus(PaymentStatus.FAILED) + transactions.countByStatus(PaymentStatus.CANCELLED) // thất bại + huỷ → PaymentTransactionRepository.countByStatus() dòng 46
+                + transactions.countByStatus(PaymentStatus.EXPIRED)); // + hết hạn → PaymentTransactionRepository.countByStatus() dòng 46
+        m.put("review", transactions.countByStatus(PaymentStatus.REQUIRES_REVIEW)); // cần đối soát → PaymentTransactionRepository.countByStatus() dòng 46
         return m; // trả map
     }
 
     // Hàm phụ: Page giao dịch -> Page DTO
+    // [Luồng] Gọi từ: PaymentService.search() dòng 624, PaymentService.getTransaction() dòng 632, PaymentService.toDTOs() dòng 653, RevenueService.getDashboard() dòng 117
     private Page<PaymentTransactionDTO> toDTOs(Page<PaymentTransaction> page) {
-        List<PaymentTransactionDTO> list = toDTOs(page.getContent()); // chuyển danh sách
+        List<PaymentTransactionDTO> list = toDTOs(page.getContent()); // chuyển danh sách → PaymentService.toDTOs() dòng 652
         return new org.springframework.data.domain.PageImpl<>(list, page.getPageable(), page.getTotalElements()); // đóng gói Page
     }
 
     // Hàm phụ: danh sách giao dịch -> DTO. Gọi cả từ RevenueService
+    // [Luồng] Gọi từ: RevenueService.getDashboard() dòng 117, PaymentService.search() dòng 624, PaymentService.getTransaction() dòng 632
     List<PaymentTransactionDTO> toDTOs(List<PaymentTransaction> list) {
         Map<Long, User> users = userRepository.findAllById(list.stream().map(t -> t.getOrder().getUserId()).distinct().toList()) // lấy user của các đơn
                 .stream().collect(Collectors.toMap(User::getId, Function.identity())); // map id -> user
@@ -666,12 +673,14 @@ public class PaymentService { // khai báo class
     // ------------------------------------------------------------------ helpers
 
     // Hàm phụ: mô tả đơn gửi VNPay
+    // [Luồng] Gọi từ: PaymentService.createPayment() dòng 111, PaymentService.reconcile() dòng 265
     private static String orderInfo(SubscriptionOrder order) {
         // vnp_OrderInfo: tiếng Việt không dấu, không ký tự đặc biệt.
         return "Thanh toan don hang " + order.getOrderCode(); // không dấu
     }
 
     // Hàm phụ: IP an toàn (IPv6 / trống -> 127.0.0.1)
+    // [Luồng] Gọi từ: PaymentService.createPayment() dòng 111, PaymentService.reconcile() dòng 265
     private static String safeIp(String ip) {
         if (ip == null || ip.isBlank() || ip.contains(":")) return "127.0.0.1"; // IP không hợp lệ
         return ip.length() > 45 ? ip.substring(0, 45) : ip; // tối đa 45 ký tự
@@ -679,6 +688,7 @@ public class PaymentService { // khai báo class
 
     // ===== MÃ PHẢN HỒI VNPAY -> MÔ TẢ =====
     // Ý nghĩa mã phản hồi VNPay (theo bảng mã lỗi trong tài liệu VNPay 2.1.0, cần đối chiếu khi tài liệu cập nhật).
+    // [Luồng] Gọi từ: PaymentService.applyResult() dòng 364, 366, 374 …
     public static String describe(String code) { // code = vnp_ResponseCode
         if (code == null) return "Không xác định được kết quả giao dịch."; // không có mã
         return switch (code) { // theo mã

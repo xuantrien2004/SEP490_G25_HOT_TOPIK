@@ -81,6 +81,11 @@ public class PracticeController {
     // Service Xu: dùng sau khi nộp bài để đồng bộ số dư Xu trong session (syncSessionBalance)
     private com.hottopik.service.CoinService coinService;
 
+    // Tiêm service tiêu chí chấm Viết nếu có (không bắt buộc)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    // Service tiêu chí chấm Viết: khung tiêu chí ở trang chuẩn bị của dạng II-V1..II-V4
+    private com.hottopik.service.exam.WritingCriterionService writingCriteria;
+
     // Bản ghi nhỏ lưu trong session để nhớ bài luyện này mở từ ô nào của Lộ trình (chủ sở hữu, ngày, ô)
     // Được tạo ở startPractice() và đọc lại ở submitPractice() để tích "đã xong" cho đúng ô
     private record RoadmapPractice(String owner, int day, int slot) {}
@@ -105,18 +110,18 @@ public class PracticeController {
     // ===== TRANG DANH MỤC LUYỆN TẬP =====
     // URL: GET /luyen-tap hoặc /practice (link "Luyện tập" trên navbar)
     // Trả về view practice/index.html, hiển thị 3 tab Nghe / Đọc / Viết, mỗi tab chia TOPIK I và TOPIK II
-    @GetMapping({"/luyen-tap", "/practice"})
+    @GetMapping({"/luyen-tap", "/practice"}) // ← gọi từ: templates/fragments/footer.html dòng 41, templates/fragments/navbar.html dòng 35, templates/fragments/navbar.html dòng 268, templates/learner/coins.html dòng 44 … (+11)
     public String practiceIndex(@RequestParam(value = "skill", required = false) String initialSkill, // hàm practiceIndex: luyện tập Index (trả String)
                                   @RequestParam(value = "track", required = false) String initialTrack, // initialTrack = tham số query / form (không bắt buộc)
                                   Model model, HttpSession session) { // model = dữ liệu đưa sang view; session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập từ session (null nếu là khách)
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Lấy id người dùng để thống kê lịch sử làm bài; khách thì null
         Long userId = user == null ? null : user.getId();
         // Lấy email người dùng (PracticeService dùng email để đối chiếu dữ liệu lộ trình); khách thì null
         String email = user == null ? null : user.getEmail();
         // Gọi PracticeService.allSummaries(): trả về thống kê của TẤT CẢ dạng câu (số câu có sẵn, số lần đã làm, điểm cao nhất)
-        List<TypeSummary> summaries = practice.allSummaries(userId, email);
+        List<TypeSummary> summaries = practice.allSummaries(userId, email); // → PracticeService.allSummaries() dòng 116
 
         // Lọc các dạng Nghe của TOPIK I -> đổ vào tab "Nghe", cột TOPIK I
         List<TypeSummary> listeningI = summaries.stream()
@@ -158,61 +163,61 @@ public class PracticeController {
         // Người dùng hiện tại để template hiện badge VIP / khóa câu 53–54
         model.addAttribute("currentUser", user);
         // Gọi LearnerQuotaService.getPracticeQuota(): số lượt luyện còn lại hôm nay (hiện trên trang)
-        model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
+        model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user)); // → LearnerQuotaService.getPracticeQuota() dòng 139
         // Tab kỹ năng cần mở sẵn khi quay lại từ 1 dạng (vd: ?skill=writing)
         model.addAttribute("initialSkill", initialSkill);
         // Cột track cần mở sẵn (vd: ?track=TOPIK_II)
         model.addAttribute("initialTrack", initialTrack);
         // Trả về template src/main/resources/templates/practice/index.html
-        return "practice/index";
+        return "practice/index"; // → templates/practice/index.html
     }
 
     // ===== MÀN HÌNH CHUẨN BỊ BÀI LUYỆN =====
     // URL: GET /practice/prepare?typeCode=...&day=...&slot=...
     // Gọi từ: thẻ dạng bài ở practice/index.html, hoặc ô bài trong Lộ trình / Hôm nay (learner/today.html)
     // Trả về view practice/prepare.html: thông tin dạng, điểm cao nhất, bài làm dở, lịch sử, nút "Bắt đầu"
-    @GetMapping({"/practice/prepare", "/luyen-tap/chuan-bi"})
+    @GetMapping({"/practice/prepare", "/luyen-tap/chuan-bi"}) // ← gọi từ: templates/practice/fragments.html dòng 58, templates/practice/play.html dòng 64, templates/writing/history.html dòng 42, templates/writing/index.html dòng 389
     public String preparePractice(@RequestParam("typeCode") String typeCode, // hàm preparePractice: prepare luyện tập (trả String)
                                   @RequestParam(required = false) Integer day, // day = tham số query / form (không bắt buộc)
                                   @RequestParam(required = false) Integer slot, // slot = tham số query / form (không bắt buộc)
                                   Model model, HttpSession session, RedirectAttributes flash) { // model = dữ liệu đưa sang view; session = phiên đăng nhập (session); flash = thông báo flash qua redirect
         // Tra mã dạng (vd "I-N1") trong QuestionTypeCatalog.byCode(); mã sai thì ném lỗi "Dạng câu không hợp lệ"
-        QuestionTypeDef type = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode));
+        QuestionTypeDef type = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode)); // → QuestionTypeCatalog.byCode() dòng 180
         // Lấy người dùng đang đăng nhập từ session
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
 
         // Chặn người dùng Free luyện viết câu 53, 54: dạng Viết + số câu đầu tiên > 52 + không phải VIP
-        if (type.isWriting() && !type.numbers().isEmpty() && type.numbers().get(0) > 52 && (user == null || !user.isVip())) {
+        if (type.isWriting() && !type.numbers().isEmpty() && type.numbers().get(0) > 52 && (user == null || !user.isVip())) { // → QuestionTypeDef.isWriting() dòng 46 → QuestionTypeDef.numbers() dòng 52
             // Gửi thông báo lỗi sang trang sau redirect; practice/index.html đọc biến "practiceError" để hiện cảnh báo
-            flash.addFlashAttribute("practiceError", "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
+            flash.addFlashAttribute("practiceError", "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!"); // → QuestionTypeDef.numbers() dòng 52
             // Quay về trang Luyện tập, mở sẵn tab Viết TOPIK II (vào lại practiceIndex() ở trên)
-            return "redirect:/practice?skill=writing&track=TOPIK_II";
+            return "redirect:/practice?skill=writing&track=TOPIK_II"; // → PracticeController.practiceIndex() dòng 114
         }
         // Chặn người dùng Free mở bài của Lộ trình từ tuần 2 (ngày > 7)
         if (day != null && day > 7 && (user == null || !user.isVip())) {
             // Thông báo lỗi hiển thị ở trang Lộ trình
             flash.addFlashAttribute("practiceError", "Lộ trình học từ tuần thứ 2 chỉ dành cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
             // Quay về trang Lộ trình (RoadmapController xử lý /lo-trinh)
-            return "redirect:/lo-trinh";
+            return "redirect:/lo-trinh"; // → RoadmapController.roadmap() dòng 69
         }
 
         // Id người dùng; nếu chưa đăng nhập dùng tạm 1L (id mặc định của luồng demo cũ)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
         // Email người dùng; chưa đăng nhập thì null
         String email = user != null ? user.getEmail() : null;
 
         // Lấy thống kê của đúng dạng đang mở từ PracticeService.allSummaries()
-        TypeSummary summary = practice.allSummaries(userId, email).stream()
+        TypeSummary summary = practice.allSummaries(userId, email).stream() // → PracticeService.allSummaries() dòng 116
                 // Tìm phần tử có mã dạng trùng với dạng đang mở
                 .filter(s -> s.type().code().equals(type.code())).findFirst()
                 // Nếu chưa có thống kê thì tạo bản rỗng: 0 câu có sẵn, 0 lần làm, chưa có điểm
                 .orElse(new TypeSummary(type, 0, 0, null, null));
 
         // Gọi PracticeService.findPendingAttempt(): tìm lượt làm dở (completed_at IS NULL) của dạng này
-        Optional<PracticeAttempt> pendingAttempt = practice.findPendingAttempt(userId, typeCode);
+        Optional<PracticeAttempt> pendingAttempt = practice.findPendingAttempt(userId, typeCode); // → PracticeService.findPendingAttempt() dòng 556
         // Gọi PracticeService.allHistoryOfType(): lấy toàn bộ lượt đã làm của dạng này để hiện bảng lịch sử
-        List<PracticeAttempt> history = practice.allHistoryOfType(userId, typeCode);
+        List<PracticeAttempt> history = practice.allHistoryOfType(userId, typeCode); // → PracticeService.allHistoryOfType() dòng 573
 
         // Tiêu đề tab trình duyệt
         model.addAttribute("pageTitle", "Chuẩn bị bài luyện · HOT TOPIK");
@@ -222,18 +227,26 @@ public class PracticeController {
         model.addAttribute("type", type);
         // Thống kê dạng (điểm cao nhất, số lần làm)
         model.addAttribute("summary", summary);
+        // Dạng Viết: tiêu chí chấm của đúng câu ứng với dạng (II-V1 = câu 51 … II-V4 = câu 54)
+        int writingNo = writingQuestionNo(type.code()); // → PracticeController.writingQuestionNo() dòng 823
+        if (writingCriteria != null && writingNo > 0) { // dạng Viết và có service tiêu chí
+            // Số câu để hiện tiêu đề khung
+            model.addAttribute("writingCriteriaNo", writingNo);
+            // Nhóm tiêu chí của câu (+ quy tắc chung với câu 53/54)
+            model.addAttribute("writingCriteriaGroups", writingCriteria.groupsForQuestion(writingNo)); // → WritingCriterionService.groupsForQuestion() dòng 74
+        }
         // Lượt làm dở (null nếu không có); prepare.html hiện banner "Làm tiếp bài dở" khi khác null
         model.addAttribute("pendingAttempt", pendingAttempt.orElse(null));
         // Lịch sử các lượt đã làm
         model.addAttribute("history", history);
         // Hạn mức luyện tập còn lại hôm nay
-        model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
+        model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user)); // → LearnerQuotaService.getPracticeQuota() dòng 139
         // Riêng dạng Viết và đã đăng nhập: lấy thêm lịch sử bài viết của câu này
-        if (type.isWriting() && user != null) {
+        if (type.isWriting() && user != null) { // → QuestionTypeDef.isWriting() dòng 46
             // Số câu Viết (51, 52, 53 hoặc 54) lấy từ phần tử đầu của danh sách số câu của dạng
-            int questionNo = type.numbers().get(0);
+            int questionNo = type.numbers().get(0); // → QuestionTypeDef.numbers() dòng 52
             // Gọi WritingSubmissionService.getSubmissionsByLearner(): mọi bài viết của người học
-            List<com.hottopik.dto.WritingSubmissionDTO> submitted = writingSubmissions.getSubmissionsByLearner(user.getId())
+            List<com.hottopik.dto.WritingSubmissionDTO> submitted = writingSubmissions.getSubmissionsByLearner(user.getId()) // → WritingSubmissionService.getSubmissionsByLearner() dòng 79
                     .stream() // tạo stream
                     // Chỉ giữ bài đúng số câu này, không phải bản nháp, và là bài luyện (không thuộc lượt thi examAttemptId)
                     .filter(s -> s.getQuestionNo() == questionNo
@@ -241,7 +254,7 @@ public class PracticeController {
                             && s.getExamAttemptId() == null) // tiếp biểu thức của dòng trên
                     .toList(); // ra danh sách
             // Gọi WritingSubmissionService.getDraft(): lấy bản nháp đang viết dở của câu này (nếu có)
-            com.hottopik.dto.WritingSubmissionDTO draft = writingSubmissions.getDraft(user.getId(), questionNo);
+            com.hottopik.dto.WritingSubmissionDTO draft = writingSubmissions.getDraft(user.getId(), questionNo); // → WritingSubmissionService.getDraft() dòng 644
             // Tạo danh sách mới có thể thêm phần tử, chép các bài đã nộp vào
             List<com.hottopik.dto.WritingSubmissionDTO> all = new java.util.ArrayList<>(submitted);
             // Có bản nháp thì chèn lên đầu danh sách để người học thấy ngay
@@ -259,36 +272,36 @@ public class PracticeController {
         // Ô bài trong ngày của Lộ trình (null nếu không mở từ Lộ trình)
         model.addAttribute("slot", slot);
         // Trả về template src/main/resources/templates/practice/prepare.html
-        return "practice/prepare";
+        return "practice/prepare"; // → templates/practice/prepare.html
     }
 
     // ===== BẮT ĐẦU BÀI LUYỆN (BỐC CÂU HỎI) =====
     // URL: POST /practice/start (form ở practice/prepare.html, nút "Bắt đầu làm bài")
     // Dữ liệu form: typeCode, day, slot, questionCount
     // Kết quả: tạo PracticeAttempt mới rồi chuyển tới /practice/play/{id} (hàm playPractice bên dưới)
-    @PostMapping("/practice/start")
+    @PostMapping("/practice/start") // ← gọi từ: templates/practice/prepare.html dòng 128
     public String startPractice(@RequestParam("typeCode") String typeCode, // hàm startPractice: luyện tập bắt đầu (trả String)
                                 @RequestParam(required = false) Integer day, // day = tham số query / form (không bắt buộc)
                                 @RequestParam(required = false) Integer slot, // slot = tham số query / form (không bắt buộc)
                                 @RequestParam(required = false, defaultValue = "0") int questionCount, // questionCount = tham số query / form (mặc định 0)
                                 HttpSession session, RedirectAttributes flash) { // session = phiên đăng nhập (session); flash = thông báo flash qua redirect
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Id người dùng (chưa đăng nhập dùng tạm 1L)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
         // Email người dùng (chưa đăng nhập dùng email mẫu)
         String email = user != null ? user.getEmail() : "learner@hottopik.com";
 
         // Tra định nghĩa dạng câu; mã sai thì ném lỗi
-        QuestionTypeDef type = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode));
+        QuestionTypeDef type = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode)); // → QuestionTypeCatalog.byCode() dòng 180
 
         // Chặn người dùng Free luyện viết câu 53, 54 (kiểm tra lại ở server, phòng trường hợp gọi thẳng URL)
-        if (type.isWriting() && !type.numbers().isEmpty() && type.numbers().get(0) > 52 && (user == null || !user.isVip())) {
+        if (type.isWriting() && !type.numbers().isEmpty() && type.numbers().get(0) > 52 && (user == null || !user.isVip())) { // → QuestionTypeDef.isWriting() dòng 46 → QuestionTypeDef.numbers() dòng 52
             // Thông báo lỗi cho trang Luyện tập
-            flash.addFlashAttribute("practiceError", "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
+            flash.addFlashAttribute("practiceError", "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!"); // → QuestionTypeDef.numbers() dòng 52
             // Quay về tab Viết TOPIK II
-            return "redirect:/practice?skill=writing&track=TOPIK_II";
+            return "redirect:/practice?skill=writing&track=TOPIK_II"; // → PracticeController.practiceIndex() dòng 114
         }
 
         // Chặn người dùng Free mở bài Lộ trình từ tuần 2 (ngày > 7)
@@ -296,33 +309,33 @@ public class PracticeController {
             // Thông báo lỗi cho trang Lộ trình
             flash.addFlashAttribute("practiceError", "Lộ trình học từ tuần thứ 2 chỉ dành cho học viên VIP. Vui lòng đăng ký gói VIP để mở khóa!");
             // Quay về trang Lộ trình
-            return "redirect:/lo-trinh";
+            return "redirect:/lo-trinh"; // → RoadmapController.roadmap() dòng 69
         }
 
         // Gọi LearnerQuotaService.getPracticeQuota(): kiểm tra Free còn lượt luyện hôm nay không (tối đa 3 lượt/ngày)
-        var practiceQuota = quotaService.getPracticeQuota(user);
+        var practiceQuota = quotaService.getPracticeQuota(user); // → LearnerQuotaService.getPracticeQuota() dòng 139
         // Hết lượt thì không cho bắt đầu
         if (!practiceQuota.canPractice()) {
             // Lấy câu thông báo do LearnerQuotaService soạn sẵn (vd: "Bạn đã dùng hết 3 lượt...")
             flash.addFlashAttribute("practiceError", practiceQuota.message());
             // Quay lại màn hình Chuẩn bị; nếu mở từ Lộ trình thì giữ lại day/slot trên URL
-            return "redirect:/practice/prepare?typeCode=" + typeCode + (day != null ? "&day=" + day + "&slot=" + slot : "");
+            return "redirect:/practice/prepare?typeCode=" + typeCode + (day != null ? "&day=" + day + "&slot=" + slot : ""); // → PracticeController.preparePractice() dòng 180
         }
 
         // Kiểm tra bài mở từ Lộ trình có khớp lộ trình hiện tại không:
         // - day và slot phải cùng có hoặc cùng không có
         // - nếu có day: phải đăng nhập và LearnerRoadmapService.matchesPracticeSlot() xác nhận ô (day, slot) đúng là dạng typeCode
         if ((day == null) != (slot == null) || (day != null && (user == null || user.getEmail() == null
-                || !roadmaps.matchesPracticeSlot(user.getEmail(), day, slot, typeCode)))) { // tiếp biểu thức của dòng trên
+                || !roadmaps.matchesPracticeSlot(user.getEmail(), day, slot, typeCode)))) { // tiếp biểu thức của dòng trên → LearnerRoadmapService.matchesPracticeSlot() dòng 446
             // Báo lỗi: lộ trình đã thay đổi hoặc URL bị sửa tay
             flash.addFlashAttribute("practiceError", "Bài luyện không khớp với lộ trình hiện tại. Hãy chọn lại bài trong lộ trình.");
             // Quay lại màn hình Chuẩn bị (bỏ day/slot)
-            return "redirect:/practice/prepare?typeCode=" + typeCode;
+            return "redirect:/practice/prepare?typeCode=" + typeCode; // → PracticeController.preparePractice() dòng 180
         }
         // Dạng Viết không tạo PracticeAttempt, mà chuyển sang phòng Luyện viết (WritingController)
-        if (type.isWriting()) {
+        if (type.isWriting()) { // → QuestionTypeDef.isWriting() dòng 46
             // Lấy thống kê dạng Viết này để biết ngân hàng có đề Viết nào không
-            PracticeService.TypeSummary summary = practice.allSummaries(userId, email).stream()
+            PracticeService.TypeSummary summary = practice.allSummaries(userId, email).stream() // → PracticeService.allSummaries() dòng 116
                     // Tìm đúng dạng theo mã
                     .filter(s -> s.type().code().equals(typeCode)).findFirst().orElse(null);
             // Không có đề Viết nào đang dùng (available = 0) thì báo lỗi
@@ -330,19 +343,19 @@ public class PracticeController {
                 // Thông báo hiện ở màn hình Chuẩn bị
                 flash.addFlashAttribute("practiceError", "Dạng câu này hiện chưa có bài luyện. Bạn có thể chọn dạng câu khác.");
                 // Quay lại màn hình Chuẩn bị
-                return "redirect:/practice/prepare?typeCode=" + typeCode;
+                return "redirect:/practice/prepare?typeCode=" + typeCode; // → PracticeController.preparePractice() dòng 180
             }
             // Gọi LearnerQuotaService.consumePracticeQuota(): trừ 1 lượt luyện của tài khoản Free
-            quotaService.consumePracticeQuota(user);
+            quotaService.consumePracticeQuota(user); // → LearnerQuotaService.consumePracticeQuota() dòng 169
             // Chuyển sang WritingController.writing() với số câu Viết và yêu cầu mở bài mới (không nạp nháp cũ)
-            return "redirect:/writing?question=" + type.numbers().get(0) + "&newAttempt=true";
+            return "redirect:/writing?question=" + type.numbers().get(0) + "&newAttempt=true"; // → QuestionTypeDef.numbers() dòng 52
         }
         // Dạng trắc nghiệm Nghe/Đọc: tạo lượt luyện mới
         try {
             // Gọi PracticeService.start(): bốc bộ câu hỏi theo dạng, tạo bản ghi PracticeAttempt (INSERT dbo.practice_attempts)
-            PracticeAttempt attempt = practice.start(userId, email, typeCode, questionCount);
+            PracticeAttempt attempt = practice.start(userId, email, typeCode, questionCount); // → PracticeService.start() dòng 170
             // Tạo lượt thành công thì mới trừ 1 lượt luyện
-            quotaService.consumePracticeQuota(user);
+            quotaService.consumePracticeQuota(user); // → LearnerQuotaService.consumePracticeQuota() dòng 169
             // Nếu mở từ Lộ trình: nhớ (email, day, slot) trong session theo khóa ROADMAP_PRACTICE_<attemptId>
             // submitPractice() sẽ đọc khóa này để tích "đã xong" cho ô lộ trình
             if (day != null) session.setAttribute("ROADMAP_PRACTICE_" + attempt.getId(), new RoadmapPractice(email, day, slot));
@@ -352,76 +365,76 @@ public class PracticeController {
             // PracticeService ném IllegalStateException khi không đủ câu để bốc -> hiện lỗi đó
             flash.addFlashAttribute("practiceError", e.getMessage());
             // Quay lại màn hình Chuẩn bị
-            return "redirect:/practice/prepare?typeCode=" + typeCode;
+            return "redirect:/practice/prepare?typeCode=" + typeCode; // → PracticeController.preparePractice() dòng 180
         }
     }
 
     // ===== LÀM LẠI BÀI LUYỆN (GIỮ NGUYÊN BỘ CÂU) =====
     // URL: GET /practice/retry/{attemptId} (nút "Làm lại" ở practice/result.html)
     // Tạo lượt mới từ lượt cũ của chính người học: giữ nguyên danh sách câu hỏi, không ghi đè kết quả cũ
-    @GetMapping("/practice/retry/{attemptId}")
+    @GetMapping("/practice/retry/{attemptId}") // ← gọi từ: templates/practice/prepare.html dòng 262, templates/practice/result.html dòng 102
     public String retryPractice(@PathVariable Long attemptId, HttpSession session, RedirectAttributes flash) { // hàm retryPractice: luyện tập thử lại (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Id người dùng (chưa đăng nhập dùng tạm 1L)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
         // Email người dùng (chưa đăng nhập dùng email mẫu)
         String email = user != null ? user.getEmail() : "learner@hottopik.com";
 
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi PracticeService.retry(): kiểm tra lượt cũ thuộc người học, tạo lượt mới với cùng questionIds
-            PracticeAttempt newAttempt = practice.retry(userId, email, attemptId);
+            PracticeAttempt newAttempt = practice.retry(userId, email, attemptId); // → PracticeService.retry() dòng 311
             // Chuyển tới phòng làm bài của lượt mới
             return "redirect:/practice/play/" + newAttempt.getId();
         } catch (Exception e) { // nếu gặp lỗi Exception
             // Lượt không tồn tại hoặc không thuộc người học -> báo lỗi
             flash.addFlashAttribute("practiceError", "Không thể làm lại bài này: " + e.getMessage());
             // Quay về trang Luyện tập
-            return "redirect:/practice";
+            return "redirect:/practice"; // → PracticeController.practiceIndex() dòng 114
         }
     }
 
     // ===== LUYỆN TIẾP DẠNG NÀY (BỐC BỘ CÂU MỚI) =====
     // URL: GET /practice/next?typeCode=... (nút "Luyện tiếp dạng này" ở practice/result.html)
     // Khác retry: gọi lại startPractice() nên bộ câu được bốc mới, không giữ bộ cũ
-    @GetMapping("/practice/next")
+    @GetMapping("/practice/next") // ← gọi từ: templates/practice/result.html dòng 112
     public String nextPractice(@RequestParam("typeCode") String typeCode, HttpSession session, RedirectAttributes flash) { // hàm nextPractice: tiếp theo luyện tập (trả String)
         // Gọi startPractice() ở trên, không gắn Lộ trình (day = slot = null) và để service tự chọn số câu (0)
-        return startPractice(typeCode, null, null, 0, session, flash);
+        return startPractice(typeCode, null, null, 0, session, flash); // → PracticeController.startPractice() dòng 283
     }
 
     // ===== PHÒNG LÀM BÀI LUYỆN =====
     // URL: GET /practice/play/{attemptId} (được redirect tới từ startPractice / retryPractice)
     // Nạp lượt làm của người học; lượt đã nộp thì chuyển thẳng sang trang Kết quả
     // Trả về view practice/play.html, dùng fragment chung fragments/question-player.html để hiển thị câu hỏi
-    @GetMapping("/practice/play/{attemptId}")
+    @GetMapping("/practice/play/{attemptId}") // ← gọi từ: templates/practice/prepare.html dòng 115, templates/practice/prepare.html dòng 269
     public String playPractice(@PathVariable Long attemptId, Model model, HttpSession session, RedirectAttributes flash) { // hàm playPractice: phát luyện tập (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Id người dùng (chưa đăng nhập dùng tạm 1L)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
 
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi PracticeService.result(): nạp lượt làm (kiểm tra thuộc userId) kèm định nghĩa dạng câu
-            PracticeService.ResultView result = practice.result(userId, attemptId);
+            PracticeService.ResultView result = practice.result(userId, attemptId); // → PracticeService.result() dòng 514
             // Lượt đã nộp (có completed_at) thì không cho làm tiếp, chuyển sang practiceResult()
             if (result.attempt().getCompletedAt() != null) {
                 // Chuyển tới trang Kết quả
                 return "redirect:/practice/result/" + attemptId;
             }
             // Gọi PracticeService.questions(): nạp các câu hỏi theo questionIds đã lưu trong lượt
-            List<QuestionView> questions = practice.questions(result.attempt());
+            List<QuestionView> questions = practice.questions(result.attempt()); // → PracticeService.questions() dòng 465
             // Không còn câu nào (câu đã bị ẩn/xóa) thì báo lỗi
             if (questions.isEmpty()) {
                 // Thông báo lỗi hiện ở trang Luyện tập
                 flash.addFlashAttribute("practiceError", "Không tìm thấy câu hỏi trong bài làm này.");
                 // Quay về trang Luyện tập
-                return "redirect:/practice";
+                return "redirect:/practice"; // → PracticeController.practiceIndex() dòng 114
             }
             // Đọc các đáp án đã lưu tạm (cột answers_json) thành Map<questionId, đáp án>, để khôi phục lựa chọn cũ
-            Map<String, Integer> savedAnswers = PracticeService.readAnswers(result.attempt().getAnswersJson());
+            Map<String, Integer> savedAnswers = PracticeService.readAnswers(result.attempt().getAnswersJson()); // → PracticeService.readAnswers() dòng 671
             // Số câu trong 1 khối dùng chung (vd dạng 2 câu chung 1 đoạn văn = 2); dạng đơn = 1
             int blockSize = result.type().blocks().isEmpty() ? 1 : result.type().blocks().get(0).size();
             // Danh sách câu đã chuyển sang định dạng chung QuestionPlayerItem cho fragment question-player
@@ -497,19 +510,19 @@ public class PracticeController {
             // Người dùng hiện tại
             model.addAttribute("currentUser", user);
             // Trả về template src/main/resources/templates/practice/play.html
-            return "practice/play";
+            return "practice/play"; // → templates/practice/play.html
         } catch (Exception e) { // nếu gặp lỗi Exception
             // Lượt không tồn tại hoặc không thuộc người học -> báo lỗi
             flash.addFlashAttribute("practiceError", "Không tìm thấy lượt làm bài: " + e.getMessage());
             // Quay về trang Luyện tập
-            return "redirect:/practice";
+            return "redirect:/practice"; // → PracticeController.practiceIndex() dòng 114
         }
     }
 
     // ===== LƯU TẠM BÀI ĐANG LÀM (AUTOSAVE, AJAX) =====
     // URL: POST /practice/save/{attemptId} (JS trong practice/play.html gọi định kỳ và khi rời trang)
     // Trả về JSON: {status: "saved" | "discarded" | "not_found" | "unauthenticated"}
-    @PostMapping("/practice/save/{attemptId}")
+    @PostMapping("/practice/save/{attemptId}") // ← gọi từ: templates/practice/play.html dòng 62
     // Trả dữ liệu JSON thay vì tên view
     @ResponseBody
     public org.springframework.http.ResponseEntity<?> savePractice( // hàm savePractice: lưu luyện tập (trả org.springframework.http.Resp…)
@@ -518,7 +531,7 @@ public class PracticeController {
             @RequestParam MultiValueMap<String, String> form, // form = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập (session hết hạn) thì không lưu
         if (user == null) {
             // Trả HTTP 401 kèm JSON {status: "unauthenticated"}
@@ -559,7 +572,7 @@ public class PracticeController {
         boolean isPause = pause || "true".equalsIgnoreCase(form.getFirst("pause"));
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi PracticeService.save(): UPDATE answers_json, flags_json, elapsed_seconds của lượt
-            PracticeAttempt saved = practice.save(userId, attemptId, answers, flags, elapsedSeconds, isPause);
+            PracticeAttempt saved = practice.save(userId, attemptId, answers, flags, elapsedSeconds, isPause); // → PracticeService.save() dòng 350
             // Service trả null khi lượt chưa có hoạt động gì và đã bị dọn bỏ
             if (saved == null) {
                 // Báo JS biết lượt đã bị hủy
@@ -582,9 +595,9 @@ public class PracticeController {
             @RequestParam MultiValueMap<String, String> form, // form = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Id người dùng (chưa đăng nhập dùng tạm 1L)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
 
         // Gom các field "answer_<questionId>" thành Map<questionId, đáp án> (giống savePractice)
@@ -616,27 +629,27 @@ public class PracticeController {
         } catch (Exception ignored) {}
 
         // Gọi PracticeService.findAttempt(): lấy lượt làm của người học để biết mã dạng câu
-        PracticeAttempt existing = practice.findAttempt(userId, attemptId).orElse(null);
+        PracticeAttempt existing = practice.findAttempt(userId, attemptId).orElse(null); // → PracticeService.findAttempt() dòng 547
         // Mã dạng dùng để quay lại đúng màn hình Chuẩn bị; không tìm thấy thì chuỗi rỗng
         String typeCode = existing != null ? existing.getTypeCode() : "";
 
         // Gọi PracticeService.save() với pause = true: lưu answers_json, flags_json, elapsed_seconds
-        practice.save(userId, attemptId, answers, flags, elapsedSeconds, true);
+        practice.save(userId, attemptId, answers, flags, elapsedSeconds, true); // → PracticeService.save() dòng 350
         // Quay về preparePractice() của dạng này
-        return "redirect:/practice/prepare?typeCode=" + typeCode;
+        return "redirect:/practice/prepare?typeCode=" + typeCode; // → PracticeController.preparePractice() dòng 180
     }
 
     // ===== NỘP BÀI LUYỆN & TÍCH Ô LỘ TRÌNH =====
     // URL: POST /practice/submit/{attemptId} (nút "Nộp bài" ở practice/play.html)
     // Dữ liệu form: các cặp answer_<questionId> và elapsedSeconds
     // Kết quả: chấm điểm (PracticeService.submit), tích ô Lộ trình nếu có, rồi chuyển sang /practice/result/{id}
-    @PostMapping("/practice/submit/{attemptId}")
+    @PostMapping("/practice/submit/{attemptId}") // ← gọi từ: templates/practice/play.html dòng 45
     public String submitPractice(@PathVariable Long attemptId, @RequestParam MultiValueMap<String, String> form, // hàm submitPractice: gửi luyện tập (trả String)
                                  HttpSession session, RedirectAttributes flash) { // session = phiên đăng nhập (session); flash = thông báo flash qua redirect
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Id người dùng (chưa đăng nhập dùng tạm 1L)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
 
         // Gom các field "answer_<questionId>" thành Map<questionId, đáp án>
@@ -666,19 +679,19 @@ public class PracticeController {
         RoadmapPractice linked = (session.getAttribute(key) instanceof RoadmapPractice rp && user != null
                 && rp.owner().equals(user.getEmail())) ? rp : null; // tiếp biểu thức của dòng trên
         // Gọi PracticeService.submit(): chấm điểm, ghi completed_at, cộng Xu (tham số cuối: có thuộc Lộ trình không)
-        PracticeAttempt attempt = practice.submit(userId, attemptId, answers, elapsedSeconds, linked != null);
+        PracticeAttempt attempt = practice.submit(userId, attemptId, answers, elapsedSeconds, linked != null); // → PracticeService.submit() dòng 416
         // Có CoinService và đã đăng nhập thì cập nhật số dư Xu trong session (navbar hiển thị số Xu mới)
         if (coinService != null && user != null) {
             // Gọi CoinService.syncSessionBalance(): đọc lại số dư từ DB và ghi vào session
-            coinService.syncSessionBalance(session);
+            coinService.syncSessionBalance(session); // → CoinService.syncSessionBalance() dòng 395
         }
         // Bài mở từ Lộ trình: tích ô bài đã xong
         if (linked != null) {
             try { // bắt lỗi cho khối lệnh bên dưới
                 // Kiểm tra lại ô (day, slot) vẫn là đúng dạng câu của lượt vừa nộp (lộ trình có thể đã đổi)
-                if (roadmaps.matchesPracticeSlot(linked.owner(), linked.day(), linked.slot(), attempt.getTypeCode())) {
+                if (roadmaps.matchesPracticeSlot(linked.owner(), linked.day(), linked.slot(), attempt.getTypeCode())) { // → LearnerRoadmapService.matchesPracticeSlot() dòng 446
                     // Gọi LearnerRoadmapService.setDone(): thêm "day:slot" vào done_keys của dbo.study_plans
-                    roadmaps.setDone(linked.owner(), linked.day(), linked.slot(), true);
+                    roadmaps.setDone(linked.owner(), linked.day(), linked.slot(), true); // → LearnerRoadmapService.setDone() dòng 519
                     // Báo trang kết quả hiện nút/nhãn "Quay về lộ trình"
                     flash.addFlashAttribute("roadmapLinked", true);
                 }
@@ -703,26 +716,26 @@ public class PracticeController {
     public com.hottopik.dto.QuestionFeedback check(@PathVariable Long attemptId, @PathVariable Long questionId, // hàm check: kiểm tra (trả com.hottopik.dto.QuestionFeed…)
                                                    @RequestParam int selected, HttpSession session) { // selected = tham số query / form
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Gọi PracticeService.check(): khóa lượt làm (chống mở 2 tab), khóa vĩnh viễn lựa chọn đầu tiên
         // vào checked_answers_json, so với answer_index của câu và trả về QuestionFeedback
-        return practice.check(user == null ? null : user.getId(), attemptId, questionId, selected);
+        return practice.check(user == null ? null : user.getId(), attemptId, questionId, selected); // → PracticeService.check() dòng 485
     }
 
     // ===== TRANG KẾT QUẢ LUYỆN TẬP =====
     // URL: GET /practice/result/{attemptId} (sau khi nộp bài, hoặc bấm từ bảng lịch sử ở prepare.html)
     // Trả về view practice/result.html: điểm, đúng/sai, danh sách câu cần xem lại, nút Làm lại / Luyện tiếp
-    @GetMapping("/practice/result/{attemptId}")
+    @GetMapping("/practice/result/{attemptId}") // ← gọi từ: templates/practice/prepare.html dòng 257, templates/practice/result.html dòng 369
     public String practiceResult(@PathVariable Long attemptId, Model model, HttpSession session, RedirectAttributes flash) { // hàm practiceResult: luyện tập kết quả (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Id người dùng (chưa đăng nhập dùng tạm 1L)
-        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác)
+        if (user == null) return "redirect:/login"; // chưa đăng nhập -> về trang đăng nhập (không ghi lượt làm cho tài khoản khác) → AuthController.login() dòng 75
         Long userId = user.getId();
 
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi PracticeService.result(): nạp lượt làm, tính số câu đúng, tỉ lệ, phân loại câu đúng / cần xem lại
-            PracticeService.ResultView result = practice.result(userId, attemptId);
+            PracticeService.ResultView result = practice.result(userId, attemptId); // → PracticeService.result() dòng 514
             // Lượt chưa nộp thì quay lại phòng làm bài
             if (result.attempt().getCompletedAt() == null) {
                 // Chuyển tới playPractice()
@@ -739,12 +752,12 @@ public class PracticeController {
             // Người dùng hiện tại
             model.addAttribute("currentUser", user);
             // Trả về template src/main/resources/templates/practice/result.html
-            return "practice/result";
+            return "practice/result"; // → templates/practice/result.html
         } catch (Exception e) { // nếu gặp lỗi Exception
             // Lượt không tồn tại / không thuộc người học -> báo lỗi
             flash.addFlashAttribute("practiceError", "Không tìm thấy kết quả lượt làm bài.");
             // Quay về trang Luyện tập
-            return "redirect:/practice";
+            return "redirect:/practice"; // → PracticeController.practiceIndex() dòng 114
         }
     }
 
@@ -754,7 +767,7 @@ public class PracticeController {
     @GetMapping({"/luyen-tap/viet/{cau}", "/practice/writing/{cau}"})
     public String practiceWriting(@PathVariable("cau") int cau) { // hàm practiceWriting: bài viết luyện tập (trả String)
         // Chuyển tới WritingController.writing() với ?question=<số câu>
-        return "redirect:/writing?question=" + cau;
+        return "redirect:/writing?question=" + cau; // → WritingController.writing() dòng 79
     }
 
     // ===== TRANG MINI TEST (TĨNH) =====
@@ -769,7 +782,7 @@ public class PracticeController {
         // Kỹ năng được chọn (mặc định reading)
         model.addAttribute("skill", skill);
         // Trả về template src/main/resources/templates/practice/mini-test.html
-        return "practice/mini-test";
+        return "practice/mini-test"; // → templates/practice/mini-test.html
     }
 
     // ===== PHỤC VỤ FILE MEDIA (AUDIO / ẢNH) CHO PHÒNG LUYỆN =====
@@ -794,14 +807,27 @@ public class PracticeController {
             if (idx >= 0) filename = uri.substring(idx + prefix.length());
         }
         // Gọi ExamImportService.findMedia(): tìm bản ghi dbo.media_assets theo nguồn đề + tên file (có thử giải mã URL)
-        Optional<MediaAsset> asset = imports.findMedia(sourceId, filename);
+        Optional<MediaAsset> asset = imports.findMedia(sourceId, filename); // → ExamImportService.findMedia() dòng 3662
         // Không có bản ghi thì trả HTTP 404
         if (asset.isEmpty()) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
         // Gọi ExamImportService.mediaPath(): đổi bản ghi thành đường dẫn file thật trên đĩa (data/storage/sources/<id>/media/...)
-        Path path = imports.mediaPath(asset.get());
+        Path path = imports.mediaPath(asset.get()); // → ExamImportService.mediaPath() dòng 3715
         // File không còn trên đĩa thì trả HTTP 404
         if (!Files.exists(path)) { response.sendError(HttpServletResponse.SC_NOT_FOUND); return; }
         // Gọi MediaResponses.play(): ghi file ra response với Content-Type đúng và hỗ trợ Range (tua audio)
-        MediaResponses.play(path, filename, asset.get().getKind(), range, response);
+        MediaResponses.play(path, filename, asset.get().getKind(), range, response); // → MediaResponses.play() dòng 41
+    }
+
+    // Hàm phụ: mã dạng Viết -> số câu TOPIK II (II-V1 = 51, II-V2 = 52, II-V3 = 53, II-V4 = 54); dạng khác trả 0
+    // [Luồng] Gọi từ: PracticeController.preparePractice() dòng 231
+    private static int writingQuestionNo(String typeCode) {
+        if (typeCode == null) return 0; // không có mã dạng
+        return switch (typeCode) { // theo mã dạng
+            case "II-V1" -> 51; // câu 51
+            case "II-V2" -> 52; // câu 52
+            case "II-V3" -> 53; // câu 53
+            case "II-V4" -> 54; // câu 54
+            default -> 0; // không phải dạng Viết
+        };
     }
 }

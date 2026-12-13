@@ -1,13 +1,41 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/templates.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.templates() dòng 200 [GET /content/templates] → controller trả về view "content/exam/templates" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - rows ← ContentExamController.templates() dòng 223 gán = all.subList(from, to) (Các dòng của trang)
+  - page ← ContentExamController.templates() dòng 225 gán = Math.min(Math.max(page, 0), pages - 1) (Trang hiện tại)
+  - pages ← ContentExamController.templates() dòng 227 gán = Math.max(1, (all.size() + size - 1) / size) (Tổng số trang)
+  - totalRows ← ContentExamController.templates() dòng 229 gán = all.size() (Tổng số dòng)
+  - pageFrom ← ContentExamController.templates() dòng 231 gán = all.isEmpty() ? 0 : from + 1 (Hiển thị "từ dòng")
+  - pageTo ← ContentExamController.templates() dòng 233 gán = Math.min(from + size, all.size()) (Hiển thị "đến dòng")
+  - prevPage ← ContentExamController.templates() dòng 235 gán = safe > 0 ? templatePage(track, skill, safe - 1) : null (Link trang trước (templatePage bên dưới))
+  - nextPage ← ContentExamController.templates() dòng 237 gán = safe + 1 < pages ? templatePage(track, skill, safe + 1) : null (Link trang sau)
+  - trackFilter ← ContentExamController.templates() dòng 239 gán = track (Giữ bộ lọc khung)
+  - skillFilter ← ContentExamController.templates() dòng 241 gán = skill (Giữ bộ lọc kỹ năng)
+  - currentUser ← ContentExamController.templates() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.templates() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.templates() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.templates() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.templates() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.templates() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.templates() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.templates() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('templates')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header('Dạng câu', 'Dạng câu mô tả cách hiện, tài nguyên và cách chấm. Dạng câu không chứa nội dung một câu trong một đề.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
             <div class="cm-grid-2">
@@ -22,15 +50,29 @@
             </div>
 
             <div class="cm-tabs">
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: trackFilter ← Model "trackFilter" do ContentExamController.templates() dòng 239 gán = track (Giữ bộ lọc khung) | skillFilter ← Model "skillFilter" do ContentExamController.templates() dòng 241 gán = skill (Giữ bộ lọc kỹ năng) */-->
                 <a th:href="@{/content/templates}" th:classappend="${trackFilter == null and skillFilter == null} ? 'active'">Tất cả</a>
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: trackFilter ← Model "trackFilter" (xem đầu file) | trackFilter.name ← Model "trackFilter" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | skillFilter ← Model "skillFilter" (xem đầu file) */-->
                 <a th:href="@{/content/templates(track='TOPIK_I', skill='LISTENING')}" th:classappend="${trackFilter != null and trackFilter.name() == 'TOPIK_I' and skillFilter != null and skillFilter.name() == 'LISTENING'} ? 'active'">TOPIK I · Nghe</a>
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: trackFilter ← Model "trackFilter" (xem đầu file) | trackFilter.name ← Model "trackFilter" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | skillFilter ← Model "skillFilter" (xem đầu file) */-->
                 <a th:href="@{/content/templates(track='TOPIK_I', skill='READING')}" th:classappend="${trackFilter != null and trackFilter.name() == 'TOPIK_I' and skillFilter != null and skillFilter.name() == 'READING'} ? 'active'">TOPIK I · Đọc</a>
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: trackFilter ← Model "trackFilter" (xem đầu file) | trackFilter.name ← Model "trackFilter" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | skillFilter ← Model "skillFilter" (xem đầu file) */-->
                 <a th:href="@{/content/templates(track='TOPIK_II', skill='LISTENING')}" th:classappend="${trackFilter != null and trackFilter.name() == 'TOPIK_II' and skillFilter != null and skillFilter.name() == 'LISTENING'} ? 'active'">TOPIK II · Nghe</a>
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: trackFilter ← Model "trackFilter" (xem đầu file) | trackFilter.name ← Model "trackFilter" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | skillFilter ← Model "skillFilter" (xem đầu file) */-->
                 <a th:href="@{/content/templates(track='TOPIK_II', skill='READING')}" th:classappend="${trackFilter != null and trackFilter.name() == 'TOPIK_II' and skillFilter != null and skillFilter.name() == 'READING'} ? 'active'">TOPIK II · Đọc</a>
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: trackFilter ← Model "trackFilter" (xem đầu file) | trackFilter.name ← Model "trackFilter" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | skillFilter ← Model "skillFilter" (xem đầu file) */-->
                 <a th:href="@{/content/templates(track='TOPIK_II', skill='WRITING')}" th:classappend="${trackFilter != null and trackFilter.name() == 'TOPIK_II' and skillFilter != null and skillFilter.name() == 'WRITING'} ? 'active'">TOPIK II · Viết</a>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: totalRows ← Model "totalRows" do ContentExamController.templates() dòng 229 gán = all.size() (Tổng số dòng) */-->
             <div class="cm-toolbar" th:if="${totalRows > 0}">
+                <!--/* [Luồng] th:text hiển thị: pageFrom ← Model "pageFrom" do ContentExamController.templates() dòng 231 gán = all.isEmpty() ? 0 : from + 1 (Hiển thị "từ dòng") | pageTo ← Model "pageTo" do ContentExamController.templates() dòng 233 gán = Math.min(from + size, all.size()) (Hiển thị "đến dòng") | totalRows ← Model "totalRows" (xem đầu file) */-->
                 <div class="grow cm-muted" th:text="${'Đang xem ' + pageFrom + '–' + pageTo + ' / ' + totalRows + ' dạng câu'}">Đang xem 1–10 / 42 dạng câu</div>
             </div>
 
@@ -47,17 +89,29 @@
                     </tr>
                     </thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: rows ← Model "rows" do ContentExamController.templates() dòng 223 gán = all.subList(from, to) (Các dòng của trang) */-->
                     <tr th:each="t : ${rows}">
+                        <!--/* [Luồng] liên kết: GET /content/templates/{code} → ContentExamController.templateDetail() dòng 263 */-->
+                        <!--/* [Luồng] th:href href: t.code ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
+                        <!--/* [Luồng] th:text hiển thị: t.code ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                         <td><a class="code" th:href="@{/content/templates/{code}(code=${t.code})}" th:text="${t.code}">TPL1-LIS-01</a></td>
                         <td>
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <div th:text="${t.name}">Nghe câu hỏi</div>
+                            <!--/* [Luồng] th:text hiển thị: t.track.label ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … | t.skill.label ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                             <div class="cm-muted" th:text="${t.track.label + ' · ' + t.skill.label}">TOPIK I</div>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: t.displayMode.label ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — displayMode được gán ở QuestionTemplateSeeder.apply() dòng 57 */-->
                         <td th:text="${t.displayMode.label}">Chọn một đáp án</td>
+                        <!--/* [Luồng] th:text hiển thị: t.childLabel ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) */-->
                         <td th:text="${t.childLabel}">1 câu/bài</td>
+                        <!--/* [Luồng] th:text hiển thị: t.grading.label ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — grading được gán ở QuestionTemplateSeeder.apply() dòng 70 */-->
                         <td th:text="${t.grading.label}">Chấm tự động</td>
                         <td>
+                            <!--/* [Luồng] th:classappend thêm class theo: t.status.name ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                            <!--/* [Luồng] th:text hiển thị: t.status.label ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                             <span class="pill" th:classappend="${t.status.name() == 'ACTIVE'} ? 'pill-mint' : 'pill-gray'" th:text="${t.status.label}">Đang dùng</span>
+                            <!--/* [Luồng] th:if chỉ hiện khi: t.customized ← phần tử của ${rows} (th:each) (rows ← Model, xem đầu file) — customized được gán ở QuestionTemplateSeeder.run() dòng 38, QuestionTemplateService.update() dòng 97 */-->
                             <span th:if="${t.customized}" class="pill pill-honey">Đã sửa</span>
                         </td>
                     </tr>
@@ -65,9 +119,15 @@
                 </table>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: pages ← Model "pages" do ContentExamController.templates() dòng 227 gán = Math.max(1, (all.size() + size - 1) / size) (Tổng số trang) */-->
             <nav class="cm-pager" th:if="${pages > 1}" aria-label="Phân trang dạng câu">
+                <!--/* [Luồng] th:if chỉ hiện khi: prevPage ← Model "prevPage" do ContentExamController.templates() dòng 235 gán = safe > 0 ? templatePage(track, skill, safe - 1) : null (Link trang trước (templatePage bên dưới)) */-->
+                <!--/* [Luồng] th:href href: prevPage ← Model "prevPage" (xem đầu file) */-->
                 <a th:if="${prevPage != null}" th:href="${prevPage}">Trang trước</a>
+                <!--/* [Luồng] th:text hiển thị: page ← Model "page" do ContentExamController.templates() dòng 225 gán = Math.min(Math.max(page, 0), pages - 1) (Trang hiện tại) | pages ← Model "pages" (xem đầu file) */-->
                 <span th:text="${'Trang ' + (page + 1) + ' / ' + pages}">Trang 1 / 5</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: nextPage ← Model "nextPage" do ContentExamController.templates() dòng 237 gán = safe + 1 < pages ? templatePage(track, skill, safe + 1) : null (Link trang sau) */-->
+                <!--/* [Luồng] th:href href: nextPage ← Model "nextPage" (xem đầu file) */-->
                 <a th:if="${nextPage != null}" th:href="${nextPage}">Trang sau</a>
             </nav>
         </main>

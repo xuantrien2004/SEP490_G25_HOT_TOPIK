@@ -54,6 +54,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     private final AdminSystemService adminSystemService;
 
     // Constructor: Spring truyền 3 service vào
+    // [Luồng] Constructor: Spring tự tạo bean OperationPortalController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired
     public OperationPortalController(UserService userService, // constructor OperationPortalController
                                      OperationService operationService, // operationService = service vận hành
@@ -70,24 +71,24 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     // URL: GET /operation (sau khi Operation Manager đăng nhập)
     // Nạp học viên, đơn hàng, giá gói, lịch sử cấp bù, đánh giá, thông báo, ngân sách AI, nhật ký, khối "Tác vụ cần xử lý"
     // Trả về view operation/dashboard.html
-    @GetMapping
+    @GetMapping // ← gọi từ: templates/fragments/billing.html dòng 66, templates/fragments/billing.html dòng 68, templates/fragments/billing.html dòng 70, templates/fragments/billing.html dòng 72 … (+10)
     public String dashboard(HttpSession session, Model model) { // hàm dashboard: bảng điều khiển (trả String)
         // Lấy user hiện tại từ session
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại từ session
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại từ session → AuthHelper.getLoggedInUser() dòng 16
 
         // Kiểm tra quyền: chỉ Operation Manager
         if (currentUser == null) {
             // Chưa đăng nhập -> về trang login
-            return "redirect:/login"; // Chưa đăng nhập -> về trang login
+            return "redirect:/login"; // Chưa đăng nhập -> về trang login → AuthController.login() dòng 75
         }
         // Không phải Operation Manager
         if (!currentUser.isOperationManager()) {
             // Content Manager -> cổng Content
             if (currentUser.isContentManager()) {
-                return "redirect:/content"; // chuyển hướng về /content
+                return "redirect:/content"; // chuyển hướng về /content → ContentPortalController.dashboard() dòng 137
             }
             // Học viên -> về trang học hôm nay
-            return "redirect:/today"; // Học viên -> về trang học hôm nay
+            return "redirect:/today"; // Học viên -> về trang học hôm nay → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại
@@ -96,33 +97,33 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         model.addAttribute("pageTitle", "Cổng Operation Manager · HOT TOPIK");
 
         // Danh sách học viên (khóa tạm thời / vĩnh viễn do Operation Manager thực hiện trực tiếp)
-        model.addAttribute("learners", userService.getLearners());
+        model.addAttribute("learners", userService.getLearners()); // → UserService.getLearners() dòng 814
 
         // Nạp dữ liệu đơn hàng VNPay thật, bảng giá, lịch sử cấp bù, đánh giá, thông báo, ngân sách AI và nhật ký
         // Gọi OperationService.getOrders(): đơn hàng gói VIP
-        java.util.List<OrderDTO> orders = operationService.getOrders();
+        java.util.List<OrderDTO> orders = operationService.getOrders(); // → OperationService.getOrders() dòng 117
         // Bảng đơn hàng
         model.addAttribute("orders", orders);
         // Bảng giá gói
-        model.addAttribute("packagePrices", operationService.getPackagePrices());
+        model.addAttribute("packagePrices", operationService.getPackagePrices()); // → OperationService.getPackagePrices() dòng 166
         // Lịch sử cấp bù VIP
-        model.addAttribute("compensationHistory", operationService.getCompensationHistory());
+        model.addAttribute("compensationHistory", operationService.getCompensationHistory()); // → OperationService.getCompensationHistory() dòng 210
         // Đánh giá của học viên
-        model.addAttribute("reviews", operationService.getReviews());
+        model.addAttribute("reviews", operationService.getReviews()); // → OperationService.getReviews() dòng 180
         // Thông báo đã phát
-        model.addAttribute("announcements", operationService.getAnnouncements());
+        model.addAttribute("announcements", operationService.getAnnouncements()); // → OperationService.getAnnouncements() dòng 200
         // Ngân sách dịch vụ AI (AdminSystemService.getAiBudgets)
-        model.addAttribute("aiBudgets", adminSystemService.getAiBudgets());
+        model.addAttribute("aiBudgets", adminSystemService.getAiBudgets()); // → AdminSystemService.getAiBudgets() dòng 104
         // Nhật ký của vai trò Operation Manager
-        model.addAttribute("auditLogs", adminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER"));
+        model.addAttribute("auditLogs", adminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER")); // → AdminSystemService.getAuditLogsForRole() dòng 130
 
         // Thông số cho khối "Tác vụ cần xử lý (Urgent Tasks)"
         // Số đánh giá chưa duyệt
-        long pendingReviewCount = operationService.getReviews().stream().filter(r -> !r.isApproved()).count();
+        long pendingReviewCount = operationService.getReviews().stream().filter(r -> !r.isApproved()).count(); // → OperationService.getReviews() dòng 180
         // Số đơn đã thanh toán
         long paidOrderCount = orders.stream().filter(o -> "PAID".equalsIgnoreCase(o.getStatus())).count();
         // Số gói có giá đề xuất
-        long proposedPriceCount = operationService.getPackagePrices().stream().filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())).count();
+        long proposedPriceCount = operationService.getPackagePrices().stream().filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())).count(); // → OperationService.getPackagePrices() dòng 166
 
         // Số đánh giá chờ duyệt; bằng 0 thì hiển thị 1 (giá trị mặc định để khối không trống)
         model.addAttribute("pendingReviewCount", pendingReviewCount > 0 ? pendingReviewCount : 1);
@@ -132,7 +133,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         model.addAttribute("proposedPriceCount", proposedPriceCount > 0 ? proposedPriceCount : 1);
 
         // Đánh giá cần chú ý: đánh giá chưa duyệt đầu tiên (hoặc của "Phạm Minh Anh")
-        operationService.getReviews().stream()
+        operationService.getReviews().stream() // → OperationService.getReviews() dòng 180
                 .filter(r -> !r.isApproved() || "Phạm Minh Anh".equalsIgnoreCase(r.getAuthorName())) // lọc phần tử
                 .findFirst() // lấy phần tử đầu tiên
                 .ifPresentOrElse( // có thì xử lý, không có thì dùng mặc định
@@ -162,7 +163,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
                 });
 
         // Gói có giá đề xuất đầu tiên; không có thì hiển thị "Gói VIP 3 Tháng" (giá trị mẫu)
-        operationService.getPackagePrices().stream()
+        operationService.getPackagePrices().stream() // → OperationService.getPackagePrices() dòng 166
                 .filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())) // lọc phần tử
                 .findFirst() // lấy phần tử đầu tiên
                 .ifPresentOrElse( // có thì xử lý, không có thì dùng mặc định
@@ -171,7 +172,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
                 );
 
         // Trả về template src/main/resources/templates/operation/dashboard.html
-        return "operation/dashboard";
+        return "operation/dashboard"; // → templates/operation/dashboard.html
     }
 
     // ===== KHÓA TÀI KHOẢN HỌC VIÊN (TẠM THỜI / VĨNH VIỄN) =====
@@ -179,7 +180,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     // Tham số: userId, lockType (TEMPORARY/PERMANENT), days (7/14/30), reason (bắt buộc)
     // Khóa trực tiếp (không cần Admin duyệt): UPDATE dbo.users (status LOCKED, lock_until, lock_reason) + audit log
     // Trả JSON {success, status, lockedUntil, message...}; JS cập nhật nhãn trạng thái và hiện toast
-    @PostMapping("/users/lock")
+    @PostMapping("/users/lock") // ← gọi từ: templates/operation/dashboard.html dòng 1332, templates/operation/dashboard.html dòng 1369
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> lockLearner( // hàm lockLearner: khóa học viên (trả ResponseEntity<Map<String, Ob…)
@@ -189,7 +190,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam("reason") String reason, // reason = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy user hiện tại
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user hiện tại → AuthHelper.getLoggedInUser() dòng 16
         // Map JSON trả về
         Map<String, Object> resp = new HashMap<>(); // Map JSON trả về
 
@@ -214,7 +215,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Tìm học viên mục tiêu (UserService.findById)
-        UserDTO target = userService.findById(userId).orElse(null); // Tìm học viên mục tiêu
+        UserDTO target = userService.findById(userId).orElse(null); // Tìm học viên mục tiêu → UserService.findById() dòng 822
         // Không có
         if (target == null || !target.isStudent()) { // không có hoặc không phải học viên (OM chỉ quản lý học viên)
             // Thất bại
@@ -233,7 +234,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Khóa vĩnh viễn
         if ("PERMANENT".equalsIgnoreCase(lockType)) {
             // Gọi UserService.lockUserPermanently(): khóa vĩnh viễn trực tiếp, không cần Admin duyệt
-            boolean okPerm = userService.lockUserPermanently(userId, reason.trim());
+            boolean okPerm = userService.lockUserPermanently(userId, reason.trim()); // → UserService.lockUserPermanently() dòng 899
             // Thất bại
             if (!okPerm) {
                 resp.put("success", false); // ghi khoá "success" vào resp
@@ -242,7 +243,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             }
 
             // Ghi audit log "Khóa vĩnh viễn"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "LOCK_LEARNER_PERMANENT", // tiếp chuỗi của dòng trên
@@ -265,13 +266,13 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             // Tạm khóa: có số ngày (mặc định 7), ghi rõ lý do để Admin xem trong nhật ký
             int lockDays = (days != null && days > 0) ? days : 7;
             // Gọi UserService.lockUserTemporarily(): status LOCKED, lock_until = hôm nay + lockDays
-            boolean ok = userService.lockUserTemporarily(userId, lockDays, reason.trim());
+            boolean ok = userService.lockUserTemporarily(userId, lockDays, reason.trim()); // → UserService.lockUserTemporarily() dòng 855
             // Thành công
             if (ok) {
                 // Thời điểm hết hạn khóa dạng dd/MM/yyyy HH:mm
                 String expiryStr = LocalDateTime.now().plusDays(lockDays).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
                 // Ghi audit log "Tạm khóa"
-                adminSystemService.logAction(
+                adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                         currentUser.getFullName(), // gọi currentUser.getFullName()
                         currentUser.getRole(), // gọi currentUser.getRole()
                         "LOCK_LEARNER_TEMP", // tiếp chuỗi của dòng trên
@@ -303,14 +304,14 @@ public class OperationPortalController { // khai báo class OperationPortalContr
 
     // ===== MỞ KHÓA TÀI KHOẢN HỌC VIÊN =====
     // URL: POST /operation/users/unlock?userId=... (nút "Mở khóa" trên dòng học viên)
-    @PostMapping("/users/unlock")
+    @PostMapping("/users/unlock") // ← gọi từ: templates/operation/dashboard.html dòng 1292
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> unlockLearner( // hàm unlockLearner: mở khóa học viên (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("userId") Long userId, // userId = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -322,7 +323,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Tìm học viên
-        UserDTO target = userService.findById(userId).orElse(null);
+        UserDTO target = userService.findById(userId).orElse(null); // → UserService.findById() dòng 822
         // Không có
         if (target == null || !target.isStudent()) { // không có hoặc không phải học viên (OM chỉ quản lý học viên)
             resp.put("success", false); // ghi khoá "success" vào resp
@@ -331,13 +332,13 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi UserService.unlockUser(): status ACTIVE, xóa hạn khóa
-        boolean ok = userService.unlockUser(userId);
+        boolean ok = userService.unlockUser(userId); // → UserService.unlockUser() dòng 943
         // Thành công
         if (ok) {
             // Email học viên cho nhật ký
             String targetEmail = target.getEmail() != null ? target.getEmail() : ("ID #" + userId);
             // Ghi audit log "Mở khóa"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UNLOCK_LEARNER", // tiếp chuỗi của dòng trên
@@ -370,7 +371,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam("userId") Long userId, // userId = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -382,13 +383,13 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Tìm học viên
-        UserDTO target = userService.findById(userId).orElse(null);
+        UserDTO target = userService.findById(userId).orElse(null); // → UserService.findById() dòng 822
         // Đang bị khóa -> mở khóa
         if (target != null && "LOCKED".equalsIgnoreCase(target.getStatus())) {
-            return unlockLearner(userId, session); // trả unlockLearner(userId, session)
+            return unlockLearner(userId, session); // trả unlockLearner(userId, session) → OperationPortalController.unlockLearner() dòng 310
         } else { // trường hợp còn lại
             // Đang hoạt động -> tạm khóa 7 ngày
-            return lockLearner(userId, "TEMPORARY", 7, "Tạm khóa bởi ban vận hành", session);
+            return lockLearner(userId, "TEMPORARY", 7, "Tạm khóa bởi ban vận hành", session); // → OperationPortalController.lockLearner() dòng 186
         }
     }
 
@@ -397,7 +398,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     // Tham số: orderId, reason. Chỉ đơn PAID. Không qua Admin phê duyệt.
     // OperationService.directRefundOrder() -> UserSubscriptionService.refundOrder(): đơn chuyển REFUNDED,
     // thu hồi số ngày Premium đã cấp, ghi audit log ORDER_REFUNDED và báo cho học viên
-    @PostMapping({"/orders/refund", "/orders/request-refund"})
+    @PostMapping({"/orders/refund", "/orders/request-refund"}) // ← gọi từ: templates/operation/dashboard.html dòng 1421
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> refundOrder( // hàm refundOrder: đơn hoàn tiền (trả ResponseEntity<Map<String, Ob…)
@@ -405,7 +406,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam(value = "reason", required = false) String reason, // reason = tham số query / form (không bắt buộc)
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -417,7 +418,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi OperationService.getOrderById(): đọc đơn
-        OrderDTO order = operationService.getOrderById(orderId).orElse(null);
+        OrderDTO order = operationService.getOrderById(orderId).orElse(null); // → OperationService.getOrderById() dòng 125
         // Không có đơn
         if (order == null) {
             resp.put("success", false); // ghi khoá "success" vào resp
@@ -438,7 +439,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         boolean ok;
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi OperationService.directRefundOrder(): hoàn tiền trực tiếp, ghi audit log trong service
-            ok = operationService.directRefundOrder(orderId, refundRsn, currentUser); // Hoàn tiền trực tiếp, ghi audit log trong service
+            ok = operationService.directRefundOrder(orderId, refundRsn, currentUser); // Hoàn tiền trực tiếp, ghi audit log trong service → OperationService.directRefundOrder() dòng 240
         } catch (RuntimeException e) { // nếu gặp lỗi RuntimeException
             // Lỗi -> HTTP 400
             resp.put("success", false);
@@ -475,7 +476,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam(value = "reason", required = false) String reason, // reason = tham số query / form (không bắt buộc)
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -498,11 +499,11 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Lý do; không nhập thì mặc định
         String priceRsn = (reason != null && !reason.trim().isEmpty()) ? reason.trim() : "Điều chỉnh chính sách giá gói";
         // Gọi OperationService.updatePackagePrice(): cập nhật giá gói
-        boolean ok = operationService.updatePackagePrice(packageId, finalPrice, currentUser.getFullName());
+        boolean ok = operationService.updatePackagePrice(packageId, finalPrice, currentUser.getFullName()); // → OperationService.updatePackagePrice() dòng 249
         // Thành công
         if (ok) {
             // Ghi audit log "Cập nhật giá gói"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UPDATE_PACKAGE_PRICE", // tiếp chuỗi của dòng trên
@@ -528,7 +529,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     // ===== CẤP BÙ NGÀY VIP + XU (TRỰC TIẾP) =====
     // URL: POST /operation/vip/compensate (hoặc /vip/propose-compensation — tên cũ)
     // Tham số: userId, days (> 0), bonusCoins (≥ 0), reason (bắt buộc)
-    @PostMapping({"/vip/compensate", "/vip/propose-compensation"})
+    @PostMapping({"/vip/compensate", "/vip/propose-compensation"}) // ← gọi từ: templates/operation/dashboard.html dòng 1487
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> compensateVip( // hàm compensateVip: compensate VIP (trả ResponseEntity<Map<String, Ob…)
@@ -538,7 +539,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam("reason") String reason, // reason = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -564,7 +565,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Tìm học viên
-        UserDTO target = userService.findById(userId).orElse(null);
+        UserDTO target = userService.findById(userId).orElse(null); // → UserService.findById() dòng 822
         // Không có
         if (target == null || !target.isStudent()) { // không có hoặc không phải học viên (OM chỉ quản lý học viên)
             resp.put("success", false); // ghi khoá "success" vào resp
@@ -583,7 +584,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         com.hottopik.dto.VipCompensationRecordDTO rec;
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi OperationService.compensateVip(): cộng ngày Premium, cộng Xu (coin_transactions), lưu lịch sử cấp bù, báo học viên
-            rec = operationService.compensateVip(userId, days, bonusCoins, reason.trim(), currentUser);
+            rec = operationService.compensateVip(userId, days, bonusCoins, reason.trim(), currentUser); // → OperationService.compensateVip() dòng 266
         } catch (RuntimeException e) { // nếu gặp lỗi RuntimeException
             // Lỗi -> thông báo
             resp.put("success", false);
@@ -592,7 +593,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Ghi audit log "Cấp bù VIP"
-        adminSystemService.logAction(
+        adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                 currentUser.getFullName(), // gọi currentUser.getFullName()
                 currentUser.getRole(), // gọi currentUser.getRole()
                 "VIP_COMPENSATION", // tiếp chuỗi của dòng trên
@@ -615,14 +616,14 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     // ===== DUYỆT / ẨN ĐÁNH GIÁ HỌC VIÊN =====
     // URL: POST /operation/reviews/toggle-approve?reviewId=... (công tắc ở tab Đánh giá)
     // Đánh giá được duyệt mới hiện ở trang chủ (HomeController lọc APPROVED)
-    @PostMapping("/reviews/toggle-approve")
+    @PostMapping("/reviews/toggle-approve") // ← gọi từ: templates/operation/dashboard.html dòng 1508
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleReview( // hàm toggleReview: bật/tắt đánh giá (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("reviewId") Long reviewId, // reviewId = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -634,11 +635,11 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi OperationService.toggleReviewApproval(): đảo trạng thái duyệt
-        boolean ok = operationService.toggleReviewApproval(reviewId);
+        boolean ok = operationService.toggleReviewApproval(reviewId); // → OperationService.toggleReviewApproval() dòng 319
         // Thành công
         if (ok) {
             // Ghi nhật ký vận hành khi kiểm duyệt/ẩn đánh giá
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "MODERATE_REVIEW", // tiếp chuỗi của dòng trên
@@ -663,7 +664,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
     // ===== PHÁT THÔNG BÁO =====
     // URL: POST /operation/announcements/send (form ở tab Thông báo)
     // Tham số: title, content, audience (ALL hoặc nhóm), targetUserId (gửi đích danh 1 học viên)
-    @PostMapping("/announcements/send")
+    @PostMapping("/announcements/send") // ← gọi từ: templates/operation/dashboard.html dòng 1565
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> sendAnnouncement( // hàm sendAnnouncement: gửi thông báo chung (trả ResponseEntity<Map<String, Ob…)
@@ -673,7 +674,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam(value = "targetUserId", required = false) Long targetUserId, // targetUserId = tham số query / form (không bắt buộc)
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -696,7 +697,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Có người nhận đích danh
         if (targetUserId != null) {
             // Tìm người nhận
-            UserDTO u = userService.findById(targetUserId).orElse(null);
+            UserDTO u = userService.findById(targetUserId).orElse(null); // → UserService.findById() dòng 822
             // Có -> lấy họ tên (không có thì email)
             if (u != null) {
                 targetUserName = u.getFullName() != null ? u.getFullName() : u.getEmail(); // cập nhật targetUserName
@@ -704,12 +705,12 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi OperationService.sendAnnouncement(): tạo và phát thông báo qua NotificationService
-        AnnouncementDTO ann = operationService.sendAnnouncement( // Tạo và phát thông báo qua NotificationService
+        AnnouncementDTO ann = operationService.sendAnnouncement( // Tạo và phát thông báo qua NotificationService → OperationService.sendAnnouncement() dòng 336
                 title.trim(), content.trim(), audience, targetUserId, targetUserName, currentUser.getFullName()
         );
 
         // Ghi audit log "Phát thông báo"
-        adminSystemService.logAction(
+        adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                 currentUser.getFullName(), // gọi currentUser.getFullName()
                 currentUser.getRole(), // gọi currentUser.getRole()
                 "SEND_ANNOUNCEMENT", // tiếp chuỗi của dòng trên
@@ -729,7 +730,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
 
     // ===== CẬP NHẬT NGÂN SÁCH DỊCH VỤ AI =====
     // URL: POST /operation/ai-budget/update (tham số id, limit > 0 (USD), threshold 10–100 (%))
-    @PostMapping("/ai-budget/update")
+    @PostMapping("/ai-budget/update") // ← gọi từ: templates/operation/dashboard.html dòng 1609
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateAiBudget( // hàm updateAiBudget: cập nhật AI ngân sách (trả ResponseEntity<Map<String, Ob…)
@@ -738,7 +739,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             @RequestParam("threshold") int threshold, // threshold = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -757,11 +758,11 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi AdminSystemService.updateAiBudget(): lưu hạn mức + ngưỡng cảnh báo
-        boolean ok = adminSystemService.updateAiBudget(id, limit, threshold);
+        boolean ok = adminSystemService.updateAiBudget(id, limit, threshold); // → AdminSystemService.updateAiBudget() dòng 230
         // Thành công
         if (ok) {
             // Ghi audit log "Cập nhật ngân sách AI"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UPDATE_AI_BUDGET", // tiếp chuỗi của dòng trên
@@ -788,15 +789,15 @@ public class OperationPortalController { // khai báo class OperationPortalContr
 
     // ===== TRANG HỒ SƠ OPERATION MANAGER =====
     // URL: GET /operation/profile; kèm 8 dòng nhật ký gần nhất của vai trò Operation Manager
-    @GetMapping("/profile")
+    @GetMapping("/profile") // ← gọi từ: templates/fragments/navbar.html dòng 221, templates/operation/dashboard.html dòng 57, templates/operation/profile.html dòng 40
     public String operationProfile(HttpSession session, Model model) { // hàm operationProfile: vận hành hồ sơ (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> trang đăng nhập
-        if (currentUser == null) return "redirect:/login";
+        if (currentUser == null) return "redirect:/login"; // → AuthController.login() dòng 75
         // Không phải Operation Manager -> trang Hôm nay
         if (!currentUser.isOperationManager()) {
-            return "redirect:/today"; // chuyển hướng về /today
+            return "redirect:/today"; // chuyển hướng về /today → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại
@@ -804,22 +805,22 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Hồ sơ Quản lý Vận hành (Operation) · HOT TOPIK");
         // 8 dòng nhật ký mới nhất của vai trò ROLE_OPERATION_MANAGER
-        model.addAttribute("recentLogs", adminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER")
+        model.addAttribute("recentLogs", adminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER") // → AdminSystemService.getAuditLogsForRole() dòng 130
                 .stream().limit(8).collect(java.util.stream.Collectors.toList())); // tạo stream
         // Trả về template src/main/resources/templates/operation/profile.html
-        return "operation/profile";
+        return "operation/profile"; // → templates/operation/profile.html
     }
 
     // ===== CẬP NHẬT HỒ SƠ OPERATION MANAGER (AJAX, JSON) =====
     // URL: POST /operation/profile/update (giống AdminController.updateAdminProfile)
-    @PostMapping("/profile/update")
+    @PostMapping("/profile/update") // ← gọi từ: templates/operation/profile.html dòng 369
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateOperationProfile( // hàm updateOperationProfile: cập nhật vận hành hồ sơ (trả ResponseEntity<Map<String, Ob…)
             @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -851,7 +852,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi UserService.updateUserProfile(): UPDATE dbo.users
-        boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone);
+        boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone); // → UserService.updateUserProfile() dòng 1052
         // Thành công
         if (ok) {
             // Cập nhật đối tượng session: họ tên
@@ -873,7 +874,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             session.setAttribute("LOGGED_IN_USER", currentUser);
 
             // Ghi audit log "Cập nhật hồ sơ"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UPDATE_OPERATION_PROFILE", // tiếp chuỗi của dòng trên
@@ -900,14 +901,14 @@ public class OperationPortalController { // khai báo class OperationPortalContr
 
     // ===== XÓA SỐ ĐIỆN THOẠI / KHÔI PHỤC ẢNH ĐẠI DIỆN (AJAX) =====
     // URL: POST /operation/profile/clear-field?field=phone|avatar
-    @PostMapping("/profile/clear-field")
+    @PostMapping("/profile/clear-field") // ← gọi từ: templates/operation/profile.html dòng 396, templates/operation/profile.html dòng 436
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> clearOperationField( // hàm clearOperationField: xóa trống vận hành trường (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("field") String field, // field = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không phải Operation Manager -> HTTP 403
@@ -919,7 +920,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Xóa số điện thoại
         if ("phone".equalsIgnoreCase(field)) {
             // phone = "" -> service xóa
-            userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null);
+            userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Xóa trên session
             currentUser.setPhone(null);
             // Ghi lại session
@@ -934,7 +935,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
             // Ảnh mặc định DiceBear theo email
             String defaultAvatar = "https://api.dicebear.com/7.x/bottts/svg?seed=" + currentUser.getEmail();
             // Lưu vào DB
-            userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null);
+            userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Cập nhật session
             currentUser.setAvatar(defaultAvatar);
             // Ghi lại session
@@ -956,14 +957,14 @@ public class OperationPortalController { // khai báo class OperationPortalContr
 
     // ===== ĐỔI MẬT KHẨU OPERATION MANAGER (AJAX, JSON) =====
     // URL: POST /operation/profile/change-password (body JSON {oldPassword, newPassword}); thành công ghi audit log SECURITY
-    @PostMapping("/profile/change-password")
+    @PostMapping("/profile/change-password") // ← gọi từ: templates/operation/profile.html dòng 460
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> changeOperationPassword( // hàm changeOperationPassword: đổi vận hành mật khẩu (trả ResponseEntity<Map<String, Ob…)
             @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không phải Operation Manager -> HTTP 403
@@ -985,11 +986,11 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         }
 
         // Gọi UserService.changePassword(): so mật khẩu cũ, đúng thì lưu mật khẩu mới đã mã hóa
-        boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass);
+        boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass); // → UserService.changePassword() dòng 1007
         // Thành công
         if (ok) {
             // Ghi audit log nhóm SECURITY
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "CHANGE_OPERATION_PASSWORD", // tiếp chuỗi của dòng trên

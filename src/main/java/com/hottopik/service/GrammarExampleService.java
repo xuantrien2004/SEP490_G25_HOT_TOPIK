@@ -30,6 +30,7 @@ public class GrammarExampleService { // khai báo class GrammarExampleService
     private final GrammarRepository grammarRepository;
 
     // Constructor: Spring truyền repository vào
+    // [Luồng] Constructor: Spring tự tạo bean GrammarExampleService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public GrammarExampleService(
             GrammarExampleRepository grammarExampleRepository, // grammarExampleRepository = repo ngữ pháp ví dụ
             GrammarRepository grammarRepository) { // grammarRepository = repo ngữ pháp
@@ -39,6 +40,7 @@ public class GrammarExampleService { // khai báo class GrammarExampleService
 
     // ===== DANH SÁCH VÍ DỤ CỦA 1 MẪU NGỮ PHÁP =====
     // Lấy danh sách ví dụ của một ngữ pháp (sắp theo thứ tự rồi id)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<GrammarExample> getExamplesByGrammarId(Long grammarId) { // hàm getExamplesByGrammarId: lấy ví dụ theo ngữ pháp id (trả List<GrammarExample>)
         // Không có mẫu -> lỗi
@@ -55,13 +57,14 @@ public class GrammarExampleService { // khai báo class GrammarExampleService
 
     // ===== THÊM / SỬA 1 CÂU VÍ DỤ =====
     // Thêm hoặc cập nhật một câu ví dụ (form.id rỗng = thêm mới)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional
     public GrammarExample saveExample( // hàm saveExample: lưu ví dụ (trả GrammarExample)
             Long grammarId, // grammarId = id ngữ pháp
             GrammarExampleForm form) { // form = form
 
         // Kiểm tra form (validateForm bên dưới)
-        validateForm(form);
+        validateForm(form); // → GrammarExampleService.validateForm() dòng 135
 
         // Đọc mẫu ngữ pháp
         Grammar grammar = grammarRepository.findById(grammarId)
@@ -106,6 +109,7 @@ public class GrammarExampleService { // khai báo class GrammarExampleService
     }
 
     // ===== XÓA 1 CÂU VÍ DỤ =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional
     public void deleteExample(Long grammarId, Long exampleId) { // hàm deleteExample: xóa ví dụ
         // Đọc câu ví dụ
@@ -127,6 +131,7 @@ public class GrammarExampleService { // khai báo class GrammarExampleService
     }
 
     // Hàm phụ: kiểm tra form câu ví dụ (bắt buộc câu Hàn/Việt ≤ 500 ký tự, thứ tự 0..255)
+    // [Luồng] Gọi từ: GrammarExampleService.saveExample() dòng 67
     private void validateForm(GrammarExampleForm form) {
         // Không có form
         if (form == null) {

@@ -1,26 +1,58 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/learner/coins.html =====
+  Trang này được render khi trình duyệt gọi: LearnerController.coins() dòng 699 [GET /xu, GET /coins] → controller trả về view "learner/coins" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - user ← LearnerController.coins() dòng 720 gán = AuthHelper.getLoggedInUser(session) (Người dùng)
+  - isVip ← LearnerController.coins() dòng 722 gán = user != null && user.isVip() (Cờ VIP)
+  - coinBalance ← LearnerController.coins() dòng 724 gán = (user != null && user.getId() != null && coinService != null) (Số dư Xu)
+  - unlockExamId ← LearnerController.coins() dòng 699 (Đề đang muốn mở khóa (khi bấm từ thẻ đề bị khóa ở thư viện đề))
+  - costPractice ← LearnerController.coins() dòng 730 gán = CoinService.COST_PRACTICE_SLOT (Giá Xu của từng vật phẩm (hằng số trong CoinService) +1 lượt luyện tập)
+  - costAiWriting ← LearnerController.coins() dòng 732 gán = CoinService.COST_AI_WRITING_SLOT (+1 lượt chấm AI)
+  - costMentorReview ← LearnerController.coins() dòng 734 gán = CoinService.COST_MENTOR_REVIEW_SLOT (+1 lượt gửi giáo viên)
+  - costUnlockFullMock ← LearnerController.coins() dòng 736 gán = CoinService.COST_UNLOCK_FULL_MOCK (Mở khóa 1 đề Full Mock VIP)
+  - practiceQuota ← LearnerController.coins() dòng 741 gán = LearnerQuotaService.getPracticeQuota(user) (Lượt luyện tập)
+  - aiWritingQuota ← LearnerController.coins() dòng 743 gán = LearnerQuotaService.getAiWritingQuota(user, 51) (Lượt chấm AI (lấy theo câu 51))
+  - teacherReviewQuota ← LearnerController.coins() dòng 745 gán = LearnerQuotaService.getTeacherReviewQuota(user) (Lượt gửi giáo viên)
+  - lockableFullMocks ← LearnerController.coins() dòng 777 gán = new java.util.ArrayList<>() (Danh sách đề có thể mở khóa)
+  - historyPage ← LearnerController.coins() dòng 699 (Lịch sử cho template)
+  - pageTitle ← LearnerController.coins() dòng 788 gán = "Xu của bạn & Đổi quà" (Tiêu đề tab)
+  - activePage ← LearnerController.coins() dòng 790 gán = "coins" (Mục navbar đang sáng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Kho Xu của bạn · HOT TOPIK')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh;">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar(${activePage != null ? activePage : 'coins'})}"></div>
 
 <main class="container my-4" style="max-width: 1040px;">
 
     <!-- Flash thông báo -->
+    <!--/* [Luồng] th:if chỉ hiện khi: coinSuccess ← flash attribute (thông báo sau redirect) do LearnerController.redeemCoin() dòng 798 đặt */-->
     <div th:if="${coinSuccess != null}" class="alert alert-success border-0 shadow-sm rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="alert">
+        <!--/* [Luồng] th:text hiển thị: coinSuccess ← flash attribute (thông báo sau redirect) do LearnerController.redeemCoin() dòng 798 đặt */-->
         <span th:text="${coinSuccess}">Đổi Xu thành công!</span>
         <div class="d-flex gap-2">
+            <!--/* [Luồng] th:if chỉ hiện khi: unlockedExamId ← flash attribute (thông báo sau redirect) do LearnerController.redeemCoin() dòng 798 đặt */-->
+            <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
             <a th:if="${unlockedExamId != null}" th:href="@{/de-thi}" class="btn btn-sm btn-success fw-bold rounded-pill">Làm đề vừa mở →</a>
+            <!--/* [Luồng] th:if chỉ hiện khi: unlockedExamId ← flash attribute (thông báo sau redirect) do LearnerController.redeemCoin() dòng 798 đặt */-->
+            <!--/* [Luồng] liên kết: GET /luyen-tap → PracticeController.practiceIndex() dòng 114 */-->
             <a th:if="${unlockedExamId == null}" th:href="@{/luyen-tap}" class="btn btn-sm btn-outline-success fw-bold rounded-pill">Vào học ngay →</a>
         </div>
     </div>
+    <!--/* [Luồng] th:if chỉ hiện khi: coinError ← flash attribute (thông báo sau redirect) do LearnerController.redeemCoin() dòng 798 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: coinError ← flash attribute (thông báo sau redirect) do LearnerController.redeemCoin() dòng 798 đặt */-->
     <div th:if="${coinError != null}" class="alert alert-danger border-0 shadow-sm rounded-4 mb-3" role="alert" th:text="${coinError}">
         Không thể đổi Xu.
     </div>
+    <!--/* [Luồng] th:if chỉ hiện khi: user ← Model "user" do LearnerController.coins() dòng 720 gán = AuthHelper.getLoggedInUser(session) (Người dùng) */-->
     <div th:if="${user == null}" class="alert alert-warning border-0 shadow-sm rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <span>Vui lòng đăng nhập để tích lũy Xu, đổi quyền lợi và xem lịch sử giao dịch của bạn.</span>
+        <!--/* [Luồng] liên kết: GET /login → AuthController.login() dòng 75 */-->
         <a th:href="@{/login}" class="btn btn-sm btn-warning fw-bold text-dark rounded-pill">Đăng nhập ngay</a>
     </div>
 
@@ -29,9 +61,11 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
                 <span class="badge rounded-pill bg-warning text-dark px-3 py-1 mb-2 fw-bold" style="background: var(--ssak-honey) !important;">
+                    <!--/* [Luồng] th:text hiển thị: isVip ← Model "isVip" do LearnerController.coins() dòng 722 gán = user != null && user.isVip() (Cờ VIP) */-->
                     <span th:text="${isVip ? 'KHO XU · TÀI KHOẢN VIP' : 'KHO XU · TÀI KHOẢN FREE'}">KHO XU TÍCH LŨY</span>
                 </span>
                 <h1 id="coin-balance-heading" style="font-family: var(--font-heading); font-size: clamp(28px, 4vw, 40px); font-weight: 800; margin: 0; color: #7A5A12;">
+                    <!--/* [Luồng] th:text hiển thị: coinBalance ← Model "coinBalance" do LearnerController.coins() dòng 724 gán = (user != null && user.getId() != null && coinService != null) (Số dư Xu) */-->
                     Số dư: <span th:text="${coinBalance}">0</span> Xu
                 </h1>
                 <p class="text-muted mt-2 mb-0" style="font-size: 15px;">
@@ -39,6 +73,7 @@
                 </p>
             </div>
             <div>
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('happy', 'young', 120, 'Bé Ssak cùng Xu')}"></div>
             </div>
         </div>
@@ -50,6 +85,7 @@
     </h3>
 
     <!-- DÀNH CHO TÀI KHOẢN FREE -->
+    <!--/* [Luồng] th:if chỉ hiện khi: isVip ← Model "isVip" (xem đầu file) */-->
     <div th:if="${!isVip}" class="row g-3 mb-5">
         <!-- 1. Thêm 1 lượt Luyện tập theo dạng -->
         <div class="col-md-4">
@@ -58,13 +94,20 @@
                     <span class="fs-1 d-block mb-2">📚</span>
                     <h5 class="fw-bold mb-1">+1 lượt Luyện tập theo dạng</h5>
                     <p class="small text-muted mb-2">Cộng thêm 1 lượt làm bài Luyện tập theo dạng trong ngày hôm nay.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: practiceQuota ← Model "practiceQuota" do LearnerController.coins() dòng 741 gán = LearnerQuotaService.getPracticeQuota(user) (Lượt luyện tập) */-->
+                    <!--/* [Luồng] th:text hiển thị: practiceQuota.remainingCount ← Model "practiceQuota" (xem đầu file) | practiceQuota.dailyLimit ← Model "practiceQuota" (xem đầu file) */-->
                     <span th:if="${practiceQuota != null}" class="badge bg-light text-dark border mb-2"
                           th:text="${'Hôm nay còn: ' + practiceQuota.remainingCount + '/' + practiceQuota.dailyLimit + ' lượt'}">Còn 3/3 lượt</span>
                 </div>
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: costPractice ← Model "costPractice" do LearnerController.coins() dòng 730 gán = CoinService.COST_PRACTICE_SLOT (Giá Xu của từng vật phẩm (hằng số trong CoinService) +1 lượt luyện tập) */-->
                     <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costPractice + ' Xu'}">20 Xu</div>
+                    <!--/* [Luồng] gửi form: POST /xu/redeem → LearnerController.redeemCoin() dòng 798 */-->
                     <form th:action="@{/xu/redeem}" method="post">
                         <input type="hidden" name="item" value="PRACTICE_SLOT"/>
+                        <!--/* [Luồng] th:disabled khoá khi: coinBalance ← Model "coinBalance" (xem đầu file) | costPractice ← Model "costPractice" (xem đầu file) */-->
+                        <!--/* [Luồng] th:class class theo: coinBalance ← Model "coinBalance" (xem đầu file) | costPractice ← Model "costPractice" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: coinBalance ← Model "coinBalance" (xem đầu file) | costPractice ← Model "costPractice" (xem đầu file) */-->
                         <button type="submit"
                                 th:disabled="${coinBalance < costPractice}"
                                 th:class="${coinBalance >= costPractice ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
@@ -85,10 +128,17 @@
                     <p class="small text-muted mb-2">Mở khóa vĩnh viễn 1 đề Full Mock TOPIK I hoặc II (ngoài đề miễn phí mặc định).</p>
                 </div>
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: costUnlockFullMock ← Model "costUnlockFullMock" do LearnerController.coins() dòng 736 gán = CoinService.COST_UNLOCK_FULL_MOCK (Mở khóa 1 đề Full Mock VIP) */-->
                     <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costUnlockFullMock + ' Xu'}">150 Xu</div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: lockableFullMocks ← Model "lockableFullMocks" do LearnerController.coins() dòng 777 gán = new java.util.ArrayList<>() (Danh sách đề có thể mở khóa) | lockableFullMocks.isEmpty ← Model "lockableFullMocks" (xem đầu file) */-->
+                    <!--/* [Luồng] gửi form: POST /xu/redeem → LearnerController.redeemCoin() dòng 798 */-->
                     <form th:if="${lockableFullMocks != null and !lockableFullMocks.isEmpty()}" th:action="@{/xu/redeem}" method="post">
                         <input type="hidden" name="item" value="UNLOCK_FULL_MOCK"/>
                         <select name="examId" class="form-select form-select-sm mb-2 rounded-3" aria-label="Chọn đề Full Mock">
+                            <!--/* [Luồng] th:each lặp qua: lockableFullMocks ← Model "lockableFullMocks" (xem đầu file) */-->
+                            <!--/* [Luồng] th:value giá trị: ex.id ← phần tử của ${lockableFullMocks} (th:each) (lockableFullMocks ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:selected chọn khi: unlockExamId ← Model "unlockExamId" do LearnerController.coins() dòng 699 (Đề đang muốn mở khóa (khi bấm từ thẻ đề bị khóa ở thư viện đề)) | unlockExamId ← Model "unlockExamId" (xem đầu file) | ex.id ← phần tử của ${lockableFullMocks} (th:each) (lockableFullMocks ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:text hiển thị: ex.track ← phần tử của ${lockableFullMocks} (th:each) (lockableFullMocks ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … | ex.title ← phần tử của ${lockableFullMocks} (th:each) (lockableFullMocks ← Model, xem đầu file) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
                             <option th:each="ex : ${lockableFullMocks}"
                                     th:value="${ex.id}"
                                     th:selected="${unlockExamId != null and unlockExamId == ex.id}"
@@ -96,6 +146,9 @@
                                 [TOPIK II] Đề Full Mock
                             </option>
                         </select>
+                        <!--/* [Luồng] th:disabled khoá khi: coinBalance ← Model "coinBalance" (xem đầu file) | costUnlockFullMock ← Model "costUnlockFullMock" (xem đầu file) */-->
+                        <!--/* [Luồng] th:class class theo: coinBalance ← Model "coinBalance" (xem đầu file) | costUnlockFullMock ← Model "costUnlockFullMock" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: coinBalance ← Model "coinBalance" (xem đầu file) | costUnlockFullMock ← Model "costUnlockFullMock" (xem đầu file) */-->
                         <button type="submit"
                                 th:disabled="${coinBalance < costUnlockFullMock}"
                                 th:class="${coinBalance >= costUnlockFullMock ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
@@ -103,6 +156,7 @@
                             Mở khóa đề này
                         </button>
                     </form>
+                    <!--/* [Luồng] th:if chỉ hiện khi: lockableFullMocks ← Model "lockableFullMocks" (xem đầu file) | lockableFullMocks.isEmpty ← Model "lockableFullMocks" (xem đầu file) */-->
                     <div th:if="${lockableFullMocks == null or lockableFullMocks.isEmpty()}" class="small text-success fw-semibold py-2">
                         Bạn đã mở khóa hết các đề Full Mock hiện có!
                     </div>
@@ -117,13 +171,20 @@
                     <span class="fs-1 d-block mb-2">🤖</span>
                     <h5 class="fw-bold mb-1">Thêm 1 lượt AI chấm Viết</h5>
                     <p class="small text-muted mb-2">Cộng thêm 1 lượt AI chấm bài Viết câu 51–52 trong ngày hôm nay.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: aiWritingQuota ← Model "aiWritingQuota" do LearnerController.coins() dòng 743 gán = LearnerQuotaService.getAiWritingQuota(user, 51) (Lượt chấm AI (lấy theo câu 51)) */-->
+                    <!--/* [Luồng] th:text hiển thị: aiWritingQuota.remainingCount ← Model "aiWritingQuota" (xem đầu file) | aiWritingQuota.dailyLimit ← Model "aiWritingQuota" (xem đầu file) */-->
                     <span th:if="${aiWritingQuota != null}" class="badge bg-light text-dark border mb-2"
                           th:text="${'Hôm nay còn: ' + aiWritingQuota.remainingCount + '/' + aiWritingQuota.dailyLimit + ' lượt'}">Còn 2/2 lượt</span>
                 </div>
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: costAiWriting ← Model "costAiWriting" do LearnerController.coins() dòng 732 gán = CoinService.COST_AI_WRITING_SLOT (+1 lượt chấm AI) */-->
                     <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costAiWriting + ' Xu'}">35 Xu</div>
+                    <!--/* [Luồng] gửi form: POST /xu/redeem → LearnerController.redeemCoin() dòng 798 */-->
                     <form th:action="@{/xu/redeem}" method="post">
                         <input type="hidden" name="item" value="AI_WRITING_SLOT"/>
+                        <!--/* [Luồng] th:disabled khoá khi: coinBalance ← Model "coinBalance" (xem đầu file) | costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
+                        <!--/* [Luồng] th:class class theo: coinBalance ← Model "coinBalance" (xem đầu file) | costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: coinBalance ← Model "coinBalance" (xem đầu file) | costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
                         <button type="submit"
                                 th:disabled="${coinBalance < costAiWriting}"
                                 th:class="${coinBalance >= costAiWriting ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
@@ -137,6 +198,7 @@
     </div>
 
     <!-- DÀNH CHO TÀI KHOẢN VIP -->
+    <!--/* [Luồng] th:if chỉ hiện khi: isVip ← Model "isVip" (xem đầu file) */-->
     <div th:if="${isVip}" class="row g-3 mb-5">
         <!-- 1. Thêm 1 lượt Mentor chấm -->
         <div class="col-md-6">
@@ -145,13 +207,20 @@
                     <span class="fs-1 d-block mb-2">👩‍🏫</span>
                     <h5 class="fw-bold mb-1">+1 lượt Mentor (Giáo viên) chấm</h5>
                     <p class="small text-muted mb-2">Cộng thêm 1 lượt gửi bài Viết để Giáo viên chấm và sửa lỗi chi tiết trong tuần này.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: teacherReviewQuota ← Model "teacherReviewQuota" do LearnerController.coins() dòng 745 gán = LearnerQuotaService.getTeacherReviewQuota(user) (Lượt gửi giáo viên) */-->
+                    <!--/* [Luồng] th:text hiển thị: teacherReviewQuota.remainingCount ← Model "teacherReviewQuota" (xem đầu file) | teacherReviewQuota.weeklyLimit ← Model "teacherReviewQuota" (xem đầu file) */-->
                     <span th:if="${teacherReviewQuota != null}" class="badge bg-success-subtle text-success-emphasis border border-success mb-2"
                           th:text="${'Tuần này còn: ' + teacherReviewQuota.remainingCount + '/' + teacherReviewQuota.weeklyLimit + ' lượt'}">Còn 2/2 lượt</span>
                 </div>
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: costMentorReview ← Model "costMentorReview" do LearnerController.coins() dòng 734 gán = CoinService.COST_MENTOR_REVIEW_SLOT (+1 lượt gửi giáo viên) */-->
                     <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costMentorReview + ' Xu'}">100 Xu</div>
+                    <!--/* [Luồng] gửi form: POST /xu/redeem → LearnerController.redeemCoin() dòng 798 */-->
                     <form th:action="@{/xu/redeem}" method="post">
                         <input type="hidden" name="item" value="MENTOR_REVIEW_SLOT"/>
+                        <!--/* [Luồng] th:disabled khoá khi: coinBalance ← Model "coinBalance" (xem đầu file) | costMentorReview ← Model "costMentorReview" (xem đầu file) */-->
+                        <!--/* [Luồng] th:class class theo: coinBalance ← Model "coinBalance" (xem đầu file) | costMentorReview ← Model "costMentorReview" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: coinBalance ← Model "coinBalance" (xem đầu file) | costMentorReview ← Model "costMentorReview" (xem đầu file) */-->
                         <button type="submit"
                                 th:disabled="${coinBalance < costMentorReview}"
                                 th:class="${coinBalance >= costMentorReview ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
@@ -170,13 +239,20 @@
                     <span class="fs-1 d-block mb-2">🤖</span>
                     <h5 class="fw-bold mb-1">Thêm 1 lượt AI chấm Viết</h5>
                     <p class="small text-muted mb-2">Cộng thêm 1 lượt AI chấm bài Viết câu 51–54 trong ngày hôm nay.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: aiWritingQuota ← Model "aiWritingQuota" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: aiWritingQuota.remainingCount ← Model "aiWritingQuota" (xem đầu file) | aiWritingQuota.dailyLimit ← Model "aiWritingQuota" (xem đầu file) */-->
                     <span th:if="${aiWritingQuota != null}" class="badge bg-light text-dark border mb-2"
                           th:text="${'Hôm nay còn: ' + aiWritingQuota.remainingCount + '/' + aiWritingQuota.dailyLimit + ' lượt'}">Còn 20/20 lượt</span>
                 </div>
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
                     <div class="fw-bold fs-5 my-2" style="color: #7A5A12;" th:text="${costAiWriting + ' Xu'}">35 Xu</div>
+                    <!--/* [Luồng] gửi form: POST /xu/redeem → LearnerController.redeemCoin() dòng 798 */-->
                     <form th:action="@{/xu/redeem}" method="post">
                         <input type="hidden" name="item" value="AI_WRITING_SLOT"/>
+                        <!--/* [Luồng] th:disabled khoá khi: coinBalance ← Model "coinBalance" (xem đầu file) | costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
+                        <!--/* [Luồng] th:class class theo: coinBalance ← Model "coinBalance" (xem đầu file) | costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: coinBalance ← Model "coinBalance" (xem đầu file) | costAiWriting ← Model "costAiWriting" (xem đầu file) */-->
                         <button type="submit"
                                 th:disabled="${coinBalance < costAiWriting}"
                                 th:class="${coinBalance >= costAiWriting ? 'btn btn-outline-success w-100 rounded-pill fw-bold btn-sm' : 'btn btn-outline-secondary w-100 rounded-pill fw-bold btn-sm'}"
@@ -240,14 +316,18 @@
             <h5 class="fw-bold mb-0" style="font-family: var(--font-heading); font-size: 18px;">
                 Lịch sử giao dịch Xu
             </h5>
+            <!--/* [Luồng] th:if chỉ hiện khi: historyPage ← Model "historyPage" do LearnerController.coins() dòng 699 (Lịch sử cho template) | historyPage.totalElements ← Model "historyPage" (xem đầu file) */-->
+            <!--/* [Luồng] th:text hiển thị: historyPage.totalElements ← Model "historyPage" (xem đầu file) */-->
             <span class="small text-muted" th:if="${historyPage != null and historyPage.totalElements > 0}"
                   th:text="${'Tổng ' + historyPage.totalElements + ' giao dịch'}">Tổng 0 giao dịch</span>
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: historyPage ← Model "historyPage" (xem đầu file) | historyPage.isEmpty ← Model "historyPage" (xem đầu file) */-->
         <div th:if="${historyPage == null or historyPage.isEmpty()}" class="text-center text-muted py-4">
             Chưa có giao dịch Xu nào. Hãy hoàn thành bài luyện tập hoặc thi thử đầu tiên để nhận Xu!
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: historyPage ← Model "historyPage" (xem đầu file) | historyPage.isEmpty ← Model "historyPage" (xem đầu file) */-->
         <div th:if="${historyPage != null and !historyPage.isEmpty()}" class="table-responsive">
             <table class="table align-middle mb-0">
                 <thead style="background: var(--ssak-bg);">
@@ -259,12 +339,18 @@
                     </tr>
                 </thead>
                 <tbody>
+                    <!--/* [Luồng] th:each lặp qua: historyPage.content ← Model "historyPage" (xem đầu file) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                     <tr th:each="tx : ${historyPage.content}">
+                        <!--/* [Luồng] th:text hiển thị: tx.createdAt ← phần tử của ${historyPage.content} (th:each) (historyPage ← Model, xem đầu file) — createdAt được gán ở OperationService.getReviews() dòng 193, UserService.mapToDTO() dòng 757 … */-->
                         <td class="small text-muted" th:text="${#temporals.format(tx.createdAt, 'dd/MM/yyyy HH:mm')}">03/12/2026 10:00</td>
+                        <!--/* [Luồng] th:text hiển thị: tx.description ← phần tử của ${historyPage.content} (th:each) (historyPage ← Model, xem đầu file) — description được gán ở OperationSubscriptionController.editForm() dòng 180, VocabularyService.updateTopic() dòng 500 … */-->
                         <td th:text="${tx.description}">Mô tả</td>
+                        <!--/* [Luồng] th:classappend thêm class theo: tx.amount ← phần tử của ${historyPage.content} (th:each) (historyPage ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: tx.amount ← phần tử của ${historyPage.content} (th:each) (historyPage ← Model, xem đầu file) */-->
                         <td class="text-end fw-bold"
                             th:classappend="${tx.amount >= 0 ? 'text-success' : 'text-danger'}"
                             th:text="${(tx.amount >= 0 ? '+' : '') + tx.amount + ' Xu'}">+5 Xu</td>
+                        <!--/* [Luồng] th:text hiển thị: tx.balanceAfter ← phần tử của ${historyPage.content} (th:each) (historyPage ← Model, xem đầu file) */-->
                         <td class="text-end fw-semibold" th:text="${tx.balanceAfter + ' Xu'}">10 Xu</td>
                     </tr>
                 </tbody>
@@ -272,17 +358,29 @@
         </div>
 
         <!-- Phân trang 10 dòng/trang -->
+        <!--/* [Luồng] th:if chỉ hiện khi: historyPage ← Model "historyPage" (xem đầu file) | historyPage.totalPages ← Model "historyPage" (xem đầu file) */-->
         <nav th:if="${historyPage != null and historyPage.totalPages > 1}" aria-label="Phân trang lịch sử Xu" class="mt-3">
             <ul class="pagination pagination-sm justify-content-center mb-0">
+                <!--/* [Luồng] th:classappend thêm class theo: historyPage.first ← Model "historyPage" (xem đầu file) */-->
                 <li class="page-item" th:classappend="${historyPage.first ? 'disabled' : ''}">
+                    <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
+                    <!--/* [Luồng] th:href href: historyPage.number ← Model "historyPage" (xem đầu file) */-->
                     <a class="page-link" th:href="@{/xu(page=${historyPage.number - 1})}">«</a>
                 </li>
+                <!--/* [Luồng] th:each lặp qua: historyPage.totalPages ← Model "historyPage" (xem đầu file) */-->
+                <!--/* [Luồng] th:classappend thêm class theo: p ← phần tử của ${#numbers.sequence(0, historyPage.totalPages - 1)} (th:each) (historyPage ← Model, xem đầu file) | historyPage.number ← Model "historyPage" (xem đầu file) */-->
                 <li class="page-item"
                     th:each="p : ${#numbers.sequence(0, historyPage.totalPages - 1)}"
                     th:classappend="${p == historyPage.number ? 'active' : ''}">
+                    <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
+                    <!--/* [Luồng] th:href href: p ← phần tử của ${#numbers.sequence(0, historyPage.totalPages - 1)} (th:each) (historyPage ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: p ← phần tử của ${#numbers.sequence(0, historyPage.totalPages - 1)} (th:each) (historyPage ← Model, xem đầu file) */-->
                     <a class="page-link" th:href="@{/xu(page=${p})}" th:text="${p + 1}">1</a>
                 </li>
+                <!--/* [Luồng] th:classappend thêm class theo: historyPage.last ← Model "historyPage" (xem đầu file) */-->
                 <li class="page-item" th:classappend="${historyPage.last ? 'disabled' : ''}">
+                    <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
+                    <!--/* [Luồng] th:href href: historyPage.number ← Model "historyPage" (xem đầu file) */-->
                     <a class="page-link" th:href="@{/xu(page=${historyPage.number + 1})}">»</a>
                 </li>
             </ul>
@@ -290,6 +388,7 @@
     </div>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

@@ -41,6 +41,7 @@ public class AdminController { // khai báo class AdminController
     private final AdminSystemService adminSystemService;
 
     // Constructor: Spring tiêm 2 service vào
+    // [Luồng] Constructor: Spring tự tạo bean AdminController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired
     public AdminController(UserService userService, // constructor AdminController
                            AdminSystemService adminSystemService) { // adminSystemService = service admin System
@@ -53,27 +54,27 @@ public class AdminController { // khai báo class AdminController
     // ===== TRANG TỔNG QUAN CỔNG ADMIN =====
     // URL: GET /admin (menu "Quản trị" sau khi Admin đăng nhập)
     // Trả về view admin/dashboard.html: bảng nhân sự nội bộ + nhật ký kiểm toán
-    @GetMapping
+    @GetMapping // ← gọi từ: templates/admin/dashboard.html dòng 24, templates/admin/profile.html dòng 22, templates/admin/profile.html dòng 61, templates/admin/profile.html dòng 92 … (+3)
     public String adminDashboard(HttpSession session, Model model) { // hàm adminDashboard: admin bảng điều khiển (trả String)
         // Lấy người dùng đang đăng nhập từ session (AuthHelper đọc thuộc tính "LOGGED_IN_USER")
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user đang đăng nhập từ session
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // Lấy user đang đăng nhập từ session → AuthHelper.getLoggedInUser() dòng 16
 
         // Kiểm tra quyền: chỉ Admin mới được vào /admin
         if (currentUser == null) {
             // Chưa đăng nhập -> về trang đăng nhập (AuthController)
-            return "redirect:/login"; // Chưa đăng nhập -> về trang login
+            return "redirect:/login"; // Chưa đăng nhập -> về trang login → AuthController.login() dòng 75
         }
         // Không phải Admin -> đưa về đúng cổng của vai trò đó
         if (!currentUser.isAdmin()) {
             // Content Manager -> cổng Nội dung (ContentPortalController)
             if (currentUser.isContentManager()) {
-                return "redirect:/content"; // chuyển hướng về /content
+                return "redirect:/content"; // chuyển hướng về /content → ContentPortalController.dashboard() dòng 137
             // Operation Manager -> cổng Vận hành (OperationPortalController)
             } else if (currentUser.isOperationManager()) {
-                return "redirect:/operation"; // chuyển hướng về /operation
+                return "redirect:/operation"; // chuyển hướng về /operation → OperationPortalController.dashboard() dòng 75
             }
             // Còn lại (học viên) -> trang Hôm nay
-            return "redirect:/today";
+            return "redirect:/today"; // → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại (navbar, tên Admin)
@@ -81,9 +82,9 @@ public class AdminController { // khai báo class AdminController
         // Tiêu đề tab trình duyệt
         model.addAttribute("pageTitle", "Cổng Quản trị viên (Administrator) · HOT TOPIK");
         // Gọi UserService.getStaffUsers(): tài khoản nội bộ (Content, Operation, Teacher, Admin) cho bảng nhân sự
-        model.addAttribute("staffUsers", userService.getStaffUsers()); // Danh sách nhân sự nội bộ
+        model.addAttribute("staffUsers", userService.getStaffUsers()); // Danh sách nhân sự nội bộ → UserService.getStaffUsers() dòng 807
         // Gọi AdminSystemService.getAuditLogs(): toàn bộ nhật ký kiểm toán, mới nhất trước
-        model.addAttribute("auditLogs", adminSystemService.getAuditLogs()); // Nhật ký kiểm toán hệ thống
+        model.addAttribute("auditLogs", adminSystemService.getAuditLogs()); // Nhật ký kiểm toán hệ thống → AdminSystemService.getAuditLogs() dòng 111
 
         // Trả về template src/main/resources/templates/admin/dashboard.html
         return "admin/dashboard"; // Render template admin/dashboard.html
@@ -92,14 +93,14 @@ public class AdminController { // khai báo class AdminController
     // ===== KHÓA / MỞ KHÓA TÀI KHOẢN NHÂN SỰ (AJAX) =====
     // URL: POST /admin/staff/toggle-lock (nút khóa/mở khóa trên bảng nhân sự ở admin/dashboard.html)
     // Đảo trạng thái ACTIVE <-> LOCKED, ghi audit log, trả JSON {success, status, message}
-    @PostMapping("/staff/toggle-lock")
+    @PostMapping("/staff/toggle-lock") // ← gọi từ: templates/admin/dashboard.html dòng 821
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleStaffLock( // hàm toggleStaffLock: bật/tắt Staff khóa (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("userId") Long userId, // userId = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -120,7 +121,7 @@ public class AdminController { // khai báo class AdminController
             return ResponseEntity.badRequest().body(resp); // HTTP 400
         }
         // Admin chỉ quản lý tài khoản nhân sự (học viên do Operation Manager quản lý)
-        UserDTO staffTarget = userService.findById(userId).orElse(null);
+        UserDTO staffTarget = userService.findById(userId).orElse(null); // → UserService.findById() dòng 822
         if (staffTarget == null || !(staffTarget.isAdmin() || staffTarget.isContentManager()
                 || staffTarget.isOperationManager() || staffTarget.isMentor())) {
             resp.put("success", false);
@@ -129,15 +130,15 @@ public class AdminController { // khai báo class AdminController
         }
 
         // Gọi UserService.toggleUserLock(): đảo trạng thái tài khoản userId trong dbo.users; false nếu không có user
-        boolean ok = userService.toggleUserLock(userId);
+        boolean ok = userService.toggleUserLock(userId); // → UserService.toggleUserLock() dòng 986
         // Đổi trạng thái thành công
         if (ok) {
             // Đọc lại tài khoản để biết trạng thái mới và email
-            UserDTO target = userService.findById(userId).orElse(null);
+            UserDTO target = userService.findById(userId).orElse(null); // → UserService.findById() dòng 822
             // Trạng thái mới (ACTIVE/LOCKED); không đọc được thì "UNKNOWN"
             String st = target != null ? target.getStatus() : "UNKNOWN";
             // Gọi AdminSystemService.logAction(): ghi 1 dòng audit log (người làm, vai trò, hành động, đối tượng, mô tả, IP)
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "TOGGLE_USER_STATUS", // tiếp chuỗi của dòng trên
@@ -164,7 +165,7 @@ public class AdminController { // khai báo class AdminController
     // ===== TẠO TÀI KHOẢN NHÂN SỰ NỘI BỘ (AJAX) =====
     // URL: POST /admin/staff/create (form "Thêm nhân sự" trên admin/dashboard.html)
     // Kiểm tra họ tên 2–40 ký tự, email có "@", mật khẩu ≥ 6 ký tự; tạo tài khoản vai trò Content/Operation/Teacher/Admin
-    @PostMapping("/staff/create")
+    @PostMapping("/staff/create") // ← gọi từ: templates/admin/dashboard.html dòng 750
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> createStaff( // hàm createStaff: tạo Staff (trả ResponseEntity<Map<String, Ob…)
@@ -174,7 +175,7 @@ public class AdminController { // khai báo class AdminController
             @RequestParam("role") String role, // role = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -227,11 +228,11 @@ public class AdminController { // khai báo class AdminController
         }
 
         // Gọi UserService.createStaffUser(): mã hóa mật khẩu, INSERT dbo.users với vai trò role; false nếu email đã tồn tại
-        boolean created = userService.createStaffUser(fullName.trim(), email.trim(), password.trim(), role.trim());
+        boolean created = userService.createStaffUser(fullName.trim(), email.trim(), password.trim(), role.trim()); // → UserService.createStaffUser() dòng 385
         // Tạo thành công
         if (created) {
             // Ghi audit log "Tạo nhân sự"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "CREATE_STAFF_USER", // tiếp chuỗi của dòng trên
@@ -262,15 +263,15 @@ public class AdminController { // khai báo class AdminController
     // ===== TRANG HỒ SƠ ADMIN =====
     // URL: GET /admin/profile (menu tài khoản trên navbar)
     // Trả về view admin/profile.html kèm 8 dòng nhật ký gần nhất của vai trò Admin
-    @GetMapping("/profile")
+    @GetMapping("/profile") // ← gọi từ: templates/admin/dashboard.html dòng 42, templates/admin/profile.html dòng 40, templates/fragments/navbar.html dòng 207
     public String adminProfile(HttpSession session, Model model) { // hàm adminProfile: admin hồ sơ (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> trang đăng nhập
-        if (currentUser == null) return "redirect:/login";
+        if (currentUser == null) return "redirect:/login"; // → AuthController.login() dòng 75
         // Không phải Admin -> trang Hôm nay
         if (!currentUser.isAdmin()) {
-            return "redirect:/today"; // chuyển hướng về /today
+            return "redirect:/today"; // chuyển hướng về /today → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại (thông tin hồ sơ)
@@ -278,23 +279,23 @@ public class AdminController { // khai báo class AdminController
         // Tiêu đề tab trình duyệt
         model.addAttribute("pageTitle", "Hồ sơ Quản trị viên (Administrator) · HOT TOPIK");
         // Gọi AdminSystemService.getAuditLogsForRole("ROLE_ADMIN") rồi chỉ lấy 8 dòng đầu (mới nhất)
-        model.addAttribute("recentLogs", adminSystemService.getAuditLogsForRole("ROLE_ADMIN")
+        model.addAttribute("recentLogs", adminSystemService.getAuditLogsForRole("ROLE_ADMIN") // → AdminSystemService.getAuditLogsForRole() dòng 130
                 .stream().limit(8).collect(java.util.stream.Collectors.toList())); // tạo stream
         // Trả về template src/main/resources/templates/admin/profile.html
-        return "admin/profile";
+        return "admin/profile"; // → templates/admin/profile.html
     }
 
     // ===== CẬP NHẬT HỒ SƠ ADMIN (AJAX, JSON) =====
     // URL: POST /admin/profile/update (nút "Lưu" ở admin/profile.html, gửi body JSON)
     // Lưu DB rồi cập nhật lại đối tượng người dùng trong session để navbar hiện tên mới ngay
-    @PostMapping("/profile/update")
+    @PostMapping("/profile/update") // ← gọi từ: templates/admin/profile.html dòng 359
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateAdminProfile( // hàm updateAdminProfile: cập nhật Admin hồ sơ (trả ResponseEntity<Map<String, Ob…)
             @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -332,7 +333,7 @@ public class AdminController { // khai báo class AdminController
         }
 
         // Gọi UserService.updateUserProfile(): UPDATE dbo.users các trường hồ sơ của Admin
-        boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone);
+        boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone); // → UserService.updateUserProfile() dòng 1052
         // Lưu thành công
         if (ok) {
             // Cập nhật họ tên trên đối tượng trong session
@@ -354,7 +355,7 @@ public class AdminController { // khai báo class AdminController
             session.setAttribute("LOGGED_IN_USER", currentUser);
 
             // Ghi audit log "Cập nhật hồ sơ Admin"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UPDATE_ADMIN_PROFILE", // tiếp chuỗi của dòng trên
@@ -383,14 +384,14 @@ public class AdminController { // khai báo class AdminController
 
     // ===== XÓA SỐ ĐIỆN THOẠI / KHÔI PHỤC ẢNH ĐẠI DIỆN MẶC ĐỊNH (AJAX) =====
     // URL: POST /admin/profile/clear-field?field=phone|avatar (nút "Xóa" cạnh trường tương ứng ở admin/profile.html)
-    @PostMapping("/profile/clear-field")
+    @PostMapping("/profile/clear-field") // ← gọi từ: templates/admin/profile.html dòng 386, templates/admin/profile.html dòng 426
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> clearAdminField( // hàm clearAdminField: xóa trống Admin trường (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("field") String field, // field = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chỉ Admin
@@ -405,7 +406,7 @@ public class AdminController { // khai báo class AdminController
         // Xóa số điện thoại
         if ("phone".equalsIgnoreCase(field)) {
             // Gọi UserService.updateUserProfile() chỉ với phone = "" (service hiểu là xóa); các tham số null = giữ nguyên
-            userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null);
+            userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Xóa trên đối tượng trong session
             currentUser.setPhone(null);
             // Ghi lại session
@@ -421,7 +422,7 @@ public class AdminController { // khai báo class AdminController
             // Ảnh mặc định sinh từ dịch vụ DiceBear theo email (mỗi email một hình)
             String defaultAvatar = "https://api.dicebear.com/7.x/bottts/svg?seed=" + currentUser.getEmail();
             // Lưu link ảnh mặc định vào DB
-            userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null);
+            userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Cập nhật trên đối tượng trong session
             currentUser.setAvatar(defaultAvatar);
             // Ghi lại session
@@ -446,14 +447,14 @@ public class AdminController { // khai báo class AdminController
     // ===== ĐỔI MẬT KHẨU ADMIN (AJAX, JSON) =====
     // URL: POST /admin/profile/change-password (form đổi mật khẩu ở admin/profile.html)
     // Body JSON: {oldPassword, newPassword}; mật khẩu mới ≥ 6 ký tự; thành công thì ghi audit log nhóm SECURITY
-    @PostMapping("/profile/change-password")
+    @PostMapping("/profile/change-password") // ← gọi từ: templates/admin/profile.html dòng 450
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> changeAdminPassword( // hàm changeAdminPassword: đổi Admin mật khẩu (trả ResponseEntity<Map<String, Ob…)
             @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chỉ Admin
@@ -481,11 +482,11 @@ public class AdminController { // khai báo class AdminController
         }
 
         // Gọi UserService.changePassword(): so mật khẩu cũ với bản mã hóa trong DB, đúng thì lưu mật khẩu mới (đã mã hóa)
-        boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass);
+        boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass); // → UserService.changePassword() dòng 1007
         // Đổi thành công
         if (ok) {
             // Ghi audit log nhóm SECURITY
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "CHANGE_ADMIN_PASSWORD", // tiếp chuỗi của dòng trên

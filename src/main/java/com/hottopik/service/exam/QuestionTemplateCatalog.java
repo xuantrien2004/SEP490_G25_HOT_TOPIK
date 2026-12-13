@@ -124,20 +124,24 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
                 "II-V4"); // tiếp chuỗi của dòng trên
     }
 
+    // [Luồng] Constructor private: QuestionTemplateCatalog là lớp tiện ích chỉ có hàm static (gọi thẳng QuestionTemplateCatalog.tênHàm(...)), không tạo đối tượng
     private QuestionTemplateCatalog() { // Không cho tạo đối tượng
     }
 
     // Tất cả khuôn (bản sao chỉ đọc)
+    // [Luồng] Gọi từ: ContentExamController.resolveSkillHint() dòng 578, ExamComposerService.shareLabel() dòng 328, ProgramRoadmapService.catalogRank() dòng 339, ProgramVersionSeeder.run() dòng 66, QuestionBankService.detail() dòng 129, QuestionBankService.templateName() dòng 427 … (+3 nơi khác)
     public static List<Seed> all() {
         return List.copyOf(SEEDS); // Sao chép danh sách
     }
 
     // Mã dạng câu -> mã khuôn
+    // [Luồng] Gọi từ: ContentExamController.questions() dòng 1736, ContentExamController.resolveMold() dòng 2251, ExamImportService.syncManualCards() dòng 1134, 1179, ExamImportService.confirmBulkAudio() dòng 1921, ExamImportService.saveCard() dòng 2573, LearnerRoadmapService.matchesPracticeSlot() dòng 453 … (+6 nơi khác)
     public static String templateCode(String typeCode) {
         return TYPE_TO_TEMPLATE.get(typeCode); // Tra map
     }
 
     // Mã khuôn -> các mã dạng câu dùng khuôn đó
+    // [Luồng] Gọi từ: ContentExamController.templateDetail() dòng 285, ExamImportService.structureCode() dòng 3523, ExamImportService.officialWritingNo() dòng 3531, LearnerRoadmapService.practiceHref() dòng 437, QuestionBankService.spec() dòng 79, SamplePaperSeeder.typeCode() dòng 341
     public static List<String> typeCodes(String templateCode) {
         List<String> codes = new ArrayList<>(); // Kết quả
         TYPE_TO_TEMPLATE.forEach((type, template) -> { // Duyệt map
@@ -147,11 +151,12 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: khai báo khuôn Nghe 1 câu (file nghe ở nhóm, 4 lựa chọn, chấm tự động; chọn tranh thì ảnh ở phương án)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void lis(String code, String name, String description, int zoneMin, int zoneMax,
                             DisplayMode display, String typeCode) { // display = hiển thị; typeCode = mã loại
         boolean image = display == DisplayMode.IMAGE_CHOICE; // Có phải chọn tranh không
         Track track = code.startsWith("TPL2") ? Track.TOPIK_II : Track.TOPIK_I; // Track theo tiền tố mã
-        add(new Seed(code, track, Skill.LISTENING, name, description, zoneMin, zoneMax, "nghe", // Tạo Seed và đăng ký
+        add(new Seed(code, track, Skill.LISTENING, name, description, zoneMin, zoneMax, "nghe", // Tạo Seed và đăng ký → QuestionTemplateCatalog.add() dòng 230
                 display, AnswerType.CHOICE_INDEX,
                 ResourceScope.GROUP, true, // phạm vi tài nguyên dùng chung theo nhóm, bắt buộc
                 image ? ResourceScope.OPTIONS : ResourceScope.NONE, image, // tiếp câu lệnh của dòng trên
@@ -160,10 +165,11 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: khai báo khuôn Nghe nhóm nhiều câu
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void lisGroup(String code, String name, String description, int zoneMin, int zoneMax,
                                  int childMin, int childMax, String... typeCodes) { // childMin = child tối thiểu; childMax = child tối đa; typeCodes = các mã loại
         Track track = typeCodes[0].startsWith("II") ? Track.TOPIK_II : Track.TOPIK_I; // Track theo mã dạng đầu tiên
-        add(new Seed(code, track, Skill.LISTENING, name, description, zoneMin, zoneMax, "nghe,nhóm", // Tạo Seed và đăng ký
+        add(new Seed(code, track, Skill.LISTENING, name, description, zoneMin, zoneMax, "nghe,nhóm", // Tạo Seed và đăng ký → QuestionTemplateCatalog.add() dòng 230
                 DisplayMode.SINGLE_CHOICE, AnswerType.CHOICE_INDEX,
                 ResourceScope.GROUP, true, ResourceScope.NONE, false, // phạm vi audio / đoạn văn (dùng chung theo nhóm hay không) và cờ bắt buộc
                 ResourceScope.NONE, false, ResourceScope.GROUP, 4, // phạm vi ảnh, cờ bắt buộc, phạm vi phương án, số phương án
@@ -171,10 +177,11 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: khai báo khuôn Đọc (đoạn văn ở nhóm, 4 lựa chọn)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void rea(String code, String name, String description, int zoneMin, int zoneMax,
                             DisplayMode display, int childMin, int childMax, String... typeCodes) { // display = hiển thị; childMin = child tối thiểu; childMax = child tối đa; typeCodes = các mã loại
         Track track = code.startsWith("TPL2") ? Track.TOPIK_II : Track.TOPIK_I; // Track
-        add(new Seed(code, track, Skill.READING, name, description, zoneMin, zoneMax, "đọc", // Tạo Seed và đăng ký
+        add(new Seed(code, track, Skill.READING, name, description, zoneMin, zoneMax, "đọc", // Tạo Seed và đăng ký → QuestionTemplateCatalog.add() dòng 230
                 display, AnswerType.CHOICE_INDEX,
                 ResourceScope.NONE, false, ResourceScope.NONE, false, // phạm vi audio / đoạn văn và cờ bắt buộc
                 ResourceScope.GROUP, true, ResourceScope.NONE, 4, // phạm vi ảnh, cờ bắt buộc, phạm vi phương án, số phương án
@@ -182,8 +189,9 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: khuôn Đọc có biểu đồ (ảnh không bắt buộc)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void reaChart(String code, String name, String description, int zoneMin, int zoneMax, String typeCode) {
-        add(new Seed(code, Track.TOPIK_II, Skill.READING, name, description, zoneMin, zoneMax, "đọc,biểu đồ", // Tạo Seed và đăng ký
+        add(new Seed(code, Track.TOPIK_II, Skill.READING, name, description, zoneMin, zoneMax, "đọc,biểu đồ", // Tạo Seed và đăng ký → QuestionTemplateCatalog.add() dòng 230
                 DisplayMode.SINGLE_CHOICE, AnswerType.CHOICE_INDEX,
                 ResourceScope.NONE, false, ResourceScope.GROUP, false, // phạm vi audio / đoạn văn và cờ bắt buộc
                 ResourceScope.GROUP, true, ResourceScope.NONE, 4, // phạm vi ảnh, cờ bắt buộc, phạm vi phương án, số phương án
@@ -191,6 +199,7 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: khuôn khai báo đầy đủ tham số, không gắn dạng câu
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void bare(String code, Track track, Skill skill, String name, String description,
                              int zoneMin, int zoneMax, String tags, DisplayMode display, AnswerType answer, // zoneMin = tối thiểu vùng; zoneMax = tối đa vùng; tags = nhãn; display = hiển thị; answer = đáp án
                              ResourceScope audio, boolean audioRequired, ResourceScope image, boolean imageRequired, // audio = âm thanh; audioRequired = âm thanh Required; image = ảnh; imageRequired = ảnh Required
@@ -203,11 +212,12 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: khai báo khuôn Viết (nhập văn bản, câu 53 có biểu đồ)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void wri(String code, String name, String description, int zoneMin, int zoneMax,
                             AnswerType answer, GradingMode grading, Integer minChars, Integer maxChars, // answer = đáp án; grading = chấm; minChars = tối thiểu Chars; maxChars = tối đa Chars
                             String rubric, String typeCode) { // rubric = rubric; typeCode = mã loại
         boolean chart = "TPL2-WRI-03".equals(code); // Câu 53 có biểu đồ
-        add(new Seed(code, Track.TOPIK_II, Skill.WRITING, name, description, zoneMin, zoneMax, "viết", // Tạo Seed và đăng ký
+        add(new Seed(code, Track.TOPIK_II, Skill.WRITING, name, description, zoneMin, zoneMax, "viết", // Tạo Seed và đăng ký → QuestionTemplateCatalog.add() dòng 230
                 DisplayMode.TEXT_INPUT, answer,
                 ResourceScope.NONE, false, // phạm vi tài nguyên và cờ bắt buộc
                 chart ? ResourceScope.GROUP : ResourceScope.NONE, chart, // tiếp câu lệnh của dòng trên
@@ -216,6 +226,7 @@ public final class  QuestionTemplateCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: thêm khuôn và gắn các mã dạng; 1 dạng trỏ 2 khuôn -> lỗi
+    // [Luồng] Gọi từ: QuestionTemplateCatalog.lis() dòng 159, QuestionTemplateCatalog.lisGroup() dòng 172, QuestionTemplateCatalog.rea() dòng 184, QuestionTemplateCatalog.reaChart() dòng 194, QuestionTemplateCatalog.wri() dòng 220
     private static void add(Seed seed, String... typeCodes) {
         SEEDS.add(seed); // Thêm khuôn
         for (String typeCode : typeCodes) { // Duyệt mã dạng

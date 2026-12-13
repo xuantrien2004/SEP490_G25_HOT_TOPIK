@@ -16,18 +16,21 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"); // Định dạng ngày giờ lịch sử
 
+    // [Luồng] Constructor private: ExamScoreCalculator là lớp tiện ích chỉ có hàm static (gọi thẳng ExamScoreCalculator.tênHàm(...)), không tạo đối tượng
     private ExamScoreCalculator() { // Không cho tạo đối tượng
     }
 
     // ===== TÍNH ĐIỂM 1 LẦN LÀM (không có map bài đã gửi GV) =====
+    // [Luồng] Gọi từ: LearnerExamController.result() dòng 355, ProgressService.buildMockBarStats() dòng 160
     public static ExamScoreDTO calculate(LearnerExamService.Paper paper,
                                          Map<Long, WritingSubmissionDTO> reviews, // reviews = đánh giá
                                          Map<String, String> creditedAnswers) { // creditedAnswers = credited Answers
-        return calculate(paper, reviews, creditedAnswers, null); // Gọi bản đầy đủ
+        return calculate(paper, reviews, creditedAnswers, null); // Gọi bản đầy đủ → ExamScoreCalculator.calculate() dòng 34
     }
 
     // ===== TÍNH ĐIỂM 1 LẦN LÀM =====
     // paper: đề + lượt làm (LearnerExamService.Paper); reviews: promptId -> bài Viết của lượt này; creditedAnswers: câu được tính đúng (đã kiểm tra khi làm)
+    // [Luồng] Gọi từ: ExamScoreCalculator.calculate() dòng 28, ProgressService.buildMockBarStats() dòng 160
     public static ExamScoreDTO calculate(LearnerExamService.Paper paper,
                                          Map<Long, WritingSubmissionDTO> reviews, // reviews = đánh giá
                                          Map<String, String> creditedAnswers, // creditedAnswers = credited Answers
@@ -102,7 +105,7 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
 
             for (LearnerExamService.WritingView w : paper.writing()) { // Duyệt từng câu Viết
                 // Chỉ dùng reviews của đúng lần làm này (attempt-scoped); không fallback sang sentByPrompt vì sentByPrompt chứa submission của các lần khác.
-                WritingSubmissionDTO sub = (reviews != null) ? reviews.get(w.id()) : null; // Bài Viết của lượt này cho đề này
+                WritingSubmissionDTO sub = (reviews != null) ? reviews.get(w.id()) : null; // Bài Viết của lượt này cho đề này → LearnerExamService.WritingView.id() dòng 45
 
                 Double score = null; // Điểm câu
                 String status = "NOT_SUBMITTED"; // Trạng thái câu
@@ -152,7 +155,7 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
                     if (w.no() == 51 || w.no() == 52) { // Câu 51/52: tự chấm bằng luật
                         boolean hasAns = com.hottopik.service.WritingSubmissionService.hasAnswer(w.no(), w.selected()); // Gọi WritingSubmissionService.hasAnswer(): có nội dung?
                         if (hasAns) { // Có
-                            Writing5152Evaluator.EvaluationResult eval = Writing5152Evaluator.evaluate( // Gọi Writing5152Evaluator.evaluate()
+                            Writing5152Evaluator.EvaluationResult eval = Writing5152Evaluator.evaluate( // Gọi Writing5152Evaluator.evaluate() dòng 41
                                     w.no(), w.selected(), w.keys1(), w.keys2(), w.modelAnswer()
                             );
                             score = eval.totalScore(); // Điểm
@@ -229,6 +232,8 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
         dto.setTotalMaxScore(totalMax); // Ghi tối đa
 
         double ratio = totalMax > 0 ? (totalEarned / totalMax) : 0.0; // Tỉ lệ đạt
+        // [Luồng] Nhãn xếp loại: gradeBadge/gradeCss ghi vào ExamScoreDTO → LearnerExamController.result() đưa DTO vào Model tên "scoreSummary"
+        //         → exam/result.html hiển thị bằng ${scoreSummary.gradeBadge} (chữ) và ${scoreSummary.gradeCss} (màu badge)
         if (ratio >= 0.80) { // >= 80%
             dto.setGradeBadge("Xuất sắc"); // Xuất sắc
             dto.setGradeCss("success"); // Màu xanh
@@ -244,17 +249,20 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
     }
 
     // ===== LỊCH SỬ CÁC LẦN LÀM (rút gọn) =====
+    // [Luồng] Gọi từ: LearnerExamController.result() dòng 359
     public static List<ExamScoreDTO.HistoryItem> calculateHistory(LearnerExamService.Paper paper) {
-        return calculateHistory(paper, null, null); // Gọi bản đầy đủ
+        return calculateHistory(paper, null, null); // Gọi bản đầy đủ → ExamScoreCalculator.calculateHistory() dòng 266
     }
 
     // ===== LỊCH SỬ CÁC LẦN LÀM (có điểm lần hiện tại) =====
+    // [Luồng] Gọi từ: LearnerExamController.result() dòng 359
     public static List<ExamScoreDTO.HistoryItem> calculateHistory(LearnerExamService.Paper paper, ExamScoreDTO currentScore) {
-        return calculateHistory(paper, currentScore, null); // Gọi bản đầy đủ
+        return calculateHistory(paper, currentScore, null); // Gọi bản đầy đủ → ExamScoreCalculator.calculateHistory() dòng 266
     }
 
     // ===== LỊCH SỬ CÁC LẦN LÀM =====
     // currentScore: điểm đã tính của lần đang xem; allReviews: attemptId -> (promptId -> bài Viết)
+    // [Luồng] Gọi từ: ExamScoreCalculator.calculateHistory() dòng 254, ExamScoreCalculator.calculateHistory() dòng 260
     public static List<ExamScoreDTO.HistoryItem> calculateHistory(LearnerExamService.Paper paper,
                                                                   ExamScoreDTO currentScore, // currentScore = điểm hiện tại
                                                                   Map<Long, Map<Long, WritingSubmissionDTO>> allReviews) { // allReviews = tất cả đánh giá
@@ -279,10 +287,10 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
                 item.setFormattedScore(currentScore.getFormattedTotalScore() + " / " + currentScore.getFormattedMaxScore()); // Chuỗi điểm
                 item.setGradeBadge(currentScore.getGradeBadge()); // Xếp loại
                 item.setGradeCss(currentScore.getGradeCss()); // Màu
-                item.setWaiting(currentScore.hasAnyWritingWaiting()); // Có câu chờ chấm
+                item.setWaiting(currentScore.hasAnyWritingWaiting()); // Có câu chờ chấm → ExamScoreDTO.hasAnyWritingWaiting() dòng 136
             } else { // Lần khác: tính lại
-                Map<String, String> answers = CheckedAnswers.read(a.getAnswersJson()); // Đáp án đã chọn của lần đó
-                Map<String, String> credited = CheckedAnswers.read(a.getCreditedAnswersJson()); // Câu được tính đúng của lần đó
+                Map<String, String> answers = CheckedAnswers.read(a.getAnswersJson()); // Đáp án đã chọn của lần đó → CheckedAnswers.read() dòng 15
+                Map<String, String> credited = CheckedAnswers.read(a.getCreditedAnswersJson()); // Câu được tính đúng của lần đó → CheckedAnswers.read() dòng 15
 
                 double mcEarned = 0.0; // Điểm trắc nghiệm
                 double mcMax = 0.0; // Tối đa trắc nghiệm
@@ -359,7 +367,7 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
                     totalMax += 100.0; // Tối đa thêm 100
                     Map<Long, WritingSubmissionDTO> attemptReviews = (allReviews != null) ? allReviews.get(a.getId()) : null; // Bài Viết của lần đó
                     for (LearnerExamService.WritingView w : paper.writing()) { // Duyệt câu Viết
-                        WritingSubmissionDTO sub = (attemptReviews != null) ? attemptReviews.get(w.id()) : null; // Bài của câu
+                        WritingSubmissionDTO sub = (attemptReviews != null) ? attemptReviews.get(w.id()) : null; // Bài của câu → LearnerExamService.WritingView.id() dòng 45
                         if (sub != null) { // Có bài
                             if ("graded".equalsIgnoreCase(sub.getStatus()) && sub.getTotalScore() != null) { // Đã chấm
                                 totalEarned += sub.getTotalScore(); // Cộng điểm GV
@@ -368,9 +376,9 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
                             }
                         } else { // Không có bài
                             if (w.no() == 51 || w.no() == 52) { // Câu 51/52
-                                String ans = answers.get("w" + w.id()); // Câu trả lời đã lưu (khóa "w" + id đề)
+                                String ans = answers.get("w" + w.id()); // Câu trả lời đã lưu (khóa "w" + id đề) → LearnerExamService.WritingView.id() dòng 45
                                 if (com.hottopik.service.WritingSubmissionService.hasAnswer(w.no(), ans)) { // Có nội dung
-                                    Writing5152Evaluator.EvaluationResult eval = Writing5152Evaluator.evaluate( // Tự chấm bằng luật
+                                    Writing5152Evaluator.EvaluationResult eval = Writing5152Evaluator.evaluate( // Tự chấm bằng luật → Writing5152Evaluator.evaluate() dòng 41
                                             w.no(), ans, w.keys1(), w.keys2(), w.modelAnswer()
                                     );
                                     totalEarned += eval.totalScore(); // Cộng điểm
@@ -383,7 +391,7 @@ public final class ExamScoreCalculator { // Lớp tiện ích tĩnh
                 totalEarned = Math.round(totalEarned * 100.0) / 100.0; // Làm tròn
                 item.setScore(totalEarned); // Điểm
                 item.setMaxScore(totalMax); // Tối đa
-                item.setFormattedScore(ExamScoreDTO.formatScore(totalEarned) + " / " + ExamScoreDTO.formatScore(totalMax)); // Chuỗi điểm
+                item.setFormattedScore(ExamScoreDTO.formatScore(totalEarned) + " / " + ExamScoreDTO.formatScore(totalMax)); // Chuỗi điểm → ExamScoreDTO.formatScore() dòng 63
                 item.setWaiting(anyWaiting); // Có câu chờ
 
                 double ratio = totalMax > 0 ? (totalEarned / totalMax) : 0.0; // Tỉ lệ

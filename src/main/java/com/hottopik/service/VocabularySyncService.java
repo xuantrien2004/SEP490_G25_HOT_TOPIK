@@ -38,6 +38,7 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
     // ===== MỞ 1 KẾT NỐI SSE MỚI =====
+    // [Luồng] Gọi từ: ContentVocabularyController.syncStream() dòng 971, TheoryController.syncStreamForLearner() dòng 630
     public SseEmitter createEmitter() {
         // Kết nối với thời hạn 5 phút
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT);
@@ -75,6 +76,7 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
     // Phát đến tất cả người dùng (Content Manager & Students)
     // action: VOCAB_SAVED, VOCAB_TOGGLED, TOPIC_CHANGED, BULK_CREATED, LEVEL_TOGGLED
     // payload: dữ liệu chi tiết đính kèm (id từ vựng, cấp độ, chủ đề, ...)
+    // [Luồng] Gọi từ: GrammarGroupService.broadcast() dòng 167, GrammarService.broadcast() dòng 306, VocabularyService.broadcastChange() dòng 87
     public void broadcast(String action, Map<String, Object> payload) {
         // Không có ai kết nối -> bỏ qua
         if (emitters.isEmpty()) {
@@ -108,6 +110,7 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
     }
 
     // ===== SỐ KẾT NỐI ĐANG MỞ =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public int getActiveClientCount() {
         return emitters.size(); // trả kết quả của emitters.size()
     }

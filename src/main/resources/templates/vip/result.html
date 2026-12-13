@@ -1,10 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/vip/result.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Kết quả thanh toán · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); font-family: var(--font-body); color: var(--ssak-text-main); display: flex; flex-direction: column;">
 
     <!-- TopBar Navigation -->
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <!-- Main Content -->
@@ -53,9 +59,11 @@
 
             <!-- Action buttons -->
             <div style="display: flex; gap: 14px; width: 100%;">
+                <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
                 <a th:href="@{/hom-nay}" class="btn-ssak-primary" style="flex: 1; height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 15px; font-weight: 800; border-radius: 14px;">
                     Vào học hôm nay ngay ➜
                 </a>
+                <!--/* [Luồng] liên kết: GET /goi-cua-toi → VipController.myPackage() dòng 34 */-->
                 <a th:href="@{/goi-cua-toi}" class="btn-ssak-outline" style="height: 48px; padding: 0 20px; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 14px; border-radius: 14px;">
                     Xem gói của tôi
                 </a>
@@ -65,6 +73,7 @@
     </main>
 
     <!-- Footer -->
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 

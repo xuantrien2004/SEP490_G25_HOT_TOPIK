@@ -1,32 +1,52 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/operation/premium-users.html =====
+  Trang này được render khi trình duyệt gọi: OperationSubscriptionController.premiumUsers() dòng 418 [GET /operation/premium-users] → controller trả về view "operation/premium-users" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - users ← OperationSubscriptionController.premiumUsers() dòng 422 gán = UserSubscriptionService.getActivePremiumUsers(page, 15) (Gọi UserSubscriptionService.getActivePremiumUsers() dòng 294: học viên có gói Premium còn hạn, 15 dòng/trang)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-admin">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/billing.html dòng 40 */-->
     <aside th:replace="~{fragments/billing :: sidebar}"></aside>
     <main class="bl-main">
+        <!--/* [Luồng] liên kết: GET /operation → OperationPortalController.dashboard() dòng 75 */-->
         <div class="bl-crumb"><a th:href="@{/operation}">Vận hành</a> › Học viên Premium</div>
         <h1 class="bl-title">Học viên đang dùng Premium</h1>
         <p class="bl-subtitle">Chỉ xem. Premium chỉ được cấp/gia hạn tự động sau khi thanh toán Sandbox được xác nhận.</p>
 
         <div class="bl-card bl-table-wrap" style="padding:0;margin-top:16px;">
+            <!--/* [Luồng] th:if chỉ hiện khi: users.empty ← Model "users" do OperationSubscriptionController.premiumUsers() dòng 422 gán = UserSubscriptionService.getActivePremiumUsers(page, 15) (Gọi UserSubscriptionService.getActivePremiumUsers() dòng 294: học viên có gói Premium còn hạn, 15 dòng/trang) */-->
             <div th:if="${users.empty}" class="bl-empty"><span class="icon">⭐</span>Chưa có học viên nào đang dùng Premium.</div>
+            <!--/* [Luồng] th:unless ẩn khi: users.empty ← Model "users" (xem đầu file) */-->
             <table class="bl-table" th:unless="${users.empty}">
                 <thead><tr><th>Học viên</th><th>Email</th><th>Gói</th><th>Bắt đầu</th><th>Hết hạn</th><th>Còn lại</th></tr></thead>
                 <tbody>
+                <!--/* [Luồng] th:each lặp qua: users.content ← Model "users" (xem đầu file) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                 <tr th:each="u : ${users.content}">
+                    <!--/* [Luồng] th:text hiển thị: u.userName ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) */-->
                     <td th:text="${u.userName}">Tên</td>
+                    <!--/* [Luồng] th:text hiển thị: u.userEmail ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) — userEmail được gán ở PlacementService.start() dòng 180, PracticeService.start() dòng 158 … */-->
                     <td th:text="${u.userEmail}">email</td>
+                    <!--/* [Luồng] th:text hiển thị: u.planName ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) — planName được gán ở SubscriptionPlanService.updatePlan() dòng 182, SubscriptionPlanService.requestPriceChange() dòng 236 */-->
                     <td th:text="${u.planName}">Premium</td>
+                    <!--/* [Luồng] th:text hiển thị: u.startsAtText ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) */-->
                     <td th:text="${u.startsAtText}">--</td>
+                    <!--/* [Luồng] th:text hiển thị: u.endsAtText ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) */-->
                     <td th:text="${u.endsAtText}">--</td>
+                    <!--/* [Luồng] th:classappend thêm class theo: u.expiringSoon ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: u.remainingDays ← phần tử của ${users.content} (th:each) (users ← Model, xem đầu file) */-->
                     <td><span class="bl-status" th:classappend="${u.expiringSoon} ? 'st-PENDING' : 'st-ACTIVE'"
                               th:text="${u.remainingDays >= 0 ? u.remainingDays + ' ngày' : 'Không thời hạn'}">30 ngày</span></td>
                 </tr>
                 </tbody>
             </table>
         </div>
+        <!--/* [Luồng] chèn fragment "pager" từ templates/fragments/billing.html dòng 123 */-->
         <div th:replace="~{fragments/billing :: pager(${users})}"></div>
     </main>
 </div>

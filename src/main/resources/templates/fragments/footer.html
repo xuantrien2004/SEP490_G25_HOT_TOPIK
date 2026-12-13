@@ -1,6 +1,12 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/footer.html =====
+  File fragment (mảnh giao diện dùng chung): footer. Được chèn vào: admin/vocabulary, exam/index, exam/result, guest/home, guest/trial, info/faq, info/terms, learner/coins, learner/dashboard, learner/home …. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
+<!--/* [Luồng] định nghĩa fragment "footer" */-->
+<!--/* [Luồng] được chèn ở: admin/vocabulary, exam/index, exam/result, guest/home … */-->
 <footer th:fragment="footer" class="ssak-footer mt-5 pb-5 pb-lg-4">
     <div style="max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; padding: 0 20px;">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 40px; flex-wrap: wrap;">
@@ -27,29 +33,43 @@
             <!-- Links: Dành cho Người học -->
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 <span style="font-weight: 800; font-size: 14px; color: var(--ssak-text-main); text-transform: uppercase; letter-spacing: 0.5px;">Góc học viên</span>
+                <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
                 <a th:href="@{/hom-nay}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Nhiệm vụ hôm nay</a>
+                <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                 <a th:href="@{/lo-trinh}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Lộ trình học theo ngày</a>
+                <!--/* [Luồng] liên kết: GET /luyen-tap → PracticeController.practiceIndex() dòng 114 */-->
                 <a th:href="@{/luyen-tap}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Luyện tập 3 kỹ năng</a>
+                <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
                 <a th:href="@{/de-thi}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Thi thử Full Mock & Mini</a>
+                <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
                 <a th:href="@{/ly-thuyet}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Sổ tay Lý thuyết TOPIK</a>
             </div>
 
             <!-- Links: Kỳ thi TOPIK -->
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 <span style="font-weight: 800; font-size: 14px; color: var(--ssak-text-main); text-transform: uppercase; letter-spacing: 0.5px;">Cẩm nang TOPIK</span>
+                <!--/* [Luồng] liên kết: GET /ve-topik → HomeController.aboutTopik() dòng 128 */-->
                 <a th:href="@{/ve-topik}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Cấu trúc bài thi TOPIK</a>
+                <!--/* [Luồng] liên kết: GET /ve-topik → HomeController.aboutTopik() dòng 128 */-->
                 <a th:href="@{/ve-topik(tab='levels')}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Thang điểm 6 cấp độ</a>
+                <!--/* [Luồng] liên kết: GET /ve-topik → HomeController.aboutTopik() dòng 128 */-->
                 <a th:href="@{/ve-topik(tab='tips')}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Tips & Kinh nghiệm phòng thi</a>
+                <!--/* [Luồng] liên kết: GET /lam-thu → HomeController.trial() dòng 149 */-->
                 <a th:href="@{/lam-thu}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Làm thử 8 câu miễn phí</a>
             </div>
 
             <!-- Links: Support & Docs -->
             <div style="display: flex; flex-direction: column; gap: 10px;">
                 <span style="font-weight: 800; font-size: 14px; color: var(--ssak-text-main); text-transform: uppercase; letter-spacing: 0.5px;">Hỗ trợ & Chính sách</span>
+                <!--/* [Luồng] liên kết: GET /faq → HomeController.faq() dòng 164 */-->
                 <a th:href="@{/faq}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Câu hỏi thường gặp (FAQ)</a>
+                <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Bảng giá gói VIP</a>
+                <!--/* [Luồng] liên kết: GET /terms → HomeController.terms() dòng 176 */-->
                 <a th:href="@{/terms}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Điều khoản dịch vụ</a>
+                <!--/* [Luồng] liên kết: GET /terms → HomeController.terms() dòng 176 */-->
                 <a th:href="@{/terms}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Chính sách bảo mật</a>
+                <!--/* [Luồng] liên kết: GET /ho-tro (không thấy controller xử lý) */-->
                 <a th:href="@{/ho-tro}" style="font-size: 14px; color: var(--ssak-text-muted); text-decoration: none;">Liên hệ ban quản trị</a>
             </div>
         </div>

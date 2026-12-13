@@ -54,16 +54,17 @@ public class FeedbackController { // khai báo class FeedbackController
     private final UserRepository userRepository;
 
     // Hàm phụ: xác định id người dùng hiện tại
+    // [Luồng] Gọi từ: FeedbackController.submitFeedback() dòng 80, FeedbackController.myFeedback() dòng 111
     private Long currentUserId(HttpSession session, Principal principal) {
         // Nếu có Principal (đăng nhập qua Spring Security) thì tra theo email
         if (principal != null) {
             // Tìm User theo email = principal.getName() trong dbo.users
-            User currentUser = userRepository.findByEmail(principal.getName()).orElse(null);
+            User currentUser = userRepository.findByEmail(principal.getName()).orElse(null); // → UserRepository.findByEmail() dòng 20
             // Tìm thấy thì trả id
             if (currentUser != null) return currentUser.getId();
         }
         // Không có Principal thì đọc người dùng từ session (luồng đăng nhập chính của hệ thống)
-        UserDTO loggedIn = session != null ? AuthHelper.getLoggedInUser(session) : null;
+        UserDTO loggedIn = session != null ? AuthHelper.getLoggedInUser(session) : null; // → AuthHelper.getLoggedInUser() dòng 16
         // Trả id hoặc null nếu chưa đăng nhập
         return loggedIn != null ? loggedIn.getId() : null;
     }
@@ -71,12 +72,12 @@ public class FeedbackController { // khai báo class FeedbackController
     // ===== GỬI / SỬA ĐÁNH GIÁ =====
     // URL: POST /api/feedback/submit, body JSON ReviewDTO {rating, comment}
     // Mỗi học viên chỉ có 1 đánh giá: lần đầu tạo mới, các lần sau cập nhật chính đánh giá đó
-    @PostMapping("/api/feedback/submit")
+    @PostMapping("/api/feedback/submit") // ← gọi từ: templates/guest/home.html dòng 524, templates/topik/index.html dòng 515
     // Trả JSON
     @ResponseBody
     public ResponseEntity<?> submitFeedback(@RequestBody ReviewDTO reviewDTO, HttpSession session, Principal principal) { // hàm submitFeedback: gửi góp ý (trả ResponseEntity<?>)
         // Lấy id người dùng hiện tại bằng hàm phụ ở trên
-        Long currentUserId = currentUserId(session, principal);
+        Long currentUserId = currentUserId(session, principal); // → FeedbackController.currentUserId() dòng 58
         // Chưa đăng nhập -> HTTP 401 kèm thông báo
         if (currentUserId == null) {
             // Trả ApiResponse(success=false, message=...)
@@ -85,7 +86,7 @@ public class FeedbackController { // khai báo class FeedbackController
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi ReviewService.saveReview(): kiểm tra dữ liệu, tạo mới hoặc cập nhật đánh giá (bảng dbo.reviews)
-            ReviewService.SaveResult result = reviewService.saveReview(currentUserId, reviewDTO);
+            ReviewService.SaveResult result = reviewService.saveReview(currentUserId, reviewDTO); // → ReviewService.saveReview() dòng 49
             // Thành công: result.created() = true nếu là đánh giá mới, false nếu là cập nhật
             return ResponseEntity.ok().body(new ApiResponse(true, result.created()
                     ? "Cảm ơn cậu đã gửi đánh giá! Đánh giá của cậu đã được đăng tải thành công." // tiếp biểu thức của dòng trên
@@ -102,16 +103,16 @@ public class FeedbackController { // khai báo class FeedbackController
     // ===== LẤY ĐÁNH GIÁ CỦA CHÍNH MÌNH =====
     // URL: GET /api/feedback/mine
     // Dùng để form đánh giá tự điền sẵn số sao và nội dung khi mở lại
-    @GetMapping("/api/feedback/mine")
+    @GetMapping("/api/feedback/mine") // ← gọi từ: static/js/review-form.js dòng 17
     // Trả JSON
     @ResponseBody
     public ResponseEntity<?> myFeedback(HttpSession session, Principal principal) { // hàm myFeedback: my góp ý (trả ResponseEntity<?>)
         // Lấy id người dùng hiện tại
-        Long currentUserId = currentUserId(session, principal);
+        Long currentUserId = currentUserId(session, principal); // → FeedbackController.currentUserId() dòng 58
         // Chưa đăng nhập -> HTTP 401 với {exists: false}
         if (currentUserId == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(java.util.Map.of("exists", false));
         // Gọi ReviewService.getMyReview(): tìm đánh giá của người dùng (Optional)
-        return reviewService.getMyReview(currentUserId)
+        return reviewService.getMyReview(currentUserId) // → ReviewService.getMyReview() dòng 87
                 // Có đánh giá: trả {exists, rating, comment, visible}
                 .<ResponseEntity<?>>map(r -> ResponseEntity.ok(java.util.Map.of(
                         // Đã có đánh giá

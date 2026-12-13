@@ -1,40 +1,71 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/grammar-list.html =====
+  Trang này được render khi trình duyệt gọi: TheoryController.grammarListByGroup() dòng 421 [GET /ly-thuyet/ngu-phap-nhom, GET /theory/grammar-list] → controller trả về view "theory/grammar-list" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← TheoryController.grammarListByGroup() dòng 423 gán = "Danh sách ngữ pháp theo nhóm" (Tiêu đề tab mặc định)
+  - activePage ← TheoryController.grammarListByGroup() dòng 425 gán = "theory" (Mục navbar đang sáng)
+  - isLoggedIn ← TheoryController.grammarListByGroup() dòng 429 gán = userId != null (Đã đăng nhập chưa)
+  - savedIds ← TheoryController.grammarListByGroup() dòng 431 gán = SavedGrammarService.getSavedGrammarIds(userId) (Gọi SavedGrammarService.getSavedGrammarIds() dòng 88: tập id ngữ pháp đã lưu (để tô ⭐ từng dòng))
+  - grammars ← TheoryController.grammarListByGroup() dòng 443 gán = java.util.Collections.emptyList() (Danh sách rỗng)
+  - errorMessage ← TheoryController.grammarListByGroup() dòng 445 gán = "Nhóm ngữ pháp này không tồn tại hoặc hiện không khả dụng." (Thông báo lỗi trên trang)
+  - group ← TheoryController.grammarListByGroup() dòng 450 gán = GrammarGroupService.getGroupById(groupId) (Nhóm đang xem)
+  - groupLevel ← TheoryController.grammarListByGroup() dòng 452 gán = group.getLevel() (Cấp của nhóm)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Danh sách ngữ pháp theo nhóm')}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0; padding: 0;">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
 <main style="max-width: 1000px; margin: 0 auto; padding: 32px; box-sizing: border-box;">
 
     <!-- Quay lại -->
     <div style="margin-bottom: 20px; font-size: 14px; color: #53646C; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <!--/* [Luồng] th:if chỉ hiện khi: isLoggedIn ← Model "isLoggedIn" do TheoryController.grammarListByGroup() dòng 429 gán = userId != null (Đã đăng nhập chưa) */-->
+        <!--/* [Luồng] liên kết: GET /ly-thuyet/ngu-phap-da-luu → TheoryController.savedGrammars() dòng 466 */-->
         <a th:if="${isLoggedIn}" th:href="@{/ly-thuyet/ngu-phap-da-luu}" style="order: 2; color: #9A6B00; background: #FBF0D3; border: 1.5px solid #F4C45A; padding: 6px 14px; border-radius: 12px; text-decoration: none; font-weight: 800; font-size: 13px;">⭐ Ngữ pháp đã lưu ➔</a>
         <!-- Giữ đúng cấp TOPIK khi quay lại; trước đây luôn về cấp 1 -->
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
+        <!--/* [Luồng] th:href href: groupLevel ← Model "groupLevel" do TheoryController.grammarListByGroup() dòng 452 gán = group.getLevel() (Cấp của nhóm) | groupLevel ← Model "groupLevel" (xem đầu file) */-->
         <a th:href="${groupLevel != null} ? @{/ly-thuyet(tab='grammar', level=${groupLevel})} : @{/ly-thuyet(tab='grammar')}" style="color: #2E7D67; text-decoration: none; font-weight: 700;">← Quay lại danh sách nhóm</a>
     </div>
 
     <div style="margin-bottom: 24px;">
+        <!--/* [Luồng] th:if chỉ hiện khi: group ← Model "group" do TheoryController.grammarListByGroup() dòng 450 gán = GrammarGroupService.getGroupById(groupId) (Nhóm đang xem) */-->
+        <!--/* [Luồng] th:text hiển thị: group.level ← Model "group" (xem đầu file) — level được gán ở GrammarGroupService.saveGroup() dòng 116 | group.groupNo ← Model "group" (xem đầu file) — groupNo được gán ở GrammarGroupService.saveGroup() dòng 117 */-->
         <span th:if="${group != null}" class="ssak-badge badge-sky" th:text="${'TOPIK ' + group.level + ' · Nhóm ' + group.groupNo}">TOPIK 1 · Nhóm 1</span>
+        <!--/* [Luồng] th:text hiển thị: group ← Model "group" (xem đầu file) | group.nameVi ← Model "group" (xem đầu file) — nameVi được gán ở GrammarGroupService.saveGroup() dòng 131 */-->
         <h1 style="font-family: var(--font-heading); font-size: 26px; font-weight: 800; margin: 8px 0 4px 0; color: #24363D;"
             th:text="${group != null ? group.nameVi : 'Danh sách mẫu ngữ pháp trong nhóm'}">
             Danh sách mẫu ngữ pháp trong nhóm
         </h1>
+        <!--/* [Luồng] th:if chỉ hiện khi: group ← Model "group" (xem đầu file) */-->
+        <!--/* [Luồng] th:text hiển thị: grammars ← Model "grammars" do TheoryController.grammarListByGroup() dòng 443 gán = java.util.Collections.emptyList() (Danh sách rỗng) */-->
         <span th:if="${group != null}" style="font-size: 14px; color: #53646C;" th:text="${#lists.size(grammars) + ' mẫu ngữ pháp'}">0 mẫu ngữ pháp</span>
     </div>
 
     <!-- Danh sách các mẫu ngữ pháp dạng thẻ card -->
     <div id="grammarCardList" style="display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 80px;">
+        <!--/* [Luồng] th:if chỉ hiện khi: grammars ← Model "grammars" (xem đầu file) | grammars.isEmpty ← Model "grammars" (xem đầu file) */-->
         <th:block th:if="${grammars != null and not grammars.isEmpty()}">
+            <!--/* [Luồng] th:each lặp qua: grammars ← Model "grammars" (xem đầu file) */-->
             <div th:each="g : ${grammars}" class="grammar-card" style="background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 16px; padding: 20px; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s;">
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: g.pattern ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — pattern được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 230, GrammarExcelService.buildGrammarForm() dòng 641 … */-->
                     <span class="korean-text" style="font-size: 18px; font-weight: 700; color: #2E7D67; display: block; margin-bottom: 4px;" th:text="${g.pattern}">-느니보다</span>
+                    <!--/* [Luồng] th:text hiển thị: g.translation ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — translation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 231, GrammarExcelService.buildGrammarForm() dòng 642 … */-->
                     <span style="font-size: 14px; color: #53646C;" th:text="${g.translation}">Bản dịch tiếng Việt...</span>
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
                 <!-- Lưu vào Sổ ngữ pháp; savedIds do TheoryController.grammarListByGroup nạp theo người đăng nhập -->
+                <!--/* [Luồng] th:data-id dữ liệu: g.id ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                <!--/* [Luồng] th:data-saved dữ liệu: savedIds ← Model "savedIds" do TheoryController.grammarListByGroup() dòng 431 gán = SavedGrammarService.getSavedGrammarIds(userId) (Gọi SavedGrammarService.getSavedGrammarIds() dòng 88: tập id ngữ pháp đã lưu (để tô ⭐ từng dòng)) | savedIds.contains ← Model "savedIds" (xem đầu file) | g.id ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <button type="button" class="save-grammar-btn save-grammar-compact"
                         th:data-id="${g.id}" th:data-saved="${savedIds != null and savedIds.contains(g.id)}"
                         onclick="toggleSaveGrammar(this, event)"
@@ -42,6 +73,15 @@
                     ☆ Lưu
                 </button>
                 <!-- Nút mở Popup truyền đầy đủ dữ liệu qua thuộc tính data-* -->
+                <!--/* [Luồng] th:data-pattern dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-translation dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-meaning dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-explanation dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-notes dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-isfrequent dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-importancelabel dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:data-exampleko dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) | g.examples ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — examples được gán ở GrammarExcelService.buildGrammarForm() dòng 657, GrammarService.saveGrammar() dòng 279 */-->
+                <!--/* [Luồng] th:data-examplevi dữ liệu: g ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) | g.examples ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — examples được gán ở GrammarExcelService.buildGrammarForm() dòng 657, GrammarService.saveGrammar() dòng 279 */-->
                 <button type="button"
                         th:data-pattern="${g?.pattern}"
                         th:data-translation="${g?.translation}"
@@ -60,6 +100,8 @@
             </div>
         </th:block>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: grammars ← Model "grammars" (xem đầu file) | grammars.isEmpty ← Model "grammars" (xem đầu file) */-->
+        <!--/* [Luồng] th:text hiển thị: errorMessage ← Model "errorMessage" do TheoryController.grammarListByGroup() dòng 445 gán = "Nhóm ngữ pháp này không tồn tại hoặc hiện không khả dụng." (Thông báo lỗi trên trang) | errorMessage ← Model "errorMessage" (xem đầu file) */-->
         <div th:if="${grammars == null or grammars.isEmpty()}" style="text-align: center; padding: 40px; color: #8C9BA2; font-style: italic;"
              th:text="${errorMessage != null ? errorMessage : 'Chưa có mẫu ngữ pháp nào trong nhóm này.'}">
             Chưa có mẫu ngữ pháp nào trong nhóm này.
@@ -129,6 +171,7 @@
 </div>
 
 <!-- Footer -->
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <script>

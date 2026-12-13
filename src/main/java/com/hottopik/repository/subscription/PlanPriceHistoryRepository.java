@@ -14,5 +14,6 @@ public interface PlanPriceHistoryRepository extends JpaRepository<PlanPriceHisto
 
     @Query(value = "SELECT h FROM PlanPriceHistory h WHERE (:planId IS NULL OR h.plan.id = :planId)", // lọc theo gói (null = tất cả)
             countQuery = "SELECT COUNT(h) FROM PlanPriceHistory h WHERE (:planId IS NULL OR h.plan.id = :planId)") // câu đếm
+    // [Luồng] Gọi từ: SubscriptionPlanService.getPriceHistory() dòng 286
     Page<PlanPriceHistory> search(@Param("planId") Long planId, Pageable pageable); // planId, phân trang
 }

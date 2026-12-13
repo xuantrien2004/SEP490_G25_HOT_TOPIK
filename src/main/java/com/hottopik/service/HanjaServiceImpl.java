@@ -37,6 +37,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     private final HanjaRootWordRepository hanjaRootWordRepository; // Truy vấn bảng nối chữ Hán - từ vựng
     private final VocabularyRepository vocabularyRepository; // Truy vấn/lưu từ vựng (từ liên quan)
 
+    // [Luồng] Constructor: Spring tự tạo bean HanjaServiceImpl và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired // Spring tiêm qua constructor này
     public HanjaServiceImpl(HanjaRootRepository hanjaRootRepository,
                             HanjaRootWordRepository hanjaRootWordRepository, // hanjaRootWordRepository = repo Hán tự gốc từ
@@ -51,7 +52,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     @PostConstruct // Spring gọi sau khi tiêm xong phụ thuộc
     public void init() {
         try { // bắt lỗi cho khối lệnh bên dưới
-            seedInitialHanjaRootsIfEmpty(); // Hàm phụ seedInitialHanjaRootsIfEmpty() (cuối file)
+            seedInitialHanjaRootsIfEmpty(); // Hàm phụ seedInitialHanjaRootsIfEmpty() (cuối file) → HanjaServiceImpl.seedInitialHanjaRootsIfEmpty() dòng 957
         } catch (Exception e) { // Lỗi seed không làm sập ứng dụng
             System.err.println("Notice: Hanja seed check: " + e.getMessage()); // Chỉ in cảnh báo ra console
         }
@@ -62,20 +63,21 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     @Override // Cài đặt method của interface
     @Transactional(readOnly = true) // Chỉ đọc
     public List<HanjaRootDTO> getAllHanjaRoots(String query, String status) {
-        List<HanjaRoot> roots = hanjaRootRepository.searchRoots(query, status); // Gọi HanjaRootRepository.searchRoots(): truy vấn tìm theo từ khóa và trạng thái
+        List<HanjaRoot> roots = hanjaRootRepository.searchRoots(query, status); // Gọi HanjaRootRepository.searchRoots() dòng 36: truy vấn tìm theo từ khóa và trạng thái
         List<HanjaRootDTO> result = new ArrayList<>(); // Danh sách DTO trả về
         for (HanjaRoot root : roots) { // Duyệt từng chữ Hán
-            result.add(convertToDTO(root)); // Hàm phụ convertToDTO(): entity -> DTO kèm từ liên quan
+            result.add(convertToDTO(root)); // Hàm phụ convertToDTO(): entity -> DTO kèm từ liên quan → HanjaServiceImpl.convertToDTO() dòng 390
         }
         return result; // Trả về controller
     }
 
     // ===== LẤY 1 CHỮ HÁN THEO ID =====
+    // [Luồng] Gọi từ: ContentHanjaController.getRootDetail() dòng 153, ContentHanjaController.deleteRoot() dòng 263, ContentHanjaController.viewHanjaWords() dòng 304, LearnerHanjaController.getRootDetail() dòng 67
     @Override
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     public HanjaRootDTO getHanjaRootById(Integer id) { // hàm getHanjaRootById: lấy Hán tự gốc theo id (trả HanjaRootDTO)
         return hanjaRootRepository.findById(id) // Tìm theo id
-                .map(this::convertToDTO) // Có -> chuyển DTO
+                .map(this::convertToDTO) // Có -> chuyển DTO → HanjaServiceImpl.convertToDTO() dòng 390
                 .orElse(null); // Không có -> null
     }
 
@@ -94,7 +96,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
             throw new IllegalArgumentException("Vui lòng nhập Âm Hán Việt!"); // báo lỗi: Vui lòng nhập Âm Hán Việt!
         }
         String cleanChar = dto.getHanjaChar().trim(); // Chữ Hán đã cắt khoảng trắng
-        if (hanjaRootRepository.existsByHanjaChar(cleanChar)) { // Gọi HanjaRootRepository.existsByHanjaChar(): kiểm tra trùng
+        if (hanjaRootRepository.existsByHanjaChar(cleanChar)) { // Gọi HanjaRootRepository.existsByHanjaChar() dòng 21: kiểm tra trùng
             throw new IllegalArgumentException("Chữ Hán '" + cleanChar + "' đã tồn tại trong hệ thống!"); // Trùng -> báo lỗi (controller hiển thị flash message)
         }
 
@@ -113,10 +115,10 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
 
         // Save related words nếu có
         if (dto.getRelatedWords() != null && !dto.getRelatedWords().isEmpty()) { // Có danh sách từ liên quan
-            saveRelatedWords(savedRoot, dto.getRelatedWords()); // Hàm phụ saveRelatedWords(): tạo/cập nhật từ vựng và bảng nối
+            saveRelatedWords(savedRoot, dto.getRelatedWords()); // Hàm phụ saveRelatedWords(): tạo/cập nhật từ vựng và bảng nối → HanjaServiceImpl.saveRelatedWords() dòng 343
         }
 
-        return convertToDTO(savedRoot); // Trả DTO mới về controller
+        return convertToDTO(savedRoot); // Trả DTO mới về controller → HanjaServiceImpl.convertToDTO() dòng 390
     }
 
     // ===== CẬP NHẬT CHỮ HÁN GỐC =====
@@ -128,7 +130,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy từ Hán Việt có ID: " + id)); // Không có -> lỗi
 
         String cleanChar = dto.getHanjaChar() != null ? dto.getHanjaChar().trim() : root.getHanjaChar(); // Chữ Hán mới (không gửi thì giữ cũ)
-        if (!root.getHanjaChar().equalsIgnoreCase(cleanChar) && hanjaRootRepository.existsByHanjaChar(cleanChar)) { // Đổi sang chữ khác mà chữ đó đã tồn tại
+        if (!root.getHanjaChar().equalsIgnoreCase(cleanChar) && hanjaRootRepository.existsByHanjaChar(cleanChar)) { // Đổi sang chữ khác mà chữ đó đã tồn tại → HanjaRootRepository.existsByHanjaChar() dòng 21
             throw new IllegalArgumentException("Chữ Hán '" + cleanChar + "' đã tồn tại!"); // Báo trùng
         }
 
@@ -146,11 +148,11 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
 
         // Chỉ cập nhật từ liên quan nếu explicitly cung cấp mảng (không null)
         if (dto.getRelatedWords() != null && !dto.getRelatedWords().isEmpty()) { // Có gửi danh sách từ liên quan (không rỗng)
-            hanjaRootWordRepository.deleteByRootId(savedRoot.getId()); // Xóa toàn bộ liên kết cũ của chữ Hán
-            saveRelatedWords(savedRoot, dto.getRelatedWords()); // Tạo lại liên kết theo danh sách mới
+            hanjaRootWordRepository.deleteByRootId(savedRoot.getId()); // Xóa toàn bộ liên kết cũ của chữ Hán → HanjaRootWordRepository.deleteByRootId() dòng 24
+            saveRelatedWords(savedRoot, dto.getRelatedWords()); // Tạo lại liên kết theo danh sách mới → HanjaServiceImpl.saveRelatedWords() dòng 343
         }
 
-        return convertToDTO(savedRoot); // Trả DTO đã cập nhật
+        return convertToDTO(savedRoot); // Trả DTO đã cập nhật → HanjaServiceImpl.convertToDTO() dòng 390
     }
 
     // ===== BẬT/TẮT TRẠNG THÁI CHỮ HÁN (ACTIVE <-> DRAFT) =====
@@ -166,26 +168,28 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
             root.setStatus("ACTIVE"); // Ngược lại -> ACTIVE (hiện với học viên)
         }
         HanjaRoot savedRoot = hanjaRootRepository.save(root); // Lưu DB
-        return convertToDTO(savedRoot); // Trả DTO
+        return convertToDTO(savedRoot); // Trả DTO → HanjaServiceImpl.convertToDTO() dòng 390
     }
 
     // ===== XÓA CHỮ HÁN GỐC =====
+    // [Luồng] Gọi từ: ContentHanjaController.deleteRoot() dòng 265
     @Override
     @Transactional // chạy trong giao dịch DB
     public void deleteHanjaRoot(Integer id) { // hàm deleteHanjaRoot: xóa Hán tự gốc
         if (!hanjaRootRepository.existsById(id)) { // Không tồn tại
             throw new IllegalArgumentException("Không tìm thấy từ Hán Việt có ID: " + id); // Báo lỗi
         }
-        hanjaRootWordRepository.deleteByRootId(id); // Xóa các liên kết trong bảng nối trước (tránh lỗi khóa ngoại)
+        hanjaRootWordRepository.deleteByRootId(id); // Xóa các liên kết trong bảng nối trước (tránh lỗi khóa ngoại) → HanjaRootWordRepository.deleteByRootId() dòng 24
         hanjaRootRepository.deleteById(id); // Xóa chữ Hán
     }
 
     // ===== DANH SÁCH TỪ LIÊN QUAN CỦA 1 CHỮ HÁN =====
+    // [Luồng] Gọi từ: ContentHanjaController.viewHanjaWords() dòng 326, ContentHanjaController.getWordsForRoot() dòng 373
     @Override
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     public List<HanjaWordDTO> getWordsByRootId(Integer rootId) { // hàm getWordsByRootId: lấy từ theo gốc id (trả List<HanjaWordDTO>)
         List<HanjaWordDTO> words = new ArrayList<>(); // Danh sách trả về
-        List<HanjaRootWord> links = hanjaRootWordRepository.findByHanjaRootId(rootId); // Lấy các dòng bảng nối của chữ Hán
+        List<HanjaRootWord> links = hanjaRootWordRepository.findByHanjaRootId(rootId); // Lấy các dòng bảng nối của chữ Hán → HanjaRootWordRepository.findByHanjaRootId() dòng 19
         for (HanjaRootWord link : links) { // Duyệt từng liên kết
             Vocabulary v = link.getVocabulary(); // Từ vựng được liên kết
             if (v != null) { // Bỏ liên kết hỏng
@@ -269,6 +273,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     }
 
     // ===== CẬP NHẬT 1 TỪ LIÊN QUAN =====
+    // [Luồng] Gọi từ: ContentHanjaController.updateWord() dòng 422
     @Override
     @Transactional // chạy trong giao dịch DB
     public HanjaWordDTO updateWord(Long vocabId, HanjaWordDTO dto) { // hàm updateWord: cập nhật từ (trả HanjaWordDTO)
@@ -302,13 +307,15 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
 
     // ===== GỠ 1 TỪ KHỎI CHỮ HÁN =====
     // Chỉ xóa liên kết trong bảng nối, bản ghi từ vựng vẫn giữ.
+    // [Luồng] Gọi từ: ContentHanjaController.deleteWord() dòng 459
     @Override
     @Transactional // chạy trong giao dịch DB
     public void deleteWord(Integer rootId, Long vocabId) { // hàm deleteWord: xóa từ
-        hanjaRootWordRepository.deleteByRootIdAndVocabId(rootId, vocabId); // Gọi HanjaRootWordRepository.deleteByRootIdAndVocabId()
+        hanjaRootWordRepository.deleteByRootIdAndVocabId(rootId, vocabId); // Gọi HanjaRootWordRepository.deleteByRootIdAndVocabId() dòng 29
     }
 
     // ===== BẬT/TẮT TRẠNG THÁI 1 TỪ LIÊN QUAN =====
+    // [Luồng] Gọi từ: ContentHanjaController.toggleWordStatus() dòng 494
     @Override
     @Transactional // chạy trong giao dịch DB
     public HanjaWordDTO toggleWordStatus(Long vocabId) { // hàm toggleWordStatus: bật/tắt từ trạng thái (trả HanjaWordDTO)
@@ -342,7 +349,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
             String hanjaWord = w.getHanjaWord() != null ? w.getHanjaWord().trim() : root.getHanjaChar(); // Chữ Hán ghép (thiếu thì dùng chữ gốc)
 
             // Find or create vocabulary
-            Vocabulary vocab = vocabularyRepository.findFirstByWordAndHanja(koWord, hanjaWord) // Gọi VocabularyRepository.findFirstByWordAndHanja(): tìm từ vựng đã có
+            Vocabulary vocab = vocabularyRepository.findFirstByWordAndHanja(koWord, hanjaWord) // Gọi VocabularyRepository.findFirstByWordAndHanja() dòng 34: tìm từ vựng đã có
                     .orElse(null);
 
             if (vocab == null) { // Chưa có -> tạo mới
@@ -379,9 +386,10 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
 
     // Hàm phụ convertToDTO(): ghép HanjaRoot với Vocabulary qua bảng nối HanjaRootWord thành relatedWords cho giao diện.
     // Đây là mapper dùng chung: chỉ kiểm tra v != null, chưa lọc trạng thái từ liên quan; khác bộ lọc quiz phía dưới.
+    // [Luồng] Gọi từ: HanjaServiceImpl.getAllHanjaRoots() dòng 69, HanjaServiceImpl.getHanjaRootById() dòng 80, HanjaServiceImpl.createHanjaRoot() dòng 121, HanjaServiceImpl.updateHanjaRoot() dòng 155, HanjaServiceImpl.toggleRootStatus() dòng 171, HanjaServiceImpl.getActiveHanjaRoots() dòng 1136
     private HanjaRootDTO convertToDTO(HanjaRoot root) {
         List<HanjaWordDTO> relatedWords = new ArrayList<>(); // Danh sách từ liên quan
-        List<HanjaRootWord> links = hanjaRootWordRepository.findByHanjaRootId(root.getId()); // Lấy liên kết của chữ Hán
+        List<HanjaRootWord> links = hanjaRootWordRepository.findByHanjaRootId(root.getId()); // Lấy liên kết của chữ Hán → HanjaRootWordRepository.findByHanjaRootId() dòng 19
         for (HanjaRootWord link : links) { // Duyệt liên kết
             Vocabulary v = link.getVocabulary(); // Từ vựng
             if (v != null) { // Bỏ liên kết hỏng
@@ -413,24 +421,28 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     }
 
     // ===== THỐNG KÊ (thẻ số liệu trên trang Content Manager) =====
+    // [Luồng] Gọi từ: ContentHanjaController.viewHanjaManagement() dòng 112, ContentPortalController.dashboard() dòng 176
     @Override
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     public long getTotalRootsCount() { // hàm getTotalRootsCount: lấy tổng Roots đếm (trả long)
         return hanjaRootRepository.count(); // Tổng số chữ Hán
     }
 
+    // [Luồng] Gọi từ: ContentHanjaController.viewHanjaManagement() dòng 114
     @Override // ghi đè hàm của lớp cha / interface
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     public long getActiveRootsCount() { // hàm getActiveRootsCount: lấy đang hoạt động Roots đếm (trả long)
-        return hanjaRootRepository.countByStatus("ACTIVE"); // Số chữ Hán ACTIVE
+        return hanjaRootRepository.countByStatus("ACTIVE"); // Số chữ Hán ACTIVE → HanjaRootRepository.countByStatus() dòng 39
     }
 
+    // [Luồng] Gọi từ: ContentHanjaController.viewHanjaManagement() dòng 116
     @Override // ghi đè hàm của lớp cha / interface
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     public long getDraftRootsCount() { // hàm getDraftRootsCount: lấy Draft Roots đếm (trả long)
-        return hanjaRootRepository.countByStatus("DRAFT"); // Số chữ Hán DRAFT
+        return hanjaRootRepository.countByStatus("DRAFT"); // Số chữ Hán DRAFT → HanjaRootRepository.countByStatus() dòng 39
     }
 
+    // [Luồng] Gọi từ: ContentHanjaController.viewHanjaManagement() dòng 118
     @Override // ghi đè hàm của lớp cha / interface
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     public long getTotalRelatedWordsCount() { // hàm getTotalRelatedWordsCount: lấy tổng Related từ đếm (trả long)
@@ -563,9 +575,9 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 Row row = sheet.getRow(r); // Dòng hiện tại
                 if (row == null) continue; // Dòng trống hoàn toàn
 
-                String hanjaChar = getCellString(row.getCell(0)); // Hàm phụ getCellString(): đọc ô thành chuỗi; cột 0 = Chữ Hán
-                String sinoVi = getCellString(row.getCell(1)); // Cột 1 = Âm Hán Việt
-                String koReading = getCellString(row.getCell(2)); // Cột 2 = Tiếng Hàn
+                String hanjaChar = getCellString(row.getCell(0)); // Hàm phụ getCellString(): đọc ô thành chuỗi; cột 0 = Chữ Hán → HanjaServiceImpl.getCellString() dòng 939
+                String sinoVi = getCellString(row.getCell(1)); // Cột 1 = Âm Hán Việt → HanjaServiceImpl.getCellString() dòng 939
+                String koReading = getCellString(row.getCell(2)); // Cột 2 = Tiếng Hàn → HanjaServiceImpl.getCellString() dòng 939
 
                 // If empty row, skip
                 if (hanjaChar.isEmpty() && sinoVi.isEmpty() && koReading.isEmpty()) { // Cả 3 trống -> bỏ qua
@@ -592,7 +604,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 seenInFile.add(upperChar); // Đánh dấu đã gặp
 
                 // Validation 3: Already exists in Database
-                if (hanjaRootRepository.existsByHanjaChar(upperChar)) { // Đã có trong DB
+                if (hanjaRootRepository.existsByHanjaChar(upperChar)) { // Đã có trong DB → HanjaRootRepository.existsByHanjaChar() dòng 21
                     existingInDbCount++; // Tăng đếm
                     result.getExistingInDbDetails().add("Dòng " + (r + 1) + ": Từ Hán '" + upperChar + "' (" + sinoVi + ") đã tồn tại trong hệ thống"); // Ghi chi tiết
                     continue;
@@ -601,10 +613,10 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 // Parse audio and related words flexibly
                 String audioUrl = ""; // Link âm thanh
                 String relatedRaw = ""; // Chuỗi từ liên quan thô
-                String col3 = getCellString(row.getCell(3)); // Cột 4
-                String col4 = getCellString(row.getCell(4)); // Cột 5
-                String col5 = getCellString(row.getCell(5)); // Cột 6 (định dạng cũ)
-                String col6 = getCellString(row.getCell(6)); // Cột 7 (định dạng cũ)
+                String col3 = getCellString(row.getCell(3)); // Cột 4 → HanjaServiceImpl.getCellString() dòng 939
+                String col4 = getCellString(row.getCell(4)); // Cột 5 → HanjaServiceImpl.getCellString() dòng 939
+                String col5 = getCellString(row.getCell(5)); // Cột 6 (định dạng cũ) → HanjaServiceImpl.getCellString() dòng 939
+                String col6 = getCellString(row.getCell(6)); // Cột 7 (định dạng cũ) → HanjaServiceImpl.getCellString() dòng 939
 
                 if (col3.contains("|")) { // Tự nhận dạng định dạng file: cột chứa "|" là cột từ liên quan
                     // col3 is related words
@@ -663,7 +675,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
             // Save valid items into database
             int successCount = 0; // Số chữ Hán lưu thành công
             for (HanjaRootDTO dto : validToSave) { // Lưu từng chữ Hán hợp lệ
-                createHanjaRoot(dto); // Gọi createHanjaRoot() (ở trên): kiểm tra và lưu chữ Hán + từ liên quan
+                createHanjaRoot(dto); // Gọi createHanjaRoot() (ở trên): kiểm tra và lưu chữ Hán + từ liên quan → HanjaServiceImpl.createHanjaRoot() dòng 88
                 successCount++; // Tăng đếm
                 result.getSuccessDetails().add("Thêm thành công: " + dto.getHanjaChar() + " (" + dto.getSinoVi() + " - " + dto.getKoReading() + ")"); // Ghi chi tiết thành công
             }
@@ -726,9 +738,9 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 Row row = sheet.getRow(r); // Dòng hiện tại
                 if (row == null) continue; // Bỏ dòng null
 
-                String hanjaChar = getCellString(row.getCell(0)); // Cột Chữ Hán
-                String sinoVi = getCellString(row.getCell(1)); // Cột Âm Hán Việt
-                String koReading = getCellString(row.getCell(2)); // Cột Tiếng Hàn
+                String hanjaChar = getCellString(row.getCell(0)); // Cột Chữ Hán → HanjaServiceImpl.getCellString() dòng 939
+                String sinoVi = getCellString(row.getCell(1)); // Cột Âm Hán Việt → HanjaServiceImpl.getCellString() dòng 939
+                String koReading = getCellString(row.getCell(2)); // Cột Tiếng Hàn → HanjaServiceImpl.getCellString() dòng 939
 
                 // If completely empty row, skip
                 if (hanjaChar.isEmpty() && sinoVi.isEmpty() && koReading.isEmpty()) { // Dòng trống -> bỏ qua
@@ -776,11 +788,11 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 seenDetails.put(upperChar, new String[]{sinoVi.trim(), koReading.trim()}); // Ghi nhớ dữ liệu dòng đầu tiên
 
                 // Check 3: Already exists in Database (Provide full source data for comparison!)
-                Optional<HanjaRoot> existingOpt = hanjaRootRepository.findByHanjaChar(upperChar); // Gọi HanjaRootRepository.findByHanjaChar(): đã có trong DB?
+                Optional<HanjaRoot> existingOpt = hanjaRootRepository.findByHanjaChar(upperChar); // Gọi HanjaRootRepository.findByHanjaChar() dòng 18: đã có trong DB?
                 if (existingOpt.isPresent()) { // Đã có
                     HanjaRoot dbRoot = existingOpt.get(); // Bản ghi DB
                     String formattedDate = dbRoot.getCreatedAt() != null ? dbRoot.getCreatedAt().format(dtf) : "N/A"; // Ngày tạo đã định dạng
-                    int countWords = hanjaRootWordRepository.findByHanjaRootId(dbRoot.getId()).size(); // Số từ liên quan hiện có
+                    int countWords = hanjaRootWordRepository.findByHanjaRootId(dbRoot.getId()).size(); // Số từ liên quan hiện có → HanjaRootWordRepository.findByHanjaRootId() dòng 19
 
                     preview.getExistingInDbRows().add(HanjaImportPreviewDTO.ExistingInDbDetail.builder() // Thêm vào danh sách đã có (dữ liệu file + dữ liệu DB)
                             .rowIndex(displayRow)
@@ -802,10 +814,10 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 // Parse audio and related words
                 String audioUrl = ""; // Âm thanh
                 String relatedRaw = ""; // Từ liên quan thô
-                String col3 = getCellString(row.getCell(3)); // Cột 4
-                String col4 = getCellString(row.getCell(4)); // Cột 5
-                String col5 = getCellString(row.getCell(5)); // Cột 6
-                String col6 = getCellString(row.getCell(6)); // Cột 7
+                String col3 = getCellString(row.getCell(3)); // Cột 4 → HanjaServiceImpl.getCellString() dòng 939
+                String col4 = getCellString(row.getCell(4)); // Cột 5 → HanjaServiceImpl.getCellString() dòng 939
+                String col5 = getCellString(row.getCell(5)); // Cột 6 → HanjaServiceImpl.getCellString() dòng 939
+                String col6 = getCellString(row.getCell(6)); // Cột 7 → HanjaServiceImpl.getCellString() dòng 939
 
                 if (col3.contains("|")) { // Nhận dạng định dạng (giống importExcel)
                     relatedRaw = col3; // cập nhật relatedRaw
@@ -903,13 +915,13 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 continue; // bỏ qua, xét phần tử tiếp theo
             }
             String cleanChar = dto.getHanjaChar().trim(); // Chữ Hán sạch
-            if (hanjaRootRepository.existsByHanjaChar(cleanChar)) { // Đã tồn tại (có thể do người khác thêm trong lúc xem trước)
+            if (hanjaRootRepository.existsByHanjaChar(cleanChar)) { // Đã tồn tại (có thể do người khác thêm trong lúc xem trước) → HanjaRootRepository.existsByHanjaChar() dòng 21
                 skippedChars.add(cleanChar); // Ghi bỏ qua
                 continue; // bỏ qua, xét phần tử tiếp theo
             }
             // Always ensure DRAFT status
             dto.setStatus("DRAFT"); // Ép DRAFT (không tin trạng thái client gửi)
-            createHanjaRoot(dto); // Gọi createHanjaRoot(): lưu chữ Hán + từ liên quan
+            createHanjaRoot(dto); // Gọi createHanjaRoot(): lưu chữ Hán + từ liên quan → HanjaServiceImpl.createHanjaRoot() dòng 88
             savedCount++; // Tăng đếm
             savedChars.add(cleanChar); // Ghi nhận
         }
@@ -923,6 +935,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     }
 
     // Hàm phụ: đọc 1 ô Excel thành chuỗi (chuỗi -> trim, số -> số nguyên, boolean -> "true/false", khác -> "")
+    // [Luồng] Gọi từ: HanjaServiceImpl.importExcel() dòng 578, 579, 580 …, HanjaServiceImpl.previewImportExcel() dòng 741, 742, 743 …
     private String getCellString(Cell cell) {
         if (cell == null) return ""; // Ô null
         switch (cell.getCellType()) { // Theo kiểu ô
@@ -1079,7 +1092,7 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
                 String wSino = w[2]; // Hán Việt
                 String wMeaning = w[3]; // Nghĩa
 
-                Vocabulary vocab = vocabularyRepository.findFirstByWordAndHanja(koWord, hanjaWord) // Tìm từ vựng đã có
+                Vocabulary vocab = vocabularyRepository.findFirstByWordAndHanja(koWord, hanjaWord) // Tìm từ vựng đã có → VocabularyRepository.findFirstByWordAndHanja() dòng 34
                         .orElse(null);
 
                 if (vocab == null) { // Chưa có -> tạo mới ACTIVE
@@ -1117,10 +1130,10 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     // ===== DANH SÁCH CHỮ HÁN CHO HỌC VIÊN ===== Lọc trạng thái ACTIVE ở cấp gốc và tìm theo query; convertToDTO dựng đủ dữ liệu để click gốc có thể hiển thị ngay. Gọi từ LearnerHanjaController/TheoryController.
     public List<HanjaRootDTO> getActiveHanjaRoots(String query) {
         // Only return ACTIVE roots for learner view
-        List<HanjaRoot> roots = hanjaRootRepository.searchRoots(query, "ACTIVE"); // Chỉ lấy chữ Hán ACTIVE
+        List<HanjaRoot> roots = hanjaRootRepository.searchRoots(query, "ACTIVE"); // Chỉ lấy chữ Hán ACTIVE → HanjaRootRepository.searchRoots() dòng 36
         List<HanjaRootDTO> result = new ArrayList<>(); // Danh sách DTO
         for (HanjaRoot root : roots) { // Duyệt
-            result.add(convertToDTO(root)); // Chuyển DTO kèm từ liên quan
+            result.add(convertToDTO(root)); // Chuyển DTO kèm từ liên quan → HanjaServiceImpl.convertToDTO() dòng 390
         }
         return result; // Trả về controller
     }
@@ -1132,14 +1145,14 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     // Một Vocabulary có thể liên kết nhiều gốc nên danh sách hiện chưa bảo đảm không lặp vocabularyId.
     public List<HanjaQuizQuestionDTO> getRandomQuizQuestions(int count) {
         // Collect all active words with their roots
-        List<HanjaRoot> activeRoots = hanjaRootRepository.searchRoots(null, "ACTIVE"); // Tất cả chữ Hán ACTIVE
+        List<HanjaRoot> activeRoots = hanjaRootRepository.searchRoots(null, "ACTIVE"); // Tất cả chữ Hán ACTIVE → HanjaRootRepository.searchRoots() dòng 36
 
         // Build a flat list of (word, root) pairs for quiz
         List<HanjaQuizQuestionDTO> allCandidates = new ArrayList<>(); // Danh sách câu hỏi ứng viên
         List<String> allMeanings = new ArrayList<>();  // pool for decoys
 
         for (HanjaRoot root : activeRoots) { // Duyệt chữ Hán
-            List<HanjaRootWord> links = hanjaRootWordRepository.findByHanjaRootId(root.getId()); // Lấy từ liên quan
+            List<HanjaRootWord> links = hanjaRootWordRepository.findByHanjaRootId(root.getId()); // Lấy từ liên quan → HanjaRootWordRepository.findByHanjaRootId() dòng 19
             for (HanjaRootWord link : links) { // Duyệt từng từ
                 Vocabulary v = link.getVocabulary(); // Từ vựng
                 if (v != null && "ACTIVE".equals(v.getStatus()) // Chỉ lấy từ ACTIVE có từ tiếng Hàn và nghĩa
@@ -1213,10 +1226,11 @@ public class HanjaServiceImpl implements HanjaService { // Cài đặt interface
     @Override // ghi đè hàm của lớp cha / interface
     @Transactional(readOnly = true) // chạy trong giao dịch DB
     // ===== THỐNG KÊ KHO HÁN TỰ CHO HỌC VIÊN ===== Thống kê kho dùng chung: totalRoots/totalWords là tổng DB, activeRoots riêng gốc ACTIVE; không phải tiến độ cá nhân.
+    // [Luồng] Gọi từ: LearnerHanjaController.getStats() dòng 100, TheoryController.hanja() dòng 358
     public Map<String, Object> getLearnerStats() {
         Map<String, Object> stats = new LinkedHashMap<>(); // Map giữ thứ tự
         stats.put("totalRoots", hanjaRootRepository.count()); // Tổng chữ Hán
-        stats.put("activeRoots", hanjaRootRepository.countByStatus("ACTIVE")); // Chữ Hán ACTIVE
+        stats.put("activeRoots", hanjaRootRepository.countByStatus("ACTIVE")); // Chữ Hán ACTIVE → HanjaRootRepository.countByStatus() dòng 39
         stats.put("totalWords", hanjaRootWordRepository.count()); // Tổng liên kết từ
         return stats; // Trả về controller
     }

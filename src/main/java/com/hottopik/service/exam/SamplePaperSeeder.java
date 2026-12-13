@@ -47,6 +47,7 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     private final MediaStorageService storage; // Dịch vụ lưu file
 
     // Constructor: Spring tiêm phụ thuộc
+    // [Luồng] Constructor: Spring tự tạo bean SamplePaperSeeder và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public SamplePaperSeeder(ExamSourceRepository sources, ExamRepository exams, QuestionRepository questions,
                               QuestionGroupRepository groups, WritingPromptRepository writings, // groups = nhóm; writings = writings
                               MediaAssetRepository media, MediaStorageService storage) { // media = media; storage = lưu trữ
@@ -64,15 +65,16 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // Hàm phụ: phân bố số câu cho từng khuôn của 1 track trong đề mẫu số paper (đề 1 lấy số câu con tối thiểu, đề 2 tối đa)
+    // [Luồng] Gọi từ: SamplePaperSeeder.seedPaper() dòng 125
     static List<Slot> plan(Track track, int paper) {
         int listen = 1; // Số câu Nghe tiếp theo
         int read = track == Track.TOPIK_I ? 31 : 1; // Số câu Đọc tiếp theo (TOPIK I bắt đầu 31)
         List<Slot> slots = new ArrayList<>(); // Kết quả
-        for (QuestionTemplateCatalog.Seed seed : QuestionTemplateCatalog.all()) { // Duyệt khuôn
+        for (QuestionTemplateCatalog.Seed seed : QuestionTemplateCatalog.all()) { // Duyệt khuôn → QuestionTemplateCatalog.all() dòng 133
             if (seed.track() != track) continue; // Khác track -> bỏ
             if (seed.skill() == Skill.WRITING) { // Khuôn Viết
                 int no = 50 + Integer.parseInt(seed.code().substring(seed.code().length() - 2)); // Số câu = 50 + 2 số cuối mã (VD WRI-03 -> 53)
-                slots.add(checked(track, seed, List.of(no))); // Thêm slot
+                slots.add(checked(track, seed, List.of(no))); // Thêm slot → SamplePaperSeeder.checked() dòng 93
                 continue; // bỏ qua, xét phần tử tiếp theo
             }
             int count = paper == 1 ? seed.childMin() : seed.childMax(); // Số câu của khuôn
@@ -81,14 +83,15 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
             for (int i = 0; i < count; i++) nos.add(start + i); // Thêm số liên tiếp
             if (seed.skill() == Skill.LISTENING) listen += count; // Tăng con trỏ Nghe
             else read += count; // Tăng con trỏ Đọc
-            slots.add(checked(track, seed, nos)); // Thêm slot
+            slots.add(checked(track, seed, nos)); // Thêm slot → SamplePaperSeeder.checked() dòng 93
         }
         return List.copyOf(slots); // Trả danh sách
     }
 
     // Hàm phụ: kiểm tra số câu nằm trong phần thi rồi tạo Slot
+    // [Luồng] Gọi từ: SamplePaperSeeder.plan() dòng 77, 86
     private static Slot checked(Track track, QuestionTemplateCatalog.Seed seed, List<Integer> nos) {
-        QuestionTypeCatalog.Section section = QuestionTypeCatalog.section(track, seed.skill()) // Phần thi của kỹ năng
+        QuestionTypeCatalog.Section section = QuestionTypeCatalog.section(track, seed.skill()) // Phần thi của kỹ năng → QuestionTypeCatalog.section() dòng 227
                 .orElseThrow(() -> new IllegalStateException("Không có phần " + seed.skill() + " của " + track));
         for (int no : nos) { // Duyệt số câu
             if (no < section.firstNo() || no > section.lastNo()) { // Ngoài phạm vi -> lỗi
@@ -99,6 +102,7 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // ===== CHẠY KHI KHỞI ĐỘNG =====
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Override
     @Transactional // 1 transaction
     public void run(ApplicationArguments args) {
@@ -109,15 +113,16 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
         }
         for (Track track : Track.values()) { // Mỗi track
             for (int paper = 1; paper <= 2; paper++) { // 2 đề
-                seedPaper(track, paper, paper == 1); // Đề 1 phát hành, đề 2 nháp
+                seedPaper(track, paper, paper == 1); // Đề 1 phát hành, đề 2 nháp → SamplePaperSeeder.seedPaper() dòng 124
             }
         }
         log.info("Đã thêm 4 đề mẫu. Mỗi dạng TOPIK I và TOPIK II có trong Đề mẫu 1 (đã phát hành) và Đề mẫu 2 (nháp)."); // Ghi log
     }
 
     // Hàm phụ: tạo 1 đề mẫu (nguồn đề + câu + đề thi, đề 1 thì phát hành kèm mini)
+    // [Luồng] Gọi từ: SamplePaperSeeder.run() dòng 116
     private void seedPaper(Track track, int paper, boolean publish) {
-        List<Slot> slots = plan(track, paper); // Phân bố câu
+        List<Slot> slots = plan(track, paper); // Phân bố câu → SamplePaperSeeder.plan() dòng 69
         int count = slots.stream().mapToInt(s -> s.numbers().size()).sum(); // Tổng số câu
         ExamSource source = new ExamSource(); // Nguồn đề mới
         source.setName(track.getLabel() + " · Đề mẫu " + paper); // Tên
@@ -130,31 +135,31 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
         source.setCreatedBy("Hệ thống"); // Người tạo
         source.setActivatedAt(LocalDateTime.now()); // Thời điểm kích hoạt
         sources.save(source); // Lưu DB
-        storeMedia(source); // Hàm phụ storeMedia(): file media demo
+        storeMedia(source); // Hàm phụ storeMedia(): file media demo → SamplePaperSeeder.storeMedia() dòng 311
 
         List<Question> created = new ArrayList<>(); // Câu Nghe/Đọc đã tạo
         List<WritingPrompt> createdWriting = new ArrayList<>(); // Đề Viết đã tạo
         for (Slot slot : slots) { // Duyệt slot
-            QuestionTemplateCatalog.Seed seed = QuestionTemplateCatalog.all().stream() // Tìm khuôn theo mã
+            QuestionTemplateCatalog.Seed seed = QuestionTemplateCatalog.all().stream() // Tìm khuôn theo mã → QuestionTemplateCatalog.all() dòng 133
                     .filter(s -> s.code().equals(slot.templateCode()))
                     .findFirst() // lấy phần tử đầu tiên
                     .orElseThrow(); // không có thì báo lỗi
             if (seed.skill() == Skill.WRITING) { // Khuôn Viết
-                createdWriting.add(writing(source, seed, paper, slot.numbers().get(0))); // Hàm phụ writing(): tạo đề Viết
+                createdWriting.add(writing(source, seed, paper, slot.numbers().get(0))); // Hàm phụ writing(): tạo đề Viết → SamplePaperSeeder.writing() dòng 286
             } else { // trường hợp còn lại
-                created.addAll(questions(source, seed, paper, slot.numbers())); // Hàm phụ questions(): tạo nhóm + câu
+                created.addAll(questions(source, seed, paper, slot.numbers())); // Hàm phụ questions(): tạo nhóm + câu → SamplePaperSeeder.questions() dòng 237
             }
         }
 
         Exam exam = new Exam(); // Đề thi mới
-        exam.setCode(Codes.temporary()); // Mã tạm
+        exam.setCode(Codes.temporary()); // Mã tạm → Codes.temporary() dòng 15
         exam.setName(source.getName()); // Tên
         exam.setTrack(track); // Track
         exam.setKind(ExamKind.FULL); // Đề đầy đủ
-        exam.setSeqNo(exams.maxSeqNo(track, ExamKind.FULL) + 1); // Số thứ tự tiếp theo
+        exam.setSeqNo(exams.maxSeqNo(track, ExamKind.FULL) + 1); // Số thứ tự tiếp theo → ExamRepository.maxSeqNo() dòng 56
         exam.setSource(source); // Nguồn
         exam.setCreatedBy("Hệ thống"); // Người tạo
-        for (QuestionTypeCatalog.Section section : QuestionTypeCatalog.sections(track)) { // Thời gian từng phần theo catalog
+        for (QuestionTypeCatalog.Section section : QuestionTypeCatalog.sections(track)) { // Thời gian từng phần theo catalog → QuestionTypeCatalog.sections() dòng 213
             switch (section.skill()) { // xét theo giá trị section.skill()
                 case LISTENING -> exam.setListeningMinutes(section.minutes()); // Phút Nghe
                 case READING -> exam.setReadingMinutes(section.minutes()); // Phút Đọc
@@ -182,19 +187,20 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
             }
         }
         exams.save(exam); // Lưu
-        if (publish) publishMinis(exam); // Đề 1 -> tạo các đề mini
+        if (publish) publishMinis(exam); // Đề 1 -> tạo các đề mini → SamplePaperSeeder.publishMinis() dòng 195
     }
 
     // Hàm phụ: tạo đề mini cho từng phần có câu của đề gốc
+    // [Luồng] Gọi từ: SamplePaperSeeder.seedPaper() dòng 190
     private void publishMinis(Exam parent) {
-        for (QuestionTypeCatalog.Section section : QuestionTypeCatalog.sections(parent.getTrack())) { // Duyệt phần thi
+        for (QuestionTypeCatalog.Section section : QuestionTypeCatalog.sections(parent.getTrack())) { // Duyệt phần thi → QuestionTypeCatalog.sections() dòng 213
             ExamKind kind = ExamKind.valueOf(section.skill().name()); // Loại mini theo kỹ năng
-            if (kind == ExamKind.WRITING && parent.writingPrompts().isEmpty()) continue; // Viết mà không có đề Viết -> bỏ
+            if (kind == ExamKind.WRITING && parent.writingPrompts().isEmpty()) continue; // Viết mà không có đề Viết -> bỏ → Exam.writingPrompts() dòng 120
             if (kind != ExamKind.WRITING && parent.getItems().stream().noneMatch(it -> it.getSection() == section.skill())) { // Phần không có câu -> bỏ
                 continue; // bỏ qua, xét phần tử tiếp theo
             }
             Exam mini = new Exam(); // Đề mini mới
-            mini.setCode(Codes.temporary()); // Mã tạm
+            mini.setCode(Codes.temporary()); // Mã tạm → Codes.temporary() dòng 15
             mini.setKind(kind); // Loại
             mini.setTrack(parent.getTrack()); // Track
             mini.setParent(parent); // Đề gốc
@@ -227,8 +233,9 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // Hàm phụ: tạo 1 nhóm và các câu Nghe/Đọc demo cho 1 khuôn
+    // [Luồng] Gọi từ: SamplePaperSeeder.seedPaper() dòng 150
     private List<Question> questions(ExamSource source, QuestionTemplateCatalog.Seed seed, int paper, List<Integer> nos) {
-        String typeCode = typeCode(seed.code()); // Mã dạng của khuôn
+        String typeCode = typeCode(seed.code()); // Mã dạng của khuôn → SamplePaperSeeder.typeCode() dòng 340
         QuestionGroup group = new QuestionGroup(); // Nhóm mới
         group.setSource(source); // Nguồn
         group.setTypeCode(typeCode); // Mã dạng
@@ -245,7 +252,7 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
         }
         groups.save(group); // Lưu nhóm
         List<Question> saved = new ArrayList<>(); // Câu đã lưu
-        String[] options = options(seed); // Lựa chọn theo cách hiển thị
+        String[] options = options(seed); // Lựa chọn theo cách hiển thị → SamplePaperSeeder.options() dòng 348
         for (int no : nos) { // Mỗi số câu 1 câu hỏi
             int answer = (no % 4) + 1; // Đáp án xoay vòng
             Question q = new Question(); // Câu mới
@@ -265,8 +272,8 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
             q.setExplanationVi("Đề mẫu " + paper + " · " + seed.code() + " · " + seed.name() + ". Đáp án " + answer + "."); // Giải thích
             q.setPurpose(QuestionPurpose.EXAM); // Dùng trong đề thi
             q.setStatus(QuestionStatus.ACTIVE); // ACTIVE
-            q.setContentHash(ExamImportValidator.contentHash(q.getPromptKo(), group.getPassageKo(), group.getScriptKo(), options)); // Băm nội dung chống trùng
-            q.setCode(Codes.temporary()); // Mã tạm
+            q.setContentHash(ExamImportValidator.contentHash(q.getPromptKo(), group.getPassageKo(), group.getScriptKo(), options)); // Băm nội dung chống trùng → ExamImportValidator.contentHash() dòng 655
+            q.setCode(Codes.temporary()); // Mã tạm → Codes.temporary() dòng 15
             questions.save(q); // Lưu
             q.setCode(String.format("E%04d", q.getId())); // Mã chính thức
             saved.add(q); // Thêm vào kết quả
@@ -275,6 +282,7 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // Hàm phụ: tạo 1 đề Viết demo
+    // [Luồng] Gọi từ: SamplePaperSeeder.seedPaper() dòng 148
     private WritingPrompt writing(ExamSource source, QuestionTemplateCatalog.Seed seed, int paper, int no) {
         WritingPrompt p = new WritingPrompt(); // Đề Viết mới
         p.setSource(source); // Nguồn
@@ -292,33 +300,35 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
         if ("TPL2-WRI-03".equals(seed.code())) p.setChartImage("bieu-do.png"); // Câu 53 có biểu đồ
         p.setRubricNote(seed.rubric()); // Tiêu chí chấm
         p.setStatus(QuestionStatus.ACTIVE); // ACTIVE
-        p.setCode(Codes.temporary()); // Mã tạm
+        p.setCode(Codes.temporary()); // Mã tạm → Codes.temporary() dòng 15
         writings.save(p); // Lưu
         p.setCode(String.format("W%04d", p.getId())); // Mã chính thức W0001...
         return p; // Trả đề
     }
 
     // Hàm phụ: lưu bộ file media demo cho nguồn đề
+    // [Luồng] Gọi từ: SamplePaperSeeder.seedPaper() dòng 138
     private void storeMedia(ExamSource source) {
-        byte[] mp3 = mpegFrame(); // Dữ liệu mp3
-        put(source, "nghe.mp3", MediaKind.AUDIO, mp3); // File nghe
-        put(source, "a1.png", MediaKind.IMAGE, png(new Color(196, 60, 50), "1")); // Ảnh 1
-        put(source, "a2.png", MediaKind.IMAGE, png(new Color(40, 90, 170), "2")); // Ảnh 2
-        put(source, "a3.png", MediaKind.IMAGE, png(new Color(46, 125, 80), "3")); // Ảnh 3
-        put(source, "a4.png", MediaKind.IMAGE, png(new Color(210, 130, 40), "4")); // Ảnh 4
-        put(source, "bieu-do.png", MediaKind.IMAGE, chartPng()); // Ảnh biểu đồ
+        byte[] mp3 = mpegFrame(); // Dữ liệu mp3 → SamplePaperSeeder.mpegFrame() dòng 363
+        put(source, "nghe.mp3", MediaKind.AUDIO, mp3); // File nghe → SamplePaperSeeder.put() dòng 323
+        put(source, "a1.png", MediaKind.IMAGE, png(new Color(196, 60, 50), "1")); // Ảnh 1 → SamplePaperSeeder.put() dòng 323 → SamplePaperSeeder.png() dòng 375
+        put(source, "a2.png", MediaKind.IMAGE, png(new Color(40, 90, 170), "2")); // Ảnh 2 → SamplePaperSeeder.put() dòng 323 → SamplePaperSeeder.png() dòng 375
+        put(source, "a3.png", MediaKind.IMAGE, png(new Color(46, 125, 80), "3")); // Ảnh 3 → SamplePaperSeeder.put() dòng 323 → SamplePaperSeeder.png() dòng 375
+        put(source, "a4.png", MediaKind.IMAGE, png(new Color(210, 130, 40), "4")); // Ảnh 4 → SamplePaperSeeder.put() dòng 323 → SamplePaperSeeder.png() dòng 375
+        put(source, "bieu-do.png", MediaKind.IMAGE, chartPng()); // Ảnh biểu đồ → SamplePaperSeeder.put() dòng 323 → SamplePaperSeeder.chartPng() dòng 389
     }
 
     // Hàm phụ: lưu 1 file media và bản ghi MediaAsset
+    // [Luồng] Gọi từ: SamplePaperSeeder.storeMedia() dòng 313, 314, 315 …
     private void put(ExamSource source, String filename, MediaKind kind, byte[] bytes) {
         try { // bắt lỗi cho khối lệnh bên dưới
-            Path path = storage.storeMedia(source.getId(), filename, new ByteArrayInputStream(bytes)); // Ghi file
+            Path path = storage.storeMedia(source.getId(), filename, new ByteArrayInputStream(bytes)); // Ghi file → MediaStorageService.storeMedia() dòng 106
             MediaAsset asset = new MediaAsset(); // Bản ghi
             asset.setSource(source); // Nguồn
             asset.setFilename(filename); // Tên
             asset.setKind(kind); // Loại
             asset.setSizeBytes(bytes.length); // Kích thước
-            asset.setStoragePath(storage.toStored(path)); // Đường dẫn
+            asset.setStoragePath(storage.toStored(path)); // Đường dẫn → MediaStorageService.toStored() dòng 116
             media.save(asset); // Lưu DB
         } catch (IOException e) { // Lỗi
             throw new UncheckedIOException(e); // báo lỗi
@@ -326,13 +336,15 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // Hàm phụ: mã dạng đầu tiên của khuôn (tối đa 10 ký tự)
+    // [Luồng] Gọi từ: SamplePaperSeeder.questions() dòng 238
     private static String typeCode(String template) {
-        List<String> codes = QuestionTemplateCatalog.typeCodes(template); // Các mã dạng
+        List<String> codes = QuestionTemplateCatalog.typeCodes(template); // Các mã dạng → QuestionTemplateCatalog.typeCodes() dòng 145
         String code = codes.isEmpty() ? "CUSTOM" : codes.get(0); // Không có -> CUSTOM
         return code.length() > 10 ? code.substring(0, 10) : code; // Cắt 10 ký tự
     }
 
     // Hàm phụ: 4 lựa chọn demo theo cách hiển thị
+    // [Luồng] Gọi từ: SamplePaperSeeder.questions() dòng 255
     private static String[] options(QuestionTemplateCatalog.Seed seed) {
         if (seed.displayMode() == DisplayMode.IMAGE_CHOICE) { // Chọn tranh
             return new String[]{"a1.png", "a2.png", "a3.png", "a4.png"}; // trả new String[]{"a1.png", "a2.png", "a3.png", "a4.pn…
@@ -347,6 +359,7 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // Hàm phụ mpegFrame(): một khung MPEG-1 Layer III để trình duyệt nhận ra file nghe.
+    // [Luồng] Gọi từ: SamplePaperSeeder.storeMedia() dòng 312
     private static byte[] mpegFrame() {
         byte[] frame = new byte[417]; // 1 frame
         frame[0] = (byte) 0xFF; // Byte đồng bộ
@@ -358,6 +371,7 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
     }
 
     // Hàm phụ: ảnh 80x80 màu nền + chữ số
+    // [Luồng] Gọi từ: SamplePaperSeeder.storeMedia() dòng 314, 315, 316 …
     private static byte[] png(Color color, String label) {
         BufferedImage image = new BufferedImage(80, 80, BufferedImage.TYPE_INT_RGB); // Ảnh
         Graphics2D g = image.createGraphics(); // Bút vẽ
@@ -367,10 +381,11 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 28)); // Font
         g.drawString(label, 28, 50); // Vẽ chữ
         g.dispose(); // Giải phóng
-        return writePng(image); // Ghi PNG
+        return writePng(image); // Ghi PNG → SamplePaperSeeder.writePng() dòng 406
     }
 
     // Hàm phụ: ảnh biểu đồ cột demo 160x90
+    // [Luồng] Gọi từ: SamplePaperSeeder.storeMedia() dòng 318
     private static byte[] chartPng() {
         BufferedImage image = new BufferedImage(160, 90, BufferedImage.TYPE_INT_RGB); // Ảnh
         Graphics2D g = image.createGraphics(); // Bút vẽ
@@ -383,10 +398,11 @@ public class SamplePaperSeeder implements ApplicationRunner { // Spring gọi ru
             g.fillRect(20 + i * 45, 80 - heights[i], 28, heights[i]); // Vẽ cột
         }
         g.dispose(); // Giải phóng
-        return writePng(image); // Ghi PNG
+        return writePng(image); // Ghi PNG → SamplePaperSeeder.writePng() dòng 406
     }
 
     // Hàm phụ: ảnh -> mảng byte PNG
+    // [Luồng] Gọi từ: SamplePaperSeeder.png() dòng 384, SamplePaperSeeder.chartPng() dòng 401
     private static byte[] writePng(BufferedImage image) {
         try { // bắt lỗi cho khối lệnh bên dưới
             ByteArrayOutputStream out = new ByteArrayOutputStream(); // Bộ đệm

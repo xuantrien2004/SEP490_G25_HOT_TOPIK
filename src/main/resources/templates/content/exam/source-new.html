@@ -1,21 +1,43 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/source-new.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.newSource() dòng 383 [GET /content/sources/new] → controller trả về view "content/exam/source-new" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← ContentExamController.newSource() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.newSource() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.newSource() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.newSource() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.newSource() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.newSource() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.newSource() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.newSource() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('sources')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header('Tạo bộ đề', 'Khai báo tên và track. Sau khi tạo, chọn dạng câu rồi điền câu. Đưa vào ngân hàng sẽ mở đề trong thư viện.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
+            <!--/* [Luồng] th:unless ẩn khi: canEdit ← Model "canEdit" do ContentExamController.newSource() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager */-->
+            <!--/* [Luồng] Admin chỉ xem)) */-->
             <div th:unless="${canEdit}" class="cm-flash info"><span>i</span><span>Bạn đang ở chế độ chỉ xem. Chỉ Content Manager được tạo nguồn đề.</span></div>
 
+            <!--/* [Luồng] gửi form: POST /content/sources → ContentExamController.createSource() dòng 399 */-->
             <form class="cm-card" th:action="@{/content/sources}" method="post" style="max-width: 860px;">
                 <div class="cm-form">
                     <div class="full">
                         <label for="name">Tên nguồn đề *</label>
+                        <!--/* [Luồng] th:value giá trị: form ← flash attribute (thông báo sau redirect) do ContentExamController.createSource() dòng 399, OperationSubscriptionController.update() dòng 214 đặt */-->
                         <input id="name" name="name" class="form-control ssak-input" required maxlength="200"
                                placeholder="TOPIK II kỳ 83 (2022)" th:value="${form != null ? form['name'] : ''}">
                     </div>
@@ -41,6 +63,7 @@
                     </div>
                     <div class="full">
                         <label for="copyrightNote">Ghi chú bản quyền *</label>
+                        <!--/* [Luồng] th:text hiển thị: form ← flash attribute (thông báo sau redirect) do ContentExamController.createSource() dòng 399, OperationSubscriptionController.update() dòng 214 đặt */-->
                         <textarea id="copyrightNote" name="copyrightNote" class="form-control ssak-input" rows="2" required maxlength="1000"
                                   placeholder="Đề công khai của NIIED, dùng cho mục đích luyện tập phi thương mại."
                                   th:text="${form != null ? form['copyrightNote'] : ''}"></textarea>
@@ -57,7 +80,9 @@
                     </div>
                 </div>
                 <div class="cm-toolbar" style="margin-top: 18px;">
+                    <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                     <button type="submit" class="btn btn-ssak-primary" th:disabled="${!canEdit}">Tạo bộ đề và bắt đầu nhập</button>
+                    <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
                     <a th:href="@{/content/sources}" class="btn btn-ssak-light">Huỷ</a>
                 </div>
             </form>

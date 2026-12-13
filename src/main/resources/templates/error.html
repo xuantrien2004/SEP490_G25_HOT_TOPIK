@@ -1,4 +1,49 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/error.html =====
+  Trang này được render khi trình duyệt gọi: AuthController.login() dòng 75 [GET /login]; AuthController.handleGoogleSignIn() dòng 483 [POST /auth/google]; QuestionReportController.saveWriting() dòng 319 [POST /content/reports/{id}/writing]; RoadmapController.createForm() dòng 143 [GET /lo-trinh/tao, GET /roadmap/create] → controller trả về view "error" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← AuthController.login() dòng 85 gán = "Đăng nhập · Đăng ký · HOT TOPIK" (Tiêu đề trang)
+  - activeTab ← AuthController.login() dòng 87 gán = tab (Tab đang chọn (login hoặc register))
+  - errorMessage ← AuthController.login() dòng 92 gán = "Tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại." (đưa "errorMessage" sang view)
+  - successMessage ← AuthController.login() dòng 98 gán = "Bạn đã đăng xuất thành công khỏi hệ thống." (đưa "successMessage" sang view)
+  - currentUser ← AuthController.login() dòng 114 gán = (UserDTO) session.getAttribute("LOGGED_IN_USER") (đưa "currentUser" sang view)
+  - email ← AuthController.login() dòng 75 (Email)
+  - resetSuccess ← AuthController.login() dòng 75 gán = "1" (Báo thành công ở trang login)
+  - flashOk ← QuestionReportController.saveWriting() dòng 365 gán = "Đã lưu câu hỏi, xử lý báo lỗi và gửi thông báo cho người học." (Thông báo thành công)
+  - error ← QuestionReportController.saveWriting() dòng 370 gán = ex.getMessage() (Dữ liệu không hợp lệ -> báo lỗi)
+  - writing ← QuestionReportController.saveWriting() dòng 372 gán = form (Giữ lại dữ liệu đã nhập để form không bị trống khi mở lại)
+  - flashError ← QuestionReportController.saveWriting() dòng 319 gán = "Báo lỗi đã xử lý hoặc không còn liên kết câu hỏi gốc để sửa." (Thông báo lỗi)
+  - report ← QuestionReportController.saveWriting() dòng 319 gán = ownedReport(id, user) (Báo lỗi cho form sửa câu Viết)
+  - activePage ← RoadmapController.createForm() dòng 155 gán = "roadmap" (Mục navbar đang sáng)
+  - minutes ← RoadmapController.createForm() dòng 143 (Số phút học mỗi ngày đang chọn)
+  - track ← RoadmapController.createForm() dòng 172 gán = Track.TOPIK_II (Cấp thi cho form)
+  - current ← RoadmapController.createForm() dòng 178 gán = current.getTrack().getLabel() + " · " + current.getTotalDays() (Vd "TOPIK II · 90 ngày · bản v3")
+  - missing ← RoadmapController.createForm() dòng 186 gán = true (Cờ báo thiếu bản chương trình)
+  - version ← RoadmapController.createForm() dòng 191 gán = published.getVersionCode() (Mã bản chương trình)
+  - preview ← RoadmapController.createForm() dòng 403 gán = LearnerRoadmapService.preview(track, previewDays) (Bản xem trước cho template)
+  - shortfalls ← RoadmapController.createForm() dòng 405 gán = RoadmapSketch.incomplete(preview, published.getSessionsPerType()) (Gọi RoadmapSketch.incomplete() dòng 107: các dạng bài không đủ số buổi theo bản chương trình (cảnh báo))
+  - lessonCount ← RoadmapController.createForm() dòng 407 gán = preview.newCount() + preview.reviewCount() (Tổng số bài = bài mới + bài ôn + mini test + full test)
+  - minDays ← RoadmapController.createForm() dòng 369 gán = PlacementRules.MIN_DAYS (Số ngày tối thiểu (31))
+  - maxDays ← RoadmapController.createForm() dòng 371 gán = PlacementRules.MAX_DAYS (Số ngày tối đa (200))
+  - goalDays ← RoadmapController.createForm() dòng 373 gán = PlacementRules.defaultSpan() dòng 292 (Số ngày đang chọn)
+  - goalDate ← RoadmapController.createForm() dòng 375 gán = start.plusDays((long) shown - 1) (Ngày đích = ngày bắt đầu + (số ngày - 1))
+  - earliest ← RoadmapController.createForm() dòng 377 gán = start.plusDays(PlacementRules.MIN_DAYS - 1L) (Ngày đích sớm nhất có thể chọn)
+  - latest ← RoadmapController.createForm() dòng 379 gán = start.plusDays(PlacementRules.MAX_DAYS - 1L) (Ngày đích muộn nhất có thể chọn)
+  - dayMarks ← RoadmapController.createForm() dòng 381 gán = PlacementRules.dayMarks() dòng 282 (Các mốc tháng trên thanh trượt)
+  - spanStart ← RoadmapController.createForm() dòng 383 gán = start.toString() (Ngày bắt đầu dạng chuỗi ISO (JS tính ngày đích khi kéo thanh trượt))
+  - liveSpan ← RoadmapController.createForm() dòng 385 gán = true (Bật cập nhật ngày đích ngay khi kéo)
+  - endDate ← RoadmapController.createForm() dòng 387 gán = start.plusDays((long) shown - 1).format(END_LABEL) (Ngày kết thúc dạng dd/MM/yyyy)
+  - planDays ← RoadmapController.adjustForm() dòng 287 gán = plan.getTotalDays() (Số ngày hiện tại (khối "Lộ trình hiện tại"))
+  - planMinutes ← RoadmapController.adjustForm() dòng 289 gán = plan.getMinutesPerDay() (Số phút hiện tại)
+  - planTrack ← RoadmapController.adjustForm() dòng 291 gán = plan.getTrack().getLabel() (Cấp hiện tại)
+  - planVersion ← RoadmapController.adjustForm() dòng 293 gán = plan.getVersionCode() (Mã bản chương trình lộ trình đang dùng)
+  - days ← RoadmapController.adjustForm() dòng 297 gán = safeDays (Số ngày đang chọn)
+  - reviewOffsets ← RoadmapController.adjustForm() dòng 310 gán = published.getReviewOffsets() (Khoảng cách các lần ôn (vd 1, 3, 7 ngày))
+  - phaseSplit ← RoadmapController.adjustForm() dòng 312 gán = published.getPhaseSplit() (Tỉ lệ chia các pha)
+  - sessions ← RoadmapController.adjustForm() dòng 314 gán = published.getSessionsPerType() (Số buổi mỗi dạng)
+  - questions ← RoadmapController.adjustForm() dòng 316 gán = published.getQuestionsPerSession() (Số câu mỗi buổi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -13,8 +58,11 @@
     <p style="line-height: 1.6;">Đề hoặc trang vừa bấm không mở được. Mã bài có thể không còn trong hệ thống, hoặc database đang chạy chưa khớp bản mới.</p>
     <p style="line-height: 1.6;">Muốn làm bài ngay, hãy chạy profile local và mở cổng 8490. Muốn dùng SQL Server, tạo database trống <strong>HotTopik_2</strong> rồi chạy script <strong>db/hottopik_sqlserver.sql</strong>.</p>
     <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px;">
+        <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
         <a th:href="@{/de-thi}" style="text-decoration: none; background: #2E7D67; color: #fff; font-weight: 800; border-radius: 999px; padding: 10px 18px;">Về đề thi</a>
+        <!--/* [Luồng] liên kết: GET /placement → PlacementController.intro() dòng 120 */-->
         <a th:href="@{/placement}" style="text-decoration: none; border: 1.5px solid #24363D; color: #24363D; font-weight: 800; border-radius: 999px; padding: 10px 18px;">Bài kiểm tra trình độ</a>
+        <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
         <a th:href="@{/hom-nay}" style="text-decoration: none; color: #2E7D67; font-weight: 800; padding: 10px 8px;">Hôm nay</a>
     </div>
 </main>

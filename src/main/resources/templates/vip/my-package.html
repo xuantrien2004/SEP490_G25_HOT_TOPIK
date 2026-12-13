@@ -1,10 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/vip/my-package.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Gói của tôi · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); font-family: var(--font-body); color: var(--ssak-text-main); display: flex; flex-direction: column;">
 
     <!-- TopBar Navigation -->
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <!-- Main Content -->
@@ -20,6 +26,7 @@
                     Theo dõi trạng thái subscription, lịch sử thanh toán và gia hạn dịch vụ (Mục 13.6).
                 </p>
             </div>
+            <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
             <a th:href="@{/vip}" class="btn-ssak-primary" style="height: 42px; padding: 0 20px; display: inline-flex; align-items: center; text-decoration: none; font-size: 14px; border-radius: 12px;">
                 👑 Nâng cấp / Gia hạn gói
             </a>
@@ -47,6 +54,7 @@
 
             <!-- Renewal CTA -->
             <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end;">
+                <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip}" class="btn-ssak-outline" style="height: 42px; padding: 0 20px; display: inline-flex; align-items: center; text-decoration: none; font-size: 14px; border-radius: 12px;">
                     Gia hạn thêm
                 </a>
@@ -123,6 +131,7 @@
     </main>
 
     <!-- Footer -->
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 

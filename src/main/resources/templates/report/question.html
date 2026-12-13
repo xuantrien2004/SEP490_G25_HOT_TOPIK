@@ -1,10 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/report/question.html =====
+  File fragment (mảnh giao diện dùng chung): content. Được chèn vào: report/correction, report/detail. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
 <body>
 <!--
     Fragment dùng chung cho modal CM và chi tiết báo lỗi: render DTO câu gốc, chỉ hiện đáp án/lời giải khi showAnswers.
     Không có DTO hợp lệ thì hiển thị summary lưu trong báo lỗi thay vì lấy nhầm câu khác.
 -->
+<!--/* [Luồng] định nghĩa fragment "content" */-->
+<!--/* [Luồng] được chèn ở: report/correction, report/detail */-->
 <div th:fragment="content">
     <style>
         .report-question { display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.6; font-weight: 400; overflow-wrap: anywhere; }
@@ -17,33 +23,63 @@
         .report-choice .badge { margin-left: auto; align-self: center; white-space: normal; flex-shrink: 0; font-size: 11px; }
         .report-question .p-3 { padding: 12px !important; }
     </style>
+    <!--/* [Luồng] th:if chỉ hiện khi: question ← Model của trang chèn fragment này */-->
     <div th:if="${question != null}" class="report-question">
+        <!--/* [Luồng] th:if chỉ hiện khi: question.passage ← Model của trang chèn fragment này */-->
+        <!--/* [Luồng] th:text hiển thị: question.passage ← Model của trang chèn fragment này */-->
         <div th:if="${question.passage}" class="report-text p-3 bg-light border rounded-3 mb-3" th:text="${question.passage}"></div>
+        <!--/* [Luồng] th:text hiển thị: question.prompt ← Model của trang chèn fragment này — prompt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
         <div class="report-text fw-bold mb-3" th:text="${question.prompt}"></div>
+        <!--/* [Luồng] th:if chỉ hiện khi: question.audio ← Model của trang chèn fragment này */-->
+        <!--/* [Luồng] th:src src: question.audio ← Model của trang chèn fragment này */-->
         <audio th:if="${question.audio}" controls preload="none" class="w-100 mb-3" th:src="${question.audio}"></audio>
+        <!--/* [Luồng] th:if chỉ hiện khi: question.image ← Model của trang chèn fragment này */-->
+        <!--/* [Luồng] th:src src: question.image ← Model của trang chèn fragment này */-->
         <img th:if="${question.image}" th:src="${question.image}" alt="Hình minh họa câu hỏi" class="img-fluid mb-3" />
+        <!--/* [Luồng] th:if chỉ hiện khi: question.chart ← Model của trang chèn fragment này | question.chart.isArray ← Model của trang chèn fragment này */-->
         <table th:if="${question.chart != null and question.chart.isArray()}" class="table table-bordered mb-3">
+            <!--/* [Luồng] th:each lặp qua: question.chart ← Model của trang chèn fragment này */-->
             <tbody><tr th:each="row : ${question.chart}">
+                <!--/* [Luồng] th:text hiển thị: row.isArray ← phần tử của ${question.chart} (th:each) | row.path ← phần tử của ${question.chart} (th:each) */-->
                 <td th:text="${row.isArray() ? row.path(0).asText() : row.path('label').asText()}"></td>
+                <!--/* [Luồng] th:text hiển thị: row.isArray ← phần tử của ${question.chart} (th:each) | row.path ← phần tử của ${question.chart} (th:each) */-->
                 <td th:text="${row.isArray() ? row.path(1).asText() : row.path('value').asText()}"></td>
             </tr></tbody>
         </table>
+        <!--/* [Luồng] th:each lặp qua: question.options ← Model của trang chèn fragment này */-->
+        <!--/* [Luồng] th:classappend thêm class theo: showAnswers ← Model của trang chèn fragment này | question.answer ← Model của trang chèn fragment này | iter.count ← trạng thái vòng lặp của option (index/count) */-->
         <div th:each="option, iter : ${question.options}" class="report-choice"
              th:classappend="${showAnswers and question.answer == iter.count} ? 'bg-success-subtle border-success' : 'bg-light'">
+            <!--/* [Luồng] th:text hiển thị: iter.count ← trạng thái vòng lặp của option (index/count) */-->
             <strong th:text="${iter.count + '. '}"></strong>
             <div class="report-choice-content">
+                <!--/* [Luồng] th:if chỉ hiện khi: option.text ← phần tử của ${question.options} (th:each) — text được gán ở EmailService.sendHtmlEmail() dòng 108 */-->
+                <!--/* [Luồng] th:text hiển thị: option.text ← phần tử của ${question.options} (th:each) — text được gán ở EmailService.sendHtmlEmail() dòng 108 */-->
                 <span class="report-text" th:if="${option.text}" th:text="${option.text}"></span>
+                <!--/* [Luồng] th:if chỉ hiện khi: option.image ← phần tử của ${question.options} (th:each) */-->
+                <!--/* [Luồng] th:src src: option.image ← phần tử của ${question.options} (th:each) */-->
                 <img th:if="${option.image}" th:src="${option.image}" alt="Phương án trả lời" class="img-fluid" />
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: showAnswers ← Model của trang chèn fragment này | question.answer ← Model của trang chèn fragment này | iter.count ← trạng thái vòng lặp của option (index/count) */-->
             <span th:if="${showAnswers and question.answer == iter.count}" class="badge bg-success">Đáp án đúng</span>
         </div>
+        <!--/* [Luồng] th:if chỉ hiện khi: showAnswers ← Model của trang chèn fragment này | question.explanation ← Model của trang chèn fragment này — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … */-->
+        <!--/* [Luồng] th:text hiển thị: question.explanation ← Model của trang chèn fragment này — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … */-->
         <div th:if="${showAnswers and question.explanation != null}" class="p-3 bg-warning-subtle border rounded-3 mt-3"><strong>Giải thích:</strong><div th:text="${question.explanation}"></div></div>
+        <!--/* [Luồng] th:if chỉ hiện khi: showAnswers ← Model của trang chèn fragment này | question.script ← Model của trang chèn fragment này */-->
+        <!--/* [Luồng] th:text hiển thị: question.script ← Model của trang chèn fragment này */-->
         <div th:if="${showAnswers and question.script != null}" class="p-3 bg-light border rounded-3 mt-3"><strong>Nội dung bài nghe:</strong><div th:text="${question.script}"></div></div>
+        <!--/* [Luồng] th:if chỉ hiện khi: showAnswers ← Model của trang chèn fragment này | question.modelAnswer ← Model của trang chèn fragment này — modelAnswer được gán ở QuestionReportService.updateWritingAndResolve() dòng 399, WritingSubmissionService.submit() dòng 106 … */-->
+        <!--/* [Luồng] th:text hiển thị: question.modelAnswer ← Model của trang chèn fragment này — modelAnswer được gán ở QuestionReportService.updateWritingAndResolve() dòng 399, WritingSubmissionService.submit() dòng 106 … */-->
         <div th:if="${showAnswers and question.modelAnswer != null}" class="p-3 bg-light border rounded-3 mt-3"><strong>Bài viết tham khảo:</strong><div th:text="${question.modelAnswer}"></div></div>
+        <!--/* [Luồng] th:if chỉ hiện khi: showAnswers ← Model của trang chèn fragment này | question.rubric ← Model của trang chèn fragment này — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
+        <!--/* [Luồng] th:text hiển thị: question.rubric ← Model của trang chèn fragment này — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
         <div th:if="${showAnswers and question.rubric != null}" class="p-3 bg-light border rounded-3 mt-3"><strong>Hướng dẫn chấm:</strong><div th:text="${question.rubric}"></div></div>
     </div>
+    <!--/* [Luồng] th:if chỉ hiện khi: question ← Model của trang chèn fragment này */-->
     <div th:if="${question == null}" class="p-3 bg-light border rounded-3">
         <p>Không xác định được liên kết dữ liệu gốc của câu hỏi. Nội dung đã báo:</p>
+        <!--/* [Luồng] th:text hiển thị: report.questionSummary ← Model của trang chèn fragment này — questionSummary được gán ở QuestionReportService.createReport() dòng 90 */-->
         <div th:text="${report.questionSummary}"></div>
     </div>
 </div>

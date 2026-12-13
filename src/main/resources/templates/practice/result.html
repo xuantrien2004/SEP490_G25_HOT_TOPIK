@@ -1,13 +1,37 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/practice/result.html =====
+  Trang này được render khi trình duyệt gọi: PracticeController.practiceResult() dòng 729 [GET /practice/result/{attemptId}] → controller trả về view "practice/result" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - result ← PracticeController.practiceResult() dòng 745 gán = PracticeService.result(userId, attemptId) (Toàn bộ dữ liệu kết quả cho practice/result.html)
+  - creditedAnswers ← PracticeController.practiceResult() dòng 747 gán = CheckedAnswers.read(result.attempt().getCreditedAnswersJson()) (Đọc JSON các câu được cộng điểm bù (do sửa lỗi câu hỏi) bằng CheckedAnswers.read() dòng 15, để đánh dấu trên trang)
+  - pageTitle ← PracticeController.practiceResult() dòng 749 gán = "Kết quả luyện tập: " + result.type().name() + " · HOT TOPIK" (Tiêu đề tab trình duyệt có tên dạng)
+  - activePage ← PracticeController.practiceResult() dòng 751 gán = "practice" (Mục navbar đang sáng)
+  - currentUser ← PracticeController.practiceResult() dòng 753 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - practiceError ← PracticeController.practiceResult() dòng 758 gán = "Không tìm thấy kết quả lượt làm bài." (Lượt không tồn tại / không thuộc người học -> báo lỗi)
+  - attempt ← PracticeController.practiceResult() dòng 729 gán = result.attempt() (Lượt làm (id, thời điểm bắt đầu...) cho play.html)
+  - type ← PracticeController.practiceResult() dòng 729 gán = result.type() (Định nghĩa dạng câu (tên dạng, kỹ năng))
+  - questions ← PracticeController.practiceResult() dòng 729 gán = PracticeService.questions(result.attempt()) (Danh sách câu gốc (dùng cho phiếu câu hỏi/đếm số câu))
+  - checkedAnswersJson ← PracticeController.practiceResult() dòng 729 gán = result.attempt().getCheckedAnswersJson() (JSON các câu đã bấm "Kiểm tra" (đáp án bị khóa), JS question-player.js dùng để tô màu lại khi tải trang)
+  - flagsJson ← PracticeController.practiceResult() dòng 729 gán = result.attempt().getFlagsJson() != null ? result.attempt().getFlagsJson() : "[]" (JSON các câu đã gắn cờ "Chưa chắc"; null thì dùng mảng rỗng)
+  - elapsedSeconds ← PracticeController.practiceResult() dòng 729 gán = result.attempt().getElapsedSeconds() != null ? result.attempt().getElapsedSeconds() : 0 (Số giây đã làm (để đồng hồ chạy tiếp từ mốc cũ); null thì 0)
+  - playerQuestions ← PracticeController.practiceResult() dòng 729 gán = new ArrayList<>() (Danh sách câu đã đóng gói cho fragment fragments/question-player.html)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg, #F4F3EF); color: var(--ssak-text-main, #24363D); font-family: var(--font-body, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);">
 
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('practice')}"></div>
 
+<!--/* [Luồng] th:attr gắn thuộc tính theo: result.attempt.id ← Model "result" do PracticeController.practiceResult() dòng 745 gán = PracticeService.result(userId, attemptId) (Toàn bộ dữ liệu kết quả cho practice/result.html) */-->
 <main class="container py-4" style="max-width: 1080px; min-height: 85vh;" data-report-attempt-kind="PRACTICE" th:attr="data-report-attempt-id=${result.attempt.id}">
 
+    <!--/* [Luồng] th:if chỉ hiện khi: roadmapLinked ← flash attribute (thông báo sau redirect) do PracticeController.submitPractice() dòng 647 đặt */-->
     <div th:if="${roadmapLinked}" class="alert alert-success">Kết quả bài làm đã được tính vào lộ trình học tập của bạn!</div>
+    <!--/* [Luồng] th:if chỉ hiện khi: practiceError ← Model "practiceError" do PracticeController.practiceResult() dòng 758 gán = "Không tìm thấy kết quả lượt làm bài." (Lượt không tồn tại / không thuộc người học -> báo lỗi) */-->
+    <!--/* [Luồng] th:text hiển thị: practiceError ← Model "practiceError" (xem đầu file) */-->
     <div th:if="${practiceError}" class="alert alert-warning" th:text="${practiceError}"></div>
 
     <!-- Banner Kết quả tổng kết -->
@@ -17,16 +41,20 @@
             <span class="badge" style="background: #1F6B56; color: #FFFFFF; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 20px;">
                 🎉 Hoàn thành bài luyện
             </span>
+            <!--/* [Luồng] th:text hiển thị: result.type.code ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
             <span class="badge bg-white text-dark border fw-bold" th:text="${result.type.code}">I-N1</span>
+            <!--/* [Luồng] th:text hiển thị: result.type.track.label ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
             <span class="badge bg-light text-muted border" th:text="${result.type.track.label}">TOPIK I</span>
         </div>
 
+        <!--/* [Luồng] th:text hiển thị: result.type.name ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
         <h1 class="h3 fw-bold mb-2" style="font-family: var(--font-heading, sans-serif); color: #164E40;"
             th:text="'Kết quả: ' + ${result.type.name}">Kết quả luyện tập</h1>
 
         <p class="mb-4 text-muted" style="font-size: 15px;">
             Kết quả của bạn đã được ghi lại vào lịch sử rèn luyện. Xem chi tiết giải thích bên dưới hoặc luyện tập tiếp để củng cố phản xạ!
         </p>
+        <!--/* [Luồng] th:text hiển thị: result.attempt.completedAt ← Model "result" (xem đầu file) */-->
         <div class="small text-muted mb-3"><strong>Thời gian nộp:</strong> <span th:text="${#temporals.format(result.attempt.completedAt, 'dd/MM/yyyy HH:mm')}">05/11/2026 12:00</span></div>
 
         <!-- Thẻ điểm số & thời gian -->
@@ -34,13 +62,16 @@
             <div>
                 <div class="small text-muted mb-1">Số câu đúng</div>
                 <div class="d-flex align-items-baseline gap-1">
+                    <!--/* [Luồng] th:text hiển thị: result.attempt.score ← Model "result" (xem đầu file) | result.attempt.total ← Model "result" (xem đầu file) */-->
                     <span class="display-6 fw-bold text-success" th:text="${result.attempt.score} + '/' + ${result.attempt.total}">8/10</span>
+                    <!--/* [Luồng] th:text hiển thị: result.attempt.total ← Model "result" (xem đầu file) | result.attempt.score ← Model "result" (xem đầu file) */-->
                     <span class="fw-bold text-muted" th:text="'(' + ${result.attempt.total == 0 ? 0 : (result.attempt.score * 100 / result.attempt.total)} + '%)'">(80%)</span>
                 </div>
             </div>
             <div class="vr my-1"></div>
             <div>
                 <div class="small text-muted mb-1">Thời gian làm</div>
+                <!--/* [Luồng] th:text hiển thị: result.duration ← Model "result" (xem đầu file) */-->
                 <div class="fs-4 fw-bold text-dark font-monospace" th:text="${result.duration}">05:32</div>
             </div>
             <div class="vr my-1"></div>
@@ -52,17 +83,22 @@
 
         <!-- Mascot Ssak biểu cảm -->
         <div class="position-absolute end-0 bottom-0 d-none d-md-block pe-4 pb-2" style="opacity: 0.9;">
+            <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
             <div th:replace="~{fragments/ssak :: mascot('cheer', 'sprout', 160, 'Bé Ssak reo mừng')}"></div>
         </div>
     </div>
 
     <!-- 3 Nút Hành động chiến lược -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 bg-white p-3 rounded-4 border shadow-sm mb-4">
+        <!--/* [Luồng] liên kết: GET /practice → PracticeController.practiceIndex() dòng 114 */-->
+        <!--/* [Luồng] th:href href: result.type.skill.name ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … | result.type.track.name ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
         <a th:href="@{/practice(skill=${result.type.skill.name()},track=${result.type.track.name()})}" class="btn btn-outline-secondary fw-bold px-3 py-2 rounded-3">
             ← Danh sách dạng câu
         </a>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <!-- Nút Làm lại bài này -->
+            <!--/* [Luồng] liên kết: GET /practice/retry/{id} → PracticeController.retryPractice() dòng 376 */-->
+            <!--/* [Luồng] th:href href: result.attempt.id ← Model "result" (xem đầu file) */-->
             <a th:href="@{/practice/retry/{id}(id=${result.attempt.id})}"
                class="btn btn-outline-success fw-bold px-4 py-2 rounded-3 d-flex align-items-center gap-2"
                title="Làm lại đúng các câu hỏi này để kiểm tra xem đã hiểu bài chưa">
@@ -71,6 +107,8 @@
             </a>
 
             <!-- Nút Luyện tập tiếp dạng này -->
+            <!--/* [Luồng] liên kết: GET /practice/next → PracticeController.nextPractice() dòng 402 */-->
+            <!--/* [Luồng] th:href href: result.type.code ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
             <a th:href="@{/practice/next(typeCode=${result.type.code})}"
                class="btn btn-success fw-bold px-4 py-2 rounded-3 d-flex align-items-center gap-2 shadow-sm"
                title="Hệ thống sẽ lấy các câu hỏi ngẫu nhiên khác trong ngân hàng để luyện tiếp">
@@ -105,16 +143,22 @@
 
             <!-- Khung xem lại dùng chung với Đề thi: fragments/result-review -->
             <div class="rv-review">
+            <!--/* [Luồng] chèn fragment "toolbar" từ templates/fragments/result-review.html dòng 63 */-->
             <div th:replace="~{fragments/result-review :: toolbar}"></div>
 
             <div class="rv-layout">
                 <aside class="rv-side">
                     <div class="rv-side-title">Danh sách câu</div>
                     <div class="rv-chips">
+                        <!--/* [Luồng] th:each lặp qua: result.answers ← Model "result" (xem đầu file) */-->
+                        <!--/* [Luồng] th:href href: a.question.id ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:attr gắn thuộc tính theo: a.question.id ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … | a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: nav.count ← trạng thái vòng lặp của a (index/count) */-->
                         <a th:each="a,nav : ${result.answers}" th:href="${'#question-' + a.question.id}" class="rv-chip"
                            th:attr="data-target=${'question-' + a.question.id}, data-state=${a.correct ? 'correct' : (a.selected == null ? 'skip' : 'wrong')}"
                            th:text="${nav.count}">1</a>
                     </div>
+                    <!--/* [Luồng] chèn fragment "legend" từ templates/fragments/result-review.html dòng 75 */-->
                     <div th:replace="~{fragments/result-review :: legend(false, true)}"></div>
                 </aside>
                 <div class="rv-main">
@@ -122,25 +166,37 @@
                     Mỗi AnswerView có câu gốc, lựa chọn người học và correct; template tô màu, hiển thị giải thích.
                     ID question-<bankId> là điểm đến liên kết từ trang phản hồi báo lỗi; đây không phải chỉ số trong danh sách.
                 -->
+                <!--/* [Luồng] th:each lặp qua: result.answers ← Model "result" (xem đầu file) */-->
+                <!--/* [Luồng] th:id id: a.question.id ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … | a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                 <div th:each="a, iter : ${result.answers}"
                      th:id="${'question-' + a.question.id}"
                      class="bg-white border rounded-4 p-4 shadow-sm rv-card"
                      th:attr="data-state=${a.correct ? 'correct' : (a.selected == null ? 'skip' : 'wrong')}">
+                    <!--/* [Luồng] th:if chỉ hiện khi: creditedAnswers.containsKey ← Model "creditedAnswers" do PracticeController.practiceResult() dòng 747 gán = CheckedAnswers.read(result.attempt().getCreditedAnswersJson()) (Đọc JSON các câu được cộng điểm bù (do sửa lỗi câu hỏi) bằng CheckedAnswers.read() dòng 15, để đánh dấu trên trang) | a.question.id ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <p th:if="${creditedAnswers.containsKey(#strings.toString(a.question.id))}" class="alert alert-info">Câu hỏi đã được sửa; bài làm này được công nhận điểm câu đó.</p>
 
                     <!-- Câu Header -->
                     <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
                         <div class="d-flex align-items-center gap-2">
+                            <!--/* [Luồng] th:classappend thêm class theo: a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … */-->
+                            <!--/* [Luồng] th:text hiển thị: iter.count ← trạng thái vòng lặp của a (index/count) */-->
                             <span class="badge rounded-circle d-flex align-items-center justify-content-center"
                                   style="width: 32px; height: 32px; font-size: 15px; font-weight: 700;"
                                   th:classappend="${a.correct} ? 'bg-success text-white' : 'bg-danger text-white'"
                                   th:text="${iter.count}">1</span>
+                            <!--/* [Luồng] th:text hiển thị: iter.count ← trạng thái vòng lặp của a (index/count) */-->
                             <span class="fw-bold text-dark" style="font-size: 16px;" th:text="'Câu hỏi ' + ${iter.count}">Câu hỏi 1</span>
+                            <!--/* [Luồng] th:if chỉ hiện khi: a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … */-->
                             <span th:if="${a.correct}" class="badge bg-success-subtle text-success-emphasis border border-success">✓ Đúng</span>
+                            <!--/* [Luồng] th:unless ẩn khi: a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … */-->
                             <span th:unless="${a.correct}" class="badge bg-danger-subtle text-danger-emphasis border border-danger">✕ Chưa đúng</span>
                         </div>
                         <div class="d-flex align-items-center gap-2">
+                            <!--/* [Luồng] th:if chỉ hiện khi: a.question.originalNo ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:text hiển thị: a.question.originalNo ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                             <span class="badge bg-light text-muted border" th:if="${a.question.originalNo > 0}" th:text="'Câu gốc #' + ${a.question.originalNo}">Câu gốc #1</span>
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: a.question.id ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | result.type.code ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … | iter.count ← trạng thái vòng lặp của a (index/count) */-->
                             <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1"
                                     style="font-size: 12px; font-weight: 600; border-color: #FFA39E; color: #CF1322;"
                                     th:attr="data-qid=${a.question.id}, data-code=${result.type.code + ' - Câu ' + iter.count}, data-prompt=${a.question.prompt}, data-examtitle=${'Luyện tập: ' + result.type.name}, data-no=${a.question.originalNo > 0 ? a.question.originalNo : a.question.no}"
@@ -153,60 +209,78 @@
                     </div>
 
                     <!-- File Audio nếu có -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: a.question.audio ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <div th:if="${a.question.audio != null}" class="p-3 mb-3 rounded-3 border bg-light d-flex align-items-center gap-3">
                         <span style="font-size: 24px;">🎧</span>
                         <div class="flex-grow-1">
                             <div class="small fw-bold text-muted mb-1">File âm thanh câu hỏi:</div>
                             <audio controls class="w-100" preload="metadata">
+                                <!--/* [Luồng] th:src src: a.question.audio ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                                 <source th:src="${a.question.audio}" type="audio/mpeg">
                             </audio>
                         </div>
                     </div>
 
                     <!-- Lời thoại Script (nếu là bài nghe có script) -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: a.question.script ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.question.script.isBlank ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <div th:if="${a.question.script != null and !a.question.script.isBlank()}"
                          class="p-3 mb-3 rounded-3 border"
                          style="background: #F8FAFC; border-color: #E2E8F0; font-size: 15px;">
                         <div class="small fw-bold text-muted mb-1">🗣️ LỜI THOẠI BÀI NGHE (SCRIPT):</div>
+                        <!--/* [Luồng] th:text hiển thị: a.question.script ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                         <div style="white-space: pre-line;" th:text="${a.question.script}"></div>
                     </div>
 
                     <!-- Đoạn văn Passage nếu có -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: a.question.passage ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.question.passage.isBlank ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <div th:if="${a.question.passage != null and !a.question.passage.isBlank()}"
                          class="p-4 mb-3 rounded-3 border"
                          style="background: #F8FAFC; border-color: #CBD5E1; line-height: 1.8; font-size: 16px;">
                         <div class="small fw-bold text-primary-emphasis mb-2">📄 ĐOẠN VĂN:</div>
+                        <!--/* [Luồng] th:text hiển thị: a.question.passage ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                         <div style="white-space: pre-line;" th:text="${a.question.passage}"></div>
                     </div>
 
                     <!-- Hình ảnh nếu có -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: a.question.image ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <div th:if="${a.question.image != null}" class="mb-3 text-center">
+                        <!--/* [Luồng] th:src src: a.question.image ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                         <img th:src="${a.question.image}" alt="Hình ảnh câu hỏi" class="img-fluid rounded-3 border" style="max-height: 260px;">
                     </div>
 
                     <!-- Đề bài câu hỏi tiếng Hàn -->
+                    <!--/* [Luồng] th:text hiển thị: a.question.prompt ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <div class="mb-3" style="font-size: 17px; font-weight: 600; line-height: 1.6;" th:text="${a.question.prompt}">
                         여기는 어디입니까?
                     </div>
 
+                    <!--/* [Luồng] th:if chỉ hiện khi: a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                     <p th:if="${a.selected == null}" class="text-muted">Bạn chưa chọn đáp án cho câu này.</p>
                     <!-- 4 Lựa chọn kèm đánh dấu đáp án -->
                     <div class="d-flex flex-column gap-2 mb-3">
+                        <!--/* [Luồng] th:each lặp qua: a.question.options ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: oIter.count ← trạng thái vòng lặp của opt (index/count) | a.question.answer ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                         <div th:each="opt, oIter : ${a.question.options}"
                              class="p-3 rounded-3 border d-flex align-items-center justify-content-between"
                              th:classappend="${oIter.count == a.question.answer} ? 'bg-success-subtle border-success' : (${oIter.count == a.selected and !a.correct} ? 'bg-danger-subtle border-danger' : 'bg-white')">
 
                             <div class="d-flex align-items-center gap-3">
+                                <!--/* [Luồng] th:classappend thêm class theo: oIter.count ← trạng thái vòng lặp của opt (index/count) | a.question.answer ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
+                                <!--/* [Luồng] th:text hiển thị: oIter.count ← trạng thái vòng lặp của opt (index/count) */-->
                                 <span class="fw-bold d-flex align-items-center justify-content-center rounded-circle border"
                                       style="width: 28px; height: 28px; font-size: 13px;"
                                       th:classappend="${oIter.count == a.question.answer} ? 'bg-success text-white border-success' : (${oIter.count == a.selected and !a.correct} ? 'bg-danger text-white border-danger' : 'bg-light text-dark')"
                                       th:text="${oIter.count == 1 ? '①' : (oIter.count == 2 ? '②' : (oIter.count == 3 ? '③' : '④'))}">①</span>
+                                <!--/* [Luồng] th:text hiển thị: opt ← phần tử của ${a.question.options} (th:each) */-->
                                 <span class="fw-medium" style="font-size: 15px;" th:text="${opt}">Đáp án</span>
                             </div>
 
                             <div>
+                                <!--/* [Luồng] th:if chỉ hiện khi: oIter.count ← trạng thái vòng lặp của opt (index/count) | a.question.answer ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                                 <span th:if="${oIter.count == a.question.answer}" class="badge bg-success text-white">✓ Đáp án đúng</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: oIter.count ← trạng thái vòng lặp của opt (index/count) | a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … */-->
                                 <span th:if="${oIter.count == a.selected and !a.correct}" class="badge bg-danger text-white">✕ Bạn đã chọn</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: oIter.count ← trạng thái vòng lặp của opt (index/count) | a.selected ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.correct ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) — correct được gán ở ExamScoreCalculator.calculateHistory() dòng 253, FullMockHistorySeeder.seedAttempt() dòng 211 … */-->
                                 <span th:if="${oIter.count == a.selected and a.correct}" class="badge bg-success text-white">✓ Bạn đã chọn đúng</span>
                             </div>
                         </div>
@@ -218,6 +292,7 @@
                         <div class="d-flex align-items-center gap-2 fw-bold text-warning-emphasis mb-1" style="font-size: 13px;">
                             <span>💡 LỜI GIẢI THÍCH CHI TIẾT:</span>
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: a.question.explanation ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.question.explanation.isBlank ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) | a.question.answer ← phần tử của ${result.answers} (th:each) (result ← Model, xem đầu file) */-->
                         <div class="text-dark" style="font-size: 15px; line-height: 1.6;"
                              th:text="${a.question.explanation != null and !a.question.explanation.isBlank()} ? ${a.question.explanation} : 'Đáp án chính xác là phương án ' + ${a.question.answer} + '.'">
                             Giải thích câu hỏi...
@@ -225,6 +300,7 @@
                     </div>
 
                 </div>
+                <!--/* [Luồng] chèn fragment "pager" từ templates/fragments/result-review.html dòng 89 */-->
                 <th:block th:replace="~{fragments/result-review :: pager}"></th:block>
             </div>
             </div>
@@ -239,6 +315,7 @@
             <div class="bg-white border rounded-4 p-4 shadow-sm">
             <div class="d-flex align-items-center mb-3 border-bottom pb-3">
                     <div>
+                        <!--/* [Luồng] th:text hiển thị: result.type.name ← Model "result" (xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                         <h2 class="h5 fw-bold mb-1">Lịch sử làm bài: <span th:text="${result.type.name}"></span></h2>
                         <p class="small text-muted mb-0">Chọn một lượt để xem lại câu trả lời và lời giải.</p>
                     </div>
@@ -256,28 +333,39 @@
                         </tr>
                         </thead>
                         <tbody>
+                        <!--/* [Luồng] th:each lặp qua: result.history ← Model "result" (xem đầu file) */-->
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.id ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | result.attempt.id ← Model "result" (xem đầu file) */-->
                         <tr th:each="h, hIter : ${result.history}" th:if="${h.id != result.attempt.id}" class="prac-hist-row">
                             <td>
+                                <!--/* [Luồng] th:text hiển thị: h.completedAt ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — completedAt được gán ở PracticeService.submit() dòng 403 */-->
                                 <div class="fw-medium text-dark" th:text="${#temporals.format(h.completedAt, 'dd/MM/yyyy HH:mm')}">21/10/2026 17:00</div>
                             </td>
                             <td>
+                                <!--/* [Luồng] th:text hiển thị: h.score ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … | h.total ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — total được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 327 */-->
                                 <strong th:text="${h.score} + '/' + ${h.total}">8/10</strong>
                             </td>
                             <td>
                                 <div class="d-flex align-items-center gap-2" style="max-width: 140px;">
                                     <div class="progress flex-grow-1" style="height: 8px;">
+                                        <!--/* [Luồng] th:style style theo: h.total ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — total được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 327 | h.score ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
                                         <div class="progress-bar bg-success" role="progressbar"
                                              th:style="'width: ' + (${h.total == 0 ? 0 : (h.score * 100 / h.total)}) + '%;'"></div>
                                     </div>
+                                    <!--/* [Luồng] th:text hiển thị: h.total ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — total được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 327 | h.score ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
                                     <span class="small fw-bold" th:text="${h.total == 0 ? 0 : (h.score * 100 / h.total)} + '%'">80%</span>
                                 </div>
                             </td>
                             <td>
+                                <!--/* [Luồng] th:if chỉ hiện khi: h.total ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — total được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 327 | h.score ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
                                 <span th:if="${h.total > 0 and (h.score * 100 / h.total) >= 80}" class="badge bg-success-subtle text-success-emphasis border border-success">Rất tốt</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: h.total ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — total được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 327 | h.score ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
                                 <span th:if="${h.total > 0 and (h.score * 100 / h.total) >= 50 and (h.score * 100 / h.total) < 80}" class="badge bg-warning-subtle text-warning-emphasis border border-warning">Đạt</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: h.total ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — total được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 327 | h.score ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
                                 <span th:if="${h.total > 0 and (h.score * 100 / h.total) < 50}" class="badge bg-danger-subtle text-danger-emphasis border border-danger">Cần ôn lại</span>
                             </td>
                             <td class="text-end">
+                                <!--/* [Luồng] liên kết: GET /practice/result/{id} → PracticeController.practiceResult() dòng 729 */-->
+                                <!--/* [Luồng] th:href href: h.id ← phần tử của ${result.history} (th:each) (result ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <a th:href="@{/practice/result/{id}(id=${h.id})}" class="btn btn-sm btn-outline-secondary px-3 rounded-3">
                                     Xem lại →
                                 </a>
@@ -314,13 +402,18 @@
 
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/result-review.html dòng 18 */-->
 <th:block th:replace="~{fragments/result-review :: styles}"></th:block>
+<!--/* [Luồng] chèn fragment "script" từ templates/fragments/result-review.html dòng 100 */-->
 <th:block th:replace="~{fragments/result-review :: script}"></th:block>
 
 <!-- Modal và Script Báo lỗi câu hỏi -->
+<!--/* [Luồng] chèn fragment "reportModal" từ templates/fragments/report-modal.html dòng 26 */-->
 <div th:replace="~{fragments/report-modal :: reportModal}"></div>
+<!--/* [Luồng] chèn fragment "reportScript" từ templates/fragments/report-modal.html dòng 102 */-->
 <div th:replace="~{fragments/report-modal :: reportScript}"></div>
 </body>
 </html>

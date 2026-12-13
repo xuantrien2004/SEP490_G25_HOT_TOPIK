@@ -1,43 +1,77 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/roadmap/index.html =====
+  Trang này được render khi trình duyệt gọi: RoadmapController.roadmap() dòng 69 [GET /lo-trinh, GET /roadmap] → controller trả về view "roadmap/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← RoadmapController.roadmap() dòng 77 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - isVip ← RoadmapController.roadmap() dòng 79 gán = currentUser.isVip() (Cờ VIP (một số ô bài chỉ mở cho VIP))
+  - pageTitle ← RoadmapController.roadmap() dòng 88 gán = "Lộ trình học theo ngày" (Không tạo được (vd chưa có bản chương trình phát hành) Tiêu đề tab)
+  - activePage ← RoadmapController.roadmap() dòng 90 gán = "roadmap" (Mục navbar đang sáng)
+  - loadError ← RoadmapController.roadmap() dòng 92 gán = e.getMessage() (Thông báo lỗi hiển thị trên trang)
+  - learnerName ← RoadmapController.roadmap() dòng 101 gán = LearnerRoadmapService.givenName(displayName(session)) (Tên gọi của học viên (LearnerRoadmapService.givenName lấy phần tên từ họ tên đầy đủ))
+  - levelPath ← RoadmapController.roadmap() dòng 103 gán = levelPath(session) (Chuỗi "TOPIK 2 → TOPIK 4" (hàm levelPath bên dưới))
+  - plan ← RoadmapController.roadmap() dòng 108 gán = LearnerRoadmapService.view(plan) (Lịch học cho template)
+  - rhythm ← RoadmapController.roadmap() dòng 110 gán = LearnerRoadmapService.rhythmOffer(plan, schedule) (Gọi LearnerRoadmapService.rhythmOffer() dòng 147: nếu nghỉ liên tiếp ≥ 3 ngày thì trả đề xuất khôi phục (banner), không thì null)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0;">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('roadmap')}"></div>
 <link rel="stylesheet" th:href="@{/css/learner-roadmap.css}">
 
 <main class="lr-wrap">
+    <!--/* [Luồng] th:if chỉ hiện khi: loadError ← Model "loadError" do RoadmapController.roadmap() dòng 92 gán = e.getMessage() (Thông báo lỗi hiển thị trên trang) */-->
     <section th:if="${loadError != null}" class="lr-card">
         <h1 style="font-family: var(--font-heading); font-weight: 800;">Chưa mở được lộ trình</h1>
+        <!--/* [Luồng] th:text hiển thị: loadError ← Model "loadError" (xem đầu file) */-->
         <p th:text="${loadError}">Lỗi</p>
+        <!--/* [Luồng] liên kết: GET /lo-trinh/tao → RoadmapController.createForm() dòng 143 */-->
         <a class="lr-link" th:href="@{/lo-trinh/tao}">Tạo lộ trình mới</a>
     </section>
 
+    <!--/* [Luồng] th:if chỉ hiện khi: plan ← Model "plan" do RoadmapController.roadmap() dòng 108 gán = LearnerRoadmapService.view(plan) (Lịch học cho template) */-->
     <section th:if="${plan != null}">
         <header class="lr-head">
             <div>
+                <!--/* [Luồng] th:if chỉ hiện khi: levelPath ← Model "levelPath" do RoadmapController.roadmap() dòng 103 gán = levelPath(session) (Chuỗi "TOPIK 2 → TOPIK 4" (hàm levelPath bên dưới)) */-->
+                <!--/* [Luồng] th:text hiển thị: plan.track ← Model "plan" (xem đầu file) — track được gán ở LearnerRoadmapService.open() dòng 94, LearnerRoadmapService.reshape() dòng 120 | levelPath ← Model "levelPath" (xem đầu file) | plan.totalDays ← Model "plan" (xem đầu file) — totalDays được gán ở LearnerRoadmapService.open() dòng 95, LearnerRoadmapService.reshape() dòng 121 */-->
                 <p class="lr-level" th:if="${levelPath != null}" th:text="${plan.track + ' · ' + levelPath + ' · ' + plan.totalDays + ' ngày'}">TOPIK I · TOPIK 2 · 90 ngày</p>
+                <!--/* [Luồng] th:if chỉ hiện khi: levelPath ← Model "levelPath" (xem đầu file) */-->
+                <!--/* [Luồng] th:text hiển thị: plan.track ← Model "plan" (xem đầu file) — track được gán ở LearnerRoadmapService.open() dòng 94, LearnerRoadmapService.reshape() dòng 120 | plan.totalDays ← Model "plan" (xem đầu file) — totalDays được gán ở LearnerRoadmapService.open() dòng 95, LearnerRoadmapService.reshape() dòng 121 */-->
                 <p class="lr-level" th:if="${levelPath == null}" th:text="${plan.track + ' · ' + plan.totalDays + ' ngày'}">TOPIK II · 90 ngày</p>
+                <!--/* [Luồng] th:text hiển thị: learnerName ← Model "learnerName" do RoadmapController.roadmap() dòng 101 gán = LearnerRoadmapService.givenName(displayName(session)) (Tên gọi của học viên (LearnerRoadmapService.givenName lấy phần tên từ họ tên đầy đủ)) */-->
                 <h1>Hành trình của <span th:text="${learnerName}">bạn</span></h1>
             </div>
             <div class="lr-head-actions">
                 <button type="button" class="btn-makeup" id="makeupJump" hidden>Còn 0 bài làm bù</button>
                 <button type="button" class="btn-soft" id="rhythmOpen">Khôi phục nhịp học</button>
+                <!--/* [Luồng] liên kết: GET /lo-trinh/dieu-chinh → RoadmapController.adjustForm() dòng 253 */-->
                 <a class="btn-soft btn-soft-dark" th:href="@{/lo-trinh/dieu-chinh}">Điều chỉnh</a>
             </div>
         </header>
         <div class="lr-phases" id="phaseBar">
             <div class="lr-pin" id="ssakPin"><span aria-hidden="true">🌱</span></div>
+            <!--/* [Luồng] th:each lặp qua: plan.phases ← Model "plan" (xem đầu file) */-->
+            <!--/* [Luồng] th:style style theo: phase.days ← phần tử của ${plan.phases} (th:each) (plan ← Model, xem đầu file) */-->
             <div th:each="phase : ${plan.phases}" class="lr-phase-col" th:style="'flex:' + ${phase.days}">
+                <!--/* [Luồng] th:classappend thêm class theo: plan.today ← Model "plan" (xem đầu file) | phase.from ← phần tử của ${plan.phases} (th:each) (plan ← Model, xem đầu file) — from được gán ở EmailService.sendHtmlEmail() dòng 105 | phase.to ← phần tử của ${plan.phases} (th:each) (plan ← Model, xem đầu file) — to được gán ở EmailService.sendHtmlEmail() dòng 106 */-->
                 <div class="lr-phase"
                      th:classappend="${plan.today >= phase.from and plan.today <= phase.to} ? 'current' : (${plan.today > phase.to} ? 'past' : '')"></div>
                 <span>
+                    <!--/* [Luồng] th:text hiển thị: phase.name ← phần tử của ${plan.phases} (th:each) (plan ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                     <b th:text="${phase.name}">Làm quen</b>
+                    <!--/* [Luồng] th:text hiển thị: phase.from ← phần tử của ${plan.phases} (th:each) (plan ← Model, xem đầu file) — from được gán ở EmailService.sendHtmlEmail() dòng 105 */-->
+                    <!--/* [Luồng] th:text hiển thị: phase.to ← phần tử của ${plan.phases} (th:each) (plan ← Model, xem đầu file) — to được gán ở EmailService.sendHtmlEmail() dòng 106 */-->
                     · Ngày <span th:text="${phase.from}">1</span>–<span th:text="${phase.to}">23</span>
                 </span>
             </div>
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: plan.unplaced ← Model "plan" (xem đầu file) */-->
         <p class="lr-warn" th:if="${!#lists.isEmpty(plan.unplaced)}">
+            <!--/* [Luồng] th:text hiển thị: plan.unplaced ← Model "plan" (xem đầu file) */-->
             Lịch không còn chỗ cho: <span th:text="${#strings.listJoin(plan.unplaced, ', ')}">dạng</span>.
             Hãy chọn nhiều ngày hơn khi tạo lại lộ trình.
         </p>
@@ -80,6 +114,7 @@
                         <span class="lr-kicker" id="detailSessions">Đã tính 0/4 lần</span>
                         <div class="lr-caps" id="detailCaps"></div>
                     </div>
+                    <!--/* [Luồng] liên kết: GET /practice → PracticeController.practiceIndex() dòng 114 */-->
                     <a class="btn-roadmap-start" id="detailStart" th:href="@{/practice}">Bắt đầu</a>
                 </section>
 
@@ -101,23 +136,32 @@
     </section>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
+<!--/* [Luồng] th:if chỉ hiện khi: rhythm ← Model "rhythm" do RoadmapController.roadmap() dòng 110 gán = LearnerRoadmapService.rhythmOffer(plan, schedule) (Gọi LearnerRoadmapService.rhythmOffer() dòng 147: nếu nghỉ liên tiếp ≥ 3 ngày thì trả đề xuất khôi phục (banner), không thì null) */-->
+<!--/* [Luồng] th:attr gắn thuộc tính theo: rhythm.fromLabel ← Model "rhythm" (xem đầu file) | rhythm.days ← Model "rhythm" (xem đầu file) */-->
 <div class="rhythm-back" id="rhythmModal" hidden
      th:if="${rhythm != null}"
      th:attr="data-key=${rhythm.fromLabel + '-' + rhythm.days}">
     <div class="rhythm-card" role="dialog" aria-labelledby="rhythmTitle">
         <div class="rhythm-top">
             <div class="rhythm-mascot">
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('sleep', 'sprout', 72, 'Ssak đang ngủ')}"></div>
             </div>
+            <!--/* [Luồng] th:text hiển thị: rhythm.days ← Model "rhythm" (xem đầu file) */-->
             <h2 id="rhythmTitle">Ssak ngủ một giấc <span th:text="${rhythm.days}">3</span> ngày rồi!</h2>
         </div>
         <p class="rhythm-lead">Mình học tiếp nhẹ nhàng nhé. Bạn muốn khôi phục nhịp học không?</p>
         <p class="rhythm-explain">
             <b>Khôi phục nhịp học là gì?</b>
+            <!--/* [Luồng] th:text hiển thị: rhythm.days ← Model "rhythm" (xem đầu file) */-->
             Các bài của <span th:text="${rhythm.days}">3</span> ngày bạn nghỉ
+            <!--/* [Luồng] th:text hiển thị: rhythm.fromLabel ← Model "rhythm" (xem đầu file) */-->
+            <!--/* [Luồng] th:text hiển thị: rhythm.toLabel ← Model "rhythm" (xem đầu file) */-->
             (<span th:text="${rhythm.fromLabel}">09/10</span> – <span th:text="${rhythm.toLabel}">11/10</span>,
+            <!--/* [Luồng] th:text hiển thị: rhythm.lessons ← Model "rhythm" (xem đầu file) */-->
             <span th:text="${rhythm.lessons}">4</span> bài)
             sẽ được chuyển sang bắt đầu từ hôm nay. Phần sau dời theo nền nhịp cũ giữ nguyên.
             Bài còn thiếu từ trước đợt nghỉ vẫn ở mục làm bù.
@@ -125,14 +169,17 @@
         <div class="rhythm-dates">
             <div>
                 <span>Kết thúc hiện tại</span>
+                <!--/* [Luồng] th:text hiển thị: rhythm.currentEnd ← Model "rhythm" (xem đầu file) */-->
                 <strong th:text="${rhythm.currentEnd}">26/11</strong>
             </div>
             <div class="is-next">
                 <span>Sau khi khôi phục</span>
+                <!--/* [Luồng] th:text hiển thị: rhythm.nextEnd ← Model "rhythm" (xem đầu file) */-->
                 <strong th:text="${rhythm.nextEnd}">29/11</strong>
             </div>
         </div>
         <div class="rhythm-actions">
+            <!--/* [Luồng] gửi form: POST /lo-trinh/khoi-phuc-nhip → RoadmapController.restoreRhythm() dòng 123 */-->
             <form method="post" th:action="@{/lo-trinh/khoi-phuc-nhip}">
                 <button class="rhythm-go" type="submit">Khôi phục nhịp học</button>
             </form>
@@ -141,9 +188,12 @@
     </div>
 </div>
 
+<!--/* [Luồng] th:if chỉ hiện khi: plan ← Model "plan" (xem đầu file) */-->
 <script th:if="${plan != null}" th:inline="javascript">
 (function () {
+    // [Luồng] dữ liệu server đưa vào JS: plan ← Model "plan" (xem đầu file)
     var PLAN = /*[[${plan}]]*/ {};
+    // [Luồng] dữ liệu server đưa vào JS: isVip ← Model "isVip" do RoadmapController.roadmap() dòng 79 gán = currentUser.isVip() (Cờ VIP (một số ô bài chỉ mở cho VIP))
     var IS_VIP = /*[[${isVip}]]*/ false;
     var selectedDay = PLAN.today || 1;
     var selectedSlot = 0;

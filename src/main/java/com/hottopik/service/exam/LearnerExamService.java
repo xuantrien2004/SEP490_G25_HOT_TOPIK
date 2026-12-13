@@ -69,6 +69,7 @@ public class LearnerExamService { // khai báo class
 
     @org.springframework.beans.factory.annotation.Autowired // Spring dùng constructor này
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean LearnerExamService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public LearnerExamService(ExamRepository exams, ExamAttemptRepository attempts, // nhận repo đề, repo lượt làm
                               com.hottopik.service.WritingSubmissionService writingSubmissions, // service bài Viết
                               @org.springframework.beans.factory.annotation.Autowired(required = false) com.hottopik.service.UserService userService) { // service user (tuỳ chọn)
@@ -79,6 +80,7 @@ public class LearnerExamService { // khai báo class
     }
 
     // constructor phụ (dùng trong test), không có UserService
+    // [Luồng] Constructor: Spring tự tạo bean LearnerExamService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public LearnerExamService(ExamRepository exams, ExamAttemptRepository attempts,
                               com.hottopik.service.WritingSubmissionService writingSubmissions) { // writingSubmissions = bài viết Submissions
         this(exams, attempts, writingSubmissions, null); // gọi constructor chính với userService = null
@@ -88,10 +90,10 @@ public class LearnerExamService { // khai báo class
     // Gọi từ library() và start(): đề Full Mock phát hành đầu tiên dùng được là đề miễn phí
     @Transactional(readOnly = true) // chỉ đọc
     public Long getFreeMockExamId(Track track) { // track = cấp thi
-        for (Exam listed : exams.findAllForLibrary()) { // duyệt đề trong thư viện
-            if (!published(listed)) continue; // chưa phát hành thì bỏ
-            Exam exam = exams.findForComposerById(listed.getId()).orElse(null); // nạp đầy đủ câu của đề
-            if (exam != null && usable(exam) && exam.getKind() == ExamKind.FULL && exam.getTrack() == track) { // dùng được, là Full Mock, đúng cấp thi
+        for (Exam listed : exams.findAllForLibrary()) { // duyệt đề trong thư viện → ExamRepository.findAllForLibrary() dòng 29
+            if (!published(listed)) continue; // chưa phát hành thì bỏ → LearnerExamService.published() dòng 733
+            Exam exam = exams.findForComposerById(listed.getId()).orElse(null); // nạp đầy đủ câu của đề → ExamRepository.findForComposerById() dòng 38
+            if (exam != null && usable(exam) && exam.getKind() == ExamKind.FULL && exam.getTrack() == track) { // dùng được, là Full Mock, đúng cấp thi → LearnerExamService.usable() dòng 739
                 return exam.getId(); // trả id đề miễn phí
             }
         }
@@ -101,7 +103,7 @@ public class LearnerExamService { // khai báo class
     // ===== THƯ VIỆN ĐỀ (BẢN KHÔNG VIP) =====
     // Gọi từ LearnerController / LearnerExamController
     public Map<String, Map<String, List<Card>>> library(Long userId) {
-        return library(userId, false); // gọi library(userId, false)
+        return library(userId, false); // gọi library(userId, false) → LearnerExamService.library() dòng 115
     }
 
     // ===== THƯ VIỆN ĐỀ CHO HỌC VIÊN =====
@@ -118,28 +120,28 @@ public class LearnerExamService { // khai báo class
             data.put(track, kinds); // gắn vào cấp thi
         }
 
-        Long freeMockIId = getFreeMockExamId(Track.TOPIK_I); // đề miễn phí TOPIK I qua getFreeMockExamId()
-        Long freeMockIIId = getFreeMockExamId(Track.TOPIK_II); // đề miễn phí TOPIK II
+        Long freeMockIId = getFreeMockExamId(Track.TOPIK_I); // đề miễn phí TOPIK I qua getFreeMockExamId() → LearnerExamService.getFreeMockExamId() dòng 92
+        Long freeMockIIId = getFreeMockExamId(Track.TOPIK_II); // đề miễn phí TOPIK II → LearnerExamService.getFreeMockExamId() dòng 92
         Set<Long> unlockedIds = (userId != null && !isVip && unlockedExamRepository != null) // user thường đã đăng nhập: lấy các đề đã mở khoá bằng xu
-                ? unlockedExamRepository.findExamIdsByUserId(userId) // SELECT examId theo userId
+                ? unlockedExamRepository.findExamIdsByUserId(userId) // SELECT examId theo userId → UserUnlockedExamRepository.findExamIdsByUserId() dòng 25
                 : Set.of(); // VIP / khách: tập rỗng
 
         Map<Long, List<ExamAttempt>> history = userId == null ? Map.of() // lịch sử lượt làm của user, gom theo id đề
-                : attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).stream() // SELECT lượt làm mới nhất trước
+                : attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).stream() // SELECT lượt làm mới nhất trước → ExamAttemptRepository.findByUserIdOrderByStartedAtDescIdDesc() dòng 25
                 .collect(Collectors.groupingBy(a -> a.getExam().getId())); // gom theo exam.id
-        for (Exam listed : exams.findAllForLibrary()) { // duyệt đề trong thư viện
-            if (!published(listed)) continue; // chưa phát hành thì bỏ
-            Exam exam = exams.findForComposerById(listed.getId()).orElseThrow(); // nạp đầy đủ câu của đề
-            if (!usable(exam)) continue; // đề không dùng được thì bỏ
+        for (Exam listed : exams.findAllForLibrary()) { // duyệt đề trong thư viện → ExamRepository.findAllForLibrary() dòng 29
+            if (!published(listed)) continue; // chưa phát hành thì bỏ → LearnerExamService.published() dòng 733
+            Exam exam = exams.findForComposerById(listed.getId()).orElseThrow(); // nạp đầy đủ câu của đề → ExamRepository.findForComposerById() dòng 38
+            if (!usable(exam)) continue; // đề không dùng được thì bỏ → LearnerExamService.usable() dòng 739
             List<ExamAttempt> mine = history.getOrDefault(exam.getId(), List.of()); // lượt làm của user với đề này
-            ExamAttempt pending = mine.stream().filter(this::resumable).findFirst().orElse(null); // lượt đang làm dở còn tiếp tục được (resumable)
+            ExamAttempt pending = mine.stream().filter(this::resumable).findFirst().orElse(null); // lượt đang làm dở còn tiếp tục được (resumable) → LearnerExamService.resumable() dòng 715
             ExamAttempt done = mine.stream().filter(a -> a.getCompletedAt() != null).findFirst().orElse(null); // lượt đã nộp gần nhất
             String state = pending != null ? "Đang làm dở" : done != null ? "Đã làm" : "Chưa làm"; // nhãn trạng thái
             long completed = mine.stream().filter(a -> a.getCompletedAt() != null).count(); // số lần đã nộp
             String recent = done == null ? "Chưa nộp bài" : "Lần gần nhất: " // dòng lịch sử
                     + (done.getTotal() == 0 ? "Đã lưu bài Viết" : done.getCorrect() + "/" + done.getTotal() + " câu trắc nghiệm đúng") // kết quả lần gần nhất
                     + " · đã làm " + completed + " lần"; // số lần đã làm
-            if (pending != null) recent = "Đã lưu " + read(pending).size() + " câu trả lời · " + recent; // đang làm dở thì thêm số câu đã lưu (read())
+            if (pending != null) recent = "Đã lưu " + read(pending).size() + " câu trả lời · " + recent; // đang làm dở thì thêm số câu đã lưu (read()) → LearnerExamService.read() dòng 799
 
             boolean isFreeExam = (exam.getId().equals(freeMockIId) || exam.getId().equals(freeMockIIId)); // là đề miễn phí
             boolean isCoinUnlocked = unlockedIds.contains(exam.getId()); // đã mở khoá bằng xu
@@ -174,7 +176,7 @@ public class LearnerExamService { // khai báo class
 
             Card card = new Card(exam.getId(), exam.getName(), badge, // tạo thẻ
                     badgeColor, badgeTextColor, // màu nhãn
-                    sectionLabels(exam) + " · " + exam.questionCount() + " câu · " + minutes(exam) + " phút", // dòng phụ: các phần thi · số câu · số phút
+                    sectionLabels(exam) + " · " + exam.questionCount() + " câu · " + minutes(exam) + " phút", // dòng phụ: các phần thi · số câu · số phút → LearnerExamService.sectionLabels() dòng 786 → Exam.questionCount() dòng 145 → LearnerExamService.minutes() dòng 774
                     recent, done != null && pending == null, pending != null, // lịch sử, cờ đã làm, cờ đang làm
                     btnOutline, btnPrimary, outlineUrl, primaryUrl, // nút và link
                     primaryPost, isVipOnly, isFreeExam || isCoinUnlocked); // cờ POST, chỉ VIP, miễn phí / đã mở
@@ -185,30 +187,31 @@ public class LearnerExamService { // khai báo class
     }
 
     // ===== BẮT ĐẦU LÀM ĐỀ (BẢN KHÔNG VIP) =====
+    // [Luồng] Gọi từ: LearnerExamController.start() dòng 114, FullMockHistorySeeder.seedAttempt() dòng 168
     public ExamAttempt start(Long userId, Long examId, boolean retry) {
-        return start(userId, examId, retry, false); // gọi start(..., isVip = false)
+        return start(userId, examId, retry, false); // gọi start(..., isVip = false) → LearnerExamService.start() dòng 197
     }
 
     // ===== BẮT ĐẦU / LÀM TIẾP 1 ĐỀ =====
     // Gọi từ LearnerExamController (POST /exam/{id}/start, /retry)
     public ExamAttempt start(Long userId, Long examId, boolean retry, boolean isVip) { // retry = true thì luôn tạo lượt mới
-        requireUser(userId); // bắt buộc đăng nhập (requireUser)
-        exams.lockById(examId).orElseThrow(this::notFound); // khoá dòng đề (SELECT FOR UPDATE) tránh tạo lượt trùng
-        Exam exam = exams.findForComposerById(examId).orElseThrow(this::notFound); // nạp đề kèm câu
-        if (!published(exam) || !usable(exam)) throw new ExamDomainException("Đề này hiện chưa được phát hành hoặc chưa đủ dữ liệu để làm bài."); // chưa phát hành / chưa đủ dữ liệu -> lỗi
+        requireUser(userId); // bắt buộc đăng nhập (requireUser) → LearnerExamService.requireUser() dòng 833
+        exams.lockById(examId).orElseThrow(this::notFound); // khoá dòng đề (SELECT FOR UPDATE) tránh tạo lượt trùng → ExamRepository.lockById() dòng 44 → LearnerExamService.notFound() dòng 839
+        Exam exam = exams.findForComposerById(examId).orElseThrow(this::notFound); // nạp đề kèm câu → ExamRepository.findForComposerById() dòng 38 → LearnerExamService.notFound() dòng 839
+        if (!published(exam) || !usable(exam)) throw new ExamDomainException("Đề này hiện chưa được phát hành hoặc chưa đủ dữ liệu để làm bài."); // chưa phát hành / chưa đủ dữ liệu -> lỗi → LearnerExamService.published() dòng 733 → LearnerExamService.usable() dòng 739
         
         // Kiểm tra quyền hạn đề thi Free vs VIP (hoặc đã mở khóa bằng Xu)
         if (!isVip) { // user không VIP
-            Long freeExamId = getFreeMockExamId(exam.getTrack()); // id đề miễn phí của cấp thi
+            Long freeExamId = getFreeMockExamId(exam.getTrack()); // id đề miễn phí của cấp thi → LearnerExamService.getFreeMockExamId() dòng 92
             boolean unlocked = unlockedExamRepository != null // đã mở khoá bằng xu chưa
-                    && unlockedExamRepository.existsByUserIdAndExamId(userId, examId); // SELECT theo userId + examId
+                    && unlockedExamRepository.existsByUserIdAndExamId(userId, examId); // SELECT theo userId + examId → UserUnlockedExamRepository.existsByUserIdAndExamId() dòng 17
             if (!Objects.equals(exam.getId(), freeExamId) && !unlocked) { // không phải đề miễn phí và chưa mở khoá
                 throw new ExamDomainException("Đề thi này yêu cầu tài khoản VIP hoặc mở khóa bằng Xu. Học viên miễn phí được làm 1 đề Full Mock TOPIK I và 1 đề Full Mock TOPIK II!"); // chặn, báo cần VIP hoặc xu
             }
         }
         if (!retry) { // không phải làm lại
-            Optional<ExamAttempt> pending = attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).stream() // tìm lượt đang làm dở của đề này
-                    .filter(a -> a.getExam().getId().equals(examId) && resumable(a)).findFirst(); // cùng đề và còn tiếp tục được
+            Optional<ExamAttempt> pending = attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).stream() // tìm lượt đang làm dở của đề này → ExamAttemptRepository.findByUserIdOrderByStartedAtDescIdDesc() dòng 25
+                    .filter(a -> a.getExam().getId().equals(examId) && resumable(a)).findFirst(); // cùng đề và còn tiếp tục được → LearnerExamService.resumable() dòng 715
             if (pending.isPresent()) return pending.get(); // có thì trả lượt cũ
         }
         ExamAttempt attempt = new ExamAttempt(); // tạo lượt mới
@@ -217,7 +220,7 @@ public class LearnerExamService { // khai báo class
         attempt.setLastActiveAt(LocalDateTime.now()); // bắt đầu tính giờ
         attempt.setTotal(exam.getItems().size()); // tổng số câu trắc nghiệm
         if (exam.getKind() == ExamKind.FULL) { // Full Mock: làm lần lượt từng phần
-            List<Skill> avail = availableSkills(exam); // các phần có trong đề (availableSkills)
+            List<Skill> avail = availableSkills(exam); // các phần có trong đề (availableSkills) → LearnerExamService.availableSkills() dòng 749
             Skill firstSkill = avail.isEmpty() ? Skill.LISTENING : avail.get(0); // phần đầu tiên
             attempt.setCurrentSkill(firstSkill); // đặt phần hiện tại
             int listenSec = (exam.getListeningMinutes() > 0 ? exam.getListeningMinutes() : 60) * 60; // giây phần Nghe (mặc định 60 phút)
@@ -226,8 +229,8 @@ public class LearnerExamService { // khai báo class
             attempt.setListeningSeconds(listenSec); // lưu giây Nghe
             attempt.setReadingSeconds(readSec); // lưu giây Đọc
             attempt.setWritingSeconds(writeSec); // lưu giây Viết
-            int firstSec = getSkillSeconds(attempt, firstSkill, exam); // giây của phần đầu
-            attempt.setRemainingSeconds(firstSec > 0 ? firstSec : minutes(exam) * 60); // đồng hồ = giây phần đầu
+            int firstSec = getSkillSeconds(attempt, firstSkill, exam); // giây của phần đầu → LearnerExamService.getSkillSeconds() dòng 490
+            attempt.setRemainingSeconds(firstSec > 0 ? firstSec : minutes(exam) * 60); // đồng hồ = giây phần đầu → LearnerExamService.minutes() dòng 774
         } else { // Mini Test: 1 phần duy nhất
             attempt.setCurrentSkill(switch (exam.getKind()) { // phần theo loại đề
                 case LISTENING -> Skill.LISTENING; // Mini Nghe
@@ -235,7 +238,7 @@ public class LearnerExamService { // khai báo class
                 case WRITING -> Skill.WRITING; // Mini Viết
                 default -> Skill.READING; // mặc định Đọc
             });
-            int sec = minutes(exam) * 60; // giây = tổng phút của đề
+            int sec = minutes(exam) * 60; // giây = tổng phút của đề → LearnerExamService.minutes() dòng 774
             attempt.setRemainingSeconds(sec); // đồng hồ
             if (attempt.getCurrentSkill() == Skill.LISTENING) attempt.setListeningSeconds(sec); // lưu vào cột giây của phần tương ứng
             else if (attempt.getCurrentSkill() == Skill.READING) attempt.setReadingSeconds(sec); // phần Đọc
@@ -248,39 +251,39 @@ public class LearnerExamService { // khai báo class
     // Gọi từ LearnerExamController (GET /lam-bai/{attemptId})
     // Khóa lượt thuộc chủ sở hữu; hết hạn/hết giờ thì hoàn tất, còn hợp lệ thì chốt thời gian và bắt đầu tính tiếp.
     public Paper play(Long userId, Long attemptId) { // attemptId = lượt làm
-        ExamAttempt attempt = owned(userId, attemptId); // lấy lượt của chính user (khoá dòng) qua owned()
+        ExamAttempt attempt = owned(userId, attemptId); // lấy lượt của chính user (khoá dòng) qua owned() → LearnerExamService.owned() dòng 721
         if (attempt.getCompletedAt() == null) { // chưa nộp
-            checkpoint(attempt); // chốt số giây còn lại (checkpoint)
-            Exam ex = exam(attempt); // nạp đề
+            checkpoint(attempt); // chốt số giây còn lại (checkpoint) → LearnerExamService.checkpoint() dòng 700
+            Exam ex = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
             if (ex.getKind() == ExamKind.FULL) { // Full Mock
-                List<Skill> avail = availableSkills(ex); // các phần có trong đề
+                List<Skill> avail = availableSkills(ex); // các phần có trong đề → LearnerExamService.availableSkills() dòng 749
                 if (!avail.isEmpty() && (attempt.getCurrentSkill() == null || !avail.contains(attempt.getCurrentSkill()))) { // phần hiện tại không hợp lệ
-                    switchToSkill(attempt, avail.get(0)); // chuyển về phần đầu
+                    switchToSkill(attempt, avail.get(0)); // chuyển về phần đầu → LearnerExamService.switchToSkill() dòng 468
                 }
             }
             if (attempt.getRemainingSeconds() <= 0 && ex.getKind() == ExamKind.FULL) { // hết giờ phần hiện tại của Full Mock
-                Skill next = nextSkill(attempt); // phần kế tiếp
+                Skill next = nextSkill(attempt); // phần kế tiếp → LearnerExamService.nextSkill() dòng 452
                 if (next != null) { // còn phần sau
-                    switchToSkill(attempt, next); // chuyển sang phần sau
+                    switchToSkill(attempt, next); // chuyển sang phần sau → LearnerExamService.switchToSkill() dòng 468
                 } else { // trường hợp còn lại
-                    finish(attempt); // hết phần -> nộp bài (finish)
+                    finish(attempt); // hết phần -> nộp bài (finish) → LearnerExamService.finish() dòng 597
                 }
-            } else if (!resumable(attempt)) { // hết hạn 7 ngày / hết giờ
-                finish(attempt); // nộp bài
+            } else if (!resumable(attempt)) { // hết hạn 7 ngày / hết giờ → LearnerExamService.resumable() dòng 715
+                finish(attempt); // nộp bài → LearnerExamService.finish() dòng 597
             } else { // trường hợp còn lại
                 attempt.setLastActiveAt(LocalDateTime.now()); // còn hợp lệ: bắt đầu tính giờ lại
                 attempts.saveAndFlush(attempt); // UPDATE lượt
             }
         }
-        return paper(attempt, false); // dựng dữ liệu trang làm bài (ẩn đáp án) qua paper()
+        return paper(attempt, false); // dựng dữ liệu trang làm bài (ẩn đáp án) qua paper() → LearnerExamService.paper() dòng 538
     }
 
     // ===== XEM KẾT QUẢ =====
     // Gọi từ LearnerExamController (/ket-qua/{attemptId}) và ProgressService
     public Paper result(Long userId, Long attemptId) {
-        ExamAttempt attempt = owned(userId, attemptId); // lượt của chính user
+        ExamAttempt attempt = owned(userId, attemptId); // lượt của chính user → LearnerExamService.owned() dòng 721
         if (attempt.getCompletedAt() == null) throw new ExamDomainException("Bạn chưa nộp bài này."); // chưa nộp thì không xem được
-        return paper(attempt, true); // dựng dữ liệu kèm đáp án / giải thích
+        return paper(attempt, true); // dựng dữ liệu kèm đáp án / giải thích → LearnerExamService.paper() dòng 538
     }
 
     // ===== GỬI TOÀN BỘ BÀI VIẾT CHO GIÁO VIÊN =====
@@ -288,16 +291,16 @@ public class LearnerExamService { // khai báo class
     // Khóa lượt thi để nộp và gửi chấm nguyên tử, tránh tạo bài chấm trùng khi gửi lại request.
     public void sendWritingToTeacher(com.hottopik.dto.UserDTO user, Long attemptId, Map<String, String> answers, boolean submit) { // user = UserDTO trong session, answers = bài viết gửi lên, submit = nộp luôn
         if (!user.isVip()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Gửi Giáo viên chấm là quyền lợi VIP."); // chỉ VIP -> 403
-        ExamAttempt attempt = owned(user.getId(), attemptId); // lấy lượt (khoá dòng)
-        if (submit) save(user.getId(), attemptId, answers, false, true); // cần nộp thì lưu + nộp qua save()
+        ExamAttempt attempt = owned(user.getId(), attemptId); // lấy lượt (khoá dòng) → LearnerExamService.owned() dòng 721
+        if (submit) save(user.getId(), attemptId, answers, false, true); // cần nộp thì lưu + nộp qua save() → LearnerExamService.save() dòng 369
         if (attempt.getCompletedAt() == null) throw new ExamDomainException("Vui lòng nộp bài trước khi gửi Giáo viên chấm."); // chưa nộp -> lỗi
-        Map<String, String> saved = read(attempt); // câu trả lời đã lưu
-        List<WritingPrompt> writing = exam(attempt).writingPrompts(); // các đề Viết của đề thi
+        Map<String, String> saved = read(attempt); // câu trả lời đã lưu → LearnerExamService.read() dòng 799
+        List<WritingPrompt> writing = exam(attempt).writingPrompts(); // các đề Viết của đề thi → LearnerExamService.exam() dòng 728 → Exam.writingPrompts() dòng 120
         if (writing.stream().noneMatch(p -> com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), saved.get("w" + p.getId())))) // không câu nào có nội dung
             throw new ExamDomainException("Cần có nội dung bài viết để gửi Giáo viên chấm."); // báo lỗi
         // Chỉ gửi những câu được phép (có nội dung, chưa gửi/chấm, không bị từ chối ở lượt này).
-        var thisAttempt = writingSubmissions.examSubmissions(user.getId(), attemptId); // các bài đã gửi trong lượt này
-        var sentAny = writingSubmissions.sentToTeacherByPrompt(user.getId()); // các bài đã gửi ở bất kỳ lượt nào
+        var thisAttempt = writingSubmissions.examSubmissions(user.getId(), attemptId); // các bài đã gửi trong lượt này → WritingSubmissionService.examSubmissions() dòng 227
+        var sentAny = writingSubmissions.sentToTeacherByPrompt(user.getId()); // các bài đã gửi ở bất kỳ lượt nào → WritingSubmissionService.sentToTeacherByPrompt() dòng 236
         int sent = 0; // số câu đã gửi
         String rejected = null; // lý do từ chối (nếu có)
         for (WritingPrompt p : writing) { // duyệt từng câu Viết
@@ -305,7 +308,7 @@ public class LearnerExamService { // khai báo class
             String reason = com.hottopik.service.WritingSubmissionService.examSendBlockReason( // lý do không được gửi (WritingSubmissionService.examSendBlockReason)
                     thisAttempt.get(p.getId()), sentAny.get(p.getId()), p.getNo(), ans); // dựa trên lượt này, lượt khác, nội dung
             if (reason == null) { // được gửi
-                writingSubmissions.submitExam(user, p.getId(), ans, attemptId, attempt.getExam().getName()); // tạo bài chấm qua WritingSubmissionService.submitExam()
+                writingSubmissions.submitExam(user, p.getId(), ans, attemptId, attempt.getExam().getName()); // tạo bài chấm qua WritingSubmissionService.submitExam() dòng 112
                 sent++; // tăng đếm
             } else if (com.hottopik.service.WritingSubmissionService.isRejectedExamSubmission(thisAttempt.get(p.getId()))) { // bị giáo viên từ chối ở lượt này
                 rejected = reason; // nhớ lý do
@@ -317,8 +320,8 @@ public class LearnerExamService { // khai báo class
     // ===== KẾT QUẢ CHẤM BÀI VIẾT CỦA 1 LƯỢT =====
     // Gọi từ LearnerExamController và ProgressService
     public Map<Long, com.hottopik.dto.WritingSubmissionDTO> writingReviews(Long userId, Long attemptId) {
-        owned(userId, attemptId); // kiểm tra lượt thuộc user
-        return writingSubmissions.examSubmissions(userId, attemptId); // lấy bài chấm theo lượt (promptId -> DTO)
+        owned(userId, attemptId); // kiểm tra lượt thuộc user → LearnerExamService.owned() dòng 721
+        return writingSubmissions.examSubmissions(userId, attemptId); // lấy bài chấm theo lượt (promptId -> DTO) → WritingSubmissionService.examSubmissions() dòng 227
     }
 
     // ===== TOÀN BỘ BÀI CHẤM VIẾT, GOM THEO LƯỢT =====
@@ -327,7 +330,7 @@ public class LearnerExamService { // khai báo class
     public Map<Long, Map<Long, com.hottopik.dto.WritingSubmissionDTO>> allWritingReviewsByAttempt(Long userId) {
         if (userId == null) return Map.of(); // khách thì rỗng
         Map<Long, Map<Long, com.hottopik.dto.WritingSubmissionDTO>> map = new LinkedHashMap<>(); // attemptId -> (promptId -> bài chấm)
-        for (var s : writingSubmissions.getSubmissionsByLearner(userId)) { // duyệt các bài viết của học viên
+        for (var s : writingSubmissions.getSubmissionsByLearner(userId)) { // duyệt các bài viết của học viên → WritingSubmissionService.getSubmissionsByLearner() dòng 79
             if (s.getExamAttemptId() != null) { // bài thuộc 1 lượt thi
                 map.computeIfAbsent(s.getExamAttemptId(), k -> new LinkedHashMap<>()).put(s.getPromptId(), s); // gom vào map
             }
@@ -339,22 +342,22 @@ public class LearnerExamService { // khai báo class
     // Gọi từ LearnerExamController và ProgressService
     @Transactional(readOnly = true) // chỉ đọc
     public Map<Long, com.hottopik.dto.WritingSubmissionDTO> sentToTeacherByPrompt(Long userId) {
-        return writingSubmissions.sentToTeacherByPrompt(userId); // chuyển sang WritingSubmissionService.sentToTeacherByPrompt()
+        return writingSubmissions.sentToTeacherByPrompt(userId); // chuyển sang WritingSubmissionService.sentToTeacherByPrompt() dòng 236
     }
     // ===== GỬI 1 CÂU VIẾT CHO GIÁO VIÊN =====
     // Gọi từ LearnerExamController (nút gửi riêng 1 câu)
     public void sendSingleWritingToTeacher(com.hottopik.dto.UserDTO user, Long attemptId, Long promptId) { // promptId = đề Viết cần gửi
         if (!user.isVip()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Gửi Giáo viên chấm là quyền lợi VIP."); // chỉ VIP -> 403
-        ExamAttempt attempt = owned(user.getId(), attemptId); // lượt của user
+        ExamAttempt attempt = owned(user.getId(), attemptId); // lượt của user → LearnerExamService.owned() dòng 721
         if (attempt.getCompletedAt() == null) throw new ExamDomainException("Vui lòng nộp bài trước khi gửi Giáo viên chấm."); // chưa nộp -> lỗi
-        Map<String, String> saved = read(attempt); // câu trả lời đã lưu
-        WritingPrompt p = exam(attempt).writingPrompts().stream() // tìm đề Viết trong đề thi
+        Map<String, String> saved = read(attempt); // câu trả lời đã lưu → LearnerExamService.read() dòng 799
+        WritingPrompt p = exam(attempt).writingPrompts().stream() // tìm đề Viết trong đề thi → LearnerExamService.exam() dòng 728 → Exam.writingPrompts() dòng 120
                 .filter(wp -> wp.getId().equals(promptId)).findFirst() // đúng promptId
                 .orElseThrow(() -> new ExamDomainException("Không tìm thấy câu viết.")); // không có -> lỗi
         String ans = saved.get("w" + p.getId()); // bài viết của câu
         if (!com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), ans)) // chưa có nội dung
             throw new ExamDomainException("Câu này chưa có nội dung nên không thể gửi Giáo viên chấm."); // báo lỗi
-        writingSubmissions.submitExam(user, p.getId(), ans, attemptId, attempt.getExam().getName()); // tạo bài chấm qua WritingSubmissionService.submitExam()
+        writingSubmissions.submitExam(user, p.getId(), ans, attemptId, attempt.getExam().getName()); // tạo bài chấm qua WritingSubmissionService.submitExam() dòng 112
     }
 
     // ===== LƯU / TẠM DỪNG / NỘP BÀI =====
@@ -364,26 +367,26 @@ public class LearnerExamService { // khai báo class
     // Gộp vào answersJson hiện tại; chốt giờ ở server, pause ngừng đồng hồ, submit gọi finish().
     // Không dùng questionId làm key MC vì cùng câu ngân hàng có thể xuất hiện trong các đề khác nhau.
     public SaveResult save(Long userId, Long attemptId, Map<String, String> submitted, boolean pause, boolean submit) { // submitted = form gửi lên, pause = lưu và thoát, submit = nộp
-        ExamAttempt attempt = owned(userId, attemptId); // lượt của user (khoá dòng)
-        if (attempt.getCompletedAt() != null) return saved(attempt); // đã nộp thì trả trạng thái
-        if (!resumable(attempt)) { // hết hạn / hết giờ
-            finish(attempt); // nộp với đáp án đã lưu
-            return saved(attempt); // trả trạng thái
+        ExamAttempt attempt = owned(userId, attemptId); // lượt của user (khoá dòng) → LearnerExamService.owned() dòng 721
+        if (attempt.getCompletedAt() != null) return saved(attempt); // đã nộp thì trả trạng thái → LearnerExamService.saved() dòng 526
+        if (!resumable(attempt)) { // hết hạn / hết giờ → LearnerExamService.resumable() dòng 715
+            finish(attempt); // nộp với đáp án đã lưu → LearnerExamService.finish() dòng 597
+            return saved(attempt); // trả trạng thái → LearnerExamService.saved() dòng 526
         }
         boolean running = attempt.getLastActiveAt() != null; // đồng hồ đang chạy không
-        checkpoint(attempt); // chốt giây còn lại
+        checkpoint(attempt); // chốt giây còn lại → LearnerExamService.checkpoint() dòng 700
         if (submitted != null && submitted.containsKey("remainingSeconds")) { // trình duyệt gửi kèm giây còn lại
             try {
                 int clientSeconds = Integer.parseInt(submitted.get("remainingSeconds")); // đọc số giây
                 if (clientSeconds >= 0 && clientSeconds <= attempt.getRemainingSeconds()) { // chỉ nhận nếu không lớn hơn giây server
                     attempt.setRemainingSeconds(clientSeconds); // cập nhật đồng hồ
-                    saveCurrentSkillSeconds(attempt); // lưu vào cột giây của phần hiện tại
+                    saveCurrentSkillSeconds(attempt); // lưu vào cột giây của phần hiện tại → LearnerExamService.saveCurrentSkillSeconds() dòng 480
                 }
             } catch (Exception ignored) {} // số sai thì bỏ qua
         }
-        Map<String, String> answers = read(attempt); // câu trả lời đã lưu
-        Exam exam = exam(attempt); // nạp đề
-        Map<String,String> lockedAnswers = CheckedAnswers.read(attempt.getCheckedAnswersJson()); // các câu đã khoá bằng nút Kiểm tra (CheckedAnswers)
+        Map<String, String> answers = read(attempt); // câu trả lời đã lưu → LearnerExamService.read() dòng 799
+        Exam exam = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
+        Map<String,String> lockedAnswers = CheckedAnswers.read(attempt.getCheckedAnswersJson()); // các câu đã khoá bằng nút Kiểm tra (CheckedAnswers) → CheckedAnswers.read() dòng 15
         for (ExamItem item : exam.getItems()) { // duyệt câu trắc nghiệm của đề
             String key = "q" + item.getId(); // key "q<ExamItem.id>"
             if (lockedAnswers.containsKey(key)) { answers.put(key, lockedAnswers.get(key)); continue; } // câu đã khoá: giữ đáp án đã khoá
@@ -392,7 +395,7 @@ public class LearnerExamService { // khai báo class
             if (value != null && value.matches("[1-4]")) answers.put(key, value); // 1..4 thì lưu
             else answers.remove(key); // khác thì xoá lựa chọn
         }
-        for (WritingPrompt prompt : exam.writingPrompts()) { // duyệt câu Viết
+        for (WritingPrompt prompt : exam.writingPrompts()) { // duyệt câu Viết → Exam.writingPrompts() dòng 120
             String key = "w" + prompt.getId(); // key "w<id>"
             if (!submitted.containsKey(key)) continue; // không gửi thì giữ nguyên
             String value = Optional.ofNullable(submitted.get(key)).orElse("").trim(); // bài viết đã trim
@@ -407,7 +410,7 @@ public class LearnerExamService { // khai báo class
             boolean hasAnswer = answers.values().stream().anyMatch(v -> v != null && !v.isBlank()); // có câu trả lời nào không
             boolean hasFlag = submitted != null && submitted.keySet().stream().anyMatch(k -> k.startsWith("flag_")); // có đánh dấu cờ câu nào không
             if (!hasAnswer && !hasFlag) { // chưa làm gì
-                Exam ex = exam(attempt); // nạp đề
+                Exam ex = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
                 String bUrl = "/exam?track=" + (ex.getTrack() == Track.TOPIK_I ? "I" : "II") // link quay về thư viện
                         + "&kind=" + ex.getKind().name().toLowerCase(Locale.ROOT); // kèm loại đề
                 attempts.delete(attempt); // xoá lượt rỗng
@@ -416,40 +419,40 @@ public class LearnerExamService { // khai báo class
         }
         attempt.setLastActiveAt(!pause && running ? LocalDateTime.now() : null); // tiếp tục chạy đồng hồ nếu không tạm dừng
         if (submit) { // nộp bài
-            Exam ex = exam(attempt); // nạp đề
+            Exam ex = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
             if (ex.getKind() == ExamKind.FULL) { // Full Mock
-                Skill next = nextSkill(attempt); // phần kế tiếp
+                Skill next = nextSkill(attempt); // phần kế tiếp → LearnerExamService.nextSkill() dòng 452
                 if (next != null) { // còn phần sau
-                    switchToSkill(attempt, next); // chuyển phần
+                    switchToSkill(attempt, next); // chuyển phần → LearnerExamService.switchToSkill() dòng 468
                     return new SaveResult(attempt.getRemainingSeconds(), false, "/lam-bai/" + attempt.getId(), false); // trình duyệt tải lại /lam-bai để làm phần sau
                 }
             }
-            finish(attempt); // nộp bài: chấm trắc nghiệm qua finish()
-            gradeWritingWithAiForAttempt(userId, attempt); // gửi bài Viết cho AI chấm qua gradeWritingWithAiForAttempt()
-            return saved(attempt); // trả trạng thái đã nộp
+            finish(attempt); // nộp bài: chấm trắc nghiệm qua finish() → LearnerExamService.finish() dòng 597
+            submitWritingOnFinish(userId, attempt); // bài Viết có nội dung: gửi Giáo viên chấm ngay (Free / không gửi được -> AI chấm) → LearnerExamService.submitWritingOnFinish() dòng 625
+            return saved(attempt); // trả trạng thái đã nộp → LearnerExamService.saved() dòng 526
         } else { // trường hợp còn lại
-            Exam ex = exam(attempt); // autosave
+            Exam ex = exam(attempt); // autosave → LearnerExamService.exam() dòng 728
             if (!pause && attempt.getRemainingSeconds() <= 0 && ex.getKind() == ExamKind.FULL) { // hết giờ phần hiện tại của Full Mock
-                Skill next = nextSkill(attempt); // phần kế tiếp
+                Skill next = nextSkill(attempt); // phần kế tiếp → LearnerExamService.nextSkill() dòng 452
                 if (next != null) { // còn phần sau
-                    switchToSkill(attempt, next); // chuyển phần
+                    switchToSkill(attempt, next); // chuyển phần → LearnerExamService.switchToSkill() dòng 468
                     return new SaveResult(attempt.getRemainingSeconds(), false, "/lam-bai/" + attempt.getId(), false); // trả link làm tiếp
                 } else {
-                    finish(attempt); // hết phần
-                    return saved(attempt); // nộp bài
+                    finish(attempt); // hết phần → LearnerExamService.finish() dòng 597
+                    return saved(attempt); // nộp bài → LearnerExamService.saved() dòng 526
                 }
             }
             attempts.saveAndFlush(attempt); // UPDATE lượt
         }
-        return saved(attempt); // trả trạng thái
+        return saved(attempt); // trả trạng thái → LearnerExamService.saved() dòng 526
     }
 
     // ===== PHẦN THI KẾ TIẾP CỦA FULL MOCK =====
     // Gọi từ play(), save()
     public Skill nextSkill(ExamAttempt attempt) {
-        Exam exam = exam(attempt); // nạp đề
+        Exam exam = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
         if (exam.getKind() != ExamKind.FULL) return null; // Mini Test không có phần sau
-        List<Skill> avail = availableSkills(exam); // các phần có trong đề
+        List<Skill> avail = availableSkills(exam); // các phần có trong đề → LearnerExamService.availableSkills() dòng 749
         if (avail.size() <= 1) return null; // chỉ 1 phần
         Skill current = attempt.getCurrentSkill(); // phần hiện tại
         if (current == null) return avail.get(0); // chưa có thì lấy phần đầu
@@ -463,12 +466,12 @@ public class LearnerExamService { // khai báo class
     // ===== Hàm phụ: CHUYỂN SANG PHẦN THI KHÁC =====
     // Gọi từ play(), save()
     private void switchToSkill(ExamAttempt attempt, Skill next) {
-        Exam exam = exam(attempt); // nạp đề
-        saveCurrentSkillSeconds(attempt); // lưu giây còn lại của phần cũ
+        Exam exam = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
+        saveCurrentSkillSeconds(attempt); // lưu giây còn lại của phần cũ → LearnerExamService.saveCurrentSkillSeconds() dòng 480
         attempt.setCurrentSkill(next); // đặt phần mới
-        int nextSec = getSkillSeconds(attempt, next, exam); // giây của phần mới
+        int nextSec = getSkillSeconds(attempt, next, exam); // giây của phần mới → LearnerExamService.getSkillSeconds() dòng 490
         attempt.setRemainingSeconds(nextSec); // đồng hồ = giây phần mới
-        saveCurrentSkillSeconds(attempt); // lưu giây vào cột của phần mới
+        saveCurrentSkillSeconds(attempt); // lưu giây vào cột của phần mới → LearnerExamService.saveCurrentSkillSeconds() dòng 480
         attempt.setLastActiveAt(LocalDateTime.now()); // bắt đầu tính giờ
         attempts.saveAndFlush(attempt); // UPDATE lượt
     }
@@ -502,18 +505,18 @@ public class LearnerExamService { // khai báo class
     // Gọi từ LearnerExamController (API kiểm tra đáp án 1 câu)
     // API Kiểm tra xác minh quyền/key và giờ; lưu rồi khóa lựa chọn, trả lời giải. Điểm chỉ chốt khi nộp bài.
     public com.hottopik.dto.QuestionFeedback check(Long userId, Long attemptId, String key, int selected) { // key = "q<ExamItem.id>", selected = phương án chọn
-        ExamAttempt attempt = owned(userId, attemptId); // lượt của user
+        ExamAttempt attempt = owned(userId, attemptId); // lượt của user → LearnerExamService.owned() dòng 721
         if (selected < 1 || selected > 4) throw new ResponseStatusException(HttpStatus.BAD_REQUEST); // phương án ngoài 1..4 -> 400
-        ExamItem item = exam(attempt).getItems().stream().filter(i -> ("q" + i.getId()).equals(key)) // tìm câu theo key trong đề
-                .findFirst().orElseThrow(this::notFound); // không có -> 404
-        if (attempt.getCompletedAt() != null || !resumable(attempt)) throw new ExamDomainException("Bài đã kết thúc."); // bài đã kết thúc -> lỗi
-        checkpoint(attempt); // chốt giờ
-        Map<String,String> locked = CheckedAnswers.read(attempt.getCheckedAnswersJson()); // các câu đã khoá
+        ExamItem item = exam(attempt).getItems().stream().filter(i -> ("q" + i.getId()).equals(key)) // tìm câu theo key trong đề → LearnerExamService.exam() dòng 728
+                .findFirst().orElseThrow(this::notFound); // không có -> 404 → LearnerExamService.notFound() dòng 839
+        if (attempt.getCompletedAt() != null || !resumable(attempt)) throw new ExamDomainException("Bài đã kết thúc."); // bài đã kết thúc -> lỗi → LearnerExamService.resumable() dòng 715
+        checkpoint(attempt); // chốt giờ → LearnerExamService.checkpoint() dòng 700
+        Map<String,String> locked = CheckedAnswers.read(attempt.getCheckedAnswersJson()); // các câu đã khoá → CheckedAnswers.read() dòng 15
         locked.putIfAbsent(key, String.valueOf(selected)); // khoá lựa chọn lần đầu (không đổi được nữa)
         selected = Integer.parseInt(locked.get(key)); // dùng lựa chọn đã khoá
-        attempt.setCheckedAnswersJson(CheckedAnswers.write(locked)); // lưu lại checkedAnswersJson
-        Map<String,String> answers = read(attempt); answers.put(key, String.valueOf(selected)); // đồng bộ vào answersJson
-        attempt.setAnswersJson(CheckedAnswers.write(answers)); // ghi answersJson
+        attempt.setCheckedAnswersJson(CheckedAnswers.write(locked)); // lưu lại checkedAnswersJson → CheckedAnswers.write() dòng 22
+        Map<String,String> answers = read(attempt); answers.put(key, String.valueOf(selected)); // đồng bộ vào answersJson → LearnerExamService.read() dòng 799
+        attempt.setAnswersJson(CheckedAnswers.write(answers)); // ghi answersJson → CheckedAnswers.write() dòng 22
         Question q = item.getQuestion(); // câu trong ngân hàng
         return new com.hottopik.dto.QuestionFeedback(q.getAnswerIndex(), q.getAnswerIndex() == selected, // trả QuestionFeedback: đáp án, đúng/sai
                 q.getExplanationVi(), item.getSection() == Skill.LISTENING ? q.getGroup().getScriptKo() : null, null, selected); // giải thích, lời thoại (nếu là câu Nghe), lựa chọn
@@ -533,17 +536,17 @@ public class LearnerExamService { // khai báo class
     // result=false che đáp án/giải thích/lời thoại trong dữ liệu trang làm bài; nút Kiểm tra lấy riêng qua API.
     // result=true bổ sung lời giải/bài mẫu và lịch sử đã nộp của chính user + examId.
     private Paper paper(ExamAttempt attempt, boolean result) { // result = true khi xem kết quả
-        Exam exam = exam(attempt); // nạp đề
-        Map<String, String> answers = read(attempt); // câu trả lời đã lưu
+        Exam exam = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
+        Map<String, String> answers = read(attempt); // câu trả lời đã lưu → LearnerExamService.read() dòng 799
         Skill currentSkill = attempt.getCurrentSkill(); // phần hiện tại
         if (currentSkill == null && exam.getKind() == ExamKind.FULL) { // Full Mock chưa có phần hiện tại
-            List<Skill> avail = availableSkills(exam); // các phần có trong đề
+            List<Skill> avail = availableSkills(exam); // các phần có trong đề → LearnerExamService.availableSkills() dòng 749
             currentSkill = avail.isEmpty() ? Skill.LISTENING : avail.get(0); // lấy phần đầu
         }
         final Skill curSkill = currentSkill; // biến final cho lambda
         List<QuestionView> questions = exam.getItems().stream() // dựng danh sách câu trắc nghiệm
                 .filter(i -> result || exam.getKind() != ExamKind.FULL || i.getSection() == curSkill) // làm bài Full Mock: chỉ hiện câu của phần hiện tại
-                .sorted(Comparator.comparingInt((ExamItem i) -> sectionOrder(exam, i.getSection())).thenComparingInt(ExamItem::getNo)) // sắp theo thứ tự phần rồi số câu
+                .sorted(Comparator.comparingInt((ExamItem i) -> sectionOrder(exam, i.getSection())).thenComparingInt(ExamItem::getNo)) // sắp theo thứ tự phần rồi số câu → LearnerExamService.sectionOrder() dòng 793
                 .map(i -> { // chuyển từng ExamItem
                     Question q = i.getQuestion(); // câu trong ngân hàng
                     QuestionGroup g = q.getGroup(); // nhóm câu (đoạn nghe / đoạn văn)
@@ -552,16 +555,16 @@ public class LearnerExamService { // khai báo class
                     }
                     String key = "q" + i.getId(); // key "q<ExamItem.id>"
                     return new QuestionView(q.getId(), i.getNo(), key, i.getSection(), i.getSection().getLabel() + " · Câu " + i.getNo(), // id, số câu, key, kỹ năng, nhãn
-                            QuestionTypeCatalog.resolve(exam.getTrack(), i.getSection(), i.getNo()).map(QuestionTypeDef::instructionKo).orElse(""), // hướng dẫn của dạng (QuestionTypeCatalog)
-                            q.getPromptKo(), g.getPassageKo(), media(g.getSource(), g.getAudioFile()), media(g.getSource(), g.getImageFile()), // đề, đoạn văn, link file nghe, link ảnh qua media()
-                            q.options().stream().map(o -> new Choice(o, isImage(o) ? media(q.getSource(), o) : null)).toList(), // phương án; phương án là file ảnh thì tạo link
+                            QuestionTypeCatalog.resolve(exam.getTrack(), i.getSection(), i.getNo()).map(QuestionTypeDef::instructionKo).orElse(""), // hướng dẫn của dạng (QuestionTypeCatalog) → QuestionTypeCatalog.resolve() dòng 205
+                            q.getPromptKo(), g.getPassageKo(), media(g.getSource(), g.getAudioFile()), media(g.getSource(), g.getImageFile()), // đề, đoạn văn, link file nghe, link ảnh qua media() → LearnerExamService.media() dòng 805
+                            q.options().stream().map(o -> new Choice(o, isImage(o) ? media(q.getSource(), o) : null)).toList(), // phương án; phương án là file ảnh thì tạo link → Question.options() dòng 126 → LearnerExamService.isImage() dòng 813 → LearnerExamService.media() dòng 805
                             answers.get(key), result ? q.getAnswerIndex() : null, // lựa chọn đã lưu; đáp án chỉ khi xem kết quả
                             result ? q.getExplanationVi() : null, result ? g.getScriptKo() : null); // giải thích + lời thoại chỉ khi xem kết quả
                 }).toList(); // ra danh sách
-        var reviews = result ? writingSubmissions.examSubmissions(attempt.getUserId(), attempt.getId()) // kết quả chấm bài Viết (chỉ khi xem kết quả)
+        var reviews = result ? writingSubmissions.examSubmissions(attempt.getUserId(), attempt.getId()) // kết quả chấm bài Viết (chỉ khi xem kết quả) → WritingSubmissionService.examSubmissions() dòng 227
                 : Map.<Long, com.hottopik.dto.WritingSubmissionDTO>of(); // làm bài thì rỗng
         List<WritingView> writing = (result || exam.getKind() != ExamKind.FULL || curSkill == Skill.WRITING) // hiện câu Viết khi xem kết quả, Mini Viết, hoặc đang ở phần Viết
-                ? exam.writingPrompts().stream().map(p -> { // chuyển từng đề Viết
+                ? exam.writingPrompts().stream().map(p -> { // chuyển từng đề Viết → Exam.writingPrompts() dòng 120
                     var review = reviews.get(p.getId()); // bài chấm của câu
                     boolean graded = review != null && review.getTotalScore() != null; // đã có điểm
                     boolean hasAns = com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), answers.get("w" + p.getId())); // có bài viết
@@ -579,22 +582,22 @@ public class LearnerExamService { // khai báo class
                         model = null; // đang làm bài: không hiện
                     }
                     return new WritingView(p.getId(), "w" + p.getId(), p.getNo(), p.getPromptKo(), // dựng WritingView
-                            media(p.getSource(), p.getChartImage()), chart(p.getChartJson()), answers.get("w" + p.getId()), // ảnh biểu đồ, dữ liệu biểu đồ, bài đã viết
+                            media(p.getSource(), p.getChartImage()), chart(p.getChartJson()), answers.get("w" + p.getId()), // ảnh biểu đồ, dữ liệu biểu đồ, bài đã viết → LearnerExamService.media() dòng 805 → LearnerExamService.chart() dòng 818
                             model, (graded || (result && hasAns)) ? p.getRubricNote() : null, p.getKeys1(), p.getKeys2()); // bài mẫu, tiêu chí chấm, đáp án ㉠/㉡
                 }).toList() : List.of(); // không hiện phần Viết
         // Do not expose the entity's question associations (or their answer keys) to the browser.
-        List<ExamAttempt> history = result ? attempts.findByUserIdOrderByStartedAtDescIdDesc(attempt.getUserId()).stream() // lịch sử các lượt đã nộp (khi xem kết quả)
+        List<ExamAttempt> history = result ? attempts.findByUserIdOrderByStartedAtDescIdDesc(attempt.getUserId()).stream() // lịch sử các lượt đã nộp (khi xem kết quả) → ExamAttemptRepository.findByUserIdOrderByStartedAtDescIdDesc() dòng 25
                 .filter(a -> a.getExam().getId().equals(exam.getId()) && a.getCompletedAt() != null).toList() : List.of(); // cùng đề và đã nộp
-        return new Paper(attempt, exam.getName(), exam.getTrack(), exam.getKind(), remaining(attempt), questions, writing, history); // trả Paper cho controller -> template
+        return new Paper(attempt, exam.getName(), exam.getTrack(), exam.getKind(), remaining(attempt), questions, writing, history); // trả Paper cho controller -> template → LearnerExamService.remaining() dòng 707
     }
 
     // ===== Hàm phụ: NỘP BÀI =====
     // Gọi từ play(), save()
     // Tính số MC đúng từ đáp án ngân hàng tại server, ghi completedAt và dừng giờ; bài Viết chỉ được giữ nội dung.
     private void finish(ExamAttempt attempt) {
-        checkpoint(attempt); // chốt giờ
-        Map<String, String> answers = read(attempt); // câu trả lời
-        Exam exam = exam(attempt); // nạp đề
+        checkpoint(attempt); // chốt giờ → LearnerExamService.checkpoint() dòng 700
+        Map<String, String> answers = read(attempt); // câu trả lời → LearnerExamService.read() dòng 799
+        Exam exam = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
         attempt.setCorrect((int) exam.getItems().stream() // số câu đúng = so đáp án ngân hàng
                 .filter(i -> Integer.toString(i.getQuestion().getAnswerIndex()).equals(answers.get("q" + i.getId()))).count()); // với lựa chọn đã lưu
         attempt.setCompletedAt(LocalDateTime.now()); // thời điểm nộp
@@ -606,31 +609,67 @@ public class LearnerExamService { // khai báo class
                         String v = answers.get("q" + i.getId()); // lựa chọn
                         return v != null && !v.isBlank(); // có chọn
                     }).count(); // đếm
-            int writingAnswered = (int) exam.writingPrompts().stream() // số câu Viết có nội dung
+            int writingAnswered = (int) exam.writingPrompts().stream() // số câu Viết có nội dung → Exam.writingPrompts() dòng 120
                     .filter(p -> com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), answers.get("w" + p.getId()))) // theo WritingSubmissionService.hasAnswer()
                     .count();
-            int totalItems = exam.getItems().size() + exam.writingPrompts().size(); // tổng số câu
-            coinService.earnExamReward(attempt.getUserId(), exam, mcAnswered + writingAnswered, totalItems); // thưởng xu theo tỉ lệ làm bài (CoinService.earnExamReward)
+            int totalItems = exam.getItems().size() + exam.writingPrompts().size(); // tổng số câu → Exam.writingPrompts() dòng 120
+            coinService.earnExamReward(attempt.getUserId(), exam, mcAnswered + writingAnswered, totalItems); // thưởng xu theo tỉ lệ làm bài (CoinService.earnExamReward) → CoinService.earnExamReward() dòng 187
             if (mcAnswered + writingAnswered > 0) { // có làm ít nhất 1 câu
-                coinService.earnDailyActiveReward(attempt.getUserId()); // thưởng xu hoạt động trong ngày
+                coinService.earnDailyActiveReward(attempt.getUserId()); // thưởng xu hoạt động trong ngày → CoinService.earnDailyActiveReward() dòng 151
             }
         }
     }
 
+    // ===== NỘP BÀI: GỬI BÀI VIẾT CHO GIÁO VIÊN CHẤM =====
+    // Gọi từ save() khi nộp bài: câu có nội dung -> WritingSubmissionService.submitExamToTeacherOrAi(); câu để trống không gửi
+    public void submitWritingOnFinish(Long userId, ExamAttempt attempt) {
+        if (userId == null || attempt == null) return; // thiếu dữ liệu thì bỏ
+        Exam ex = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
+        if (ex.writingPrompts().isEmpty()) return; // đề không có phần Viết → Exam.writingPrompts() dòng 120
+        Map<String, String> answers = read(attempt); // câu trả lời → LearnerExamService.read() dòng 799
+        com.hottopik.dto.UserDTO user = (userService != null) ? userService.findById(userId).orElse(null) : null; // học viên (kèm cờ VIP) → UserService.findById() dòng 822
+        if (user == null) return; // không có user
+        for (WritingPrompt p : ex.writingPrompts()) { // duyệt câu Viết → Exam.writingPrompts() dòng 120
+            writingSubmissions.submitExamToTeacherOrAi(user, p.getId(), answers.get("w" + p.getId()), attempt.getId(), ex.getName()); // gửi GV (hoặc AI) nếu có nội dung → WritingSubmissionService.submitExamToTeacherOrAi() dòng 140
+        }
+    }
+
+    // ===== TRANG KẾT QUẢ: AI CHẤM THAM KHẢO =====
+    // Gọi từ LearnerExamController (nút "AI chấm tham khảo"). promptId = null -> mọi câu; khác null -> 1 câu.
+    // Chỉ chấm câu đã gửi Giáo viên, đang chờ nhận chấm và chưa có điểm AI (không ghi đè bài Giáo viên đang/đã chấm). Trả số câu được AI chấm.
+    public int gradeWritingWithAi(Long userId, Long attemptId, Long promptId) {
+        ExamAttempt attempt = owned(userId, attemptId); // lượt của chính học viên (khoá dòng) → LearnerExamService.owned() dòng 721
+        if (attempt.getCompletedAt() == null) throw new ExamDomainException("Bạn chưa nộp bài này."); // chưa nộp
+        Exam ex = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
+        Map<String, String> answers = read(attempt); // câu trả lời → LearnerExamService.read() dòng 799
+        com.hottopik.dto.UserDTO user = (userService != null) ? userService.findById(userId).orElse(null) : null; // học viên → UserService.findById() dòng 822
+        if (user == null) return 0; // không có user
+        var reviews = writingSubmissions.examSubmissions(userId, attemptId); // bài Viết của lượt (promptId -> bài) → WritingSubmissionService.examSubmissions() dòng 227
+        int graded = 0; // số câu đã chấm AI
+        for (WritingPrompt p : ex.writingPrompts()) { // duyệt câu Viết → Exam.writingPrompts() dòng 120
+            if (promptId != null && !promptId.equals(p.getId())) continue; // chỉ câu được chọn
+            var r = reviews.get(p.getId()); // bài của câu
+            if (r == null || r.getAiScore() != null || !"waiting".equalsIgnoreCase(r.getStatus())) continue; // chưa gửi / đã có AI / GV đã nhận chấm -> bỏ
+            var s = writingSubmissions.submitExamWithAi(user, p.getId(), answers.get("w" + p.getId()), attemptId, ex.getName()); // AI chấm vào bài đang chờ GV → WritingSubmissionService.submitExamWithAi() dòng 153
+            if (s != null && s.getAiScore() != null) graded++; // đếm câu đã có điểm AI
+        }
+        return graded; // số câu được AI chấm
+    }
+
     // ===== GỬI BÀI VIẾT CHO AI CHẤM =====
-    // Gọi từ save() khi nộp bài
+    // Gọi từ save() khi nộp bài (trước đây); giữ cho luồng cũ
     public void gradeWritingWithAiForAttempt(Long userId, ExamAttempt attempt) {
         if (userId == null || attempt == null) return; // thiếu dữ liệu thì bỏ
-        Exam ex = exam(attempt); // nạp đề
-        if (ex.writingPrompts().isEmpty()) return; // đề không có phần Viết
-        Map<String, String> answers = read(attempt); // câu trả lời
-        com.hottopik.dto.UserDTO user = (userService != null) ? userService.findById(userId).orElse(null) : null; // lấy UserDTO qua UserService.findById()
+        Exam ex = exam(attempt); // nạp đề → LearnerExamService.exam() dòng 728
+        if (ex.writingPrompts().isEmpty()) return; // đề không có phần Viết → Exam.writingPrompts() dòng 120
+        Map<String, String> answers = read(attempt); // câu trả lời → LearnerExamService.read() dòng 799
+        com.hottopik.dto.UserDTO user = (userService != null) ? userService.findById(userId).orElse(null) : null; // lấy UserDTO qua UserService.findById() dòng 822
         if (user == null) return; // không có user
-        for (WritingPrompt p : ex.writingPrompts()) { // duyệt câu Viết
+        for (WritingPrompt p : ex.writingPrompts()) { // duyệt câu Viết → Exam.writingPrompts() dòng 120
             String ans = answers.get("w" + p.getId()); // bài viết
             if (com.hottopik.service.WritingSubmissionService.hasAnswer(p.getNo(), ans)) { // có nội dung
                 try { // bắt lỗi cho khối lệnh bên dưới
-                    writingSubmissions.submitExamWithAi(user, p.getId(), ans, attempt.getId(), ex.getName()); // tạo bài chấm AI qua WritingSubmissionService.submitExamWithAi()
+                    writingSubmissions.submitExamWithAi(user, p.getId(), ans, attempt.getId(), ex.getName()); // tạo bài chấm AI qua WritingSubmissionService.submitExamWithAi() dòng 153
                 } catch (Exception ignored) {} // lỗi AI không chặn việc nộp bài
             }
         }
@@ -641,13 +680,13 @@ public class LearnerExamService { // khai báo class
     @Transactional(readOnly = true) // chỉ đọc
     public boolean canReadMedia(Long userId, Long sourceId) { // sourceId = nguồn đề chứa file
         if (userId == null) return false; // khách không được đọc
-        Set<Long> allowed = exams.findAllForLibrary().stream().filter(LearnerExamService::published) // các đề đang phát hành
+        Set<Long> allowed = exams.findAllForLibrary().stream().filter(LearnerExamService::published) // các đề đang phát hành → ExamRepository.findAllForLibrary() dòng 29 → LearnerExamService.published() dòng 733
                 .map(Exam::getId).collect(Collectors.toSet()); // lấy id
-        attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).forEach(a -> allowed.add(a.getExam().getId())); // thêm các đề user đã từng làm
-        return allowed.stream().map(id -> exams.findForComposerById(id).orElseThrow()).anyMatch(e -> // có đề nào dùng nguồn này
-                e.getItems().stream().anyMatch(i -> sameSource(i.getQuestion().getSource(), sourceId) // câu trắc nghiệm thuộc nguồn
-                        || sameSource(i.getQuestion().getGroup().getSource(), sourceId)) // hoặc nhóm câu thuộc nguồn
-                || e.writingPrompts().stream().anyMatch(p -> sameSource(p.getSource(), sourceId))); // hoặc đề Viết thuộc nguồn
+        attempts.findByUserIdOrderByStartedAtDescIdDesc(userId).forEach(a -> allowed.add(a.getExam().getId())); // thêm các đề user đã từng làm → ExamAttemptRepository.findByUserIdOrderByStartedAtDescIdDesc() dòng 25
+        return allowed.stream().map(id -> exams.findForComposerById(id).orElseThrow()).anyMatch(e -> // có đề nào dùng nguồn này → ExamRepository.findForComposerById() dòng 38
+                e.getItems().stream().anyMatch(i -> sameSource(i.getQuestion().getSource(), sourceId) // câu trắc nghiệm thuộc nguồn → LearnerExamService.sameSource() dòng 693
+                        || sameSource(i.getQuestion().getGroup().getSource(), sourceId)) // hoặc nhóm câu thuộc nguồn → LearnerExamService.sameSource() dòng 693
+                || e.writingPrompts().stream().anyMatch(p -> sameSource(p.getSource(), sourceId))); // hoặc đề Viết thuộc nguồn → LearnerExamService.sameSource() dòng 693
     }
 
     // Hàm phụ: nguồn đề có đúng id không. Gọi từ canReadMedia()
@@ -659,11 +698,12 @@ public class LearnerExamService { // khai báo class
     // Gọi từ play(), save(), check(), finish()
     // remaining() trừ thời gian server từ lastActiveAt; checkpoint lưu số giây còn lại rồi xóa mốc chạy, tránh trừ hai lần.
     private void checkpoint(ExamAttempt attempt) {
-        attempt.setRemainingSeconds(remaining(attempt)); // lưu số giây còn lại
+        attempt.setRemainingSeconds(remaining(attempt)); // lưu số giây còn lại → LearnerExamService.remaining() dòng 707
         attempt.setLastActiveAt(null); // xoá mốc đang chạy
     }
 
     // Hàm phụ: số giây còn lại = giây đã lưu - thời gian trôi từ lastActiveAt
+    // [Luồng] Gọi từ: LearnerExamService.paper() dòng 591, LearnerExamService.checkpoint() dòng 701, LearnerExamService.resumable() dòng 716
     private int remaining(ExamAttempt attempt) {
         long elapsed = attempt.getLastActiveAt() == null ? 0 : Math.max(0, Duration.between(attempt.getLastActiveAt(), LocalDateTime.now()).getSeconds()); // số giây trôi qua (0 nếu đang dừng)
         return (int) Math.max(0, attempt.getRemainingSeconds() - elapsed); // không âm
@@ -673,18 +713,20 @@ public class LearnerExamService { // khai báo class
     // Gọi từ library(), start(), play(), save(), check()
     // Làm tiếp được khi chưa nộp, còn giây và chưa quá 7 ngày từ lúc bắt đầu; đồng hồ trình duyệt không quyết định quyền này.
     private boolean resumable(ExamAttempt attempt) {
-        return attempt.getCompletedAt() == null && attempt.getStartedAt().plusDays(7).isAfter(LocalDateTime.now()) && remaining(attempt) > 0; // chưa nộp, chưa quá 7 ngày, còn giây
+        return attempt.getCompletedAt() == null && attempt.getStartedAt().plusDays(7).isAfter(LocalDateTime.now()) && remaining(attempt) > 0; // chưa nộp, chưa quá 7 ngày, còn giây → LearnerExamService.remaining() dòng 707
     }
 
     // Hàm phụ: lấy lượt thuộc user (SELECT FOR UPDATE), không có thì 404
+    // [Luồng] Gọi từ: LearnerExamService.play() dòng 254, LearnerExamService.result() dòng 284, LearnerExamService.sendWritingToTeacher() dòng 294, LearnerExamService.writingReviews() dòng 323, LearnerExamService.sendSingleWritingToTeacher() dòng 351, LearnerExamService.save() dòng 370 … (+2 nơi khác)
     private ExamAttempt owned(Long userId, Long id) {
-        requireUser(userId); // bắt buộc đăng nhập
-        return attempts.findOwnedForUpdate(id, userId).orElseThrow(this::notFound); // query findOwnedForUpdate theo id + userId
+        requireUser(userId); // bắt buộc đăng nhập → LearnerExamService.requireUser() dòng 833
+        return attempts.findOwnedForUpdate(id, userId).orElseThrow(this::notFound); // query findOwnedForUpdate theo id + userId → ExamAttemptRepository.findOwnedForUpdate() dòng 38 → LearnerExamService.notFound() dòng 839
     }
 
     // Hàm phụ: nạp đề đầy đủ của lượt
+    // [Luồng] Gọi từ: LearnerExamService.play() dòng 257, LearnerExamService.sendWritingToTeacher() dòng 298, LearnerExamService.sendSingleWritingToTeacher() dòng 354, LearnerExamService.save() dòng 388, 413, 422 …, LearnerExamService.nextSkill() dòng 453, LearnerExamService.switchToSkill() dòng 469 … (+6 nơi khác)
     private Exam exam(ExamAttempt attempt) {
-        return exams.findForComposerById(attempt.getExam().getId()).orElseThrow(this::notFound); // SELECT đề kèm câu
+        return exams.findForComposerById(attempt.getExam().getId()).orElseThrow(this::notFound); // SELECT đề kèm câu → ExamRepository.findForComposerById() dòng 38 → LearnerExamService.notFound() dòng 839
     }
 
     // Hàm phụ: đề học viên được thấy. Gọi từ library(), start(), canReadMedia()
@@ -695,14 +737,15 @@ public class LearnerExamService { // khai báo class
 
     // Hàm phụ: đề đủ dữ liệu để làm. Gọi từ library(), start(), getFreeMockExamId()
     private static boolean usable(Exam e) {
-        return e.questionCount() > 0 && (e.getSource() == null || (!e.getSource().isAssessment() && e.getSource().getStatus() == SourceStatus.ACTIVE)) // có câu; nguồn đề không phải đánh giá và đang ACTIVE
+        return e.questionCount() > 0 && (e.getSource() == null || (!e.getSource().isAssessment() && e.getSource().getStatus() == SourceStatus.ACTIVE)) // có câu; nguồn đề không phải đánh giá và đang ACTIVE → Exam.questionCount() dòng 145
                 && e.getItems().stream().allMatch(i -> i.getQuestion().getStatus() == QuestionStatus.ACTIVE // mọi câu ACTIVE
                 && i.getQuestion().getPurpose() != QuestionPurpose.ASSESSMENT) // và không dành cho đánh giá
-                && e.writingPrompts().stream().allMatch(p -> p.getStatus() == QuestionStatus.ACTIVE); // mọi đề Viết ACTIVE
+                && e.writingPrompts().stream().allMatch(p -> p.getStatus() == QuestionStatus.ACTIVE); // mọi đề Viết ACTIVE → Exam.writingPrompts() dòng 120
     }
 
     // ===== CÁC PHẦN THI CÓ TRONG ĐỀ =====
     // Gọi nội bộ và từ LearnerExamController (thanh chuyển phần)
+    // [Luồng] Gọi từ: LearnerExamService.start() dòng 223, LearnerExamService.play() dòng 259, LearnerExamService.nextSkill() dòng 455, LearnerExamService.paper() dòng 543, LearnerExamService.sectionLabels() dòng 787, FullMockHistorySeeder.seedTrack() dòng 145 … (+3 nơi khác)
     public static List<Skill> availableSkills(Exam exam) {
         if (exam == null) return List.of(); // không có đề
         List<Skill> skills = new ArrayList<>(); // danh sách phần
@@ -721,7 +764,7 @@ public class LearnerExamService { // khai báo class
         if (exam.getItems() != null && exam.getItems().stream().anyMatch(i -> i.getSection() == Skill.READING)) { // có câu Đọc
             skills.add(Skill.READING); // thêm Đọc
         }
-        if (exam.getTrack() == Track.TOPIK_II && exam.writingPrompts() != null && !exam.writingPrompts().isEmpty()) { // TOPIK II có đề Viết
+        if (exam.getTrack() == Track.TOPIK_II && exam.writingPrompts() != null && !exam.writingPrompts().isEmpty()) { // TOPIK II có đề Viết → Exam.writingPrompts() dòng 120
             skills.add(Skill.WRITING); // thêm Viết
         }
         return skills; // trả theo thứ tự Nghe, Đọc, Viết
@@ -729,29 +772,30 @@ public class LearnerExamService { // khai báo class
 
     // Hàm phụ: tổng phút của đề. Gọi từ library(), start()
     private static int minutes(Exam e) {
-        if (e.getKind() != ExamKind.FULL) return Math.max(1, e.totalMinutes()); // Mini: tổng phút (tối thiểu 1)
+        if (e.getKind() != ExamKind.FULL) return Math.max(1, e.totalMinutes()); // Mini: tổng phút (tối thiểu 1) → Exam.totalMinutes() dòng 135
         int listen = e.getItems().stream().anyMatch(i -> i.getSection() == Skill.LISTENING) // có phần Nghe
                 ? (e.getListeningMinutes() > 0 ? e.getListeningMinutes() : 60) : 0; // phút Nghe (mặc định 60)
         int read = e.getItems().stream().anyMatch(i -> i.getSection() == Skill.READING) // có phần Đọc
                 ? (e.getReadingMinutes() > 0 ? e.getReadingMinutes() : 70) : 0; // phút Đọc (mặc định 70)
-        int write = (e.getTrack() == Track.TOPIK_II && !e.writingPrompts().isEmpty()) // có phần Viết
+        int write = (e.getTrack() == Track.TOPIK_II && !e.writingPrompts().isEmpty()) // có phần Viết → Exam.writingPrompts() dòng 120
                 ? (e.getWritingMinutes() > 0 ? e.getWritingMinutes() : 50) : 0; // phút Viết (mặc định 50)
         return Math.max(1, listen + read + write); // cộng lại
     }
 
     // Hàm phụ: nhãn các phần thi "Nghe · Đọc · Viết". Gọi từ library()
     private static String sectionLabels(Exam e) {
-        List<Skill> skills = availableSkills(e); // các phần có trong đề
+        List<Skill> skills = availableSkills(e); // các phần có trong đề → LearnerExamService.availableSkills() dòng 749
         if (skills.isEmpty()) return e.getKind().name(); // không có thì dùng tên loại đề
         return skills.stream().map(Skill::getLabel).collect(Collectors.joining(" · ")); // nối nhãn
     }
 
     // Hàm phụ: thứ tự phần thi để sắp câu. Gọi từ paper()
     private static int sectionOrder(Exam exam, Skill skill) {
-        return QuestionTypeCatalog.sections(exam.getTrack()).stream().map(QuestionTypeCatalog.Section::skill).toList().indexOf(skill); // vị trí kỹ năng trong danh sách phần chuẩn
+        return QuestionTypeCatalog.sections(exam.getTrack()).stream().map(QuestionTypeCatalog.Section::skill).toList().indexOf(skill); // vị trí kỹ năng trong danh sách phần chuẩn → QuestionTypeCatalog.sections() dòng 213
     }
 
     // Hàm phụ: đọc answersJson thành Map key -> câu trả lời
+    // [Luồng] Gọi từ: LearnerExamService.library() dòng 144, LearnerExamService.sendWritingToTeacher() dòng 297, LearnerExamService.sendSingleWritingToTeacher() dòng 353, LearnerExamService.save() dòng 387, LearnerExamService.check() dòng 518, LearnerExamService.paper() dòng 540 … (+4 nơi khác)
     private Map<String, String> read(ExamAttempt attempt) {
         try { return JSON.readValue(attempt.getAnswersJson(), new TypeReference<LinkedHashMap<String, String>>() {}); } // Jackson đọc JSON
         catch (Exception e) { throw new IllegalStateException("Không đọc được câu trả lời đã lưu.", e); } // lỗi JSON
@@ -765,6 +809,7 @@ public class LearnerExamService { // khai báo class
     }
 
     // Hàm phụ: phương án là file ảnh?
+    // [Luồng] Gọi từ: LearnerExamService.paper() dòng 560
     private static boolean isImage(String option) {
         return option != null && option.toLowerCase(Locale.ROOT).matches(".*\\.(png|jpe?g|gif|webp)$"); // đuôi png/jpg/gif/webp
     }
@@ -784,11 +829,13 @@ public class LearnerExamService { // khai báo class
     }
 
     // Hàm phụ: bắt buộc đăng nhập
+    // [Luồng] Gọi từ: LearnerExamService.start() dòng 198, LearnerExamService.owned() dòng 722
     private static void requireUser(Long userId) {
         if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập để làm bài."); // chưa đăng nhập -> 401
     }
 
     // Hàm phụ: lỗi 404 không tìm thấy bài làm
+    // [Luồng] Gọi từ: LearnerExamService.start() dòng 199, 200, LearnerExamService.check() dòng 511, LearnerExamService.owned() dòng 723, LearnerExamService.exam() dòng 729
     private ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài làm."); // tạo exception 404
     }

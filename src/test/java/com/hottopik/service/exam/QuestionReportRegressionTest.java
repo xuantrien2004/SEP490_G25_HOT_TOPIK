@@ -9,6 +9,8 @@ import com.hottopik.service.QuestionReportService;
 import com.hottopik.service.ReportAttemptService;
 import com.hottopik.entity.exam.PracticeAttempt;
 import com.hottopik.entity.exam.ExamAttempt;
+import com.hottopik.entity.exam.Track;
+import com.hottopik.entity.exam.WritingPrompt;
 import com.hottopik.repository.exam.PracticeAttemptRepository;
 import com.hottopik.repository.exam.ExamAttemptRepository;
 import com.hottopik.repository.exam.ExamRepository;
@@ -42,6 +44,13 @@ class QuestionReportRegressionTest {
     @Autowired PracticeAttemptRepository practices;
     @Autowired ExamAttemptRepository attempts;
     @Autowired ExamRepository exams;
+    @Autowired ExamImportService imports;
+
+    /** Mỗi context test tạo lại schema H2: tự nạp 1 đề mẫu TOPIK II nếu ngân hàng câu hỏi / đề Viết đang trống. */
+    @org.junit.jupiter.api.BeforeEach
+    void ensureBank() throws Exception {
+        if (questions.count() == 0 || writing.count() == 0) SampleExamFactory.importAndActivate(imports, Track.TOPIK_II, 5001);
+    }
 
     private UserDTO user(long id, String role) {
         UserDTO u = new UserDTO();
@@ -50,6 +59,23 @@ class QuestionReportRegressionTest {
         u.setEmail("report-" + id + "@example.com");
         u.setRole(role);
         return u;
+    }
+
+    /** Đề Viết có id trùng id 1 câu trắc nghiệm; nếu chưa có (thứ tự chạy test khác nhau) thì tạo thêm đề Viết cho tới khi trùng. */
+    private WritingPrompt promptSharingAQuestionId() throws Exception {
+        var hit = writing.findAll().stream().filter(it -> questions.existsById(it.getId())).findFirst();
+        if (hit.isPresent()) return hit.get();
+        for (int i = 0; i < 2000; i++) {
+            WritingPrompt p = new WritingPrompt();
+            p.setCode("QR" + java.util.UUID.randomUUID().toString().substring(0, 16));
+            p.setNo(51); p.setPromptKo("문제 " + java.util.UUID.randomUUID());
+            p.setKeys1("답 첫째"); p.setKeys2("답 둘째"); p.setModelAnswer("모범 답안");
+            p = writing.saveAndFlush(p);
+            if (questions.existsById(p.getId())) return p;
+            if (questions.findAll().stream().noneMatch(q -> q.getId() > writing.findAll().stream().mapToLong(WritingPrompt::getId).max().orElse(0)))
+                SampleExamFactory.importAndActivate(imports, Track.TOPIK_II, 9100 + i); // id câu hỏi chưa vượt id đề Viết: nạp thêm đề mẫu
+        }
+        throw new IllegalStateException("Không tạo được đề Viết trùng id câu hỏi");
     }
 
     private long submit(UserDTO user, long questionId, String kind) throws Exception {
@@ -109,7 +135,7 @@ class QuestionReportRegressionTest {
                 .andExpect(status().isNotFound());
 
         // Question and WritingPrompt have separate ID sequences: the same number must resolve by kind.
-        var w = writing.findAll().stream().filter(it -> questions.existsById(it.getId())).findFirst().orElseThrow();
+        var w = promptSharingAQuestionId();
         long writingReport = submit(learner, w.getId(), "WRITING");
         mvc.perform(get("/content/reports/{id}/edit", writingReport).sessionAttr(AuthHelper.SESSION_KEY, cm))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("name=\"promptKo\"")))

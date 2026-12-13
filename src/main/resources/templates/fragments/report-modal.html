@@ -1,9 +1,15 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/report-modal.html =====
+  File fragment (mảnh giao diện dùng chung): reportButton, reportModal, reportScript. Được chèn vào: exam/play, exam/result, practice/play, practice/result, writing/index. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
 <!-- Nút Báo lỗi câu hỏi (Nhúng vào từng câu) -->
+<!--/* [Luồng] định nghĩa fragment "reportButton" */-->
 <th:block th:fragment="reportButton(qId, qCode, qPrompt, examId, examTitle, qNo)">
+    <!--/* [Luồng] th:attr gắn thuộc tính theo: qId ← tham số fragment (trang chèn truyền vào) | qCode ← tham số fragment (trang chèn truyền vào) | qPrompt ← tham số fragment (trang chèn truyền vào) */-->
     <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 rounded-3 px-2 py-1 js-report-btn"
             style="font-size: 12px; font-weight: 600; border-color: #FFA39E; color: #CF1322;"
             th:attr="data-qid=${qId}, data-code=${qCode}, data-prompt=${qPrompt}, data-examid=${examId}, data-examtitle=${examTitle}, data-no=${qNo}"
@@ -15,6 +21,8 @@
 </th:block>
 
 <!-- MODAL BÁO LỖI CÂU HỎI CHO HỌC VIÊN -->
+<!--/* [Luồng] định nghĩa fragment "reportModal" */-->
+<!--/* [Luồng] được chèn ở: exam/play, exam/result, practice/play, practice/result … */-->
 <div th:fragment="reportModal" class="modal fade" id="questionReportModal" tabindex="-1" aria-labelledby="reportModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 border-0 shadow">
@@ -89,6 +97,8 @@
 </div>
 
 <!-- Script xử lý báo lỗi -->
+<!--/* [Luồng] định nghĩa fragment "reportScript" */-->
+<!--/* [Luồng] được chèn ở: exam/play, exam/result, practice/play, practice/result … */-->
 <script th:fragment="reportScript">
     // Đọc data-qid/kind/no/exam từ nút, tìm ancestor chứa attempt để điền ngữ cảnh đúng vào hidden input.
     // Chỉ dùng prompt/code cho bản xem trước modal; server sẽ đọc lại câu thật từ ID trước khi lưu.
@@ -146,6 +156,7 @@
         const form = document.getElementById('reportQuestionForm');
         const formData = new FormData(form);
 
+        // [Luồng] gọi AJAX POST /api/question-reports → QuestionReportController.submitReport() dòng 85
         fetch('/api/question-reports', {
             method: 'POST',
             body: formData

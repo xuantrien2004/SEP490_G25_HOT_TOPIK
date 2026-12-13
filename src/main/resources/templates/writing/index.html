@@ -1,6 +1,28 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/writing/index.html =====
+  Trang này được render khi trình duyệt gọi: WritingController.writing() dòng 79 [GET /writing] → controller trả về view "writing/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - errorMessage ← WritingController.writing() dòng 94 gán = "Luyện viết câu " + question + " là quyền lợi dành riêng cho học viên VIP. Vui lòng nâng cấp VIP để trải nghiệm!" (Thông báo cần nâng cấp VIP)
+  - currentUser ← WritingController.writing() dòng 100 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - isVip ← WritingController.writing() dòng 102 gán = currentUser != null && currentUser.isVip() (Cờ VIP (hiện/ẩn nút "Gửi Giáo viên chấm"))
+  - aiWritingQuota ← WritingController.writing() dòng 104 gán = LearnerQuotaService.getAiWritingQuota(currentUser, question) (Gọi LearnerQuotaService.getAiWritingQuota() dòng 187: số lượt chấm AI còn lại cho câu này)
+  - teacherReviewQuota ← WritingController.writing() dòng 106 gán = LearnerQuotaService.getTeacherReviewQuota(currentUser) (Gọi LearnerQuotaService.getTeacherReviewQuota() dòng 241: số lượt gửi giáo viên còn lại)
+  - pageTitle ← WritingController.writing() dòng 108 gán = "Luyện Viết TOPIK II · Câu " + question (Tiêu đề tab trình duyệt)
+  - activePage ← WritingController.writing() dòng 110 gán = "writing" (Mục navbar đang sáng)
+  - currentQuestion ← WritingController.writing() dòng 112 gán = 51" (Số câu đang luyện)
+  - bankPrompts ← WritingController.writing() dòng 137 gán = WritingPromptRepository.findByNoAndStatusOrderByIdDesc(question, QuestionStatus.ACTIVE) (Danh sách đề (để chuyển đề))
+  - currentPrompt ← WritingController.writing() dòng 139 gán = bankPrompts.get(0) (Đề đang làm)
+  - writingChart ← WritingController.writing() dòng 150 gán = new ArrayList<>() (Dữ liệu biểu đồ cho template)
+  - mySubmissionsCount ← WritingController.writing() dòng 164 gán = mySubs.size() (Tổng số bài)
+  - myGradedCount ← WritingController.writing() dòng 166 gán = mySubs.stream().filter(s -> "graded".equalsIgnoreCase(s.getStatus())).count() (Số bài đã chấm)
+  - draftAnswer ← WritingController.writing() dòng 176 gán = draft.getStudentAnswer() (Nội dung đã viết)
+  - draftId ← WritingController.writing() dòng 178 gán = draft.getId() (Id bản nháp)
+  - draftDuration ← WritingController.writing() dòng 180 gán = draft.getDurationSeconds() != null ? draft.getDurationSeconds() : 0 (Số giây đã làm (đồng hồ chạy tiếp từ đây))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 
 <body
@@ -10,6 +32,7 @@
         style="width: 100%; max-width: 1440px; min-height: 100vh; margin: 0 auto; display: flex; flex-direction: column;">
 
         <!-- Topbar Navigation -->
+        <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
         <div th:replace="~{fragments/navbar :: navbar('writing')}"></div>
 
         <main style="flex-grow: 1; padding: 24px 44px 48px; display: flex; flex-direction: column; gap: 16px;">
@@ -17,6 +40,7 @@
             <!-- Header & Action Links -->
             <div style="display: flex; justify-content: space-between; align-items: flex-end;">
                 <div>
+                    <!--/* [Luồng] liên kết: GET /practice → PracticeController.practiceIndex() dòng 114 */-->
                     <a th:href="@{/practice(skill='writing',track='TOPIK_II')}"
                         style="display: inline-flex; align-items: center; gap: 4px; color: #5C6E72; font-size: 14px; font-weight: 700; text-decoration: none; margin-bottom: 6px;">
                         ‹ Luyện tập · Viết từng câu
@@ -29,12 +53,14 @@
                         chiếu đáp án tham khảo hoặc gửi Giáo viên nhận xét chi tiết.
                     </span>
                 </div>
+                <!--/* [Luồng] th:if chỉ hiện khi: currentUser ← Model "currentUser" do WritingController.writing() dòng 100 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại) | currentPrompt ← Model "currentPrompt" do WritingController.writing() dòng 139 gán = bankPrompts.get(0) (Đề đang làm) */-->
                 <div th:if="${currentUser != null and currentPrompt != null}"
                     style="display: flex; align-items: center; gap: 8px;">
                     <span id="draftTimerBadge"
                         style="font-size: 13px; font-weight: 700; color: #1F6B56; padding: 4px 10px; border: 1px solid #A7D7BE; border-radius: 20px; background: #E3F2EA; display: inline-flex; align-items: center; gap: 4px;">
                         ⏱️ <span id="draftTimerText">00:00</span>
                     </span>
+                    <!--/* [Luồng] th:text hiển thị: draftAnswer ← Model "draftAnswer" do WritingController.writing() dòng 176 gán = draft.getStudentAnswer() (Nội dung đã viết) | draftAnswer ← Model "draftAnswer" (xem đầu file) */-->
                     <span id="draftStatus"
                         style="font-size: 12px; color: #5C6E72; padding: 4px 10px; border: 1px solid #E6E1D3; border-radius: 20px; background: #fff;"
                         th:text="${draftAnswer != null and !#strings.isEmpty(draftAnswer)} ? '✓ Đang làm dở' : 'Bài chưa được lưu nháp'">Bài
@@ -52,28 +78,40 @@
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #fff; padding: 12px 20px; border-radius: 16px; border: 1.5px solid #E6E1D3;">
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
                     <span style="font-weight: 800; font-size: 14px; margin-right: 8px;">Dạng câu:</span>
+                    <!--/* [Luồng] liên kết: GET /writing → WritingController.writing() dòng 79 */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: currentQuestion ← Model "currentQuestion" do WritingController.writing() dòng 112 gán = 51" (Số câu đang luyện) */-->
                     <a th:href="@{/writing(question=51)}" class="btn btn-sm"
                        th:classappend="${currentQuestion == 51} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
                         Câu 51
                     </a>
+                    <!--/* [Luồng] liên kết: GET /writing → WritingController.writing() dòng 79 */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: currentQuestion ← Model "currentQuestion" (xem đầu file) */-->
                     <a th:href="@{/writing(question=52)}" class="btn btn-sm"
                        th:classappend="${currentQuestion == 52} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
                         Câu 52
                     </a>
+                    <!--/* [Luồng] th:if chỉ hiện khi: isVip ← Model "isVip" do WritingController.writing() dòng 102 gán = currentUser != null && currentUser.isVip() (Cờ VIP (hiện/ẩn nút "Gửi Giáo viên chấm")) */-->
                     <th:block th:if="${isVip}">
+                        <!--/* [Luồng] liên kết: GET /writing → WritingController.writing() dòng 79 */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: currentQuestion ← Model "currentQuestion" (xem đầu file) */-->
                         <a th:href="@{/writing(question=53)}" class="btn btn-sm"
                            th:classappend="${currentQuestion == 53} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
                             Câu 53
                         </a>
+                        <!--/* [Luồng] liên kết: GET /writing → WritingController.writing() dòng 79 */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: currentQuestion ← Model "currentQuestion" (xem đầu file) */-->
                         <a th:href="@{/writing(question=54)}" class="btn btn-sm"
                            th:classappend="${currentQuestion == 54} ? 'btn-success fw-bold' : 'btn-outline-secondary'" style="border-radius: 10px;">
                             Câu 54
                         </a>
                     </th:block>
+                    <!--/* [Luồng] th:unless ẩn khi: isVip ← Model "isVip" (xem đầu file) */-->
                     <th:block th:unless="${isVip}">
+                        <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
                         <a th:href="@{/vip}" class="btn btn-sm btn-outline-warning text-dark fw-bold" style="border-radius: 10px;" title="Nâng cấp VIP để mở khóa câu 53">
                             🔒 Câu 53 (VIP)
                         </a>
+                        <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
                         <a th:href="@{/vip}" class="btn btn-sm btn-outline-warning text-dark fw-bold" style="border-radius: 10px;" title="Nâng cấp VIP để mở khóa câu 54">
                             🔒 Câu 54 (VIP)
                         </a>
@@ -81,15 +119,22 @@
                 </div>
 
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <!--/* [Luồng] th:if chỉ hiện khi: aiWritingQuota ← Model "aiWritingQuota" do WritingController.writing() dòng 104 gán = LearnerQuotaService.getAiWritingQuota(currentUser, question) (Gọi LearnerQuotaService.getAiWritingQuota() dòng 187: số lượt chấm AI còn lại cho câu này) */-->
                     <span th:if="${aiWritingQuota != null}" class="badge bg-light text-dark border p-2" style="font-size: 13px;">
+                        <!--/* [Luồng] th:text hiển thị: aiWritingQuota.remainingCount ← Model "aiWritingQuota" (xem đầu file) | aiWritingQuota.dailyLimit ← Model "aiWritingQuota" (xem đầu file) */-->
                         🤖 AI chấm: <strong th:text="${aiWritingQuota.remainingCount + '/' + aiWritingQuota.dailyLimit + ' lượt hôm nay'}">2/2</strong>
                     </span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: teacherReviewQuota ← Model "teacherReviewQuota" do WritingController.writing() dòng 106 gán = LearnerQuotaService.getTeacherReviewQuota(currentUser) (Gọi LearnerQuotaService.getTeacherReviewQuota() dòng 241: số lượt gửi giáo viên còn lại) | isVip ← Model "isVip" (xem đầu file) */-->
                     <span th:if="${teacherReviewQuota != null and isVip}" class="badge bg-success-subtle text-success-emphasis border border-success p-2" style="font-size: 13px;">
+                        <!--/* [Luồng] th:text hiển thị: teacherReviewQuota.remainingCount ← Model "teacherReviewQuota" (xem đầu file) | teacherReviewQuota.weeklyLimit ← Model "teacherReviewQuota" (xem đầu file) */-->
                         👩‍🏫 Chấm GV: <strong th:text="${teacherReviewQuota.remainingCount + '/' + teacherReviewQuota.weeklyLimit + ' bài tuần này'}">2/2</strong>
                     </span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: isVip ← Model "isVip" (xem đầu file) */-->
                     <span th:if="${!isVip}" class="badge bg-warning-subtle text-warning-emphasis border border-warning p-2" style="font-size: 13px;">
                         👑 Chấm GV: <strong>Chỉ dành cho VIP</strong>
                     </span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: aiWritingQuota ← Model "aiWritingQuota" (xem đầu file) | aiWritingQuota.remainingCount ← Model "aiWritingQuota" (xem đầu file) | teacherReviewQuota ← Model "teacherReviewQuota" (xem đầu file) */-->
+                    <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
                     <a th:if="${(aiWritingQuota != null and aiWritingQuota.remainingCount <= 0) or (teacherReviewQuota != null and isVip and teacherReviewQuota.remainingCount <= 0)}"
                        th:href="@{/xu}" class="btn btn-sm btn-warning text-dark fw-bold rounded-3">
                         🪙 Đổi thêm lượt bằng Xu
@@ -97,21 +142,28 @@
                 </div>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: errorMessage ← Model "errorMessage" do WritingController.writing() dòng 94 gán = "Luyện viết câu " + question + " là quyền lợi dành riêng cho học viên VIP. Vui lòng nâng cấp VIP để trải nghiệm!" (Thông báo cần nâng cấp VIP) */-->
+            <!--/* [Luồng] th:text hiển thị: errorMessage ← Model "errorMessage" (xem đầu file) */-->
             <div th:if="${errorMessage != null}" class="alert alert-danger" role="alert" th:text="${errorMessage}">
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: currentPrompt ← Model "currentPrompt" (xem đầu file) */-->
             <div th:if="${currentPrompt == null}" class="alert alert-warning" role="status">Dạng câu này hiện chưa có đề
                 luyện Viết. Bạn có thể chọn dạng câu khác hoặc quay lại sau.</div>
             <!-- MAIN WRITING WORKSPACE GRID -->
+            <!--/* [Luồng] th:if chỉ hiện khi: currentPrompt ← Model "currentPrompt" (xem đầu file) */-->
             <div th:if="${currentPrompt != null}" style="display: flex; gap: 20px; align-items: flex-start;">
 
                 <!-- LEFT SECTION: QUESTION PROMPT & EDITOR -->
                 <section style="flex-grow: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0;">
 
+                    <!--/* [Luồng] chèn fragment "prompt" từ templates/fragments/writing-form.html dòng 10 */-->
                     <div
                         th:replace="~{fragments/writing-form :: prompt(${currentQuestion}, ${currentPrompt.promptKo}, ${currentPrompt.id}, ${currentPrompt.chartImage != null and !#strings.isEmpty(currentPrompt.chartImage) ? '/writing/prompt/' + currentPrompt.id + '/chart' : null}, ${writingChart}, null, 'Luyện Viết TOPIK II', true, ${bankPrompts != null and bankPrompts.size() > 1})}">
                     </div>
+                    <!--/* [Luồng] chèn fragment "editor" từ templates/fragments/writing-form.html dòng 55 */-->
                     <div
                         th:replace="~{fragments/writing-form :: editor(${currentQuestion}, ${draftAnswer == null ? '' : draftAnswer}, 'answer', true, ~{::practiceWritingActions})}">
+                        <!--/* [Luồng] định nghĩa fragment "practiceWritingActions" */-->
                         <div th:fragment="practiceWritingActions"
                             style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid #EEE9DD;">
                             <span style="font-size: 12px; color: #5C6E72;">💡 AI chấm điểm tự động tức thì theo chuẩn NIIED (Kết quả chỉ để tham khảo).</span>
@@ -144,12 +196,14 @@
                         </p>
                     </div>
 
+
                 </aside>
 
             </div>
 
         </main>
 
+        <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
         <div th:replace="~{fragments/footer :: footer}"></div>
     </div>
 
@@ -162,7 +216,9 @@
             </p>
 
             <!-- Form to submit to POST /writing/submit -->
+            <!--/* [Luồng] gửi form: POST /writing/submit → WritingController.submit() dòng 407 */-->
             <form th:action="@{/writing/submit}" method="post" id="formSendTeacher">
+                <!--/* [Luồng] th:value giá trị: currentPrompt ← Model "currentPrompt" (xem đầu file) | currentPrompt.id ← Model "currentPrompt" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <input type="hidden" name="promptId" th:value="${currentPrompt != null ? currentPrompt.id : null}">
                 <input type="hidden" name="teacher" id="sendTeacher" value="false">
                 <input type="hidden" name="answer" id="formAnswer" value="">
@@ -197,8 +253,11 @@
                     onclick="document.getElementById('writingNotice').classList.remove('show')">Đã hiểu</button></div>
         </div>
     </div>
+    <!--/* [Luồng] th:if chỉ hiện khi: currentPrompt ← Model "currentPrompt" (xem đầu file) */-->
     <script th:if="${currentPrompt != null}" th:inline="javascript">
+        // [Luồng] dữ liệu server đưa vào JS: currentQuestion ← Model "currentQuestion" (xem đầu file)
         const currentQ = /*[[${currentQuestion}]]*/ 53;
+        // [Luồng] dữ liệu server đưa vào JS: currentPrompt ← Model "currentPrompt" (xem đầu file); dữ liệu server đưa vào JS: currentPrompt.id ← Model "currentPrompt" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 …
         const currentPromptId = /*[[${currentPrompt != null ? currentPrompt.id : null}]]*/ null;
         function updateCharCount() {
             const ed = document.querySelector('[data-writing-editor]');
@@ -265,6 +324,7 @@
         let isSubmitting = false;
         let autoSaveTimer = null;
         let lastSavedContent = '';
+        // [Luồng] dữ liệu server đưa vào JS: draftDuration ← Model "draftDuration" do WritingController.writing() dòng 180 gán = draft.getDurationSeconds() != null ? draft.getDurationSeconds() : 0 (Số giây đã làm (đồng hồ chạy tiếp từ đây)); dữ liệu server đưa vào JS: draftDuration ← Model "draftDuration" (xem đầu file)
         let durationSeconds = /*[[${draftDuration != null ? draftDuration : 0}]]*/ 0;
 
         function formatTime(sec) {
@@ -305,6 +365,7 @@
             params.append('promptId', currentPromptId);
             params.append('answer', answer);
             params.append('durationSeconds', durationSeconds);
+            // [Luồng] gọi AJAX POST /writing/draft → WritingController.saveDraft() dòng 195
             fetch('/writing/draft', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -324,6 +385,7 @@
         function saveDraftAndExit() {
             saveDraft(true, () => {
                 const typeCode = (currentQ === 51 ? 'II-V1' : currentQ === 52 ? 'II-V2' : currentQ === 53 ? 'II-V3' : 'II-V4');
+                // [Luồng] chuyển trang: GET /practice/prepare → PracticeController.preparePractice() dòng 180
                 window.location.href = '/practice/prepare?typeCode=' + typeCode;
             });
         }
@@ -354,6 +416,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('blankInputsArea').style.display = currentQ <= 52 ? 'flex' : 'none';
             document.getElementById('longTextArea').style.display = currentQ >= 53 ? 'flex' : 'none';
+            // [Luồng] dữ liệu server đưa vào JS: currentPrompt.promptKo ← Model "currentPrompt" (xem đầu file) — promptKo được gán ở QuestionReportService.updateWritingAndResolve() dòng 398, ExamImportService.activate() dòng 3370 …
             document.getElementById('promptText').textContent =/*[[${currentPrompt.promptKo}]]*/ '';
             document.getElementById('promptHeader').textContent = 'CÂU ' + currentQ;
             document.getElementById('promptPoints').textContent = (currentQ === 54 ? 50 : currentQ === 53 ? 30 : 10) + ' điểm';
@@ -375,6 +438,7 @@
 
             // Ghi nhận nội dung draft đã load (tránh lưu lại ngay)
             // Với câu 51/52: parse draft "㉠ A\n㉡ B" vào hai ô trống
+            // [Luồng] dữ liệu server đưa vào JS: draftAnswer ← Model "draftAnswer" (xem đầu file)
             const draftLoaded = /*[[${draftAnswer}]]*/ null;
             if (draftLoaded && currentQ <= 52) {
                 const parts = draftLoaded.split('\n');
@@ -389,7 +453,9 @@
     </script>
 
     <!-- Modal và Script Báo lỗi câu hỏi -->
+    <!--/* [Luồng] chèn fragment "reportModal" từ templates/fragments/report-modal.html dòng 26 */-->
     <div th:replace="~{fragments/report-modal :: reportModal}"></div>
+    <!--/* [Luồng] chèn fragment "reportScript" từ templates/fragments/report-modal.html dòng 102 */-->
     <div th:replace="~{fragments/report-modal :: reportScript}"></div>
 
 </body>

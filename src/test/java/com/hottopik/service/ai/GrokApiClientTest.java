@@ -10,10 +10,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GrokApiClientTest {
 
+    // Test gọi API AI thật qua mạng: chỉ chạy khi đặt biến môi trường HOTTOPIK_AI_API_KEY (không ghi key vào mã nguồn).
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "HOTTOPIK_AI_API_KEY", matches = ".+")
     void testChatCompletionLive() {
         GrokApiClient client = new GrokApiClient(new ObjectMapper());
-        ReflectionTestUtils.setField(client, "apiKey", "sk-17e7c3efe7554167b5fdf834");
+        ReflectionTestUtils.setField(client, "apiKey", System.getenv("HOTTOPIK_AI_API_KEY"));
         ReflectionTestUtils.setField(client, "baseUrl", "https://hhtechapi.com/v1");
         ReflectionTestUtils.setField(client, "model", "claude-5.3-flash");
         ReflectionTestUtils.setField(client, "timeoutSeconds", 15);

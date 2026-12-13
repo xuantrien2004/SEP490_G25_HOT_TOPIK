@@ -33,18 +33,18 @@ public record PaymentTransactionDTO( // record bất biến
 ) { // thân record
 
     public String getAmountText() { // getter amountText
-        return PaymentAmountUtil.format(expectedAmount); // định dạng số tiền dự kiến
+        return PaymentAmountUtil.format(expectedAmount); // định dạng số tiền dự kiến → PaymentAmountUtil.format() dòng 36
     }
 
     public String getPaidAmountText() { // getter paidAmountText
-        return PaymentAmountUtil.format(paidAmount); // định dạng số tiền đã trả
+        return PaymentAmountUtil.format(paidAmount); // định dạng số tiền đã trả → PaymentAmountUtil.format() dòng 36
     }
 
     public String getCreatedAtText() { // getter createdAtText
-        return PaymentDateTimeUtil.display(createdAt); // định dạng lúc tạo
+        return PaymentDateTimeUtil.display(createdAt); // định dạng lúc tạo → PaymentDateTimeUtil.display() dòng 49
     }
 
     public String getPaidAtText() { // getter paidAtText
-        return PaymentDateTimeUtil.display(paidAt); // định dạng lúc trả
+        return PaymentDateTimeUtil.display(paidAt); // định dạng lúc trả → PaymentDateTimeUtil.display() dòng 49
     }
 }

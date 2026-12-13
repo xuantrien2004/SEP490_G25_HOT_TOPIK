@@ -1,20 +1,32 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/operation/price-history.html =====
+  Trang này được render khi trình duyệt gọi: OperationSubscriptionController.priceHistory() dòng 340 [GET /operation/subscriptions/{id}/price-history]; OperationSubscriptionController.allPriceHistory() dòng 352 [GET /operation/subscriptions/price-history] → controller trả về view "operation/price-history" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-admin">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/billing.html dòng 40 */-->
     <aside th:replace="~{fragments/billing :: sidebar}"></aside>
     <main class="bl-main">
+        <!--/* [Luồng] th:href href: portal ← biến Model (không tìm thấy controller đặt biến này) */-->
         <div class="bl-crumb"><a th:href="@{'/' + ${portal} + '/subscriptions'}">Gói học</a> › Lịch sử thay đổi giá</div>
         <h1 class="bl-title">Lịch sử thay đổi giá</h1>
         <p class="bl-subtitle">Ghi nhận lịch sử các lần thay đổi giá gói học của Operation Manager. Lịch sử giá không thể chỉnh sửa hoặc xóa.</p>
 
+        <!--/* [Luồng] th:action action: portal ← biến Model (không tìm thấy controller đặt biến này) */-->
         <form method="get" th:action="@{'/' + ${portal} + '/subscriptions/price-history'}" class="bl-filter" style="margin-top:14px;">
             <div>
                 <label for="planId">Gói học</label>
                 <select id="planId" name="planId" class="bl-input">
                     <option value="">Tất cả gói</option>
+                    <!--/* [Luồng] th:each lặp qua: plans ← biến Model (không tìm thấy controller đặt biến này) */-->
+                    <!--/* [Luồng] th:value giá trị: p.id ← phần tử của ${plans} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                    <!--/* [Luồng] th:text hiển thị: p.name ← phần tử của ${plans} (th:each) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                    <!--/* [Luồng] th:selected chọn khi: p.id ← phần tử của ${plans} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | planFilter ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <option th:each="p : ${plans}" th:value="${p.id}" th:text="${p.name}" th:selected="${p.id == planFilter}"></option>
                 </select>
             </div>
@@ -22,26 +34,41 @@
         </form>
 
         <div class="bl-card bl-table-wrap" style="padding:0;">
+            <!--/* [Luồng] th:if chỉ hiện khi: history.empty ← biến Model (không tìm thấy controller đặt biến này) */-->
             <div th:if="${history.empty}" class="bl-empty"><span class="icon">🕘</span>Chưa có thay đổi giá nào được ghi nhận.</div>
+            <!--/* [Luồng] th:unless ẩn khi: history.empty ← biến Model (không tìm thấy controller đặt biến này) */-->
             <table class="bl-table" th:unless="${history.empty}">
                 <thead><tr><th>ID</th><th>Gói học</th><th>Giá cũ</th><th>Giá mới</th><th>Lý do</th><th>Người gửi</th><th>Người duyệt</th><th>Yêu cầu</th><th>Gửi lúc</th><th>Duyệt lúc</th><th>Hiệu lực</th></tr></thead>
                 <tbody>
+                <!--/* [Luồng] th:each lặp qua: history.content ← biến Model (không tìm thấy controller đặt biến này) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                 <tr th:each="h : ${history.content}">
+                    <!--/* [Luồng] th:text hiển thị: h.id ← phần tử của ${history.content} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <td th:text="${h.id}">1</td>
+                    <!--/* [Luồng] th:text hiển thị: h.planName ← phần tử của ${history.content} (th:each) — planName được gán ở SubscriptionPlanService.updatePlan() dòng 182, SubscriptionPlanService.requestPriceChange() dòng 236 */-->
                     <td th:text="${h.planName}">Gói</td>
+                    <!--/* [Luồng] th:text hiển thị: h.oldPriceText ← phần tử của ${history.content} (th:each) */-->
                     <td th:text="${h.oldPriceText}">99.000đ</td>
+                    <!--/* [Luồng] th:text hiển thị: h.newPriceText ← phần tử của ${history.content} (th:each) */-->
                     <td style="font-weight:800;color:var(--ssak-primary-dark);" th:text="${h.newPriceText}">129.000đ</td>
+                    <!--/* [Luồng] th:text hiển thị: h.reason ← phần tử của ${history.content} (th:each) — reason được gán ở OperationService.compensateVip() dòng 294, SubscriptionPlanService.updatePlan() dòng 185 … */-->
                     <td th:text="${h.reason}">--</td>
+                    <!--/* [Luồng] th:text hiển thị: h.requestedBy ← phần tử của ${history.content} (th:each) — requestedBy được gán ở SubscriptionPlanService.updatePlan() dòng 186, SubscriptionPlanService.requestPriceChange() dòng 240 */-->
                     <td th:text="${h.requestedBy}">OM</td>
+                    <!--/* [Luồng] th:text hiển thị: h.approvedBy ← phần tử của ${history.content} (th:each) — approvedBy được gán ở SubscriptionPlanService.updatePlan() dòng 187, SubscriptionPlanService.requestPriceChange() dòng 241 */-->
                     <td th:text="${h.approvedBy}">Admin</td>
+                    <!--/* [Luồng] th:text hiển thị: h.requestId ← phần tử của ${history.content} (th:each) */-->
                     <td th:text="${h.requestId != null ? '#' + h.requestId : '—'}">#1</td>
+                    <!--/* [Luồng] th:text hiển thị: h.requestedAtText ← phần tử của ${history.content} (th:each) */-->
                     <td th:text="${h.requestedAtText}">--</td>
+                    <!--/* [Luồng] th:text hiển thị: h.approvedAtText ← phần tử của ${history.content} (th:each) */-->
                     <td th:text="${h.approvedAtText}">--</td>
+                    <!--/* [Luồng] th:text hiển thị: h.effectiveAtText ← phần tử của ${history.content} (th:each) */-->
                     <td th:text="${h.effectiveAtText}">--</td>
                 </tr>
                 </tbody>
             </table>
         </div>
+        <!--/* [Luồng] chèn fragment "pager" từ templates/fragments/billing.html dòng 123 */-->
         <div th:replace="~{fragments/billing :: pager(${history})}"></div>
     </main>
 </div>

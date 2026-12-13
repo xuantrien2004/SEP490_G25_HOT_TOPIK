@@ -1,46 +1,89 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/order-detail.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.orderDetail() dòng 291 [GET /subscription/payment/{orderCode}, GET /subscription/transactions/{orderCode}] → controller trả về view "subscription/order-detail" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← SubscriptionController.orderDetail() dòng 302 gán = "Đơn hàng " + order.getOrderCode() (Tiêu đề tab có mã đơn)
+  - order ← SubscriptionController.orderDetail() dòng 304 gán = SubscriptionOrderService.getOrderForUser(orderCode, user.getId()) (Dữ liệu đơn)
+  - attempts ← SubscriptionController.orderDetail() dòng 306 gán = SubscriptionOrderService.getAttempts(order.getId()) (Danh sách lần thanh toán)
+  - status ← SubscriptionController.orderDetail() dòng 308 gán = PaymentService.toStatus(order, attempts) (Gọi PaymentService.toStatus() dòng 432: tổng hợp trạng thái hiển thị của đơn)
+  - gatewayReady ← SubscriptionController.orderDetail() dòng 310 gán = PaymentGateway.isConfigured() dòng 15 (VNPay đã cấu hình chưa (để bật/tắt nút "Thanh toán lại"))
+  - errorMessage ← SubscriptionController.orderDetail() dòng 315 gán = e.getMessage() (Không có đơn hoặc không phải chủ đơn -> báo lỗi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container narrow">
+        <!--/* [Luồng] liên kết: GET /subscription/transactions → SubscriptionController.transactions() dòng 407 */-->
+        <!--/* [Luồng] th:text hiển thị: order.orderCode ← Model "order" do SubscriptionController.orderDetail() dòng 304 gán = SubscriptionOrderService.getOrderForUser(orderCode, user.getId()) (Dữ liệu đơn) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
         <div class="bl-crumb"><a th:href="@{/subscription/transactions}">Lịch sử giao dịch</a> › <span th:text="${order.orderCode}">HT</span></div>
         <div class="bl-header">
+            <!--/* [Luồng] th:text hiển thị: order.orderCode ← Model "order" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
             <h1 class="bl-title">Đơn hàng <span th:text="${order.orderCode}">HT</span></h1>
+            <!--/* [Luồng] th:classappend thêm class theo: order.status.name ← Model "order" (xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
+            <!--/* [Luồng] th:text hiển thị: order.status.label ← Model "order" (xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
             <span class="bl-status" th:classappend="'st-' + ${order.status.name()}" th:text="${order.status.label}">Chờ thanh toán</span>
         </div>
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
+        <!--/* [Luồng] chèn fragment "sandboxNotice" từ templates/fragments/billing.html dòng 12 */-->
         <div th:replace="~{fragments/billing :: sandboxNotice}"></div>
 
         <div class="bl-card">
             <dl class="bl-detail-list">
+                <!--/* [Luồng] th:text hiển thị: order.planNameSnapshot ← Model "order" (xem đầu file) — planNameSnapshot được gán ở SubscriptionOrderService.createOrder() dòng 94 */-->
                 <dt>Gói học</dt><dd th:text="${order.planNameSnapshot}">Premium</dd>
+                <!--/* [Luồng] th:text hiển thị: order.durationDaysSnapshot ← Model "order" (xem đầu file) — durationDaysSnapshot được gán ở SubscriptionOrderService.createOrder() dòng 96 */-->
                 <dt>Thời hạn</dt><dd th:text="${order.durationDaysSnapshot + ' ngày'}">30 ngày</dd>
+                <!--/* [Luồng] th:text hiển thị: order.totalAmountText ← Model "order" (xem đầu file) */-->
                 <dt>Số tiền (giá đã chốt)</dt><dd th:text="${order.totalAmountText}">99.000đ</dd>
                 <dt>Phương thức</dt><dd>VNPay Sandbox <span class="bl-sandbox-tag">🧪 SANDBOX</span></dd>
+                <!--/* [Luồng] th:text hiển thị: order.createdAtText ← Model "order" (xem đầu file) */-->
                 <dt>Ngày tạo</dt><dd th:text="${order.createdAtText}">--</dd>
+                <!--/* [Luồng] th:text hiển thị: order.expiresAtText ← Model "order" (xem đầu file) */-->
                 <dt>Hạn thanh toán</dt><dd th:text="${order.expiresAtText}">--</dd>
+                <!--/* [Luồng] th:text hiển thị: order.paidAtText ← Model "order" (xem đầu file) */-->
                 <dt>Ngày thanh toán</dt><dd th:text="${order.paidAtText}">--</dd>
+                <!--/* [Luồng] th:text hiển thị: status.message ← Model "status" do SubscriptionController.orderDetail() dòng 308 gán = PaymentService.toStatus(order, attempts) (Gọi PaymentService.toStatus() dòng 432: tổng hợp trạng thái hiển thị của đơn) — message được gán ở HanjaServiceImpl.importExcel() dòng 564, HanjaServiceImpl.previewImportExcel() dòng 730 … */-->
                 <dt>Kết quả</dt><dd th:text="${status.message}">--</dd>
             </dl>
             <div class="bl-actions">
+                <!--/* [Luồng] th:if chỉ hiện khi: order.status.name ← Model "order" (xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 | status.canRetry ← Model "status" (xem đầu file) */-->
+                <!--/* [Luồng] gửi form: POST /subscription/payment/{c}/retry → SubscriptionController.retry() dòng 324 */-->
+                <!--/* [Luồng] th:action action: order.orderCode ← Model "order" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                 <form th:if="${order.status.name() == 'PENDING_PAYMENT' and status.canRetry}" method="post"
                       th:action="@{/subscription/payment/{c}/retry(c=${order.orderCode})}" class="js-once">
+                    <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                    <!--/* [Luồng] th:disabled khoá khi: gatewayReady ← Model "gatewayReady" do SubscriptionController.orderDetail() dòng 310 gán = PaymentGateway.isConfigured() dòng 15 (VNPay đã cấu hình chưa (để bật/tắt nút "Thanh toán lại")) */-->
+                    <!--/* [Luồng] th:text hiển thị: attempts ← Model "attempts" do SubscriptionController.orderDetail() dòng 306 gán = SubscriptionOrderService.getAttempts(order.getId()) (Danh sách lần thanh toán) */-->
                     <button type="submit" class="bl-btn primary" th:disabled="${!gatewayReady}"
                             th:text="${#lists.isEmpty(attempts)} ? 'Thanh toán qua VNPay Sandbox' : 'Thử thanh toán lại'">Thanh toán</button>
                 </form>
+                <!--/* [Luồng] th:if chỉ hiện khi: status.state ← Model "status" (xem đầu file) */-->
+                <!--/* [Luồng] liên kết: GET /subscription/payment/result → SubscriptionController.result() dòng 375 */-->
+                <!--/* [Luồng] th:href href: order.orderCode ← Model "order" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                 <a th:if="${status.state == 'VERIFYING'}" th:href="@{/subscription/payment/result(orderCode=${order.orderCode})}" class="bl-btn primary">Kiểm tra trạng thái</a>
+                <!--/* [Luồng] th:if chỉ hiện khi: order.status.name ← Model "order" (xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
+                <!--/* [Luồng] gửi form: POST /subscription/payment/{c}/cancel → SubscriptionController.cancel() dòng 345 */-->
+                <!--/* [Luồng] th:action action: order.orderCode ← Model "order" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                 <form th:if="${order.status.name() == 'PENDING_PAYMENT'}" method="post"
                       th:action="@{/subscription/payment/{c}/cancel(c=${order.orderCode})}" class="js-confirm"
                       data-confirm="Hủy đơn hàng này? Hệ thống sẽ kiểm tra lại với VNPay Sandbox trước khi hủy.">
+                    <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input type="hidden" name="_csrf" th:value="${csrfToken}">
                     <button type="submit" class="bl-btn danger">Hủy đơn hàng</button>
                 </form>
+                <!--/* [Luồng] th:if chỉ hiện khi: order.status.name ← Model "order" (xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
+                <!--/* [Luồng] liên kết: GET /subscription/my-plan → SubscriptionController.myPlan() dòng 162 */-->
                 <a th:if="${order.status.name() == 'PAID'}" th:href="@{/subscription/my-plan}" class="bl-btn primary">Xem gói của tôi</a>
+                <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
                 <a th:href="@{/subscription/plans}" class="bl-btn">Bảng giá</a>
             </div>
         </div>
@@ -48,16 +91,26 @@
         <div class="bl-section">
             <h2>Các lần thanh toán</h2>
             <div class="bl-card bl-table-wrap" style="padding:0;">
+                <!--/* [Luồng] th:if chỉ hiện khi: attempts ← Model "attempts" (xem đầu file) */-->
                 <div th:if="${#lists.isEmpty(attempts)}" class="bl-empty"><span class="icon">💳</span>Chưa có lần thanh toán nào.</div>
+                <!--/* [Luồng] th:unless ẩn khi: attempts ← Model "attempts" (xem đầu file) */-->
                 <table class="bl-table" th:unless="${#lists.isEmpty(attempts)}">
                     <thead><tr><th>Mã tham chiếu</th><th>Mã VNPay</th><th>Ngân hàng</th><th>Thời gian</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: attempts ← Model "attempts" (xem đầu file) */-->
                     <tr th:each="t : ${attempts}">
+                        <!--/* [Luồng] th:text hiển thị: t.providerTxnRef ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) — providerTxnRef được gán ở PaymentService.createPayment() dòng 103 */-->
                         <td th:text="${t.providerTxnRef}">ref</td>
+                        <!--/* [Luồng] th:text hiển thị: t.providerTransactionNo ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) — providerTransactionNo được gán ở PaymentCallbackLogService.received() dòng 40, PaymentService.applyResult() dòng 319 … */-->
                         <td th:text="${t.providerTransactionNo != null ? t.providerTransactionNo : '—'}">—</td>
+                        <!--/* [Luồng] th:text hiển thị: t.bankCode ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) — bankCode được gán ở PaymentService.applyResult() dòng 321 */-->
                         <td th:text="${t.bankCode != null ? t.bankCode : '—'}">—</td>
+                        <!--/* [Luồng] th:text hiển thị: t.createdAtText ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) */-->
                         <td th:text="${t.createdAtText}">--</td>
+                        <!--/* [Luồng] th:classappend thêm class theo: t.status.name ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
+                        <!--/* [Luồng] th:text hiển thị: t.status.label ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
                         <td><span class="bl-status" th:classappend="'st-' + ${t.status.name()}" th:text="${t.status.label}">Đang chờ</span></td>
+                        <!--/* [Luồng] th:text hiển thị: t.failureReason ← phần tử của ${attempts} (th:each) (attempts ← Model, xem đầu file) — failureReason được gán ở SubscriptionOrderService.createOrder() dòng 78 */-->
                         <td th:text="${t.failureReason != null ? t.failureReason : '—'}">—</td>
                     </tr>
                     </tbody>
@@ -66,8 +119,10 @@
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
+<!--/* [Luồng] chèn fragment "confirmScript" từ templates/fragments/billing.html dòng 161 */-->
 <script th:replace="~{fragments/billing :: confirmScript}"></script>
 </body>
 </html>

@@ -1,18 +1,26 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/review.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Từ vựng & Flashcards · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); display: flex; flex-direction: column;">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
     <main style="flex-grow: 1; padding: 32px 48px; display: flex; flex-direction: column; gap: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: center;">
             <div>
+                <!--/* [Luồng] liên kết: GET /theory → TheoryController.theory() dòng 143 */-->
                 <a th:href="@{/theory}" style="font-size: 14px; font-weight: 800; color: var(--ssak-primary-dark);">← Quay lại Lý thuyết</a>
                 <h1 style="margin: 4px 0 0; font-family: var(--font-heading); font-size: 32px; font-weight: 800;">Chủ đề: Môi trường & Xã hội (20 từ)</h1>
             </div>
             <div style="display: flex; gap: 10px; align-items: center;">
                 <span class="ssak-badge badge-mint" id="cardProgressText">Thẻ 1 / 20</span>
+                <!--/* [Luồng] liên kết: GET /theory/quiz → TheoryController.quiz() dòng 285 */-->
                 <a th:href="@{/theory/quiz}" class="btn-ssak-outline" style="height: 42px; padding: 0 18px; font-size: 14px;">Làm Quiz ôn tập</a>
             </div>
         </div>
@@ -80,6 +88,7 @@
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 

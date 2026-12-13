@@ -1,13 +1,24 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/saved-grammar.html =====
+  Trang này được render khi trình duyệt gọi: TheoryController.savedGrammars() dòng 466 [GET /ly-thuyet/ngu-phap-da-luu, GET /theory/saved-grammar] → controller trả về view "theory/saved-grammar" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← TheoryController.savedGrammars() dòng 474 gán = "Ngữ pháp đã lưu · HOT TOPIK" (Tiêu đề tab)
+  - activePage ← TheoryController.savedGrammars() dòng 476 gán = "theory" (Mục navbar đang sáng)
+  - savedGrammars ← TheoryController.savedGrammars() dòng 478 gán = SavedGrammarService.getSavedGrammars(userId) (Gọi SavedGrammarService.getSavedGrammars() dòng 77: các ngữ pháp người dùng đã lưu)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Ngữ pháp đã lưu')}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0; padding: 0;">
 
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
 <main style="max-width: 1000px; margin: 0 auto; padding: 32px; box-sizing: border-box;">
 
     <div style="margin-bottom: 20px; font-size: 14px;">
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
         <a th:href="@{/ly-thuyet(tab='grammar')}" style="color: #2E7D67; text-decoration: none; font-weight: 700;">← Quay lại Ngữ pháp</a>
     </div>
 
@@ -15,6 +26,7 @@
         <h1 style="font-family: var(--font-heading); font-size: 26px; font-weight: 800; margin: 0 0 4px 0; color: #24363D;">⭐ Ngữ pháp đã lưu</h1>
         <span style="font-size: 14px; color: #53646C;">
             Những mẫu ngữ pháp hay hoặc khó nhớ bạn đã đánh dấu để ôn lại ·
+            <!--/* [Luồng] th:text hiển thị: savedGrammars ← Model "savedGrammars" do TheoryController.savedGrammars() dòng 478 gán = SavedGrammarService.getSavedGrammars(userId) (Gọi SavedGrammarService.getSavedGrammars() dòng 77: các ngữ pháp người dùng đã lưu) */-->
             <strong id="savedGrammarTotal" th:text="${#lists.size(savedGrammars)}">0</strong> mẫu
         </span>
     </div>
@@ -23,28 +35,43 @@
     <div id="savedLevelFilter" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;"></div>
 
     <div id="savedGrammarList" style="display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 80px;">
+        <!--/* [Luồng] th:each lặp qua: savedGrammars ← Model "savedGrammars" (xem đầu file) */-->
+        <!--/* [Luồng] th:with khai báo biến: s.grammar ← phần tử của ${savedGrammars} (th:each) (savedGrammars ← Model, xem đầu file) — grammar được gán ở SavedGrammarService.toggle() dòng 66 */-->
+        <!--/* [Luồng] th:data-level dữ liệu: g.level ← biến th:with = ${s.grammar} — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+        <!--/* [Luồng] th:data-grammar-id dữ liệu: g.id ← biến th:with = ${s.grammar} — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
         <div th:each="s : ${savedGrammars}" class="saved-grammar-card" th:with="g=${s.grammar}"
              th:data-level="${g.level}" th:data-grammar-id="${g.id}"
              style="background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 16px; padding: 20px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
             <div style="min-width: 0;">
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+                    <!--/* [Luồng] th:text hiển thị: g.level ← biến th:with = ${s.grammar} — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
                     <span class="ssak-badge badge-mint" th:text="${'TOPIK ' + g.level}">TOPIK 1</span>
+                    <!--/* [Luồng] th:text hiển thị: g.grammarGroup.nameVi ← biến th:with = ${s.grammar} — grammarGroup được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 228, GrammarService.saveGrammar() dòng 207 */-->
                     <span class="ssak-badge badge-sky" th:text="${g.grammarGroup.nameVi}">Nhóm</span>
                 </div>
+                <!--/* [Luồng] th:text hiển thị: g.pattern ← biến th:with = ${s.grammar} — pattern được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 230, GrammarExcelService.buildGrammarForm() dòng 641 … */-->
                 <span class="korean-text" style="font-size: 20px; font-weight: 800; color: #2E7D67; display: block; margin-bottom: 4px;" th:text="${g.pattern}">-아서/어서</span>
+                <!--/* [Luồng] th:text hiển thị: g.translation ← biến th:with = ${s.grammar} — translation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 231, GrammarExcelService.buildGrammarForm() dòng 642 … */-->
                 <span style="font-size: 14px; color: #24363D; font-weight: 700; display: block;" th:text="${g.translation}">Vì... nên...</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: g.examples ← biến th:with = ${s.grammar} — examples được gán ở GrammarExcelService.buildGrammarForm() dòng 657, GrammarService.saveGrammar() dòng 279 */-->
                 <div th:if="${not #lists.isEmpty(g.examples)}" style="margin-top: 10px; font-size: 13px; color: #53646C;">
+                    <!--/* [Luồng] th:text hiển thị: g.examples ← biến th:with = ${s.grammar} — examples được gán ở GrammarExcelService.buildGrammarForm() dòng 657, GrammarService.saveGrammar() dòng 279 */-->
                     <span class="korean-text" style="display: block;" th:text="${'🇰🇷 ' + g.examples[0].sentenceKo}">🇰🇷 비가 와서...</span>
+                    <!--/* [Luồng] th:text hiển thị: g.examples ← biến th:with = ${s.grammar} — examples được gán ở GrammarExcelService.buildGrammarForm() dòng 657, GrammarService.saveGrammar() dòng 279 */-->
                     <span style="display: block;" th:text="${'🇻🇳 ' + g.examples[0].sentenceVi}">🇻🇳 Vì trời mưa...</span>
                 </div>
+                <!--/* [Luồng] th:text hiển thị: s.createdAt ← phần tử của ${savedGrammars} (th:each) (savedGrammars ← Model, xem đầu file) — createdAt được gán ở OperationService.getReviews() dòng 193, UserService.mapToDTO() dòng 757 … */-->
                 <span style="display: block; margin-top: 8px; font-size: 12px; color: #8C9BA2;"
                       th:text="${'Đã lưu lúc ' + #temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">Đã lưu lúc ...</span>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;">
+                <!--/* [Luồng] liên kết: GET /theory/grammar → TheoryController.grammarDetail() dòng 381 */-->
+                <!--/* [Luồng] th:href href: g.id ← biến th:with = ${s.grammar} — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <a th:href="@{/theory/grammar(id=${g.id}, from='saved')}"
                    style="background: #2E7D67; color: #FFFFFF; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 14px; text-decoration: none; text-align: center;">
                     Xem chi tiết →
                 </a>
+                <!--/* [Luồng] th:data-id dữ liệu: g.id ← biến th:with = ${s.grammar} — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <button type="button" class="save-grammar-btn save-grammar-compact" th:data-id="${g.id}" data-saved="true"
                         onclick="toggleSaveGrammar(this, event)"
                         style="height: 38px; padding: 0 14px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer;">
@@ -59,6 +86,7 @@
         <div style="font-size: 40px; margin-bottom: 10px;">📒</div>
         <h3 id="savedGrammarEmptyTitle" style="margin: 0 0 6px 0; font-family: var(--font-heading); font-size: 18px; font-weight: 800;">Bạn chưa lưu ngữ pháp nào</h3>
         <p style="margin: 0 0 16px 0; font-size: 14px; color: #53646C;">Bấm ☆ Lưu ở mẫu ngữ pháp hay hoặc khó nhớ để ôn lại tại đây.</p>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
         <a th:href="@{/ly-thuyet(tab='grammar')}" style="display: inline-block; background: #2E7D67; color: #FFFFFF; padding: 10px 20px; border-radius: 12px; font-weight: 700; text-decoration: none;">Khám phá ngữ pháp</a>
     </div>
 
@@ -66,6 +94,7 @@
          style="display: none; margin-top: 20px; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; background: #FFFFFF; padding: 14px 20px; border-radius: 14px; border: 1.5px solid #E8E5DC;"></nav>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <script>

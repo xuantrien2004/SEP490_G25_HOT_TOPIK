@@ -50,8 +50,11 @@ public class ProgressService { // khai báo class ProgressService
     private final LearnerExamService learnerExamService;
     // Định dạng ngày dd/MM/yyyy
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    // Định dạng ngày giờ nộp bài trên biểu đồ Full Mock
+    private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     // Constructor: Spring truyền các phụ thuộc vào
+    // [Luồng] Constructor: Spring tự tạo bean ProgressService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public ProgressService(ExamAttemptRepository examAttempts,
                            PracticeAttemptRepository practiceAttempts, // practiceAttempts = lượt làm luyện tập
                            LearnerExamService learnerExamService) { // learnerExamService = service học viên đề thi
@@ -65,7 +68,7 @@ public class ProgressService { // khai báo class ProgressService
     // 1 điểm trên biểu đồ Full Mock cũ: nhãn, ngày, số câu đúng, tổng, có điểm không
     public record MockScorePoint(String label, String date, int score, int total, boolean hasScore) {}
 
-    // 1 cột biểu đồ chồng: điểm cao nhất của 1 đề (Nghe, Đọc, Viết, tổng) + số lần làm
+    // 1 cột biểu đồ chồng: 1 lượt Full Mock đã nộp (Nghe, Đọc, Viết, tổng), thứ tự lượt, lúc nộp và thời gian làm
     public record MockBarStat(
             Long attemptId, // attemptId = id lượt làm
             Long examId, // examId = id đề thi
@@ -76,8 +79,11 @@ public class ProgressService { // khai báo class ProgressService
             double readScore, // readScore = điểm đã đọc
             double writingScore, // writingScore = điểm bài viết
             double totalScore, // totalScore = điểm tổng
-            String completedDate, // completedDate = ngày hoàn thành
-            int attemptCount // tiếp câu lệnh của dòng trên
+            String completedDate, // lúc nộp bài "dd/MM/yyyy HH:mm"
+            int seq, // thứ tự lượt trong khung theo thời gian nộp (1 = sớm nhất); dùng sắp xếp / lọc Top N
+            int examAttemptNo, // lần làm thứ mấy của CHÍNH đề này (1, 2, 3…)
+            int examAttemptCount, // tổng số lần đã làm đề này; > 1 mới hiện "Lần n" trên biểu đồ
+            long durationSeconds // thời gian làm bài (giây); 0 nếu không xác định
     ) {} // tiếp câu lệnh của dòng trên
 
     // Thống kê 1 dạng câu: mã, tên, kỹ năng, dải câu, số câu đã làm, số đúng, tổng, độ chính xác, link luyện tập
@@ -110,11 +116,11 @@ public class ProgressService { // khai báo class ProgressService
     // Gọi từ LearnerController; trả ProgressData cho template
     public ProgressData load(Long userId) {
         // Biểu đồ Full Mock cũ
-        List<MockScorePoint> mockScores = buildMockScores(userId);
+        List<MockScorePoint> mockScores = buildMockScores(userId); // → ProgressService.buildMockScores() dòng 251
         // Biểu đồ cột chồng theo khung
-        Map<String, List<MockBarStat>> barStats = buildMockBarStats(userId);
+        Map<String, List<MockBarStat>> barStats = buildMockBarStats(userId); // → ProgressService.buildMockBarStats() dòng 135
         // Thống kê mọi dạng câu
-        List<TypeStat> all = buildTypeStats(userId);
+        List<TypeStat> all = buildTypeStats(userId); // → ProgressService.buildTypeStats() dòng 270
         // Tách theo kỹ năng
         List<TypeStat> listening = all.stream().filter(t -> t.skill() == Skill.LISTENING).toList();
         List<TypeStat> reading   = all.stream().filter(t -> t.skill() == Skill.READING).toList(); // reading = kết quả all.stream()
@@ -122,9 +128,10 @@ public class ProgressService { // khai báo class ProgressService
         return new ProgressData(mockScores, barStats.get("TOPIK_I"), barStats.get("TOPIK_II"), listening, reading, writing); // trả kết quả của barStats.get()
     }
 
-    // ---- Biểu đồ Cột chồng Full Mock (Điểm cao nhất theo từng đề) ----
+    // ---- Biểu đồ Cột chồng Full Mock (mọi lượt đã nộp, theo thời gian) ----
 
-    // Hàm phụ: với mỗi đề Full Mock đã làm, lấy lượt có tổng điểm cao nhất (bằng nhau -> lượt mới hơn)
+    // Hàm phụ: mỗi lượt Full Mock đã nộp -> 1 cột, giữ đúng thứ tự thời gian nộp (cũ trước), tách theo khung TOPIK I / II
+    // [Luồng] Gọi từ: ProgressService.load() dòng 121
     private Map<String, List<MockBarStat>> buildMockBarStats(Long userId) {
         // Kết quả theo khung
         Map<String, List<MockBarStat>> map = new LinkedHashMap<>();
@@ -132,82 +139,98 @@ public class ProgressService { // khai báo class ProgressService
         map.put("TOPIK_II", new ArrayList<>()); // ghi khoá "TOPIK_II" vào map
         if (userId == null) return map; // nếu userId chưa có -> dừng, trả kết quả
 
-        // Các lượt Full Mock đã nộp
-        List<ExamAttempt> attempts = examAttempts.findCompletedFullMockByUser(userId);
+        // Các lượt Full Mock đã nộp (query đã sắp xếp theo completedAt tăng dần: lượt cũ trước)
+        List<ExamAttempt> attempts = examAttempts.findCompletedFullMockByUser(userId); // → ExamAttemptRepository.findCompletedFullMockByUser() dòng 29
         if (attempts.isEmpty()) return map; // nếu attempts rỗng -> dừng, trả kết quả
 
-        // Gom lượt theo đề
-        Map<Long, List<ExamAttempt>> grouped = new LinkedHashMap<>();
-        for (ExamAttempt a : attempts) { // duyệt từng a trong attempts
-            grouped.computeIfAbsent(a.getExam().getId(), k -> new ArrayList<>()).add(a); // gọi grouped.computeIfAbsent()
-        }
-
         // Các đề Viết đã gửi Giáo viên chấm (ảnh hưởng cách tính điểm Viết)
-        var sentByPrompt = learnerExamService.sentToTeacherByPrompt(userId);
+        var sentByPrompt = learnerExamService.sentToTeacherByPrompt(userId); // → LearnerExamService.sentToTeacherByPrompt() dòng 344
+        // Số lần đã làm của từng đề (đề làm nhiều lần mới đánh số "Lần n")
+        Map<Long, Integer> timesPerExam = new java.util.HashMap<>();
+        for (ExamAttempt a : attempts) timesPerExam.merge(a.getExam().getId(), 1, Integer::sum); // đếm theo id đề
+        // Bộ đếm lần làm đang duyệt của từng đề
+        Map<Long, Integer> seenPerExam = new java.util.HashMap<>();
 
-        for (Map.Entry<Long, List<ExamAttempt>> entry : grouped.entrySet()) { // duyệt từng entry trong grouped.entrySet(
-            // Các lượt của đề
-            List<ExamAttempt> examAttemptsList = entry.getValue();
-            int attemptCount = examAttemptsList.size(); // attemptCount = kết quả examAttemptsList.size()
+        for (ExamAttempt a : attempts) { // duyệt từng lượt theo thời gian nộp
+            try { // bắt lỗi cho khối lệnh bên dưới (lượt lỗi dữ liệu thì bỏ qua)
+                // Đọc lại bài đã làm, các bài chấm Viết, các câu được cộng điểm, rồi tính điểm (ExamScoreCalculator.calculate)
+                LearnerExamService.Paper paper = learnerExamService.result(userId, a.getId()); // → LearnerExamService.result() dòng 283
+                var reviews = learnerExamService.writingReviews(userId, a.getId()); // các bài chấm Viết của lượt → LearnerExamService.writingReviews() dòng 322
+                Map<String, String> credited = CheckedAnswers.read(a.getCreditedAnswersJson()); // các câu được cộng điểm → CheckedAnswers.read() dòng 15
+                ExamScoreDTO score = ExamScoreCalculator.calculate(paper, reviews, credited, sentByPrompt); // điểm của lượt → ExamScoreCalculator.calculate() dòng 34
 
-            // Lượt tốt nhất và điểm của nó
-            ExamAttempt bestAttempt = null;
-            ExamScoreDTO bestScore = null; // bestScore = null
-
-            for (ExamAttempt a : examAttemptsList) { // duyệt từng a trong examAttemptsList
-                try { // bắt lỗi cho khối lệnh bên dưới
-                    // Đọc lại bài đã làm, các bài chấm Viết, các câu được cộng điểm, rồi tính điểm (ExamScoreCalculator.calculate)
-                    LearnerExamService.Paper paper = learnerExamService.result(userId, a.getId());
-                    var reviews = learnerExamService.writingReviews(userId, a.getId()); // reviews = kết quả learnerExamService.writingReviews()
-                    Map<String, String> credited = CheckedAnswers.read(a.getCreditedAnswersJson()); // credited = kết quả a.getCreditedAnswersJson()
-                    ExamScoreDTO score = ExamScoreCalculator.calculate(paper, reviews, credited, sentByPrompt); // score = ExamScoreCalculator.calculate(paper, reviews, cre…
-
-                    // Điểm cao hơn, hoặc bằng nhưng lượt mới hơn -> chọn
-                    if (bestScore == null || score.getTotalEarnedScore() > bestScore.getTotalEarnedScore()
-                            || (Double.compare(score.getTotalEarnedScore(), bestScore.getTotalEarnedScore()) == 0 // tiếp biểu thức của dòng trên
-                            && (bestAttempt == null || a.getCompletedAt().isAfter(bestAttempt.getCompletedAt())))) { // tiếp biểu thức của dòng trên
-                        bestAttempt = a; // cập nhật bestAttempt
-                        bestScore = score; // cập nhật bestScore
-                    }
-                } catch (Exception ignored) { // nếu gặp lỗi Exception
-                }
-            }
-
-            if (bestAttempt != null && bestScore != null) { // nếu bestAttempt có giá trị và bestScore có giá trị
                 // Đề
-                var ex = bestAttempt.getExam();
+                var ex = a.getExam();
                 // Khung
                 String trackStr = ex.getTrack() == Track.TOPIK_I ? "TOPIK_I" : "TOPIK_II";
                 // Tên ngắn cho trục biểu đồ (shortenExamName bên dưới)
-                String shortName = shortenExamName(ex.getName(), ex.getTrack());
-                // Ngày nộp
-                String completedDate = bestAttempt.getCompletedAt() != null
-                        ? bestAttempt.getCompletedAt().format(DATE_FMT) : ""; // tiếp biểu thức của dòng trên
+                String shortName = shortenExamName(ex.getName(), ex.getTrack()); // → ProgressService.shortenExamName() dòng 234
+                // Ngày giờ nộp
+                String completedDate = a.getCompletedAt() != null ? a.getCompletedAt().format(DATE_TIME_FMT) : "";
                 // Điểm Viết (không có -> 0)
-                double writingScore = bestScore.getWritingTotalScore() != null ? bestScore.getWritingTotalScore() : 0.0;
+                double writingScore = score.getWritingTotalScore() != null ? score.getWritingTotalScore() : 0.0;
+                // Thứ tự lượt trong khung (theo thời gian nộp)
+                int seq = map.get(trackStr).size() + 1;
+                // Lần làm thứ mấy của chính đề này
+                int examAttemptNo = seenPerExam.merge(ex.getId(), 1, Integer::sum);
 
                 // Cột biểu đồ
                 MockBarStat stat = new MockBarStat(
-                        bestAttempt.getId(), // gọi bestAttempt.getId()
-                        ex.getId(), // gọi ex.getId()
-                        ex.getName(), // gọi ex.getName()
-                        shortName, // tiếp câu lệnh của dòng trên
-                        trackStr, // tiếp câu lệnh của dòng trên
-                        bestScore.getListenScore(), // gọi bestScore.getListenScore()
-                        bestScore.getReadScore(), // gọi bestScore.getReadScore()
-                        writingScore, // tiếp câu lệnh của dòng trên
-                        bestScore.getTotalEarnedScore(), // gọi bestScore.getTotalEarnedScore()
-                        completedDate, // tiếp câu lệnh của dòng trên
-                        attemptCount // tiếp câu lệnh của dòng trên
+                        a.getId(), // id lượt (bấm cột -> trang kết quả)
+                        ex.getId(), // id đề
+                        ex.getName(), // tên đề đầy đủ
+                        shortName, // tên ngắn
+                        trackStr, // khung
+                        score.getListenScore(), // điểm Nghe
+                        score.getReadScore(), // điểm Đọc
+                        writingScore, // điểm Viết
+                        score.getTotalEarnedScore(), // điểm tổng
+                        completedDate, // lúc nộp
+                        seq, // thứ tự trong khung
+                        examAttemptNo, // lần làm thứ mấy của đề
+                        timesPerExam.getOrDefault(ex.getId(), 1), // tổng số lần làm đề này
+                        durationSeconds(a) // thời gian làm bài → ProgressService.durationSeconds() dòng 206
                 );
-                map.get(trackStr).add(stat); // gọi map.get()
+                map.get(trackStr).add(stat); // thêm cột vào khung tương ứng
+            } catch (Exception ignored) { // lượt không tính được điểm -> bỏ qua
             }
         }
 
         return map; // trả map
     }
 
+    // Hàm phụ: thời gian làm bài (giây) = tổng (thời gian quy định - giây còn lại) của từng phần trong đề.
+    // Cột listening/reading/writing_seconds lưu GIÂY CÒN LẠI của phần đó; phần đang dở lúc nộp lấy remainingSeconds.
+    // Thiếu số liệu thì lấy từ lúc bắt đầu đến lúc nộp.
+    // [Luồng] Gọi từ: ProgressService.buildMockBarStats() dòng 192
+    private static long durationSeconds(ExamAttempt a) {
+        var ex = a.getExam(); // đề của lượt
+        long used = 0; // tổng giây đã dùng
+        boolean known = true; // đủ số liệu từng phần không
+        for (Skill skill : LearnerExamService.availableSkills(ex)) { // các phần có trong đề → LearnerExamService.availableSkills() dòng 749
+            int allotted = switch (skill) { // giây quy định của phần (mặc định như LearnerExamService.start)
+                case LISTENING -> (ex.getListeningMinutes() > 0 ? ex.getListeningMinutes() : 60) * 60; // Nghe
+                case READING -> (ex.getReadingMinutes() > 0 ? ex.getReadingMinutes() : 70) * 60; // Đọc
+                case WRITING -> (ex.getWritingMinutes() > 0 ? ex.getWritingMinutes() : 50) * 60; // Viết
+            };
+            Integer left = skill == a.getCurrentSkill() ? Integer.valueOf(a.getRemainingSeconds()) // phần đang làm lúc nộp
+                    : switch (skill) { // các phần khác: cột giây còn lại
+                        case LISTENING -> a.getListeningSeconds(); // Nghe
+                        case READING -> a.getReadingSeconds(); // Đọc
+                        case WRITING -> a.getWritingSeconds(); // Viết
+                    };
+            if (left == null) { known = false; break; } // thiếu số liệu -> dùng mốc thời gian
+            used += Math.max(0, allotted - left); // giây đã dùng của phần
+        }
+        if (known && used > 0) return used; // có số liệu từng phần -> dùng
+        if (a.getStartedAt() != null && a.getCompletedAt() != null) { // có mốc bắt đầu và nộp
+            return Math.max(0, java.time.Duration.between(a.getStartedAt(), a.getCompletedAt()).getSeconds()); // khoảng thời gian (không âm)
+        }
+        return 0; // không xác định
+    }
+
     // Hàm phụ: rút gọn tên đề: lấy "Kỳ 12"/"Đề số 3"/"Test 5" nếu có; dài quá 16 ký tự thì cắt 14 + "…"
+    // [Luồng] Gọi từ: ProgressService.buildMockBarStats() dòng 167
     private static String shortenExamName(String name, Track track) {
         if (name == null || name.isBlank()) return "Đề thi"; // nếu name chưa có hoặc name trống -> dừng, trả kết quả
         String trimmed = name.trim(); // trimmed = kết quả name.trim()
@@ -224,9 +247,10 @@ public class ProgressService { // khai báo class ProgressService
     // ---- Biểu đồ Full Mock cũ (giữ tương thích) ----
 
     // Hàm phụ: mỗi lượt Full Mock -> 1 điểm "Full Mock n" (số câu đúng / tổng)
+    // [Luồng] Gọi từ: ProgressService.load() dòng 119
     private List<MockScorePoint> buildMockScores(Long userId) {
         // Dùng JOIN FETCH để tránh LazyInitializationException khi đọc exam.kind
-        List<ExamAttempt> attempts = examAttempts.findCompletedFullMockByUser(userId);
+        List<ExamAttempt> attempts = examAttempts.findCompletedFullMockByUser(userId); // → ExamAttemptRepository.findCompletedFullMockByUser() dòng 29
 
         List<MockScorePoint> result = new ArrayList<>(); // result = tạo mới ArrayList<>
         int idx = 1; // idx = 1
@@ -242,9 +266,10 @@ public class ProgressService { // khai báo class ProgressService
     // ---- Các dạng câu ----
 
     // Hàm phụ: cộng số câu đã làm / đúng theo mã dạng từ các lượt luyện tập, cho mọi dạng trong QuestionTypeCatalog
+    // [Luồng] Gọi từ: ProgressService.load() dòng 123
     private List<TypeStat> buildTypeStats(Long userId) {
         // Lấy tất cả practice attempts đã hoàn thành của user
-        List<PracticeAttempt> pas = practiceAttempts.findByUserIdAndCompletedAtIsNotNullOrderByCompletedAtDesc(userId);
+        List<PracticeAttempt> pas = practiceAttempts.findByUserIdAndCompletedAtIsNotNullOrderByCompletedAtDesc(userId); // → PracticeAttemptRepository.findByUserIdAndCompletedAtIsNotNullOrderByCompletedAtDesc() dòng 23
 
         // Map typeCode -> (totalDone, totalCorrect)
         Map<String, int[]> statsMap = new LinkedHashMap<>();
@@ -259,7 +284,7 @@ public class ProgressService { // khai báo class ProgressService
         // Lấy từ PracticeAttempt gắn với exam trước (practice đã đủ)
 
         // Mọi dạng câu chuẩn
-        List<QuestionTypeDef> defs = QuestionTypeCatalog.all();
+        List<QuestionTypeDef> defs = QuestionTypeCatalog.all(); // → QuestionTypeCatalog.all() dòng 174
         List<TypeStat> result = new ArrayList<>(); // result = tạo mới ArrayList<>
 
         for (QuestionTypeDef def : defs) { // duyệt từng def trong defs
@@ -273,7 +298,7 @@ public class ProgressService { // khai báo class ProgressService
             // Link luyện tập dạng này
             String practiceUrl = "/practice/prepare?typeCode=" + def.code();
             result.add(new TypeStat( // gọi result.add()
-                    def.code(), def.name(), def.skill(), def.rangeLabel(), // gọi def.code()
+                    def.code(), def.name(), def.skill(), def.rangeLabel(), // gọi def.code() → QuestionTypeDef.rangeLabel() dòng 64
                     done, correct, done, acc, practiceUrl // tiếp câu lệnh của dòng trên
             ));
         }

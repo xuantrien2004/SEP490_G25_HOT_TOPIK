@@ -15,12 +15,15 @@ import java.util.List; // kiểu List
 // Dùng ở HanjaServiceImpl
 public interface HanjaRootWordRepository extends JpaRepository<HanjaRootWord, HanjaRootWordId> { // kế thừa CRUD sẵn, khoá ghép HanjaRootWordId
 
+    // [Luồng] Gọi từ: HanjaServiceImpl.getWordsByRootId() dòng 192, HanjaServiceImpl.convertToDTO() dòng 392, HanjaServiceImpl.previewImportExcel() dòng 795, HanjaServiceImpl.getRandomQuizQuestions() dòng 1155
     List<HanjaRootWord> findByHanjaRootId(Integer rootId); // các từ vựng thuộc 1 gốc Hán
 
+    // [Luồng] Gọi từ: HanjaServiceImpl.updateHanjaRoot() dòng 151, HanjaServiceImpl.deleteHanjaRoot() dòng 182
     @Modifying // truy vấn thay đổi dữ liệu (UPDATE / DELETE)
     @Query("DELETE FROM HanjaRootWord hrw WHERE hrw.hanjaRoot.id = :rootId") // câu JPQL tự viết
     void deleteByRootId(@Param("rootId") Integer rootId); // xoá mọi liên kết của 1 gốc Hán
 
+    // [Luồng] Gọi từ: HanjaServiceImpl.deleteWord() dòng 314
     @Modifying // truy vấn thay đổi dữ liệu (UPDATE / DELETE)
     @Query("DELETE FROM HanjaRootWord hrw WHERE hrw.hanjaRoot.id = :rootId AND hrw.vocabulary.id = :vocabId") // câu JPQL tự viết
     void deleteByRootIdAndVocabId(@Param("rootId") Integer rootId, @Param("vocabId") Long vocabId); // xoá 1 liên kết gốc Hán - từ vựng

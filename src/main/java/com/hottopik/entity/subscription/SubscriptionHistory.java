@@ -62,11 +62,11 @@ public class SubscriptionHistory { // khai báo entity
 
     @PrePersist // JPA tự gọi trước khi INSERT
     void onCreate() { // gán giá trị mặc định trước khi INSERT
-        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ → PaymentDateTimeUtil.now() dòng 23
     }
 
     // ---- Hiển thị (không ánh xạ cột)
-    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng chữ
-    public String getOldEndDateText() { return PaymentDateTimeUtil.display(oldEndDate); } // ngày hết hạn cũ dạng chữ
-    public String getNewEndDateText() { return PaymentDateTimeUtil.display(newEndDate); } // ngày hết hạn mới dạng chữ
+    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getOldEndDateText() { return PaymentDateTimeUtil.display(oldEndDate); } // ngày hết hạn cũ dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getNewEndDateText() { return PaymentDateTimeUtil.display(newEndDate); } // ngày hết hạn mới dạng chữ → PaymentDateTimeUtil.display() dòng 49
 }

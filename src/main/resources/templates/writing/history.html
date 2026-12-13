@@ -1,5 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/writing/history.html =====
+  Trang này được render khi trình duyệt gọi: WritingController.history() dòng 223 [GET /writing/history] → controller trả về view "writing/history" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← WritingController.history() dòng 236 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - pageTitle ← WritingController.history() dòng 238 gán = "Chi tiết bài luyện Viết · HOT TOPIK" (Tiêu đề tab)
+  - activePage ← WritingController.history() dòng 240 gán = "practice" (Mục navbar đang sáng)
+  - sub ← WritingController.history() dòng 242 gán = WritingSubmissionService.owned(id, user.getId()) (Bài viết)
+  - canSendTeacher ← WritingController.history() dòng 244 gán = WritingSubmissionService.hasAnswer(sub.getQuestionNo(), sub.getStudentAnswer()) (Gọi WritingSubmissionService.hasAnswer() dòng 378: bài có nội dung thì mới hiện nút gửi giáo viên)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: 'Nunito','Be Vietnam Pro','Noto Sans KR',sans-serif; margin: 0; padding: 0;">
 
@@ -18,6 +29,7 @@
 
 <div style="width: 100%; max-width: 1440px; min-height: 100vh; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden;">
 
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('practice')}"></div>
 
     <main style="flex-grow: 1; padding: 24px 36px 48px; display: flex; flex-direction: column; gap: 20px; overflow: hidden; min-width: 0;">
@@ -25,19 +37,25 @@
         <!-- Header -->
         <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px;">
             <div>
+                <!--/* [Luồng] liên kết: GET /practice/prepare → PracticeController.preparePractice() dòng 180 */-->
+                <!--/* [Luồng] th:href href: sub.questionNo ← Model "sub" do WritingController.history() dòng 242 gán = WritingSubmissionService.owned(id, user.getId()) (Bài viết) — questionNo được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                 <a th:href="@{/practice/prepare(typeCode=${'II-V' + (sub.questionNo - 50)})}"
                    style="display: inline-flex; align-items: center; gap: 4px; color: #5C6E72; font-size: 14px; font-weight: 700; text-decoration: none; margin-bottom: 6px;">
                     ‹ Quay lại lịch sử luyện Viết
                 </a>
                 <h1 style="margin: 0; font-family: var(--font-heading); font-size: 30px; font-weight: 800; color: #24363D;">
+                    <!--/* [Luồng] th:text hiển thị: sub.questionNo ← Model "sub" (xem đầu file) — questionNo được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                     Chi tiết bài luyện Viết · Câu <span th:text="${sub.questionNo}">53</span>
                 </h1>
                 <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+                    <!--/* [Luồng] th:text hiển thị: sub.submittedAt ← Model "sub" (xem đầu file) — submittedAt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                     <span style="font-size: 13.5px; color: #5C6E72;" th:text="${sub.submittedAt}">29/10/2026 10:00</span>
                     <span class="ssak-badge badge-mint" style="height: 24px; font-size: 11px; padding: 0 10px;">Luyện viết tự do</span>
                 </div>
             </div>
             <div style="display: flex; gap: 10px; align-items: center;">
+                <!--/* [Luồng] liên kết: GET /writing → WritingController.writing() dòng 79 */-->
+                <!--/* [Luồng] th:href href: sub.questionNo ← Model "sub" (xem đầu file) — questionNo được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 | sub.promptId ← Model "sub" (xem đầu file) — promptId được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                 <a th:href="@{/writing(question=${sub.questionNo},promptId=${sub.promptId})}"
                    class="btn-ssak-light" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 18px; font-size: 14px; font-weight: 700;">
                     🔄 Làm lại bài này
@@ -46,10 +64,14 @@
         </div>
 
         <!-- Alert -->
+        <!--/* [Luồng] th:if chỉ hiện khi: successMessage ← flash attribute (thông báo sau redirect) do AuthController.resendResetOtp() dòng 422, AuthController.resendVerifyOtp() dòng 330 đặt */-->
         <div th:if="${successMessage != null}" style="padding: 12px 20px; border-radius: 14px; background: #E3F2EA; color: #1F6B56; font-weight: 800;">
+            <!--/* [Luồng] th:text hiển thị: successMessage ← flash attribute (thông báo sau redirect) do AuthController.resendResetOtp() dòng 422, AuthController.resendVerifyOtp() dòng 330 đặt */-->
             ✅ <span th:text="${successMessage}"></span>
         </div>
+        <!--/* [Luồng] th:if chỉ hiện khi: errorMessage ← flash attribute (thông báo sau redirect) do AuthController.handleForgotPassword() dòng 344, AuthController.handleRegister() dòng 239 đặt */-->
         <div th:if="${errorMessage != null}" style="padding: 12px 20px; border-radius: 14px; background: #FFF1F0; color: #CF1322; font-weight: 800;">
+            <!--/* [Luồng] th:text hiển thị: errorMessage ← flash attribute (thông báo sau redirect) do AuthController.handleForgotPassword() dòng 344, AuthController.handleRegister() dòng 239 đặt */-->
             ⚠️ <span th:text="${errorMessage}"></span>
         </div>
 
@@ -76,25 +98,34 @@
                 <div style="padding: 24px; border-radius: 24px; background: #FFFFFF; border: 2px solid #E6E1D3; display: flex; flex-direction: column; gap: 14px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 13px; font-weight: 800; color: #5C6E72; letter-spacing: .5px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
+                            <!--/* [Luồng] th:text hiển thị: sub.questionNo ← Model "sub" (xem đầu file) — questionNo được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                             <span>📝</span> ĐỀ BÀI CÂU <span th:text="${sub.questionNo}">53</span>
                         </span>
+                        <!--/* [Luồng] th:text hiển thị: sub.questionNo ← Model "sub" (xem đầu file) — questionNo được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                         <span class="ssak-badge badge-mint" style="height: 24px; font-size: 11px; padding: 0 10px;"
                               th:text="${sub.questionNo == 53 ? 'Biểu đồ / Đồ thị' : (sub.questionNo == 54 ? 'Nghị luận' : 'Điền từ')}">Dạng bài</span>
                     </div>
 
+                    <!--/* [Luồng] th:text hiển thị: sub.prompt ← Model "sub" (xem đầu file) — prompt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                     <p lang="ko" class="writing-content-box" style="margin: 0; font-family: 'Noto Sans KR',sans-serif; font-size: 15.5px; line-height: 1.85; color: #24363D;" th:text="${sub.prompt}"></p>
 
                     <!-- Khung ảnh biểu đồ: căn giữa, giữ nguyên tỉ lệ, không bị kéo dãn ngang -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: sub.chartImage ← Model "sub" (xem đầu file) — chartImage được gán ở WritingSubmissionService.save() dòng 764 */-->
                     <div th:if="${sub.chartImage != null}" style="text-align: center; background: #FAF9F5; padding: 16px; border-radius: 16px; border: 1.5px solid #E6E1D3; margin-top: 4px;">
+                        <!--/* [Luồng] th:src src: sub.chartImage ← Model "sub" (xem đầu file) — chartImage được gán ở WritingSubmissionService.save() dòng 764 */-->
                         <img th:src="${sub.chartImage}" alt="Biểu đồ đề bài"
                              style="max-width: 100%; max-height: 420px; width: auto; height: auto; object-fit: contain; border-radius: 8px; display: inline-block;">
                     </div>
 
                     <!-- Bảng số liệu biểu đồ nếu có -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: sub.hasChart ← Model "sub" (xem đầu file) — hasChart được gán ở WritingSubmissionService.submit() dòng 106 */-->
                     <div th:if="${sub.hasChart}" style="overflow-x: auto; margin-top: 6px; border-radius: 12px; border: 1px solid #E6E1D3;">
                         <table class="table table-bordered mb-0" style="font-size: 13.5px; background: #FFFFFF;">
+                            <!--/* [Luồng] th:each lặp qua: sub.chartItems ← Model "sub" (xem đầu file) */-->
                             <tr th:each="c : ${sub.chartItems}">
+                                <!--/* [Luồng] th:text hiển thị: c.label ← phần tử của ${sub.chartItems} (th:each) (sub ← Model, xem đầu file) */-->
                                 <th style="background: #F8F6EF; color: #5C6E72; width: 35%;" th:text="${c.label}"></th>
+                                <!--/* [Luồng] th:text hiển thị: c.value ← phần tử của ${sub.chartItems} (th:each) (sub ← Model, xem đầu file) */-->
                                 <td th:text="${c.value}"></td>
                             </tr>
                         </table>
@@ -108,10 +139,12 @@
                             <span style="font-size: 16px;">✍️</span>
                             <span style="font-size: 13px; font-weight: 800; color: #24363D; letter-spacing: .5px; text-transform: uppercase;">BÀI LÀM CỦA BẠN</span>
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: sub.wordCount ← Model "sub" (xem đầu file) — wordCount được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                         <span class="ssak-badge badge-sky" style="height: 26px; font-size: 12px; font-weight: 700; padding: 0 10px;" th:text="${sub.wordCount} + ' ký tự'">0 ký tự</span>
                     </div>
 
                     <!-- Nội dung bài làm: ngắt dòng tự động (anywhere/break-word), không bị hiển thị 1 dòng -->
+                    <!--/* [Luồng] th:text hiển thị: sub.studentAnswer ← Model "sub" (xem đầu file) — studentAnswer được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                     <div lang="ko" class="writing-content-box"
                          style="padding: 20px 22px; border-radius: 16px; background: #F8F6EF; font-family: 'Noto Sans KR',sans-serif; font-size: 16px; line-height: 1.95; color: #1E293B; border: 1.5px solid #E6E1D3; min-height: 120px;"
                          th:text="${!#strings.isEmpty(sub.studentAnswer) ? sub.studentAnswer : '(Chưa có nội dung bài làm)'}">Bài làm...</div>
@@ -123,6 +156,7 @@
             <div style="display: flex; flex-direction: column; gap: 20px; min-width: 0;">
 
                 <!-- Thông báo khi bài nộp để trống (câu 51/52) -->
+                <!--/* [Luồng] th:if chỉ hiện khi: sub.aiScore ← Model "sub" (xem đầu file) — aiScore được gán ở WritingSubmissionService.submit() dòng 106 */-->
                 <div th:if="${sub.aiScore == null}"
                      style="padding: 20px 24px; border-radius: 20px; background: #F0F9FF; border: 1.5px solid #BAE6FD; display: flex; flex-direction: column; gap: 8px;">
                     <div style="font-size: 15px; font-weight: 800; color: #0369A1; display: flex; align-items: center; gap: 8px;">
@@ -134,12 +168,15 @@
                 </div>
 
                 <!-- KẾT QUẢ AI CHẤM ĐIỂM (THEO BAREM CHUẨN NIIED) -->
+                <!--/* [Luồng] th:if chỉ hiện khi: sub.aiScore ← Model "sub" (xem đầu file) — aiScore được gán ở WritingSubmissionService.submit() dòng 106 */-->
                 <div th:if="${sub.aiScore != null}" style="padding: 24px; border-radius: 24px; background: #FFFFFF; border: 2px solid #2E7D67; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 4px 14px rgba(46, 125, 103, 0.1);">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                         <span style="font-size: 13.5px; font-weight: 800; color: #2E7D67; letter-spacing: .5px; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
                             <span>🤖</span> KẾT QUẢ AI CHẤM ĐIỂM (NIIED)
                         </span>
+                        <!--/* [Luồng] gửi form: POST /writing/ai-grade → WritingController.regradeAi() dòng 467 */-->
                         <form method="post" th:action="@{/writing/ai-grade}">
+                            <!--/* [Luồng] th:value giá trị: sub.id ← Model "sub" (xem đầu file) — id được gán ở WritingSubmissionService.save() dòng 763 */-->
                             <input type="hidden" name="id" th:value="${sub.id}">
                             <button type="submit" class="btn-ssak-light" style="height: 32px; padding: 0 12px; font-size: 12px; font-weight: 700; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid #CBD5E1; cursor: pointer;">
                                 🔄 AI chấm lại
@@ -154,50 +191,68 @@
                             <div style="font-size: 12px; color: #15803D; margin-top: 2px;">(Chuẩn barem Viện Giáo dục Quốc tế NIIED)</div>
                         </div>
                         <div style="text-align: right;">
+                            <!--/* [Luồng] th:text hiển thị: sub.aiScore ← Model "sub" (xem đầu file) — aiScore được gán ở WritingSubmissionService.submit() dòng 106 | sub.totalScore ← Model "sub" (xem đầu file) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … */-->
                             <span style="font-size: 32px; font-weight: 900; color: #166534;" th:text="${sub.aiScore != null ? sub.aiScore : (sub.totalScore != null ? sub.totalScore : 0)}">0</span>
+                            <!--/* [Luồng] th:text hiển thị: sub.maxScore ← Model "sub" (xem đầu file) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 */-->
                             <span style="font-size: 18px; font-weight: 800; color: #4ADE80;"> / <span th:text="${sub.maxScore}">30</span> đ</span>
                         </div>
                     </div>
 
                     <!-- Bảng chi tiết từng tiêu chí NIIED -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: sub.criteriaScores ← Model "sub" (xem đầu file) — criteriaScores được gán ở WritingSubmissionService.submit() dòng 106 | sub.criteriaScores.isEmpty ← Model "sub" (xem đầu file) — criteriaScores được gán ở WritingSubmissionService.submit() dòng 106 */-->
                     <div th:if="${sub.criteriaScores != null and !sub.criteriaScores.isEmpty()}" style="display: flex; flex-direction: column; gap: 10px;">
                         <div style="font-size: 12.5px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: .4px;">
                             📊 Chi tiết điểm theo tiêu chí:
                         </div>
+                        <!--/* [Luồng] th:each lặp qua: sub.criteriaScores ← Model "sub" (xem đầu file) — criteriaScores được gán ở WritingSubmissionService.submit() dòng 106 */-->
                         <div th:each="crit : ${sub.criteriaScores}" style="padding: 10px 14px; border-radius: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; display: flex; flex-direction: column; gap: 6px;">
                             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+                                <!--/* [Luồng] th:text hiển thị: crit.name ← phần tử của ${sub.criteriaScores} (th:each) (sub ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                 <span style="font-weight: 700; color: #1E293B;" th:text="${crit.name}">Tiêu chí</span>
+                                <!--/* [Luồng] th:text hiển thị: crit.score ← phần tử của ${sub.criteriaScores} (th:each) (sub ← Model, xem đầu file) — score được gán ở WritingSubmissionService.gradeSubmission() dòng 451, WritingSubmissionService.saveGradingDraft() dòng 507 */-->
+                                <!--/* [Luồng] th:text hiển thị: crit.max ← phần tử của ${sub.criteriaScores} (th:each) (sub ← Model, xem đầu file) */-->
                                 <span style="font-weight: 800; color: #0F766E;"><span th:text="${crit.score}">0</span> / <span th:text="${crit.max}">10</span>đ</span>
                             </div>
                             <div style="width: 100%; height: 6px; background: #E2E8F0; border-radius: 999px; overflow: hidden;">
+                                <!--/* [Luồng] th:style style theo: crit.max ← phần tử của ${sub.criteriaScores} (th:each) (sub ← Model, xem đầu file) | crit.score ← phần tử của ${sub.criteriaScores} (th:each) (sub ← Model, xem đầu file) — score được gán ở WritingSubmissionService.gradeSubmission() dòng 451, WritingSubmissionService.saveGradingDraft() dòng 507 */-->
                                 <div th:style="'height: 100%; border-radius: 999px; background: ' + (${crit.max > 0 and (crit.score * 100 / crit.max) >= 70} ? '#10B981' : (${crit.max > 0 and (crit.score * 100 / crit.max) >= 40} ? '#F59E0B' : '#EF4444')) + '; width: ' + (${crit.max > 0} ? (${crit.score * 100 / crit.max}) : 0) + '%;'"></div>
                             </div>
                         </div>
                     </div>
 
                     <!-- Nhận xét chi tiết của AI -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: sub.overallFeedback ← Model "sub" (xem đầu file) — overallFeedback được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … */-->
                     <div th:if="${sub.overallFeedback != null and !#strings.isEmpty(sub.overallFeedback)}" style="display: flex; flex-direction: column; gap: 6px;">
                         <div style="font-size: 12.5px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: .4px; display: flex; align-items: center; gap: 4px;">
                             <span>💬</span> Nhận xét chi tiết:
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: sub.overallFeedback ← Model "sub" (xem đầu file) — overallFeedback được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … */-->
                         <div style="padding: 14px 16px; border-radius: 14px; background: #F1F5F9; border: 1px solid #CBD5E1; font-size: 13.5px; line-height: 1.65; color: #334155; white-space: pre-wrap;" th:text="${sub.overallFeedback}">
                             Nhận xét của AI...
                         </div>
                     </div>
 
                     <!-- Sửa lỗi câu từ cụ thể (Annotations) -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: sub.annotations ← Model "sub" (xem đầu file) — annotations được gán ở AiGradingService.gradeSubmission() dòng 70, AiGradingService.parseAiResponse() dòng 262 … | sub.annotations.isEmpty ← Model "sub" (xem đầu file) — annotations được gán ở AiGradingService.gradeSubmission() dòng 70, AiGradingService.parseAiResponse() dòng 262 … */-->
                     <div th:if="${sub.annotations != null and !sub.annotations.isEmpty()}" style="display: flex; flex-direction: column; gap: 8px;">
                         <div style="font-size: 12.5px; font-weight: 800; color: #475569; text-transform: uppercase; letter-spacing: .4px; display: flex; align-items: center; gap: 4px;">
                             <span>✏️</span> Điểm cần sửa & Lời khuyên:
                         </div>
+                        <!--/* [Luồng] th:each lặp qua: sub.annotations ← Model "sub" (xem đầu file) — annotations được gán ở AiGradingService.gradeSubmission() dòng 70, AiGradingService.parseAiResponse() dòng 262 … */-->
                         <div th:each="anno : ${sub.annotations}" style="padding: 12px 14px; border-radius: 12px; background: #FFF7ED; border: 1.5px solid #FED7AA; display: flex; flex-direction: column; gap: 4px;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <!--/* [Luồng] th:text hiển thị: anno.phrase ← phần tử của ${sub.annotations} (th:each) (sub ← Model, xem đầu file) */-->
                                 <span style="font-weight: 800; font-size: 13px; color: #C2410C;" th:text="${anno.phrase}">Từ/Câu sai</span>
+                                <!--/* [Luồng] th:text hiển thị: anno.kindLabel ← phần tử của ${sub.annotations} (th:each) (sub ← Model, xem đầu file) */-->
                                 <span style="font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; background: #FFEDD5; color: #9A3412;" th:text="${anno.kindLabel}">Văn phong</span>
                             </div>
+                            <!--/* [Luồng] th:if chỉ hiện khi: anno.fix ← phần tử của ${sub.annotations} (th:each) (sub ← Model, xem đầu file) */-->
                             <div th:if="${anno.fix != null and !#strings.isEmpty(anno.fix)}" style="font-size: 13px; color: #15803D;">
+                                <!--/* [Luồng] th:text hiển thị: anno.fix ← phần tử của ${sub.annotations} (th:each) (sub ← Model, xem đầu file) */-->
                                 <strong>Gợi ý sửa:</strong> <span th:text="${anno.fix}"></span>
                             </div>
+                            <!--/* [Luồng] th:if chỉ hiện khi: anno.note ← phần tử của ${sub.annotations} (th:each) (sub ← Model, xem đầu file) — note được gán ở ExamImportService.createSource() dòng 221, PlacementBankSeeder.newSource() dòng 173 … */-->
+                            <!--/* [Luồng] th:text hiển thị: anno.note ← phần tử của ${sub.annotations} (th:each) (sub ← Model, xem đầu file) — note được gán ở ExamImportService.createSource() dòng 221, PlacementBankSeeder.newSource() dòng 173 … */-->
                             <div th:if="${anno.note != null and !#strings.isEmpty(anno.note)}" style="font-size: 12px; color: #64748B; font-style: italic;" th:text="${anno.note}">
                                 Giải thích...
                             </div>
@@ -206,6 +261,7 @@
                 </div>
 
                 <!-- Đáp án tham khảo (câu 51/52 luôn hiện; 53/54 nếu có) -->
+                <!--/* [Luồng] th:if chỉ hiện khi: sub.modelAnswer ← Model "sub" (xem đầu file) — modelAnswer được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 455 … */-->
                 <div th:if="${sub.modelAnswer != null and !#strings.isEmpty(sub.modelAnswer)}"
                      style="padding: 24px; border-radius: 24px; background: #FFFFFF; border: 2px solid #A7D7BE; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 2px 8px rgba(46, 125, 103, 0.06);">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -214,6 +270,7 @@
                         </span>
                         <span class="ssak-badge badge-mint" style="height: 24px; font-size: 11px; padding: 0 10px;">Gợi ý TOPIK</span>
                     </div>
+                    <!--/* [Luồng] th:text hiển thị: sub.modelAnswer ← Model "sub" (xem đầu file) — modelAnswer được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 455 … */-->
                     <div lang="ko" class="writing-content-box"
                          style="padding: 16px 18px; border-radius: 14px; background: #E3F2EA; font-family: 'Noto Sans KR',sans-serif; font-size: 15px; line-height: 1.85; color: #1F6B56; border: 1px solid #A7D7BE;"
                          th:text="${sub.modelAnswer}"></div>
@@ -221,11 +278,13 @@
 
                 <!-- Gửi Giáo viên chấm (chỉ 1 lần, chỉ khi status = submitted) -->
                 <!-- Lý do từ chối (nếu bị từ chối) -->
+                <!--/* [Luồng] th:if chỉ hiện khi: sub.status ← Model "sub" (xem đầu file) — status được gán ở WritingSubmissionService.submitExam() dòng 128, WritingSubmissionService.submit() dòng 106 … | sub.rejectReason ← Model "sub" (xem đầu file) — rejectReason được gán ở WritingSubmissionService.sendToTeacher() dòng 373, WritingSubmissionService.rejectSubmission() dòng 422 | sub.rejectReason.isEmpty ← Model "sub" (xem đầu file) — rejectReason được gán ở WritingSubmissionService.sendToTeacher() dòng 373, WritingSubmissionService.rejectSubmission() dòng 422 */-->
                 <div th:if="${sub.status == 'submitted' and sub.rejectReason != null and !sub.rejectReason.isEmpty()}"
                      style="padding: 20px 24px; border-radius: 20px; background: #FFF5F5; border: 2px solid #FCA5A5; display: flex; flex-direction: column; gap: 8px;">
                     <span style="font-size: 15px; font-weight: 800; color: #B91C1C; display: flex; align-items: center; gap: 6px;">
                         <span>❌</span> Yêu cầu chấm bài bị từ chối
                     </span>
+                    <!--/* [Luồng] th:text hiển thị: sub.rejectReason ← Model "sub" (xem đầu file) — rejectReason được gán ở WritingSubmissionService.sendToTeacher() dòng 373, WritingSubmissionService.rejectSubmission() dòng 422 */-->
                     <p style="margin: 0; font-size: 13.5px; color: #374151; line-height: 1.5;"><b>Lý do:</b> <span th:text="${sub.rejectReason}"></span></p>
                     <p style="margin: 0; font-size: 12px; color: #6B7280;">Bạn có thể bấm "Làm lại bài này" ở trên để viết lại và gửi Giáo viên chấm.</p>
                 </div>
@@ -233,6 +292,7 @@
 
 
                 <!-- Đã gửi GV (waiting/claimed/graded) -->
+                <!--/* [Luồng] th:unless ẩn khi: sub.status ← Model "sub" (xem đầu file) — status được gán ở WritingSubmissionService.submitExam() dòng 128, WritingSubmissionService.submit() dòng 106 … */-->
                 <div th:unless="${sub.status == 'submitted'}"
                      style="padding: 22px 24px; border-radius: 24px; background: #E3F2EA; border: 2px solid #A7D7BE; display: flex; flex-direction: column; gap: 10px;">
                     <span style="font-size: 15px; font-weight: 800; color: #1F6B56; display: flex; align-items: center; gap: 6px;">
@@ -241,6 +301,8 @@
                     <p style="margin: 0; font-size: 13.5px; color: #2D5B4F; line-height: 1.5;">
                         Xem nhận xét chi tiết, sửa lỗi câu từ và điểm số tại trang Bài viết Giáo viên.
                     </p>
+                    <!--/* [Luồng] liên kết: GET /writing/feedback → WritingController.feedback() dòng 254 */-->
+                    <!--/* [Luồng] th:href href: sub.id ← Model "sub" (xem đầu file) — id được gán ở WritingSubmissionService.save() dòng 763 */-->
                     <a th:href="@{/writing/feedback(id=${sub.id})}"
                        class="btn btn-success fw-bold"
                        style="height: 42px; padding: 0 22px; border-radius: 12px; font-size: 13.5px; display: inline-flex; align-items: center; align-self: flex-start; text-decoration: none; margin-top: 4px;">
@@ -261,6 +323,7 @@
 
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 
@@ -274,6 +337,7 @@
         </p>
         <div style="display: flex; justify-content: center; gap: 12px;">
             <button type="button" class="btn-ssak-light" onclick="closeVipTeacherNotice()" style="height: 42px; padding: 0 20px;">Đóng</button>
+            <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
             <a th:href="@{/vip}" class="btn-ssak-primary" style="background: #F59E0B; color: #FFFFFF; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 22px; border-radius: 12px; font-weight: 800; border: none;">
                 👑 Nâng cấp VIP ngay
             </a>

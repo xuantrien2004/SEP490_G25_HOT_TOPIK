@@ -1,39 +1,74 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/placement/editor.html =====
+  Trang này được render khi trình duyệt gọi: ContentPlacementController.editor() dòng 68 [GET /content/placement] → controller trả về view "content/placement/editor" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← ContentPlacementController.editor() dòng 74 gán = viewer(session) (Người dùng hiện tại cho thanh bên của cổng Content)
+  - canEdit ← ContentPlacementController.editor() dòng 76 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ Content Manager được sửa (canEdit = true) để template bật/tắt các ô nhập)
+  - pageTitle ← ContentPlacementController.editor() dòng 78 gán = "Đề kiểm tra trình độ" (Tiêu đề tab trình duyệt)
+  - papers ← ContentPlacementController.editor() dòng 80 gán = PlacementService.editor() dòng 89 (Gọi PlacementService.editor() dòng 89: mỗi bài kiểm tra kèm số câu đã chốt cho từng dạng và số câu có sẵn trong ngân hàng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('placement')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header('Đề kiểm tra trình độ', 'Một bài duy nhất: 10 Nghe + 10 Đọc, chỉ dạng một câu sơ cấp.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
+            <!--/* [Luồng] th:each lặp qua: papers ← Model "papers" do ContentPlacementController.editor() dòng 80 gán = PlacementService.editor() dòng 89 (Gọi PlacementService.editor() dòng 89: mỗi bài kiểm tra kèm số câu đã chốt cho từng dạng và số câu có sẵn trong ngân hàng) */-->
             <section class="cm-card" th:each="sheet : ${papers}">
+                <!--/* [Luồng] th:text hiển thị: sheet.paper.title ← phần tử của ${papers} (th:each) (papers ← Model, xem đầu file) */-->
                 <h2 th:text="${sheet.paper.title()}">Bài kiểm tra trình độ</h2>
+                <!--/* [Luồng] th:text hiển thị: sheet.listeningCount ← phần tử của ${papers} (th:each) (papers ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:text hiển thị: sheet.readingCount ← phần tử của ${papers} (th:each) (papers ← Model, xem đầu file) */-->
                 <p class="cm-muted">Nghe <strong th:text="${sheet.listeningCount}">0</strong>/10 · Đọc <strong th:text="${sheet.readingCount}">0</strong>/10</p>
+                <!--/* [Luồng] gửi form: POST /content/placement → ContentPlacementController.save() dòng 89 */-->
                 <form method="post" th:action="@{/content/placement}" class="mt-3">
+                    <!--/* [Luồng] th:value giá trị: sheet.paper.name ← phần tử của ${papers} (th:each) (papers ← Model, xem đầu file) */-->
                     <input type="hidden" name="paper" th:value="${sheet.paper.name()}">
                     <h3>Nghe</h3>
                     <div class="row g-2 mb-3">
+                        <!--/* [Luồng] th:each lặp qua: sheet.listening ← phần tử của ${papers} (th:each) (papers ← Model, xem đầu file) */-->
                         <div class="col-md-6" th:each="row : ${sheet.listening}">
                             <label class="form-label small mb-1">
+                                <!--/* [Luồng] th:text hiển thị: row.type.code ← phần tử của ${sheet.reading} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                                <!--/* [Luồng] th:text hiển thị: row.type.name ← phần tử của ${sheet.reading} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                                 <span th:text="${row.type.code()}">I-N1</span> · <span th:text="${row.type.name()}">Dạng</span>
+                                <!--/* [Luồng] th:text hiển thị: row.available ← phần tử của ${sheet.reading} (th:each) */-->
                                 <span class="text-muted" th:text="'(' + ${row.available} + ' câu sẵn)'"></span>
                             </label>
+                            <!--/* [Luồng] th:name name: row.type.code ← phần tử của ${sheet.reading} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                            <!--/* [Luồng] th:value giá trị: row.count ← phần tử của ${sheet.reading} (th:each) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" do ContentPlacementController.editor() dòng 76 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ Content Manager được sửa (canEdit = true) để template bật/tắt các ô nhập) */-->
                             <input class="form-control" type="number" min="0" max="10" th:name="${row.type.code()}" th:value="${row.count}" th:disabled="${!canEdit}">
                         </div>
                     </div>
                     <h3>Đọc</h3>
                     <div class="row g-2 mb-3">
+                        <!--/* [Luồng] th:each lặp qua: sheet.reading ← phần tử của ${papers} (th:each) (papers ← Model, xem đầu file) */-->
                         <div class="col-md-6" th:each="row : ${sheet.reading}">
                             <label class="form-label small mb-1">
+                                <!--/* [Luồng] th:text hiển thị: row.type.code ← phần tử của ${sheet.reading} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                                <!--/* [Luồng] th:text hiển thị: row.type.name ← phần tử của ${sheet.reading} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                                 <span th:text="${row.type.code()}">I-D1</span> · <span th:text="${row.type.name()}">Dạng</span>
+                                <!--/* [Luồng] th:text hiển thị: row.available ← phần tử của ${sheet.reading} (th:each) */-->
                                 <span class="text-muted" th:text="'(' + ${row.available} + ' câu sẵn)'"></span>
                             </label>
+                            <!--/* [Luồng] th:name name: row.type.code ← phần tử của ${sheet.reading} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                            <!--/* [Luồng] th:value giá trị: row.count ← phần tử của ${sheet.reading} (th:each) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                             <input class="form-control" type="number" min="0" max="10" th:name="${row.type.code()}" th:value="${row.count}" th:disabled="${!canEdit}">
                         </div>
                     </div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                     <button class="btn btn-success" type="submit" th:if="${canEdit}">Lưu cấu trúc</button>
                 </form>
             </section>

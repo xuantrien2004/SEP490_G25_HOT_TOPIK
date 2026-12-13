@@ -62,6 +62,6 @@ public class VipCompensation { // khai báo entity
 
     @PrePersist // JPA tự gọi trước khi INSERT
     void onCreate() { // gán giá trị mặc định trước khi INSERT
-        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ → PaymentDateTimeUtil.now() dòng 23
     }
 }

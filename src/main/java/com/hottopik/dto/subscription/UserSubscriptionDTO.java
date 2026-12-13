@@ -24,11 +24,11 @@ public record UserSubscriptionDTO( // record bất biến
 ) { // thân record
 
     public String getStartsAtText() { // getter startsAtText
-        return PaymentDateTimeUtil.display(startsAt); // định dạng ngày bắt đầu
+        return PaymentDateTimeUtil.display(startsAt); // định dạng ngày bắt đầu → PaymentDateTimeUtil.display() dòng 49
     }
 
     public String getEndsAtText() { // getter endsAtText
-        return endsAt == null ? "Không thời hạn" : PaymentDateTimeUtil.display(endsAt); // null -> không thời hạn
+        return endsAt == null ? "Không thời hạn" : PaymentDateTimeUtil.display(endsAt); // null -> không thời hạn → PaymentDateTimeUtil.display() dòng 49
     }
 
     public boolean isExpiringSoon() { // getter expiringSoon

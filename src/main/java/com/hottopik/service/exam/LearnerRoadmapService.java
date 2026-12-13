@@ -45,7 +45,7 @@ public class LearnerRoadmapService { // khai báo class service
     // ===== TÌM LỊCH CỦA HỌC VIÊN =====
     // Gọi từ RoadmapController; cũng gọi nội bộ ở ensure()
     public StudyPlan find(String owner) { // owner = email học viên lấy từ session
-        return plans.findByOwnerEmail(owner).orElse(null); // SELECT StudyPlan theo ownerEmail; không có thì trả null
+        return plans.findByOwnerEmail(owner).orElse(null); // SELECT StudyPlan theo ownerEmail; không có thì trả null → StudyPlanRepository.findByOwnerEmail() dòng 14
     }
 
     // ===== ĐẢM BẢO HỌC VIÊN CÓ LỊCH =====
@@ -53,24 +53,24 @@ public class LearnerRoadmapService { // khai báo class service
     // Tạo lịch nếu học viên chưa có. 60 ngày không đủ chỗ thì lấy số ngày ít nhất của công thức.
     @Transactional // chạy trong 1 transaction (có thể ghi DB qua open())
     public StudyPlan ensure(String owner, Track track) { // owner = email, track = cấp thi học viên
-        StudyPlan existing = find(owner); // gọi find() phía trên để tìm lịch cũ
+        StudyPlan existing = find(owner); // gọi find() phía trên để tìm lịch cũ → LearnerRoadmapService.find() dòng 47
         if (existing != null) return existing; // đã có lịch thì trả luôn, không tạo mới
-        int days = Math.max(60, minimumDays(track)); // số ngày = max(60, số ngày tối thiểu của công thức) -> gọi minimumDays()
-        return open(owner, track, days, 20); // gọi open() tạo lịch mới với 20 phút/ngày mặc định
+        int days = Math.max(60, minimumDays(track)); // số ngày = max(60, số ngày tối thiểu của công thức) -> gọi minimumDays() → LearnerRoadmapService.minimumDays() dòng 203
+        return open(owner, track, days, 20); // gọi open() tạo lịch mới với 20 phút/ngày mặc định → LearnerRoadmapService.open() dòng 79
     }
 
     // ===== LẤY BẢN LỘ TRÌNH ĐANG PHÁT HÀNH =====
     // Gọi từ RoadmapController (hiển thị phiên bản / kiểm tra đã có bản phát hành chưa)
     public ProgramVersion published() {
-        return programs.published(); // chuyển tiếp sang ProgramRoadmapService.published() (có thể null)
+        return programs.published(); // chuyển tiếp sang ProgramRoadmapService.published() dòng 43 (có thể null)
     }
 
     // ===== XEM TRƯỚC LỊCH (CHƯA LƯU) =====
     // Gọi từ RoadmapController khi học viên chọn số ngày để xem thử lịch
     public RoadmapSketch.Result preview(Track track, int days) {
-        ProgramVersion program = requirePublished(); // lấy bản đang phát hành, không có thì ném lỗi (requirePublished bên dưới)
-        int safeDays = normalizeDays(days); // chuẩn hoá số ngày (31..200) qua normalizeDays()
-        return programs.preview(program, track, safeDays); // gọi ProgramRoadmapService.preview() dựng lịch theo công thức RoadmapSketch
+        ProgramVersion program = requirePublished(); // lấy bản đang phát hành, không có thì ném lỗi (requirePublished bên dưới) → LearnerRoadmapService.requirePublished() dòng 577
+        int safeDays = normalizeDays(days); // chuẩn hoá số ngày (31..200) qua normalizeDays() → LearnerRoadmapService.normalizeDays() dòng 630
+        return programs.preview(program, track, safeDays); // gọi ProgramRoadmapService.preview() dòng 95 dựng lịch theo công thức RoadmapSketch
     }
 
     // ===== TẠO / TẠO LẠI LỊCH HỌC =====
@@ -83,11 +83,11 @@ public class LearnerRoadmapService { // khai báo class service
         if (!MINUTES.contains(minutes)) { // phút/ngày không nằm trong MINUTES
             throw new ExamDomainException("Chọn 10, 15, 20, 30, 45 hoặc 60 phút mỗi ngày."); // báo lỗi chọn sai số phút
         }
-        ProgramVersion program = requirePublished(); // bản lộ trình đang phát hành (bắt buộc phải có)
-        int safeDays = normalizeDays(days); // chuẩn hoá số ngày
-        int perDay = lessonsFor(program, track, safeDays); // số bài mới/ngày, gọi lessonsFor() (cũng kiểm tra lịch đủ dạng)
+        ProgramVersion program = requirePublished(); // bản lộ trình đang phát hành (bắt buộc phải có) → LearnerRoadmapService.requirePublished() dòng 577
+        int safeDays = normalizeDays(days); // chuẩn hoá số ngày → LearnerRoadmapService.normalizeDays() dòng 630
+        int perDay = lessonsFor(program, track, safeDays); // số bài mới/ngày, gọi lessonsFor() (cũng kiểm tra lịch đủ dạng) → LearnerRoadmapService.lessonsFor() dòng 210
 
-        StudyPlan plan = plans.findByOwnerEmail(owner).orElseGet(StudyPlan::new); // lấy lịch cũ nếu có, không thì tạo StudyPlan mới (mỗi học viên 1 lịch)
+        StudyPlan plan = plans.findByOwnerEmail(owner).orElseGet(StudyPlan::new); // lấy lịch cũ nếu có, không thì tạo StudyPlan mới (mỗi học viên 1 lịch) → StudyPlanRepository.findByOwnerEmail() dòng 14
         plan.setOwnerEmail(owner); // lưu email chủ lịch
         plan.setProgramId(program.getId()); // lưu id bản lộ trình dùng để dựng lịch
         plan.setVersionCode(program.getVersionCode()); // lưu mã phiên bản (hiển thị cho học viên)
@@ -109,12 +109,12 @@ public class LearnerRoadmapService { // khai báo class service
         if (!MINUTES.contains(minutes)) { // kiểm tra phút/ngày hợp lệ
             throw new ExamDomainException("Chọn 10, 15, 20, 30, 45 hoặc 60 phút mỗi ngày."); // ném lỗi nếu sai
         }
-        StudyPlan plan = plans.findByOwnerEmail(owner) // tìm lịch hiện có của học viên
+        StudyPlan plan = plans.findByOwnerEmail(owner) // tìm lịch hiện có của học viên → StudyPlanRepository.findByOwnerEmail() dòng 14
                 .orElseThrow(() -> new ExamDomainException("Bạn chưa có lộ trình để điều chỉnh.")); // chưa có lịch thì không điều chỉnh được
-        ProgramVersion program = requirePublished(); // bản lộ trình đang phát hành
-        int safeDays = normalizeDays(days); // chuẩn hoá số ngày
-        int perDay = lessonsFor(program, track, safeDays); // số bài mới/ngày theo lịch mới (lessonsFor)
-        String kept = remapDone(plan, program, track, safeDays); // gọi remapDone(): ánh xạ bài đã làm từ lịch cũ sang vị trí trên lịch mới
+        ProgramVersion program = requirePublished(); // bản lộ trình đang phát hành → LearnerRoadmapService.requirePublished() dòng 577
+        int safeDays = normalizeDays(days); // chuẩn hoá số ngày → LearnerRoadmapService.normalizeDays() dòng 630
+        int perDay = lessonsFor(program, track, safeDays); // số bài mới/ngày theo lịch mới (lessonsFor) → LearnerRoadmapService.lessonsFor() dòng 210
+        String kept = remapDone(plan, program, track, safeDays); // gọi remapDone(): ánh xạ bài đã làm từ lịch cũ sang vị trí trên lịch mới → LearnerRoadmapService.remapDone() dòng 587
         plan.setProgramId(program.getId()); // cập nhật id bản lộ trình mới
         plan.setVersionCode(program.getVersionCode()); // cập nhật mã phiên bản
         plan.setTrack(track); // cập nhật cấp thi
@@ -131,9 +131,9 @@ public class LearnerRoadmapService { // khai báo class service
     // Bài đã làm trước chuỗi nghỉ giữ nguyên số ngày trên lịch.
     @Transactional // ghi DB trong 1 transaction
     public StudyPlan restoreRhythm(String owner) { // owner = email học viên
-        StudyPlan plan = plans.findByOwnerEmail(owner) // tìm lịch của học viên
+        StudyPlan plan = plans.findByOwnerEmail(owner) // tìm lịch của học viên → StudyPlanRepository.findByOwnerEmail() dòng 14
                 .orElseThrow(() -> new ExamDomainException("Bạn chưa có lộ trình để khôi phục nhịp học.")); // chưa có lịch thì báo lỗi
-        RhythmOffer offer = rhythmOffer(plan); // gọi rhythmOffer() tính chuỗi ngày nghỉ gần nhất
+        RhythmOffer offer = rhythmOffer(plan); // gọi rhythmOffer() tính chuỗi ngày nghỉ gần nhất → LearnerRoadmapService.rhythmOffer() dòng 147
         if (offer == null) { // không có chuỗi nghỉ >= 3 ngày
             throw new ExamDomainException("Chưa cần khôi phục nhịp học."); // thì không cần khôi phục
         }
@@ -145,7 +145,7 @@ public class LearnerRoadmapService { // khai báo class service
     // Gọi từ restoreRhythm() phía trên
     // Chuỗi ngày nghỉ sát hôm nay. Hiện gợi ý khi có ít nhất 3 ngày có bài mà chưa làm.
     public RhythmOffer rhythmOffer(StudyPlan plan) {
-        return rhythmOffer(plan, view(plan)); // dựng lịch bằng view() rồi gọi bản rhythmOffer(plan, schedule) bên dưới
+        return rhythmOffer(plan, view(plan)); // dựng lịch bằng view() rồi gọi bản rhythmOffer(plan, schedule) bên dưới → LearnerRoadmapService.rhythmOffer() dòng 154 → LearnerRoadmapService.view() dòng 233
     }
 
     // ===== GỢI Ý KHÔI PHỤC NHỊP (dùng lịch đã dựng sẵn) =====
@@ -201,15 +201,15 @@ public class LearnerRoadmapService { // khai báo class service
     // Gọi từ ensure() và RoadmapController (giới hạn ô chọn số ngày)
     // Ít ngày nhất mà vẫn còn một ngày học mới trước hạn ôn.
     public int minimumDays(Track track) {
-        return programs.minimumDays(requirePublished(), track); // chuyển sang ProgramRoadmapService.minimumDays() với bản đang phát hành
+        return programs.minimumDays(requirePublished(), track); // chuyển sang ProgramRoadmapService.minimumDays() dòng 117 với bản đang phát hành → LearnerRoadmapService.requirePublished() dòng 577
     }
 
     // ===== Hàm phụ: SỐ BÀI MỚI MỖI NGÀY =====
     // Gọi từ open() và reshape()
     // Số bài mới ở các ngày học mới đầu. Lịch dài thì là 1.
     int lessonsFor(ProgramVersion program, Track track, int days) { // package-private để test gọi được
-        RoadmapSketch.Result preview = programs.preview(program, track, days); // dựng lịch thử qua ProgramRoadmapService.preview()
-        if (!RoadmapSketch.incomplete(preview, program.getSessionsPerType()).isEmpty()) { // RoadmapSketch.incomplete(): còn dạng nào chưa đủ số buổi không
+        RoadmapSketch.Result preview = programs.preview(program, track, days); // dựng lịch thử qua ProgramRoadmapService.preview() dòng 95
+        if (!RoadmapSketch.incomplete(preview, program.getSessionsPerType()).isEmpty()) { // RoadmapSketch.incomplete() dòng 107: còn dạng nào chưa đủ số buổi không
             throw new ExamDomainException("Với " + days + " ngày, lịch chưa bao hết dạng " + track.getLabel() + "."); // số ngày quá ít, lịch không chứa hết các dạng -> báo lỗi
         }
         return preview.baseQuota(); // baseQuota = số bài mới mỗi ngày của công thức
@@ -218,9 +218,9 @@ public class LearnerRoadmapService { // khai báo class service
     // ===== THỨ TỰ CÁC DẠNG TRONG LỘ TRÌNH =====
     // Gọi từ RoadmapController để hiện danh sách dạng theo thứ tự học
     public List<String> typeOrder(Track track) {
-        ProgramVersion program = requirePublished(); // bản lộ trình đang phát hành
+        ProgramVersion program = requirePublished(); // bản lộ trình đang phát hành → LearnerRoadmapService.requirePublished() dòng 577
         List<String> names = new ArrayList<>(); // danh sách tên dạng trả về
-        for (var item : programs.itemsOf(program.getId())) { // duyệt từng mục (ProgramItem) của bản lộ trình
+        for (var item : programs.itemsOf(program.getId())) { // duyệt từng mục (ProgramItem) của bản lộ trình → ProgramRoadmapService.itemsOf() dòng 72
             if (item.getTemplate().getTrack() == track && item.getTemplate().getSkill() != com.hottopik.entity.exam.Skill.WRITING) { // chỉ lấy dạng đúng cấp thi và không phải Viết
                 names.add(item.getTemplate().getName()); // thêm tên dạng vào danh sách
             }
@@ -231,8 +231,8 @@ public class LearnerRoadmapService { // khai báo class service
     // ===== DỰNG DỮ LIỆU LỊCH ĐỂ HIỂN THỊ =====
     // Gọi từ RoadmapController (trang /lo-trinh), todayBoard() và rhythmOffer()
     public Map<String, Object> view(StudyPlan plan) { // plan = lịch đã lưu của học viên
-        ProgramVersion program = programOf(plan); // lấy đúng bản lộ trình lúc tạo lịch qua programOf()
-        RoadmapSketch.Result schedule = programs.preview(program, plan.getTrack(), plan.getTotalDays()); // dựng lại lịch theo công thức (ngày, pha, bài) qua ProgramRoadmapService.preview()
+        ProgramVersion program = programOf(plan); // lấy đúng bản lộ trình lúc tạo lịch qua programOf() → LearnerRoadmapService.programOf() dòng 567
+        RoadmapSketch.Result schedule = programs.preview(program, plan.getTrack(), plan.getTotalDays()); // dựng lại lịch theo công thức (ngày, pha, bài) qua ProgramRoadmapService.preview() dòng 95
         Map<String, QuestionTemplate> byCode = new LinkedHashMap<>(); // map code dạng -> QuestionTemplate để tra tên/kỹ năng
         for (QuestionTemplate template : templates.findAll()) { // đọc toàn bộ dạng câu hỏi từ DB
             byCode.put(template.getCode(), template); // đưa vào map theo code
@@ -244,7 +244,7 @@ public class LearnerRoadmapService { // khai báo class service
             row.put("name", phase.name()); // tên pha
             row.put("from", phase.fromDay()); // từ ngày
             row.put("to", phase.toDay()); // đến ngày
-            row.put("days", phase.days()); // số ngày của pha
+            row.put("days", phase.days()); // số ngày của pha → RoadmapSketch.Phase.days() dòng 50
             phases.add(row); // thêm vào danh sách pha
         }
 
@@ -252,9 +252,9 @@ public class LearnerRoadmapService { // khai báo class service
         for (RoadmapSketch.DayPlan day : schedule.days()) { // duyệt từng ngày do RoadmapSketch tạo
             List<Map<String, Object>> slots = new ArrayList<>(); // các bài trong ngày
             for (RoadmapSketch.Slot slot : day.slots()) { // duyệt từng bài (slot) của ngày
-                Map<String, Object> item = slotView(slot, program, byCode); // chuyển slot thành Map hiển thị qua slotView()
+                Map<String, Object> item = slotView(slot, program, byCode); // chuyển slot thành Map hiển thị qua slotView() → LearnerRoadmapService.slotView() dòng 541
                 item.put("track", plan.getTrack().name()); // gắn cấp thi để practiceHref() dựng link
-                item.put("href", practiceHref(item)); // link mở bài luyện / bài thi qua practiceHref()
+                item.put("href", practiceHref(item)); // link mở bài luyện / bài thi qua practiceHref() → LearnerRoadmapService.practiceHref() dòng 429
                 slots.add(item); // thêm bài vào ngày
             }
             Map<String, Object> row = new LinkedHashMap<>(); // 1 dòng ngày cho view
@@ -272,12 +272,12 @@ public class LearnerRoadmapService { // khai báo class service
         view.put("minutes", plan.getMinutesPerDay()); // phút/ngày
         view.put("itemsPerDay", schedule.baseQuota()); // số bài mới/ngày theo công thức
         view.put("totalDays", plan.getTotalDays()); // tổng số ngày
-        view.put("today", todayIndex(plan)); // hôm nay là ngày thứ mấy, gọi todayIndex()
+        view.put("today", todayIndex(plan)); // hôm nay là ngày thứ mấy, gọi todayIndex() → LearnerRoadmapService.todayIndex() dòng 640
         view.put("sessions", program.getSessionsPerType()); // số buổi mỗi dạng (từ bản lộ trình)
         view.put("questions", program.getQuestionsPerSession()); // số câu mỗi buổi
         view.put("phases", phases); // danh sách pha
         view.put("days", days); // danh sách ngày
-        view.put("done", new ArrayList<>(doneKeys(plan))); // danh sách key bài đã làm, gọi doneKeys()
+        view.put("done", new ArrayList<>(doneKeys(plan))); // danh sách key bài đã làm, gọi doneKeys() → LearnerRoadmapService.doneKeys() dòng 649
         view.put("unplaced", schedule.unplaced()); // các dạng không xếp được vào lịch
         view.put("newCount", schedule.newCount()); // số bài mới
         view.put("reviewCount", schedule.reviewCount()); // số bài ôn
@@ -290,7 +290,7 @@ public class LearnerRoadmapService { // khai báo class service
     // Gọi từ LearnerController (trang chủ học viên)
     // Việc của đúng ngày hôm nay: bài trong ngày, bài làm bù và tuần đang học.
     public Map<String, Object> todayBoard(StudyPlan plan, String learnerName) { // plan = lịch học, learnerName = tên hiển thị (từ givenName())
-        Map<String, Object> schedule = view(plan); // dựng toàn bộ lịch bằng view()
+        Map<String, Object> schedule = view(plan); // dựng toàn bộ lịch bằng view() → LearnerRoadmapService.view() dòng 233
         int today = (int) schedule.get("today"); // hôm nay là ngày thứ mấy (key "today")
         @SuppressWarnings("unchecked") // bỏ cảnh báo ép kiểu
         List<Map<String, Object>> days = (List<Map<String, Object>>) schedule.get("days"); // danh sách ngày của lịch
@@ -306,7 +306,7 @@ public class LearnerRoadmapService { // khai báo class service
             Map<String, Object> slot = todaySlots.get(i); // bài thứ i
             boolean finished = done.contains(today + ":" + i); // đã làm nếu key "today:i" có trong tập
             if (finished) doneToday++; // tăng đếm bài đã làm
-            lessons.add(lessonRow(today, i, slot, finished, "Hôm nay")); // tạo dòng bài qua lessonRow() với nhãn "Hôm nay"
+            lessons.add(lessonRow(today, i, slot, finished, "Hôm nay")); // tạo dòng bài qua lessonRow() với nhãn "Hôm nay" → LearnerRoadmapService.lessonRow() dòng 410
         }
 
         Map<String, Object> makeup = null; // bài làm bù đầu tiên (hiện nổi bật)
@@ -319,7 +319,7 @@ public class LearnerRoadmapService { // khai báo class service
             for (int i = 0; i < slots.size(); i++) { // duyệt từng bài
                 if (done.contains(dayNo + ":" + i)) continue; // đã làm thì bỏ qua
                 makeupCount++; // chưa làm -> tăng số bài làm bù
-                if (makeup == null) makeup = lessonRow(dayNo, i, slots.get(i), false, "Làm bù"); // lấy bài làm bù đầu tiên qua lessonRow() nhãn "Làm bù"
+                if (makeup == null) makeup = lessonRow(dayNo, i, slots.get(i), false, "Làm bù"); // lấy bài làm bù đầu tiên qua lessonRow() nhãn "Làm bù" → LearnerRoadmapService.lessonRow() dòng 410
             }
         }
 
@@ -377,7 +377,7 @@ public class LearnerRoadmapService { // khai báo class service
                 }
             }
         }
-        Map<String, Object> weak = weakest(days, done, today, (int) schedule.get("sessions")); // tìm dạng yếu nhất qua weakest()
+        Map<String, Object> weak = weakest(days, done, today, (int) schedule.get("sessions")); // tìm dạng yếu nhất qua weakest() → LearnerRoadmapService.weakest() dòng 458
 
         Map<String, Object> board = new LinkedHashMap<>(); // Map trả cho LearnerController -> template trang chủ
         board.put("name", learnerName); // tên học viên
@@ -434,9 +434,9 @@ public class LearnerRoadmapService { // khai báo class service
                     : (String.valueOf(slot.get("name")).contains("Đọc") ? "reading" : "listening"); // mini test: tên có "Đọc" thì reading, không thì listening
             return "/exam?track=" + ("TOPIK_I".equals(track) ? "I" : "II") + "&kind=" + examKind; // link tới /exam (LearnerExamController) theo cấp I / II
         }
-        List<String> types = QuestionTemplateCatalog.typeCodes(String.valueOf(slot.get("code"))); // lấy mã dạng luyện tập theo code dạng (QuestionTemplateCatalog.typeCodes())
-        if (types.isEmpty()) return "/practice?track=" + url(track); // không có mã dạng thì mở trang /practice chung
-        return "/practice/prepare?typeCode=" + url(types.get(0)); // link tới /practice/prepare (PracticeController) với typeCode đầu tiên
+        List<String> types = QuestionTemplateCatalog.typeCodes(String.valueOf(slot.get("code"))); // lấy mã dạng luyện tập theo code dạng (QuestionTemplateCatalog.typeCodes() dòng 145)
+        if (types.isEmpty()) return "/practice?track=" + url(track); // không có mã dạng thì mở trang /practice chung → LearnerRoadmapService.url() dòng 512
+        return "/practice/prepare?typeCode=" + url(types.get(0)); // link tới /practice/prepare (PracticeController) với typeCode đầu tiên → LearnerRoadmapService.url() dòng 512
     }
 
     // ===== KIỂM TRA BÀI LUYỆN KHỚP VỊ TRÍ TRÊN LỊCH =====
@@ -444,13 +444,13 @@ public class LearnerRoadmapService { // khai báo class service
     // Chỉ tính bài luyện cho đúng dạng đang có ở vị trí đó trong lịch hiện tại.
     @Transactional(readOnly = true) // chỉ đọc DB
     public boolean matchesPracticeSlot(String owner, int day, int slot, String typeCode) { // owner = email, day/slot = vị trí trên lịch, typeCode = dạng vừa luyện
-        StudyPlan plan = plans.findByOwnerEmail(owner).orElse(null); // tìm lịch của học viên
+        StudyPlan plan = plans.findByOwnerEmail(owner).orElse(null); // tìm lịch của học viên → StudyPlanRepository.findByOwnerEmail() dòng 14
         if (plan == null) return false; // không có lịch thì không khớp
-        RoadmapSketch.Result schedule = programs.preview(programOf(plan), plan.getTrack(), plan.getTotalDays()); // dựng lại lịch theo bản đã lưu
+        RoadmapSketch.Result schedule = programs.preview(programOf(plan), plan.getTrack(), plan.getTotalDays()); // dựng lại lịch theo bản đã lưu → ProgramRoadmapService.preview() dòng 95 → LearnerRoadmapService.programOf() dòng 567
         RoadmapSketch.DayPlan dayPlan = schedule.days().stream().filter(d -> d.day() == day).findFirst().orElse(null); // lấy đúng ngày day
         if (dayPlan == null || slot < 0 || slot >= dayPlan.slots().size()) return false; // không có ngày hoặc vị trí ngoài phạm vi -> không khớp
         String code = dayPlan.slots().get(slot).code(); // code dạng ở vị trí đó
-        return code != null && code.equals(QuestionTemplateCatalog.templateCode(typeCode)); // khớp nếu code dạng của typeCode trùng code ở vị trí (QuestionTemplateCatalog.templateCode())
+        return code != null && code.equals(QuestionTemplateCatalog.templateCode(typeCode)); // khớp nếu code dạng của typeCode trùng code ở vị trí (QuestionTemplateCatalog.templateCode() dòng 139)
     }
 
     // ===== Hàm phụ: TÌM DẠNG YẾU NHẤT =====
@@ -471,7 +471,7 @@ public class LearnerRoadmapService { // khai báo class service
                 counts.computeIfAbsent(code, k -> new int[2]); // tạo bộ đếm nếu chưa có
                 counts.get(code)[1]++; // tăng số buổi đã tới hạn
                 if (done.contains(day.get("day") + ":" + i)) counts.get(code)[0]++; // đã làm -> tăng số buổi đã làm
-                else opens.putIfAbsent(code, practiceHref(slot)); // chưa làm -> nhớ link bài đầu tiên chưa làm
+                else opens.putIfAbsent(code, practiceHref(slot)); // chưa làm -> nhớ link bài đầu tiên chưa làm → LearnerRoadmapService.practiceHref() dòng 429
                 titles.putIfAbsent(code, String.valueOf(slot.get("title"))); // nhớ tiêu đề dạng
             }
         }
@@ -517,9 +517,9 @@ public class LearnerRoadmapService { // khai báo class service
     // Gọi từ RoadmapController (bấm tick) và PracticeController (sau khi nộp bài luyện khớp vị trí)
     @Transactional // ghi DB trong 1 transaction
     public List<String> setDone(String owner, int day, int slot, boolean done) { // owner = email, day/slot = vị trí, done = true đánh dấu / false bỏ đánh dấu
-        StudyPlan plan = plans.findByOwnerEmail(owner) // tìm lịch của học viên
+        StudyPlan plan = plans.findByOwnerEmail(owner) // tìm lịch của học viên → StudyPlanRepository.findByOwnerEmail() dòng 14
                 .orElseThrow(() -> new ExamDomainException("Bạn chưa có lộ trình.")); // chưa có lịch thì báo lỗi
-        RoadmapSketch.Result schedule = programs.preview(programOf(plan), plan.getTrack(), plan.getTotalDays()); // dựng lại lịch để kiểm tra vị trí hợp lệ
+        RoadmapSketch.Result schedule = programs.preview(programOf(plan), plan.getTrack(), plan.getTotalDays()); // dựng lại lịch để kiểm tra vị trí hợp lệ → ProgramRoadmapService.preview() dòng 95 → LearnerRoadmapService.programOf() dòng 567
         RoadmapSketch.DayPlan dayPlan = schedule.days().stream() // tìm ngày day
                 .filter(d -> d.day() == day) // lọc đúng số ngày
                 .findFirst() // lấy ngày đầu tiên khớp
@@ -527,7 +527,7 @@ public class LearnerRoadmapService { // khai báo class service
         if (slot < 0 || slot >= dayPlan.slots().size()) { // vị trí ngoài phạm vi
             throw new ExamDomainException("Ngày này không có bài ở vị trí đó."); // báo lỗi
         }
-        Set<String> keys = doneKeys(plan); // tập key đã làm hiện tại, gọi doneKeys()
+        Set<String> keys = doneKeys(plan); // tập key đã làm hiện tại, gọi doneKeys() → LearnerRoadmapService.doneKeys() dòng 649
         String key = day + ":" + slot; // key "ngày:vị trí"
         if (done) keys.add(key); // đánh dấu -> thêm key
         else keys.remove(key); // bỏ đánh dấu -> xoá key
@@ -566,7 +566,7 @@ public class LearnerRoadmapService { // khai báo class service
     // Gọi từ view(), matchesPracticeSlot(), setDone(), remapDone()
     private ProgramVersion programOf(StudyPlan plan) {
         try { // thử lấy bản lộ trình theo id đã lưu
-            return programs.get(plan.getProgramId()); // ProgramRoadmapService.get() ném lỗi nếu không còn
+            return programs.get(plan.getProgramId()); // ProgramRoadmapService.get() dòng 66 ném lỗi nếu không còn
         } catch (ExamDomainException e) { // bản đã bị xoá
             throw new ExamDomainException("Bản lộ trình này không còn. Hãy tạo lộ trình mới."); // báo học viên tạo lịch mới
         }
@@ -575,7 +575,7 @@ public class LearnerRoadmapService { // khai báo class service
     // ===== Hàm phụ: BẮT BUỘC CÓ BẢN PHÁT HÀNH =====
     // Gọi từ preview(), open(), reshape(), minimumDays(), typeOrder()
     private ProgramVersion requirePublished() {
-        ProgramVersion program = programs.published(); // lấy bản đang phát hành
+        ProgramVersion program = programs.published(); // lấy bản đang phát hành → ProgramRoadmapService.published() dòng 43
         if (program == null) { // chưa có bản nào
             throw new ExamDomainException("Content Manager chưa phát hành lộ trình. Học viên chưa tạo được lịch."); // báo lỗi chưa tạo được lịch
         }
@@ -587,23 +587,23 @@ public class LearnerRoadmapService { // khai báo class service
     private String remapDone(StudyPlan plan, ProgramVersion nextProgram, Track nextTrack, int nextDays) { // plan = lịch cũ, next* = thông số lịch mới
         RoadmapSketch.Result previous; // lịch cũ dựng lại
         try { // thử dựng lịch cũ
-            previous = programs.preview(programOf(plan), plan.getTrack(), plan.getTotalDays()); // dựng theo bản lộ trình cũ
+            previous = programs.preview(programOf(plan), plan.getTrack(), plan.getTotalDays()); // dựng theo bản lộ trình cũ → ProgramRoadmapService.preview() dòng 95 → LearnerRoadmapService.programOf() dòng 567
         } catch (ExamDomainException e) { // bản cũ không còn
             return null; // thì không giữ được bài nào
         }
-        RoadmapSketch.Result next = programs.preview(nextProgram, nextTrack, nextDays); // dựng lịch mới
-        return remapDoneKeys(plan, previous, next); // gọi remapDoneKeys() ánh xạ cũ -> mới
+        RoadmapSketch.Result next = programs.preview(nextProgram, nextTrack, nextDays); // dựng lịch mới → ProgramRoadmapService.preview() dòng 95
+        return remapDoneKeys(plan, previous, next); // gọi remapDoneKeys() ánh xạ cũ -> mới → LearnerRoadmapService.remapDoneKeys() dòng 600
     }
 
     // ===== Hàm phụ: ÁNH XẠ KEY BÀI ĐÃ LÀM =====
     // Gọi từ remapDone(); static package-private để test gọi trực tiếp
     static String remapDoneKeys(StudyPlan plan, RoadmapSketch.Result previous, RoadmapSketch.Result next) { // previous = lịch cũ, next = lịch mới
-        Set<String> done = doneKeys(plan); // key đã làm trên lịch cũ
+        Set<String> done = doneKeys(plan); // key đã làm trên lịch cũ → LearnerRoadmapService.doneKeys() dòng 649
         Set<String> identities = new java.util.LinkedHashSet<>(); // "danh tính" các bài đã làm (code#lần ôn)
         for (RoadmapSketch.DayPlan day : previous.days()) { // duyệt các ngày lịch cũ
             List<RoadmapSketch.Slot> slots = day.slots(); // các bài của ngày
             for (int i = 0; i < slots.size(); i++) { // duyệt từng bài
-                if (done.contains(day.day() + ":" + i)) identities.add(identity(slots.get(i))); // đã làm -> lưu danh tính qua identity()
+                if (done.contains(day.day() + ":" + i)) identities.add(identity(slots.get(i))); // đã làm -> lưu danh tính qua identity() → LearnerRoadmapService.identity() dòng 622
             }
         }
         if (identities.isEmpty()) return null; // không có bài nào đã làm
@@ -611,7 +611,7 @@ public class LearnerRoadmapService { // khai báo class service
         for (RoadmapSketch.DayPlan day : next.days()) { // duyệt các ngày lịch mới
             List<RoadmapSketch.Slot> slots = day.slots(); // các bài của ngày
             for (int i = 0; i < slots.size(); i++) { // duyệt từng bài
-                if (identities.contains(identity(slots.get(i)))) kept.add(day.day() + ":" + i); // cùng danh tính -> giữ, ghi key theo vị trí mới
+                if (identities.contains(identity(slots.get(i)))) kept.add(day.day() + ":" + i); // cùng danh tính -> giữ, ghi key theo vị trí mới → LearnerRoadmapService.identity() dòng 622
             }
         }
         return kept.isEmpty() ? null : String.join(",", kept); // trả chuỗi key mới hoặc null

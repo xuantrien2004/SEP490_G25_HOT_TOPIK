@@ -37,14 +37,14 @@ public record QuestionPlayerItem(String key, Long id, int no, String skill, Stri
                                               String instruction, Long attemptId, String selected, String groupKey) { // hướng dẫn, id lượt, đã chọn, khoá nhóm
         return new QuestionPlayerItem("answer_" + q.id(), q.id(), q.no(), skill.name(), // key = "answer_" + id
                 skill.getLabel(), instruction, q.prompt(), q.passage(), q.audio(), q.image(), // nhãn, hướng dẫn, nội dung, media
-                q.options().stream().map(o -> choice(o, q.mediaBase())).toList(), selected, // phương án (đổi tên ảnh thành URL)
+                q.options().stream().map(o -> choice(o, q.mediaBase())).toList(), selected, // phương án (đổi tên ảnh thành URL) → QuestionPlayerItem.choice() dòng 74
                 "/practice/check/" + attemptId + "/" + q.id(), null, null, null, groupKey); // URL kiểm tra đáp án
     }
 
     // ===== TẠO CÂU CHO MÀN LUYỆN (RÚT GỌN) =====
     public static QuestionPlayerItem practice(PracticeService.QuestionView q, Skill skill, // q, skill
                                               String instruction, Long attemptId) { // hướng dẫn, id lượt
-        return practice(q, skill, instruction, attemptId, null, null); // gọi bản đầy đủ
+        return practice(q, skill, instruction, attemptId, null, null); // gọi bản đầy đủ → QuestionPlayerItem.practice() dòng 36
     }
 
     // Adapter đề thi giữ nguyên key q<ExamItem.id> và lựa chọn đã autosave; che tên file ở phương án ảnh, không thay logic chấm.
@@ -65,15 +65,15 @@ public record QuestionPlayerItem(String key, Long id, int no, String skill, Stri
         String img = (ask.image() != null && !ask.image().isBlank()) ? ask.image() : bai.image(); // ảnh câu, không có thì ảnh nhóm
         return new QuestionPlayerItem("preview_" + index, null, ask.no(), bai.skill().name(), // key preview
                 bai.skill().getLabel(), bai.instructionKo(), ask.prompt(), bai.passage(), // nội dung
-                media(base, bai.audio()), media(base, img), // URL audio, ảnh
-                java.util.Arrays.asList(ask.opt1(), ask.opt2(), ask.opt3(), ask.opt4()).stream().map(o -> choice(o, base)).toList(), // 4 phương án
+                media(base, bai.audio()), media(base, img), // URL audio, ảnh → QuestionPlayerItem.media() dòng 80
+                java.util.Arrays.asList(ask.opt1(), ask.opt2(), ask.opt3(), ask.opt4()).stream().map(o -> choice(o, base)).toList(), // 4 phương án → QuestionPlayerItem.choice() dòng 74
                 null, null, answer, ask.explanation(), bai.script()); // đáp án, giải thích, lời thoại
     }
 
     // Hàm phụ: phương án chữ hoặc ảnh
     private static LearnerExamService.Choice choice(String text, String base) {
         boolean image = text != null && text.toLowerCase(Locale.ROOT).matches(".*\\.(png|jpe?g|gif|webp)$"); // là tên file ảnh?
-        return new LearnerExamService.Choice(image ? null : text, image ? media(base, text) : null); // ảnh -> URL, chữ -> giữ nguyên
+        return new LearnerExamService.Choice(image ? null : text, image ? media(base, text) : null); // ảnh -> URL, chữ -> giữ nguyên → QuestionPlayerItem.media() dòng 80
     }
 
     // Hàm phụ: ghép URL media (encode tên file)

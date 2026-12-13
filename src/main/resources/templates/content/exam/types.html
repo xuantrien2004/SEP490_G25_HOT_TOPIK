@@ -1,13 +1,35 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/types.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.questionTypes() dòng 170 [GET /content/question-types] → controller trả về view "content/exam/types" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - templateGroups ← ContentExamController.questionTypes() dòng 185 gán = new LinkedHashMap<>() (Các nhóm dạng câu)
+  - bankByTemplate ← ContentExamController.questionTypes() dòng 187 gán = QuestionBankService.activeByTemplate() dòng 384 (Số câu đang dùng trong ngân hàng theo từng dạng)
+  - sectionsI ← ContentExamController.questionTypes() dòng 189 gán = QuestionTypeCatalog.sections(Track.TOPIK_I) (Các phần (Nghe/Đọc) của TOPIK I theo danh mục chuẩn)
+  - sectionsII ← ContentExamController.questionTypes() dòng 191 gán = QuestionTypeCatalog.sections(Track.TOPIK_II) (Các phần (Nghe/Viết/Đọc) của TOPIK II)
+  - currentUser ← ContentExamController.questionTypes() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.questionTypes() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.questionTypes() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.questionTypes() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.questionTypes() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.questionTypes() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.questionTypes() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.questionTypes() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('types')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header('Vị trí trong đề chuẩn', 'Dạng câu đã chốt theo từng phần Nghe, Đọc, Viết. Mỗi mã là một cách nhập, không gắn khoảng câu cố định.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
             <div class="cm-grid-2">
@@ -15,9 +37,13 @@
                     <h3>Cấu trúc TOPIK I</h3>
                     <div class="cm-muted" style="margin-bottom: 10px;">70 câu · 100 phút · tối đa 200 điểm</div>
                     <table class="cm-table">
+                        <!--/* [Luồng] th:each lặp qua: sectionsI ← Model "sectionsI" do ContentExamController.questionTypes() dòng 189 gán = QuestionTypeCatalog.sections(Track.TOPIK_I) (Các phần (Nghe/Đọc) của TOPIK I theo danh mục chuẩn) */-->
                         <tr th:each="s : ${sectionsI}">
+                            <!--/* [Luồng] th:text hiển thị: s.skill ← phần tử của ${sectionsII} (th:each) (sectionsII ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                             <td th:text="${s.skill().label}">Nghe</td>
+                            <!--/* [Luồng] th:text hiển thị: s.count ← phần tử của ${sectionsII} (th:each) (sectionsII ← Model, xem đầu file) */-->
                             <td th:text="${s.count() + ' câu'}">30 câu</td>
+                            <!--/* [Luồng] th:text hiển thị: s.minutes ← phần tử của ${sectionsII} (th:each) (sectionsII ← Model, xem đầu file) */-->
                             <td th:text="${s.minutes() + ' phút'}">40 phút</td>
                         </tr>
                     </table>
@@ -26,16 +52,22 @@
                     <h3>Cấu trúc TOPIK II</h3>
                     <div class="cm-muted" style="margin-bottom: 10px;">104 câu · 180 phút · tối đa 300 điểm · thứ tự Nghe → Viết → Đọc</div>
                     <table class="cm-table">
+                        <!--/* [Luồng] th:each lặp qua: sectionsII ← Model "sectionsII" do ContentExamController.questionTypes() dòng 191 gán = QuestionTypeCatalog.sections(Track.TOPIK_II) (Các phần (Nghe/Viết/Đọc) của TOPIK II) */-->
                         <tr th:each="s : ${sectionsII}">
+                            <!--/* [Luồng] th:text hiển thị: s.skill ← phần tử của ${sectionsII} (th:each) (sectionsII ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                             <td th:text="${s.skill().label}">Nghe</td>
+                            <!--/* [Luồng] th:text hiển thị: s.count ← phần tử của ${sectionsII} (th:each) (sectionsII ← Model, xem đầu file) */-->
                             <td th:text="${s.count() + ' câu'}">50 câu</td>
+                            <!--/* [Luồng] th:text hiển thị: s.minutes ← phần tử của ${sectionsII} (th:each) (sectionsII ← Model, xem đầu file) */-->
                             <td th:text="${s.minutes() + ' phút'}">60 phút</td>
                         </tr>
                     </table>
                 </div>
             </div>
 
+            <!--/* [Luồng] th:each lặp qua: templateGroups ← Model "templateGroups" do ContentExamController.questionTypes() dòng 185 gán = new LinkedHashMap<>() (Các nhóm dạng câu) */-->
             <div class="cm-card" th:each="g : ${templateGroups}">
+                <!--/* [Luồng] th:text hiển thị: g.key ← phần tử của ${templateGroups} (th:each) (templateGroups ← Model, xem đầu file) */-->
                 <h2 th:text="${g.key}">TOPIK I · Nghe</h2>
                 <div class="cm-table-wrap" style="border: none; margin-top: 10px;">
                     <table class="cm-table">
@@ -48,11 +80,22 @@
                         </tr>
                         </thead>
                         <tbody>
+                        <!--/* [Luồng] th:each lặp qua: g.value ← phần tử của ${templateGroups} (th:each) (templateGroups ← Model, xem đầu file) */-->
                         <tr th:each="t : ${g.value}">
+                            <!--/* [Luồng] liên kết: GET /content/templates/{code} → ContentExamController.templateDetail() dòng 263 */-->
+                            <!--/* [Luồng] th:href href: t.code ← phần tử của ${g.value} (th:each) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
+                            <!--/* [Luồng] th:text hiển thị: t.code ← phần tử của ${g.value} (th:each) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                             <td><a class="code" th:href="@{/content/templates/{code}(code=${t.code})}" th:text="${t.code}">TPL1-LIS-01</a></td>
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${g.value} (th:each) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <td th:text="${t.name}">Nghe câu hỏi, chọn câu trả lời</td>
+                            <!--/* [Luồng] th:classappend thêm class theo: t.childMax ← phần tử của ${g.value} (th:each) — childMax được gán ở QuestionTemplateSeeder.apply() dòng 69 */-->
+                            <!--/* [Luồng] th:text hiển thị: t.childLabel ← phần tử của ${g.value} (th:each) */-->
                             <td><span class="pill" th:classappend="${t.childMax > 1} ? 'pill-sky' : 'pill-gray'" th:text="${t.childLabel}">1 câu</span></td>
                             <td>
+                                <!--/* [Luồng] liên kết: GET /content/questions → ContentExamController.questions() dòng 1696 */-->
+                                <!--/* [Luồng] th:href href: t.track ← phần tử của ${g.value} (th:each) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … | t.skill ← phần tử của ${g.value} (th:each) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | t.code ← phần tử của ${g.value} (th:each) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
+                                <!--/* [Luồng] th:classappend thêm class theo: bankByTemplate ← Model "bankByTemplate" do ContentExamController.questionTypes() dòng 187 gán = QuestionBankService.activeByTemplate() dòng 384 (Số câu đang dùng trong ngân hàng theo từng dạng) | t.code ← phần tử của ${g.value} (th:each) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
+                                <!--/* [Luồng] th:text hiển thị: bankByTemplate ← Model "bankByTemplate" (xem đầu file) | t.code ← phần tử của ${g.value} (th:each) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                                 <a th:href="@{/content/questions(track=${t.track}, skill=${t.skill}, type=${t.code})}"
                                    class="pill" th:classappend="${(bankByTemplate[t.code] ?: 0) > 0} ? 'pill-mint' : 'pill-honey'"
                                    th:text="${(bankByTemplate[t.code] ?: 0) + ' câu'}">0 câu</a>

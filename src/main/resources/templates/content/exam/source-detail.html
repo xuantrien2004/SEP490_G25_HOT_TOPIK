@@ -1,67 +1,159 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/source-detail.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.sourceDetail() dòng 633 [GET /content/sources/{id}] → controller trả về view "content/exam/source-detail" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - flashError ← ContentExamController.sourceDetail() dòng 651 gán = e.getMessage() (Không có -> về danh sách)
+  - source ← ContentExamController.sourceDetail() dòng 668 gán = ExamImportService.getSource(id) (Nguồn đề)
+  - job ← ContentExamController.sourceDetail() dòng 670 gán = job.orElse(null) (Lần nhập)
+  - bankActivated ← ContentExamController.sourceDetail() dòng 672 gán = job.map(j -> j.getStatus() == ImportJobStatus.ACTIVATED).orElse(false) (Đã đưa vào ngân hàng chưa (lần nhập ACTIVATED))
+  - issues ← ContentExamController.sourceDetail() dòng 674 gán = job.map(importService::currentIssues).orElse(List.of()) (Mọi vấn đề)
+  - errors ← ContentExamController.sourceDetail() dòng 676 gán = issues.stream().filter(ImportIssue::isError).toList() (Chỉ lỗi chặn)
+  - warnings ← ContentExamController.sourceDetail() dòng 678 gán = issues.stream().filter(i -> !i.isError()).toList() (Chỉ cảnh báo)
+  - errorCount ← ContentExamController.sourceDetail() dòng 680 gán = issues.stream().filter(ImportIssue::isError).count() (Số lỗi)
+  - warningCount ← ContentExamController.sourceDetail() dòng 682 gán = issues.stream().filter(i -> !i.isError()).count() (Số cảnh báo)
+  - media ← ContentExamController.sourceDetail() dòng 684 gán = ExamImportService.sharedMediaOf(id) (File media)
+  - audioCount ← ContentExamController.sourceDetail() dòng 686 gán = media.stream().filter(m -> m.getKind() == MediaKind.AUDIO).count() (Số file âm thanh)
+  - imageCount ← ContentExamController.sourceDetail() dòng 688 gán = media.stream().filter(m -> m.getKind() == MediaKind.IMAGE).count() (Số file ảnh)
+  - history ← ContentExamController.sourceDetail() dòng 690 gán = ExamImportService.jobHistory(id) (Lịch sử các lần nhập)
+  - fullCount ← ContentExamController.sourceDetail() dòng 692 gán = QuestionTypeCatalog.fullExamCount(s.getTrack()) (Số câu của 1 đề đầy đủ theo khung)
+  - manual ← ContentExamController.sourceDetail() dòng 695 gán = job.map(importService::isManual).orElse(false) (đưa "manual" sang view)
+  - sheetIssues ← ContentExamController.sourceDetail() dòng 711 gán = List.of() (Không dùng lỗi theo tờ đề)
+  - createdQuestions ← ContentExamController.sourceDetail() dòng 714 gán = ExamImportService.questionsOf(id) (đưa "createdQuestions" sang view (lấy từ importService.questionsOf()))
+  - createdWriting ← ContentExamController.sourceDetail() dòng 715 gán = ExamImportService.writingOf(id) (đưa "createdWriting" sang view (lấy từ importService.writingOf()))
+  - sourceExams ← ContentExamController.sourceDetail() dòng 716 gán = ExamComposerService.library("DRAFT", null, null).stream() (đưa "sourceExams" sang view (lấy từ composer.library()))
+  - slots ← ContentExamController.sourceDetail() dòng 728 gán = manual ? List.of() : ExamImportService.paper(id) (Các ô)
+  - editSlot ← ContentExamController.sourceDetail() dòng 730 gán = slots.stream().filter(p -> p.key().equals(slot)).findFirst() (Ô đang sửa)
+  - slotGuideKo ← ContentExamController.sourceDetail() dòng 736 gán = slotType == null ? "" : slotType.instructionKo() (Hướng dẫn tiếng Hàn của vị trí)
+  - slotGuideName ← ContentExamController.sourceDetail() dòng 738 gán = slotType == null ? "" : slotType.code() + " · " + slotType.name() (Mã + tên vị trí)
+  - slotGuidePoints ← ContentExamController.sourceDetail() dòng 740 gán = QuestionPoints.line(slotType) (Dòng điểm của vị trí (QuestionPoints.line))
+  - slotGuideMark ← ContentExamController.sourceDetail() dòng 742 gán = QuestionPoints.mark(slotType) (Nhãn điểm)
+  - prevKey ← ContentExamController.sourceDetail() dòng 744 gán = at > 0 ? slots.get(at - 1).key() : null (Ô trước)
+  - nextKey ← ContentExamController.sourceDetail() dòng 746 gán = at >= 0 && at + 1 < slots.size() ? slots.get(at + 1).key() : null (Ô sau)
+  - filledSlots ← ContentExamController.sourceDetail() dòng 748 gán = slots.stream().filter(ExamImportService.PaperSlot::filled).count() (Số ô đã điền)
+  - currentUser ← ContentExamController.sourceDetail() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.sourceDetail() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.sourceDetail() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.sourceDetail() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.sourceDetail() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.sourceDetail() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.sourceDetail() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.sourceDetail() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  - cards ← ContentExamController.sourceDetail() dòng 633 (Các thẻ đã có)
+  - entrySkill ← ContentExamController.sourceDetail() dòng 2190 gán = Skill.valueOf(edit.skillName()) (Kỹ năng đang nhập)
+  - entrySections ← ContentExamController.sourceDetail() dòng 2192 gán = QuestionTypeCatalog.sections(source.getTrack()) (Các tab kỹ năng)
+  - entryTypes ← ContentExamController.sourceDetail() dòng 2194 gán = new ArrayList<>() (Ô chọn dạng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
+<!--/* [Luồng] th:with khai báo biến: source.status.name ← Model "source" do ContentExamController.sourceDetail() dòng 668 gán = ExamImportService.getSource(id) (Nguồn đề) — status được gán ở ExamImportService.uploadExcel() dòng 247, ExamImportService.uploadSkillExcel() dòng 339 … | job ← Model "job" do ContentExamController.sourceDetail() dòng 670 gán = job.orElse(null) (Lần nhập) | job ← Model "job" (xem đầu file) */-->
 <div class="cm-shell" th:with="activated=${source.status.name() == 'ACTIVE'}, hasJob=${job != null}, clean=${job != null and errorCount == 0}, editable=${canEdit and source.status.name() != 'ACTIVE'}, total=${#lists.size(slots)}, writingEntry=${manual ? (entrySkill != null and entrySkill.name() == 'WRITING') : (editSlot != null and editSlot.writing)}">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('sources')}"></aside>
     <div class="cm-main">
         <header class="cm-header">
             <div>
+                <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
+                <!--/* [Luồng] th:text hiển thị: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <div class="cm-muted"><a th:href="@{/content/sources}">Nhập đề mới</a> / Bộ đề #<span th:text="${source.id}">1</span></div>
+                <!--/* [Luồng] th:text hiển thị: source.name ← Model "source" (xem đầu file) — name được gán ở ExamImportService.createSource() dòng 214, ExamImportService.activateCards() dòng 3513 */-->
                 <h1 th:text="${source.name}">TOPIK II kỳ 83</h1>
                 <div class="sub">
+                    <!--/* [Luồng] th:text hiển thị: source.track.label ← Model "source" (xem đầu file) — track được gán ở ExamImportService.createSource() dòng 215, ExamImportService.activate() dòng 3366 … */-->
                     <span th:text="${source.track.label}">TOPIK II</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: manual ← Model "manual" (xem đầu file) */-->
                     <span th:if="${manual}"> · chọn phần, chọn dạng câu, rồi bấm số câu</span>
+                    <!--/* [Luồng] th:unless ẩn khi: manual ← Model "manual" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: source.expectedCount ← Model "source" (xem đầu file) — expectedCount được gán ở ExamImportService.createSource() dòng 218 */-->
                     <span th:unless="${manual}" th:text="${' . ' + source.expectedCount + ' câu'}"> · 104 câu</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: manual ← Model "manual" (xem đầu file) | source.fullExam ← Model "source" (xem đầu file) */-->
                     <span th:if="${!manual and source.fullExam}"> · đề đầy đủ</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: source.assessment ← Model "source" (xem đầu file) — assessment được gán ở ExamImportService.createSource() dòng 219 */-->
                     <span th:if="${source.assessment}"> · bài đánh giá đầu vào</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: source.round ← Model "source" (xem đầu file) — round được gán ở ExamImportService.createSource() dòng 217 */-->
+                    <!--/* [Luồng] th:text hiển thị: source.round ← Model "source" (xem đầu file) — round được gán ở ExamImportService.createSource() dòng 217 */-->
                     <span th:if="${source.round != null}" th:text="${' . kỳ ' + source.round}"></span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: source.year ← Model "source" (xem đầu file) — year được gán ở ExamImportService.createSource() dòng 216 */-->
+                    <!--/* [Luồng] th:text hiển thị: source.year ← Model "source" (xem đầu file) — year được gán ở ExamImportService.createSource() dòng 216 */-->
                     <span th:if="${source.year != null}" th:text="${' . ' + source.year}"></span>
                 </div>
             </div>
             <div class="cm-toolbar">
+                <!--/* [Luồng] liên kết: GET /content/sources/{id}/preview → ContentExamController.previewPaper() dòng 768 */-->
+                <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <a class="btn btn-ssak-outline btn-sm" th:href="@{/content/sources/{id}/preview(id=${source.id})}">Xem như học viên</a>
+                <!--/* [Luồng] th:if chỉ hiện khi: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} */-->
                 <span th:if="${activated}" class="pill pill-mint">Đã kích hoạt</span>
+                <!--/* [Luồng] th:unless ẩn khi: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} */-->
                 <span th:unless="${activated}" class="pill pill-gray">Bản nháp</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) | bankActivated ← Model "bankActivated" do ContentExamController.sourceDetail() dòng 672 gán = job.map(j -> j.getStatus() == ImportJobStatus.ACTIVATED).orElse(false) (Đã đưa vào ngân hàng chưa (lần nhập ACTIVATED)) */-->
+                <!--/* [Luồng] gửi form: POST /content/sources/{id}/status → ContentExamController.updateSourceStatus() dòng 1231 */-->
+                <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form th:if="${canEdit and !bankActivated}" th:action="@{/content/sources/{id}/status(id=${source.id})}" method="post" style="display:inline; margin:0;">
+                    <!--/* [Luồng] th:value giá trị: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | bankActivated ← Model "bankActivated" (xem đầu file) */-->
                     <input type="hidden" name="status" th:value="${activated and bankActivated ? 'DRAFT' : 'ACTIVE'}" />
+                    <!--/* [Luồng] th:value giá trị: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <input type="hidden" name="back" th:value="@{/content/sources/{id}(id=${source.id})}" />
+                    <!--/* [Luồng] th:text hiển thị: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | bankActivated ← Model "bankActivated" (xem đầu file) */-->
+                    <!--/* [Luồng] th:title tooltip: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | bankActivated ← Model "bankActivated" (xem đầu file) */-->
                     <button type="submit" class="btn btn-ssak-outline btn-sm"
                             th:text="${activated and bankActivated ? 'Chuyển về Bản nháp' : (activated ? 'Hoàn tất kích hoạt' : 'Kích hoạt ngay')}"
                             th:title="${activated and bankActivated ? 'Chuyển về Bản nháp để chỉnh sửa' : 'Đưa câu vào ngân hàng và tạo đề trong thư viện'}">
                         Chuyển trạng thái
                     </button>
                 </form>
+                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) | activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | bankActivated ← Model "bankActivated" (xem đầu file) */-->
+                <!--/* [Luồng] gửi form: POST /content/sources/{id}/status → ContentExamController.updateSourceStatus() dòng 1231 */-->
+                <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form th:if="${canEdit and activated and !bankActivated}" th:action="@{/content/sources/{id}/status(id=${source.id})}" method="post">
                     <input type="hidden" name="status" value="DRAFT">
+                    <!--/* [Luồng] th:value giá trị: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <input type="hidden" name="back" th:value="@{/content/sources/{id}(id=${source.id})}">
                     <button type="submit" class="btn btn-ssak-outline btn-sm">Về nháp để bổ sung câu</button>
                 </form>
+                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                 <span th:if="${canEdit}" class="perm perm-full">Toàn quyền</span>
+                <!--/* [Luồng] th:unless ẩn khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                 <span th:unless="${canEdit}" class="perm perm-view">Chỉ xem</span>
             </div>
         </header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: manual ← Model "manual" (xem đầu file) | hasJob ← biến th:with = ${job != null} | activated ← biến th:with = ${source.status.name() == 'ACTIVE'} */-->
             <div th:if="${manual and hasJob and !activated}" id="paper">
                 <div class="cm-card">
                     <div class="paper-bar">
                         <div class="grow">
                             <h2 style="margin:0;">Nhập đề</h2>
+                            <!--/* [Luồng] th:text hiển thị: filledSlots ← Model "filledSlots" do ContentExamController.sourceDetail() dòng 748 gán = slots.stream().filter(ExamImportService.PaperSlot::filled).count() (Số ô đã điền) | errorCount ← Model "errorCount" (xem đầu file) | warningCount ← Model "warningCount" do ContentExamController.sourceDetail() dòng 682 gán = issues.stream().filter(i -> !i.isError()).count() (Số cảnh báo) */-->
                             <div class="cm-muted" th:text="${filledSlots + ' câu đã nhập' + (errorCount > 0 ? ' · còn ' + errorCount + ' lỗi' : ' · đủ để đưa vào ngân hàng và thư viện đề') + (warningCount > 0 ? ' · ' + warningCount + ' nhắc' : '')}">0 câu</div>
                         </div>
+                        <!--/* [Luồng] liên kết: GET /content/sources/{id}/preview → ContentExamController.previewPaper() dòng 768 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <a class="btn btn-ssak-outline btn-sm" th:href="@{/content/sources/{id}/preview(id=${source.id})}">Xem như học viên</a>
+                        <!--/* [Luồng] liên kết: GET /content/sources/{id}/template-full → ContentExamController.sourceFullTemplate() dòng 1335 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <a class="btn btn-ssak-outline btn-sm" th:href="@{/content/sources/{id}/template-full(id=${source.id})}" title="Tải file Excel mẫu gồm đầy đủ các sheet kỹ năng của đề">📥 Tải mẫu toàn bộ đề</a>
+                        <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <form th:if="${editable}" method="post" enctype="multipart/form-data" style="display:inline-flex; align-items:center; margin:0;" onsubmit="return false;">
                             <label class="btn btn-ssak-outline btn-sm" style="margin:0; cursor:pointer;" title="Nhập file Excel (.xlsx) chứa toàn bộ đề thi">
                                 📤 Import excel toàn bộ đề
                                 <input type="file" name="file" accept=".xlsx" style="display:none;" onchange="handleExcelImportSelected(this, null)" />
                             </label>
                         </form>
+                        <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                        <!--/* [Luồng] gửi form: POST /content/sources/{id}/activate → ContentExamController.activate() dòng 1212 */-->
+                        <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <form th:if="${editable}" th:action="@{/content/sources/{id}/activate(id=${source.id})}" method="post"
                               onsubmit="return confirm('Đưa các câu đã nhập vào ngân hàng và mở đề trong thư viện để kích hoạt phát hành?');">
+                            <!--/* [Luồng] th:disabled khoá khi: clean ← biến th:with = ${job != null and errorCount == 0} */-->
+                            <!--/* [Luồng] th:title tooltip: clean ← biến th:with = ${job != null and errorCount == 0} */-->
                             <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${!clean}"
                                             th:title="${clean} ? 'Đưa vào ngân hàng và thư viện đề' : 'Mỗi câu cần đủ đề bài, đáp án và file bắt buộc. Giải thích điền sau cũng được.'">Đưa vào ngân hàng và thư viện đề</button>
                         </form>
@@ -69,10 +161,14 @@
                     <p class="cm-muted" style="margin: 10px 0 0;">Chọn Nghe, Đọc hoặc Viết, rồi chọn dạng câu của phần đó. Danh sách là các mẫu đã chốt, ví dụ TPL1-LIS-01. Bấm ô số bất kỳ trên lưới. Ô xám là chưa nhập, ô xanh là đã nhập, ô đang mở sáng hơn. Câu dùng chung thì bấm đủ số ô của dạng đó, lần lượt ô nào cũng được.</p>
                 </div>
 
+                <!--/* [Luồng] th:if chỉ hiện khi: currentErrors ← Model "currentErrors" do ContentExamController.sourceDetail() dòng 2202 gán = issues.stream() (Lỗi của thẻ đang sửa (và đúng câu đang focus nếu có)) */-->
                 <div th:if="${!#lists.isEmpty(currentErrors)}" class="cm-flash info" id="current-question-errors">
                     <span>i</span>
                     <span>
+                        <!--/* [Luồng] th:each lặp qua: currentErrors ← Model "currentErrors" (xem đầu file) */-->
                         <th:block th:each="message, st : ${currentErrors}">
+                            <!--/* [Luồng] th:text hiển thị: message ← phần tử của ${currentErrors} (th:each) (currentErrors ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:if chỉ hiện khi: st.last ← trạng thái vòng lặp của p (index/count) */-->
                             <span th:text="${message}">Thiếu câu</span><br th:if="${!st.last}">
                         </th:block>
                     </span>
@@ -81,22 +177,37 @@
                 <div class="paper entry-paper">
                     <nav class="paper-rail" aria-label="Chọn câu">
                         <div class="skill-tabs" role="tablist">
+                            <!--/* [Luồng] th:each lặp qua: entrySections ← Model "entrySections" do ContentExamController.sourceDetail() dòng 2192 gán = QuestionTypeCatalog.sections(source.getTrack()) (Các tab kỹ năng) */-->
+                            <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | sec.skill.name ← phần tử của ${entrySections} (th:each) (entrySections ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
+                            <!--/* [Luồng] th:classappend thêm class theo: entrySkill ← Model "entrySkill" (xem đầu file) | sec.skill ← phần tử của ${entrySections} (th:each) (entrySections ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
+                            <!--/* [Luồng] th:text hiển thị: sec.skill.label ← phần tử của ${entrySections} (th:each) (entrySections ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                             <a th:each="sec : ${entrySections}" role="tab"
                                th:href="${'/content/sources/' + source.id + '?skill=' + sec.skill.name() + '#paper'}"
                                th:classappend="${entrySkill == sec.skill} ? 'on' : ''"
                                th:text="${sec.skill.label}">Nghe</a>
                         </div>
                         <div class="skill-excel-box" style="margin: 8px 0 12px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                            <!--/* [Luồng] th:text hiển thị: entrySkill.label ← Model "entrySkill" (xem đầu file) */-->
                             <div style="font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px;">Excel phần <span th:text="${entrySkill.label}">Nghe</span>:</div>
                             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <!--/* [Luồng] liên kết: GET /content/sources/{id}/template → ContentExamController.sourceTemplate() dòng 1309 */-->
+                                <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                                <!--/* [Luồng] th:title tooltip: entrySkill.label ← Model "entrySkill" (xem đầu file) */-->
+                                <!--/* [Luồng] th:text hiển thị: entrySkill.label ← Model "entrySkill" (xem đầu file) */-->
                                 <a th:href="@{/content/sources/{id}/template(id=${source.id}, skill=${entrySkill.name()})}" class="btn btn-ssak-light btn-sm" style="font-size: 12px; padding: 4px 8px;" th:title="${'Tải file mẫu Excel kỹ năng ' + entrySkill.label}">📥 Tải mẫu<span th:text="${entrySkill.label}">Nghe</span></a>
+                                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                 <form th:if="${editable}" method="post" enctype="multipart/form-data" style="margin:0; display:inline-block;" onsubmit="return false;">
+                                    <!--/* [Luồng] th:value giá trị: entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                     <input type="hidden" name="skill" th:value="${entrySkill.name()}" />
+                                    <!--/* [Luồng] th:title tooltip: entrySkill.label ← Model "entrySkill" (xem đầu file) */-->
                                     <label class="btn btn-ssak-outline btn-sm" style="font-size: 12px; padding: 4px 8px; margin:0; cursor:pointer;" th:title="${'Nhập file Excel cho kỹ năng ' + entrySkill.label}">
+                                        <!--/* [Luồng] th:text hiển thị: entrySkill.label ← Model "entrySkill" (xem đầu file) */-->
                                         📤 Import<span th:text="${entrySkill.label}">Nghe</span>
+                                        <!--/* [Luồng] th:attr gắn thuộc tính theo: entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                         <input type="file" name="file" accept=".xlsx" style="display:none;" th:attr="data-skill=${entrySkill.name()}" onchange="handleExcelImportSelected(this, this.getAttribute('data-skill'))" />
                                     </label>
                                 </form>
+                                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} | entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                 <label th:if="${editable and entrySkill.name() == 'LISTENING'}" class="btn btn-ssak-light btn-sm" style="font-size: 12px; padding: 4px 8px; margin:0; cursor:pointer; color:#0f766e; border-color:#0f766e; background:#f0fdfa;" title="Tải file nén .zip chứa các file audio .mp3 theo số thứ tự câu">
                                     🎵 Upload audio hàng loạt (.zip)
                                     <input type="file" id="bulkAudioFileInput" accept=".zip,application/zip" style="display:none;" onchange="handleBulkAudioSelected(this)" />
@@ -104,8 +215,14 @@
                             </div>
                         </div>
                         <label for="typeCode">Dạng câu</label>
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <select id="typeCode" class="form-select" th:disabled="${!editable}"
                                 onchange="if (this.selectedOptions[0].dataset.href) location = this.selectedOptions[0].dataset.href">
+                            <!--/* [Luồng] th:each lặp qua: entryTypes ← Model "entryTypes" do ContentExamController.sourceDetail() dòng 2194 gán = new ArrayList<>() (Ô chọn dạng) */-->
+                            <!--/* [Luồng] th:value giá trị: t.code ← phần tử của ${entryTypes} (th:each) (entryTypes ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
+                            <!--/* [Luồng] th:selected chọn khi: t.selected ← phần tử của ${entryTypes} (th:each) (entryTypes ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: t.href ← phần tử của ${entryTypes} (th:each) (entryTypes ← Model, xem đầu file) | t.audioScope ← phần tử của ${entryTypes} (th:each) (entryTypes ← Model, xem đầu file) — audioScope được gán ở QuestionTemplateSeeder.apply() dòng 60 | t.imageScope ← phần tử của ${entryTypes} (th:each) (entryTypes ← Model, xem đầu file) — imageScope được gán ở QuestionTemplateSeeder.apply() dòng 62 */-->
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${entryTypes} (th:each) (entryTypes ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <option th:each="t : ${entryTypes}"
                                     th:value="${t.code}"
                                     th:selected="${t.selected}"
@@ -114,40 +231,63 @@
                         </select>
                         <p class="cm-muted" id="tpl-help" style="margin: 8px 0;">Bấm ô để nhập. Câu dùng chung thì bấm đủ các ô của bài.</p>
                         <div class="num-grid" aria-label="Số câu">
+                            <!--/* [Luồng] th:each lặp qua: entryCells ← Model "entryCells" do ContentExamController.sourceDetail() dòng 2196 gán = new ArrayList<>() (Lưới ô) */-->
+                            <!--/* [Luồng] th:classappend thêm class theo: cell.css ← phần tử của ${entryCells} (th:each) (entryCells ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:href href: cell.href ← phần tử của ${entryCells} (th:each) (entryCells ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:text hiển thị: cell.no ← phần tử của ${entryCells} (th:each) (entryCells ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                             <a th:each="cell : ${entryCells}" class="num" th:classappend="${cell.css}"
                                th:href="${cell.href}" th:text="${cell.no}">1</a>
                         </div>
+                        <!--/* [Luồng] th:href href: addHref ← Model "addHref" do ContentExamController.sourceDetail() dòng 633 (đưa "addHref" sang view) */-->
                         <a class="btn btn-ssak-primary btn-sm" style="margin-top: 12px;" th:href="${addHref}">Thêm câu</a>
                     </nav>
 
+                    <!--/* [Luồng] th:if chỉ hiện khi: showCardForm ← Model "showCardForm" do ContentExamController.sourceDetail() dòng 2207 gán = active != null && !chosenNos.isEmpty() (Hiện form thẻ khi đã đủ số câu) */-->
+                    <!--/* [Luồng] gửi form: POST /content/sources/{id}/cards → ContentExamController.saveCard() dòng 504 */-->
+                    <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form class="cm-card paper-editor" id="card-form" th:if="${showCardForm}"
                           th:action="@{/content/sources/{id}/cards(id=${source.id})}" method="post" enctype="multipart/form-data">
+                        <!--/* [Luồng] th:value giá trị: entrySkill ← Model "entrySkill" (xem đầu file) | entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <input type="hidden" name="skill" th:value="${entrySkill != null ? entrySkill.name() : ''}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: editCard ← Model "editCard" do ContentExamController.sourceDetail() dòng 2198 gán = owner (Thẻ đang sửa) */-->
+                        <!--/* [Luồng] th:value giá trị: editCard.id ← Model "editCard" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <input type="hidden" name="cardId" th:if="${editCard != null}" th:value="${editCard.id}">
+                        <!--/* [Luồng] th:value giá trị: currentTemplate ← Model "currentTemplate" do ContentExamController.sourceDetail() dòng 2217 gán = activeCode (đưa "currentTemplate" sang view) */-->
                         <input type="hidden" name="templateCode" th:value="${currentTemplate}">
+                        <!--/* [Luồng] th:value giá trị: currentTypeCode ← Model "currentTypeCode" do ContentExamController.sourceDetail() dòng 2215 gán = guideType == null ? "" : guideType.code() (đưa "currentTypeCode" sang view (lấy từ guideType.code())) */-->
                         <input type="hidden" name="typeCode" th:value="${currentTypeCode}">
                         <div class="grow">
+                            <!--/* [Luồng] th:text hiển thị: editCard ← Model "editCard" (xem đầu file) */-->
                             <h2 style="margin:0;" th:text="${editCard != null} ? 'Sửa câu' : 'Nhập câu'">Nhập câu</h2>
+                            <!--/* [Luồng] th:text hiển thị: currentTemplate ← Model "currentTemplate" (xem đầu file) | currentTypeName ← Model "currentTypeName" do ContentExamController.sourceDetail() dòng 2216 gán = active == null ? "" : active.getName() (đưa "currentTypeName" sang view (lấy từ active.getName())) */-->
                             <p class="cm-muted" th:text="${currentTemplate + ' . ' + currentTypeName}">TPL1-LIS-01</p>
                         </div>
 
                         <div data-when="audio">
                             <label>File nghe dùng chung cho cả bài <span style="color:#CF1322">*</span></label>
+                            <!--/* [Luồng] th:value giá trị: editCard ← Model "editCard" (xem đầu file) | editCard.audio ← Model "editCard" (xem đầu file) */-->
                             <input type="hidden" id="audioNameHidden" name="audio" th:value="${editCard != null ? editCard.audio : ''}">
+                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <div th:if="${editable}" id="audioDrop" style="border:2px dashed #A7D7BE;border-radius:12px;padding:20px;text-align:center;cursor:pointer;background:#F0FAF5;transition:border-color .2s">
                                 <div id="audioDropText">🎵 Kéo thả file MP3 vào đây hoặc <label for="audioFileInput" style="color:#2E7D67;font-weight:700;cursor:pointer;text-decoration:underline">chọn file</label></div>
                                 <input id="audioFileInput" type="file" accept=".mp3,audio/mpeg" style="display:none">
                                 <div id="audioUploadProgress" style="margin-top:10px;display:none">⏳ Đang tải lên…</div>
                                 <div id="audioError" style="color:#CF1322;font-size:13px;margin-top:8px;display:none">❌ Chỉ chấp nhận file MP3!</div>
                             </div>
+                            <!--/* [Luồng] th:style style theo: editCard ← Model "editCard" (xem đầu file) | editCard.audio ← Model "editCard" (xem đầu file) */-->
                             <div id="audioPreviewWrap" th:style="${(editCard != null and editCard.audio != null and editCard.audio != '') ? '' : 'display:none'}" style="margin-top:10px">
                                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
                                     <span>🎵</span>
+                                    <!--/* [Luồng] th:text hiển thị: editCard ← Model "editCard" (xem đầu file) | editCard.audio ← Model "editCard" (xem đầu file) */-->
                                     <strong id="audioFileName" th:text="${editCard != null ? editCard.audio : ''}" style="color:#1F6B56"></strong>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <button th:if="${editable}" type="button" onclick="clearAudioFile()" style="font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid #E6E1D3;background:#fff;cursor:pointer">🗑 Xóa</button>
                                 </div>
+                                <!--/* [Luồng] th:src src: editCard ← Model "editCard" (xem đầu file) | editCard.audio ← Model "editCard" (xem đầu file) | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <audio id="audioPlayer" controls preload="metadata" style="width:100%"
                                        th:src="${editCard != null and editCard.audio != null and editCard.audio != ''} ? @{/content/media/{s}/{f}(s=${source.id}, f=${editCard.audio})} : null">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: editCard ← Model "editCard" (xem đầu file) | editCard.audio ← Model "editCard" (xem đầu file) */-->
+                                    <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | editCard.audio ← Model "editCard" (xem đầu file) */-->
                                     <source th:if="${editCard != null and editCard.audio != null and editCard.audio != ''}"
                                             th:src="@{/content/media/{s}/{f}(s=${source.id}, f=${editCard.audio})}" type="audio/mpeg">
                                 </audio>
@@ -156,53 +296,77 @@
                         </div>
                         <div data-when="image">
                             <label for="image">Ảnh hoặc biểu đồ dùng chung</label>
+                            <!--/* [Luồng] th:value giá trị: editCard ← Model "editCard" (xem đầu file) | editCard.image ← Model "editCard" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} | entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | focusNo ← Model "focusNo" do ContentExamController.sourceDetail() dòng 2210 gán = focus != null && chosenNos.contains(focus) ? focus (đưa "focusNo" sang view) */-->
                             <input id="image" name="image" class="form-control" list="media-names"
                                    th:value="${editCard != null ? editCard.image : ''}"
                                    th:disabled="${!editable or (entrySkill.name() == 'WRITING' and focusNo != null and focusNo >= 53)}">
+                            <!--/* [Luồng] th:if chỉ hiện khi: editCard ← Model "editCard" (xem đầu file) | editCard.image ← Model "editCard" (xem đầu file) */-->
                             <div th:if="${editCard != null and !#strings.isEmpty(editCard.image) and !#strings.startsWith(editCard.image, '[')}" style="margin-top:8px;">
+                                <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | editCard.image ← Model "editCard" (xem đầu file) */-->
                                 <img th:src="@{/content/media/{s}/{f}(s=${source.id},f=${editCard.image})}"
                                      alt="Ảnh hoặc biểu đồ dùng chung" style="max-width:100%;max-height:360px;object-fit:contain;border-radius:8px;border:1px solid #e2e8f0;">
                             </div>
                         </div>
                         <div data-when="passage">
                             <label for="passage">Đoạn văn dùng chung</label>
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                            <!--/* [Luồng] th:text hiển thị: editCard ← Model "editCard" (xem đầu file) | editCard.passage ← Model "editCard" (xem đầu file) */-->
                             <textarea id="passage" name="passage" rows="4" class="form-control ko" th:disabled="${!editable}"
                                       th:text="${editCard != null ? editCard.passage : ''}"></textarea>
                         </div>
                         <div data-when="script">
                             <label for="script">Phụ đề</label>
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                            <!--/* [Luồng] th:text hiển thị: editCard ← Model "editCard" (xem đầu file) | editCard.script ← Model "editCard" (xem đầu file) */-->
                             <textarea id="script" name="script" rows="3" class="form-control ko" th:disabled="${!editable}"
                                       th:text="${editCard != null ? editCard.script : ''}"></textarea>
                             <p class="cm-muted">Giấu khi đang làm bài. Chỉ mở trong phần giải thích.</p>
                         </div>
 
                         <div id="asks">
+                            <!--/* [Luồng] th:each lặp qua: editAsks ← Model "editAsks" do ContentExamController.sourceDetail() dòng 2208 gán = new ArrayList<>() (đưa "editAsks" sang view) */-->
+                            <!--/* [Luồng] th:classappend thêm class theo: focusNo ← Model "focusNo" (xem đầu file) | ask.no ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                             <div class="ask-block" th:each="ask, st : ${editAsks}"
                                  th:classappend="${focusNo != null and ask.no == focusNo} ? 'lit' : ''">
+                                <!--/* [Luồng] th:value giá trị: ask.no ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                                 <input type="hidden" name="qno" th:value="${ask.no}">
                                 <div class="cm-toolbar">
+                                    <!--/* [Luồng] th:text hiển thị: ask.no ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … | st.index ← trạng thái vòng lặp của p (index/count) */-->
                                     <h3 class="ask-title" style="margin:0;" th:text="${ask.no != null ? 'Câu ' + ask.no : 'Câu ' + (st.index + 1)}">Câu 1</h3>
                                 </div>
                                 <label>Câu hỏi / đề bài (không bắt buộc)</label>
+                                <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                <!--/* [Luồng] th:text hiển thị: ask.prompt ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — prompt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                                 <textarea name="prompt" rows="3" class="form-control ko" th:disabled="${!editable}" th:text="${ask.prompt}"></textarea>
+                                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                <!--/* [Luồng] th:with khai báo biến: ask.chart ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) | editCard ← Model "editCard" (xem đầu file) | editCard.image ← Model "editCard" (xem đầu file) */-->
                                 <div th:if="${editable}"
                                      th:with="questionChart=${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')}">
                                     <label>Ảnh đề bài câu này (không bắt buộc)</label>
+                                    <!--/* [Luồng] th:value giá trị: questionChart ← biến th:with = ${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')} */-->
                                     <input type="hidden" name="chart" th:value="${questionChart}">
                                     <div class="img-input-wrap" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                         <input type="file" name="questionImage" data-question-image accept="image/png,image/jpeg,image/webp,image/gif" class="form-control" th:disabled="${!editable}" style="flex:1; min-width:180px;">
                                         <button type="button" class="btn btn-ssak-light btn-sm paste-clip-btn" title="Dán ảnh từ Clipboard (hoặc nhấn Ctrl + V)" style="font-size:12px; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">📋 Dán ảnh (Ctrl+V)</button>
                                         <button type="button" class="btn btn-ssak-light btn-sm remove-img-btn" title="Xóa ảnh này" style="font-size:12px; padding:4px 8px; border-radius:6px; color:#e11d48; display:none; white-space:nowrap;">✕ Xóa ảnh</button>
                                     </div>
+                                    <!--/* [Luồng] th:hidden hidden: questionChart ← biến th:with = ${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')} */-->
+                                    <!--/* [Luồng] th:src src: questionChart ← biến th:with = ${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')} | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                     <img data-image-preview th:hidden="${#strings.isEmpty(questionChart) or #strings.startsWith(questionChart, '[')}"
                                          th:src="${!#strings.isEmpty(questionChart) and !#strings.startsWith(questionChart, '[')} ? @{/content/media/{s}/{f}(s=${source.id},f=${questionChart})} : null"
                                          alt="Ảnh của câu đang nhập" style="max-width:100%;max-height:480px;object-fit:contain;margin-top:12px">
                                 </div>
+                                <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                <!--/* [Luồng] th:with khai báo biến: ask.chart ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) | editCard ← Model "editCard" (xem đầu file) | editCard.image ← Model "editCard" (xem đầu file) */-->
                                 <div th:unless="${editable}"
                                      th:with="questionChart=${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')}">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: questionChart ← biến th:with = ${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')} */-->
                                     <div th:if="${!#strings.isEmpty(questionChart) and !#strings.startsWith(questionChart, '[')}" style="margin-top:8px; margin-bottom:12px;">
                                         <label style="font-weight:600; color:#475569;">Ảnh đề bài</label>
                                         <div>
+                                            <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | questionChart ← biến th:with = ${!#strings.isEmpty(ask.chart) ? ask.chart : (editCard != null ? editCard.image : '')} */-->
                                             <img th:src="@{/content/media/{s}/{f}(s=${source.id},f=${questionChart})}"
                                                  alt="Ảnh đề bài câu này" style="max-width:100%;max-height:480px;object-fit:contain;margin-top:6px;border-radius:8px;border:1px solid #e2e8f0;">
                                         </div>
@@ -215,21 +379,31 @@
                                         <div class="opt-card opt-line opt-with-img">
                                             <div class="opt-card-header">
                                                 <span class="mark">①</span>
+                                                <!--/* [Luồng] th:value giá trị: ask.opt1 ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                 <input name="opt1" class="form-control ko" th:value="${ask.opt1}" th:disabled="${!editable}" placeholder="Phương án ① (text, không bắt buộc)" list="media-names">
+                                                <!--/* [Luồng] th:value giá trị: ask.opt1Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                 <input type="hidden" name="opt1Img" th:value="${ask.opt1Img}">
                                             </div>
+                                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                             <div th:if="${editable}" class="opt-img-row">
                                                 <label class="form-label small text-muted mb-1 d-block w-100">Ảnh phương án ① (không bắt buộc)</label>
                                                 <div class="img-input-wrap" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%;">
+                                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                     <input type="file" name="opt1Image" data-question-image accept="image/png,image/jpeg,image/webp,image/gif" class="form-control form-control-sm" th:disabled="${!editable}" style="flex:1; min-width:140px;">
                                                     <button type="button" class="btn btn-ssak-light btn-sm paste-clip-btn" title="Dán ảnh từ Clipboard (hoặc nhấn Ctrl + V)" style="font-size:11px; padding:2px 6px; border-radius:6px; cursor:pointer; white-space:nowrap;">📋 Dán (Ctrl+V)</button>
                                                     <button type="button" class="btn btn-ssak-light btn-sm remove-img-btn" title="Xóa ảnh này" style="font-size:11px; padding:2px 6px; border-radius:6px; color:#e11d48; display:none; white-space:nowrap;">✕ Xóa</button>
                                                 </div>
+                                                <!--/* [Luồng] th:hidden hidden: ask.opt1Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:src src: ask.opt1Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                                 <img data-image-preview th:hidden="${#strings.isEmpty(ask.opt1Img)}"
                                                      th:src="${!#strings.isEmpty(ask.opt1Img)} ? @{/content/media/{s}/{f}(s=${source.id},f=${ask.opt1Img})} : null"
                                                      alt="Ảnh phương án ①" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px">
                                             </div>
+                                            <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                            <!--/* [Luồng] th:if chỉ hiện khi: ask.opt1Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                             <div th:unless="${editable}" class="opt-img-row" th:if="${!#strings.isEmpty(ask.opt1Img)}">
+                                                <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | ask.opt1Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                 <img th:src="@{/content/media/{s}/{f}(s=${source.id},f=${ask.opt1Img})}"
                                                      alt="Ảnh phương án ①" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px;border-radius:6px;border:1px solid #e2e8f0;">
                                             </div>
@@ -237,21 +411,31 @@
                                         <div class="opt-card opt-line opt-with-img">
                                             <div class="opt-card-header">
                                                 <span class="mark">②</span>
+                                                <!--/* [Luồng] th:value giá trị: ask.opt2 ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                 <input name="opt2" class="form-control ko" th:value="${ask.opt2}" th:disabled="${!editable}" placeholder="Phương án ② (text, không bắt buộc)" list="media-names">
+                                                <!--/* [Luồng] th:value giá trị: ask.opt2Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                 <input type="hidden" name="opt2Img" th:value="${ask.opt2Img}">
                                             </div>
+                                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                             <div th:if="${editable}" class="opt-img-row">
                                                 <label class="form-label small text-muted mb-1 d-block w-100">Ảnh phương án ② (không bắt buộc)</label>
                                                 <div class="img-input-wrap" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%;">
+                                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                     <input type="file" name="opt2Image" data-question-image accept="image/png,image/jpeg,image/webp,image/gif" class="form-control form-control-sm" th:disabled="${!editable}" style="flex:1; min-width:140px;">
                                                     <button type="button" class="btn btn-ssak-light btn-sm paste-clip-btn" title="Dán ảnh từ Clipboard (hoặc nhấn Ctrl + V)" style="font-size:11px; padding:2px 6px; border-radius:6px; cursor:pointer; white-space:nowrap;">📋 Dán (Ctrl+V)</button>
                                                     <button type="button" class="btn btn-ssak-light btn-sm remove-img-btn" title="Xóa ảnh này" style="font-size:11px; padding:2px 6px; border-radius:6px; color:#e11d48; display:none; white-space:nowrap;">✕ Xóa</button>
                                                 </div>
+                                                <!--/* [Luồng] th:hidden hidden: ask.opt2Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:src src: ask.opt2Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                                 <img data-image-preview th:hidden="${#strings.isEmpty(ask.opt2Img)}"
                                                      th:src="${!#strings.isEmpty(ask.opt2Img)} ? @{/content/media/{s}/{f}(s=${source.id},f=${ask.opt2Img})} : null"
                                                      alt="Ảnh phương án ②" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px">
                                             </div>
+                                            <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                            <!--/* [Luồng] th:if chỉ hiện khi: ask.opt2Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                             <div th:unless="${editable}" class="opt-img-row" th:if="${!#strings.isEmpty(ask.opt2Img)}">
+                                                <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | ask.opt2Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                 <img th:src="@{/content/media/{s}/{f}(s=${source.id},f=${ask.opt2Img})}"
                                                      alt="Ảnh phương án ②" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px;border-radius:6px;border:1px solid #e2e8f0;">
                                             </div>
@@ -259,21 +443,31 @@
                                         <div class="opt-card opt-line opt-with-img">
                                             <div class="opt-card-header">
                                                 <span class="mark">③</span>
+                                                <!--/* [Luồng] th:value giá trị: ask.opt3 ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                 <input name="opt3" class="form-control ko" th:value="${ask.opt3}" th:disabled="${!editable}" placeholder="Phương án ③ (text, không bắt buộc)" list="media-names">
+                                                <!--/* [Luồng] th:value giá trị: ask.opt3Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                 <input type="hidden" name="opt3Img" th:value="${ask.opt3Img}">
                                             </div>
+                                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                             <div th:if="${editable}" class="opt-img-row">
                                                 <label class="form-label small text-muted mb-1 d-block w-100">Ảnh phương án ③ (không bắt buộc)</label>
                                                 <div class="img-input-wrap" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%;">
+                                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                     <input type="file" name="opt3Image" data-question-image accept="image/png,image/jpeg,image/webp,image/gif" class="form-control form-control-sm" th:disabled="${!editable}" style="flex:1; min-width:140px;">
                                                     <button type="button" class="btn btn-ssak-light btn-sm paste-clip-btn" title="Dán ảnh từ Clipboard (hoặc nhấn Ctrl + V)" style="font-size:11px; padding:2px 6px; border-radius:6px; cursor:pointer; white-space:nowrap;">📋 Dán (Ctrl+V)</button>
                                                     <button type="button" class="btn btn-ssak-light btn-sm remove-img-btn" title="Xóa ảnh này" style="font-size:11px; padding:2px 6px; border-radius:6px; color:#e11d48; display:none; white-space:nowrap;">✕ Xóa</button>
                                                 </div>
+                                                <!--/* [Luồng] th:hidden hidden: ask.opt3Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:src src: ask.opt3Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                                 <img data-image-preview th:hidden="${#strings.isEmpty(ask.opt3Img)}"
                                                      th:src="${!#strings.isEmpty(ask.opt3Img)} ? @{/content/media/{s}/{f}(s=${source.id},f=${ask.opt3Img})} : null"
                                                      alt="Ảnh phương án ③" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px">
                                             </div>
+                                            <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                            <!--/* [Luồng] th:if chỉ hiện khi: ask.opt3Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                             <div th:unless="${editable}" class="opt-img-row" th:if="${!#strings.isEmpty(ask.opt3Img)}">
+                                                 <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | ask.opt3Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                  <img th:src="@{/content/media/{s}/{f}(s=${source.id},f=${ask.opt3Img})}"
                                                       alt="Ảnh phương án ③" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px;border-radius:6px;border:1px solid #e2e8f0;">
                                             </div>
@@ -281,68 +475,107 @@
                                         <div class="opt-card opt-line opt-with-img">
                                             <div class="opt-card-header">
                                                 <span class="mark">④</span>
+                                                <!--/* [Luồng] th:value giá trị: ask.opt4 ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                 <input name="opt4" class="form-control ko" th:value="${ask.opt4}" th:disabled="${!editable}" placeholder="Phương án ④ (text, không bắt buộc)" list="media-names">
+                                                <!--/* [Luồng] th:value giá trị: ask.opt4Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                 <input type="hidden" name="opt4Img" th:value="${ask.opt4Img}">
                                             </div>
+                                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                             <div th:if="${editable}" class="opt-img-row">
                                                 <label class="form-label small text-muted mb-1 d-block w-100">Ảnh phương án ④ (không bắt buộc)</label>
                                                 <div class="img-input-wrap" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%;">
+                                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                                     <input type="file" name="opt4Image" data-question-image accept="image/png,image/jpeg,image/webp,image/gif" class="form-control form-control-sm" th:disabled="${!editable}" style="flex:1; min-width:140px;">
                                                     <button type="button" class="btn btn-ssak-light btn-sm paste-clip-btn" title="Dán ảnh từ Clipboard (hoặc nhấn Ctrl + V)" style="font-size:11px; padding:2px 6px; border-radius:6px; cursor:pointer; white-space:nowrap;">📋 Dán (Ctrl+V)</button>
                                                     <button type="button" class="btn btn-ssak-light btn-sm remove-img-btn" title="Xóa ảnh này" style="font-size:11px; padding:2px 6px; border-radius:6px; color:#e11d48; display:none; white-space:nowrap;">✕ Xóa</button>
                                                 </div>
+                                                <!--/* [Luồng] th:hidden hidden: ask.opt4Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
+                                                <!--/* [Luồng] th:src src: ask.opt4Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                                 <img data-image-preview th:hidden="${#strings.isEmpty(ask.opt4Img)}"
                                                      th:src="${!#strings.isEmpty(ask.opt4Img)} ? @{/content/media/{s}/{f}(s=${source.id},f=${ask.opt4Img})} : null"
                                                      alt="Ảnh phương án ④" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px">
                                             </div>
+                                            <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                            <!--/* [Luồng] th:if chỉ hiện khi: ask.opt4Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                             <div th:unless="${editable}" class="opt-img-row" th:if="${!#strings.isEmpty(ask.opt4Img)}">
+                                                 <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | ask.opt4Img ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                                  <img th:src="@{/content/media/{s}/{f}(s=${source.id},f=${ask.opt4Img})}"
                                                       alt="Ảnh phương án ④" style="max-height:160px;max-width:240px;object-fit:contain;margin-top:8px;border-radius:6px;border:1px solid #e2e8f0;">
                                             </div>
                                         </div>
                                     </div>
                                     <label>Đáp án đúng</label>
+                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <select name="answer" class="form-select" th:disabled="${!editable}">
                                         <option value="">Chọn</option>
+                                        <!--/* [Luồng] th:selected chọn khi: ask.answer ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                         <option value="1" th:selected="${ask.answer == '1'}">①</option>
+                                        <!--/* [Luồng] th:selected chọn khi: ask.answer ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                         <option value="2" th:selected="${ask.answer == '2'}">②</option>
+                                        <!--/* [Luồng] th:selected chọn khi: ask.answer ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                         <option value="3" th:selected="${ask.answer == '3'}">③</option>
+                                        <!--/* [Luồng] th:selected chọn khi: ask.answer ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                         <option value="4" th:selected="${ask.answer == '4'}">④</option>
                                     </select>
                                 </div>
+                                <!--/* [Luồng] th:if chỉ hiện khi: entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                 <div data-when="keys" th:if="${entrySkill.name() == 'WRITING' and ask?.no != null and ask?.no <= 52}">
                                     <label>Đáp án chấp nhận chỗ ㉠, ngăn bằng dấu |</label>
+                                    <!--/* [Luồng] th:value giá trị: ask.keys1 ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — keys1 được gán ở QuestionReportService.updateWritingAndResolve() dòng 400, ExamImportService.activate() dòng 3397 … */-->
+                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <input name="keys1" class="form-control ko" th:value="${ask.keys1}" th:disabled="${!editable}">
                                     <label>Đáp án chấp nhận chỗ ㉡</label>
+                                    <!--/* [Luồng] th:value giá trị: ask.keys2 ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — keys2 được gán ở QuestionReportService.updateWritingAndResolve() dòng 401, ExamImportService.activate() dòng 3398 … */-->
+                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <input name="keys2" class="form-control ko" th:value="${ask.keys2}" th:disabled="${!editable}">
                                 </div>
+                                <!--/* [Luồng] th:unless ẩn khi: entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                 <div data-when="free" th:unless="${entrySkill.name() == 'WRITING' and ask?.no != null and ask?.no >= 53}">
                                     <label>Bài mẫu</label>
+                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                    <!--/* [Luồng] th:text hiển thị: ask.modelAnswer ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — modelAnswer được gán ở QuestionReportService.updateWritingAndResolve() dòng 399, WritingSubmissionService.submit() dòng 106 … */-->
                                     <textarea name="modelAnswer" rows="4" class="form-control ko" th:disabled="${!editable}" th:text="${ask.modelAnswer}"></textarea>
                                     <label>Ghi chú chấm</label>
+                                    <!--/* [Luồng] th:value giá trị: ask.rubric ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
+                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <input name="rubric" class="form-control" th:value="${ask.rubric}" th:disabled="${!editable}">
                                 </div>
+                                <!--/* [Luồng] th:unless ẩn khi: entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                                 <th:block th:unless="${entrySkill.name() == 'WRITING' and ask?.no != null and ask?.no >= 53}">
                                     <label>Giải thích tiếng Việt <span style="font-weight: 600;">(điền sau cũng được)</span></label>
+                                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                                    <!--/* [Luồng] th:text hiển thị: ask.explanation ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … */-->
                                     <textarea name="explanation" rows="2" class="form-control" th:disabled="${!editable}" th:text="${ask.explanation}"></textarea>
                                 </th:block>
                             </div>
                         </div>
+                        <!--/* [Luồng] th:unless ẩn khi: writingEntry ← biến th:with = ${manual ? (entrySkill != null and entrySkill.name() == 'WRITING') : (editSlot != null and editSlot.writing)} */-->
                         <datalist id="media-names" th:unless="${writingEntry}">
+                            <!--/* [Luồng] th:each lặp qua: media ← Model "media" do ContentExamController.sourceDetail() dòng 684 gán = ExamImportService.sharedMediaOf(id) (File media) */-->
+                            <!--/* [Luồng] th:value giá trị: m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                             <option th:each="m : ${media}" th:value="${m.filename}"></option>
                         </datalist>
+                        <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <div class="cm-toolbar" style="margin-top: 16px;" th:if="${editable}">
                             <button class="btn btn-ssak-primary btn-sm" type="submit">Lưu câu này</button>
                         </div>
+                        <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <p class="cm-muted" th:unless="${editable}" style="margin-top: 12px;">Bạn đang ở chế độ xem.</p>
                     </form>
+                    <!--/* [Luồng] th:unless ẩn khi: showCardForm ← Model "showCardForm" (xem đầu file) */-->
                     <div class="cm-card" th:unless="${showCardForm}">
                         <h2>Chọn đủ ô</h2>
+                        <!--/* [Luồng] th:text hiển thị: pairHint ← Model "pairHint" do ContentExamController.sourceDetail() dòng 2209 gán = chosenNos.isEmpty() (đưa "pairHint" sang view) | pairHint ← Model "pairHint" (xem đầu file) */-->
                         <p class="cm-muted" th:text="${pairHint != '' ? pairHint : 'Bấm Thêm câu hoặc một ô xám để nhập.'}">Chọn thêm ô.</p>
                     </div>
                 </div>
+                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} | editCard ← Model "editCard" (xem đầu file) */-->
+                <!--/* [Luồng] gửi form: POST /content/sources/{id}/cards/delete → ContentExamController.deleteCard() dòng 615 */-->
+                <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form th:if="${editable and editCard != null}" th:action="@{/content/sources/{id}/cards/delete(id=${source.id})}" method="post"
                       style="margin-top: 12px;" onsubmit="return confirm('Xóa câu đang mở? Câu dùng chung sẽ xóa cả các ô của bài đó.');">
+                    <!--/* [Luồng] th:value giá trị: editCard.id ← Model "editCard" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <input type="hidden" name="cardId" th:value="${editCard.id}">
                     <button class="btn btn-ssak-light btn-sm" type="submit">Xóa câu này</button>
                 </form>
@@ -350,25 +583,39 @@
 
 
 
+            <!--/* [Luồng] th:if chỉ hiện khi: hasJob ← biến th:with = ${job != null} | activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | manual ← Model "manual" (xem đầu file) */-->
             <div class="cm-card" th:if="${hasJob and !activated and !manual}" id="paper">
                 <div class="paper-bar">
                     <div class="grow">
                         <h2 style="margin:0;">Nhập đề</h2>
+                        <!--/* [Luồng] th:text hiển thị: filledSlots ← Model "filledSlots" (xem đầu file) | total ← biến th:with = ${#lists.size(slots)} | errorCount ← Model "errorCount" (xem đầu file) */-->
                         <div class="cm-muted" th:text="${filledSlots + ' / ' + total + ' câu đã có nội dung' + (errorCount > 0 ? ' · còn ' + errorCount + ' lỗi cấu trúc' : ' · đủ để đưa vào ngân hàng') + (warningCount > 0 ? ' · ' + warningCount + ' cảnh báo' : '')}">0 / 70</div>
                     </div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: total ← biến th:with = ${#lists.size(slots)} */-->
                     <div class="paper-meter" th:if="${total > 0}" aria-hidden="true">
+                        <!--/* [Luồng] th:style style theo: filledSlots ← Model "filledSlots" (xem đầu file) | total ← biến th:with = ${#lists.size(slots)} */-->
                         <span th:style="'width:' + (${filledSlots * 100 / total}) + '%'"></span>
                     </div>
+                    <!--/* [Luồng] liên kết: GET /content/sources/{id}/preview → ContentExamController.previewPaper() dòng 768 */-->
+                    <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <a class="btn btn-ssak-outline btn-sm" th:href="@{/content/sources/{id}/preview(id=${source.id})}">Xem như học viên</a>
+                    <!--/* [Luồng] liên kết: GET /content/sources/{id}/template-full → ContentExamController.sourceFullTemplate() dòng 1335 */-->
+                    <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <a class="btn btn-ssak-outline btn-sm" th:href="@{/content/sources/{id}/template-full(id=${source.id})}" title="Tải file Excel mẫu gồm đầy đủ các sheet kỹ năng của đề">📥 Tải mẫu toàn bộ đề</a>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                     <form th:if="${editable}" method="post" enctype="multipart/form-data" style="display:inline-flex; align-items:center; margin:0;" onsubmit="return false;">
                         <label class="btn btn-ssak-outline btn-sm" style="margin:0; cursor:pointer;" title="Nhập file Excel (.xlsx) chứa toàn bộ đề thi">
                             📤 Import excel toàn bộ đề
                             <input type="file" name="file" accept=".xlsx" style="display:none;" onchange="handleExcelImportSelected(this, null)" />
                         </label>
                     </form>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                    <!--/* [Luồng] gửi form: POST /content/sources/{id}/activate → ContentExamController.activate() dòng 1212 */-->
+                    <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form th:if="${editable}" th:action="@{/content/sources/{id}/activate(id=${source.id})}" method="post"
                           onsubmit="return confirm('Đưa các câu đã nhập vào ngân hàng? Học viên chưa thấy đề cho tới khi Content Manager kích hoạt Full Mock.');">
+                        <!--/* [Luồng] th:disabled khoá khi: clean ← biến th:with = ${job != null and errorCount == 0} */-->
+                        <!--/* [Luồng] th:title tooltip: clean ← biến th:with = ${job != null and errorCount == 0} */-->
                         <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${!clean}"
                                 th:title="${clean} ? 'Đưa vào ngân hàng' : 'Nhập đủ câu hỏi, đáp án và file nghe. Thiếu giải thích không chặn.'">Đưa vào ngân hàng</button>
                     </form>
@@ -376,22 +623,40 @@
                 <p class="cm-muted" style="margin: 10px 0 0;">Chọn số câu bên trái. Sửa câu nào cũng được, kể cả câu không báo lỗi. Ô để trống khi lưu sẽ giữ nội dung đang có, không xóa câu khác.</p>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: hasJob ← biến th:with = ${job != null} | activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | manual ← Model "manual" (xem đầu file) */-->
             <div th:if="${hasJob and !activated and !manual and !#lists.isEmpty(sheetIssues)}" class="cm-flash info">
                 <span>i</span>
                 <span>
+                    <!--/* [Luồng] th:each lặp qua: sheetIssues ← Model "sheetIssues" (xem đầu file) */-->
                     <th:block th:each="i, st : ${sheetIssues}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: st.index ← trạng thái vòng lặp của p (index/count) */-->
+                        <!--/* [Luồng] th:text hiển thị: i.questionLabel ← phần tử của ${sheetIssues} (th:each) (sheetIssues ← Model, xem đầu file) | i.message ← phần tử của ${sheetIssues} (th:each) (sheetIssues ← Model, xem đầu file) — message được gán ở HanjaServiceImpl.importExcel() dòng 564, HanjaServiceImpl.previewImportExcel() dòng 730 … */-->
+                        <!--/* [Luồng] th:if chỉ hiện khi: st.index ← trạng thái vòng lặp của p (index/count) | st.last ← trạng thái vòng lặp của p (index/count) */-->
                         <th:block th:if="${st.index < 3}"><span th:text="${i.questionLabel() + ': ' + i.message()}">Thiếu câu</span><br th:if="${st.index < 2 and !st.last}"></th:block>
                     </th:block>
+                    <!--/* [Luồng] th:if chỉ hiện khi: sheetIssues ← Model "sheetIssues" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: sheetIssues ← Model "sheetIssues" (xem đầu file) */-->
                     <span th:if="${#lists.size(sheetIssues) > 3}" th:text="${'Còn ' + (#lists.size(sheetIssues) - 3) + ' mục cùng loại. Cứ nhập tiếp, nút ngân hàng tự bật khi đủ.'}">Còn mục khác</span>
                 </span>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: hasJob ← biến th:with = ${job != null} | activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | manual ← Model "manual" (xem đầu file) */-->
             <div class="paper" th:if="${hasJob and !activated and !manual and editSlot != null}">
                 <nav class="paper-rail" aria-label="Danh sách câu">
                     <div class="cm-muted" style="margin: 0 4px 6px;">Xanh: đã nhập. Đỏ: câu này còn thiếu. Ô đậm: đang mở.</div>
+                    <!--/* [Luồng] th:each lặp qua: slots ← Model "slots" (xem đầu file) */-->
                     <th:block th:each="p, st : ${slots}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: st.first ← trạng thái vòng lặp của p (index/count) | p.skill.name ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) — skill được gán ở ExamImportService.activate() dòng 3367, ExamImportService.activateCards() dòng 3464 … | slots ← Model "slots" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: p.skill.label ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) — skill được gán ở ExamImportService.activate() dòng 3367, ExamImportService.activateCards() dòng 3464 … */-->
                         <div class="paper-skill" th:if="${st.first or p.skill.name() != slots[st.index - 1].skill.name()}" th:text="${p.skill.label}">Nghe</div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: st.first ← trạng thái vòng lặp của p (index/count) | p.typeCode ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) — typeCode được gán ở ExamImportService.activate() dòng 3365, ExamImportService.activateCards() dòng 3463 … | slots ← Model "slots" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: p.typeCode ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) — typeCode được gán ở ExamImportService.activate() dòng 3365, ExamImportService.activateCards() dòng 3463 … | p.typeName ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) */-->
                         <div class="paper-type" th:if="${st.first or p.typeCode != slots[st.index - 1].typeCode}" th:text="${p.typeCode + ' · ' + p.typeName}">II-N1</div>
+                        <!--/* [Luồng] th:classappend thêm class theo: editSlot.key ← Model "editSlot" (xem đầu file) | p.key ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) | p.problems ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] liên kết: GET /content/sources/{id} → ContentExamController.sourceDetail() dòng 633 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | p.key ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: p.no ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 */-->
+                        <!--/* [Luồng] th:title tooltip: p.filled ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) | p.prompt ← phần tử của ${slots} (th:each) (slots ← Model, xem đầu file) — prompt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                         <a class="paper-chip"
                            th:classappend="${(editSlot.key == p.key ? 'on ' : '') + (!#lists.isEmpty(p.problems) ? 'bad' : (p.filled ? 'filled' : ''))}"
                            th:href="@{/content/sources/{id}#paper(id=${source.id}, slot=${p.key})}"
@@ -400,185 +665,307 @@
                     </th:block>
                 </nav>
 
+                <!--/* [Luồng] gửi form: POST /content/sources/{id}/paper → ContentExamController.savePaper() dòng 438 */-->
+                <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form class="cm-card paper-editor" th:action="@{/content/sources/{id}/paper(id=${source.id})}" method="post" enctype="multipart/form-data">
+                    <!--/* [Luồng] th:value giá trị: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
                     <input type="hidden" name="writing" th:value="${editSlot.writing}">
+                    <!--/* [Luồng] th:value giá trị: editSlot.skill ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                     <input type="hidden" name="skill" th:value="${editSlot.skill}">
+                    <!--/* [Luồng] th:value giá trị: editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                     <input type="hidden" name="no" th:value="${editSlot.no}">
                     <div class="cm-toolbar">
                         <div class="grow">
+                            <!--/* [Luồng] th:text hiển thị: editSlot.skill.label ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                             <h2 style="margin:0;" th:text="${editSlot.skill.label + ' ' + editSlot.no}">Nghe 1</h2>
+                            <!--/* [Luồng] th:text hiển thị: editSlot.typeCode ← Model "editSlot" (xem đầu file) — typeCode được gán ở PlacementService.save() dòng 132, PracticeService.start() dòng 158 … | editSlot.typeName ← Model "editSlot" (xem đầu file) */-->
                             <div class="cm-muted" th:text="${editSlot.typeCode + ' · ' + editSlot.typeName}">II-N1</div>
                         </div>
+                        <!--/* [Luồng] liên kết: GET /content/sources/{id}/template → ContentExamController.sourceTemplate() dòng 1309 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | editSlot.skill.name ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
+                        <!--/* [Luồng] th:title tooltip: editSlot.skill.label ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
+                        <!--/* [Luồng] th:text hiển thị: editSlot.skill.label ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                         <a th:href="@{/content/sources/{id}/template(id=${source.id}, skill=${editSlot.skill.name()})}" class="btn btn-ssak-light btn-sm" th:title="${'Tải file mẫu Excel kỹ năng ' + editSlot.skill.label}">📥 Tải mẫu<span th:text="${editSlot.skill.label}">Nghe</span></a>
+                        <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <form th:if="${editable}" method="post" enctype="multipart/form-data" style="margin:0; display:inline-block;" onsubmit="return false;">
+                            <!--/* [Luồng] th:value giá trị: editSlot.skill.name ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                             <input type="hidden" name="skill" th:value="${editSlot.skill.name()}" />
                             <label class="btn btn-ssak-outline btn-sm" style="margin:0; cursor:pointer;" title="${'Nhập file Excel cho kỹ năng ' + editSlot.skill.label}">
+                                <!--/* [Luồng] th:text hiển thị: editSlot.skill.label ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                                 📤 Import<span th:text="${editSlot.skill.label}">Nghe</span>
+                                <!--/* [Luồng] th:attr gắn thuộc tính theo: editSlot.skill.name ← Model "editSlot" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                                 <input type="file" name="file" accept=".xlsx" style="display:none;" th:attr="data-skill=${editSlot.skill.name()}" onchange="handleExcelImportSelected(this, this.getAttribute('data-skill'))" />
                             </label>
                         </form>
+                        <!--/* [Luồng] th:if chỉ hiện khi: prevKey ← Model "prevKey" do ContentExamController.sourceDetail() dòng 744 gán = at > 0 ? slots.get(at - 1).key() : null (Ô trước) */-->
+                        <!--/* [Luồng] liên kết: GET /content/sources/{id} → ContentExamController.sourceDetail() dòng 633 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | prevKey ← Model "prevKey" (xem đầu file) */-->
                         <a class="btn btn-ssak-light btn-sm" th:if="${prevKey != null}" th:href="@{/content/sources/{id}#paper(id=${source.id}, slot=${prevKey})}">Câu trước</a>
+                        <!--/* [Luồng] th:if chỉ hiện khi: nextKey ← Model "nextKey" do ContentExamController.sourceDetail() dòng 746 gán = at >= 0 && at + 1 < slots.size() ? slots.get(at + 1).key() : null (Ô sau) */-->
+                        <!--/* [Luồng] liên kết: GET /content/sources/{id} → ContentExamController.sourceDetail() dòng 633 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | nextKey ← Model "nextKey" (xem đầu file) */-->
                         <a class="btn btn-ssak-light btn-sm" th:if="${nextKey != null}" th:href="@{/content/sources/{id}#paper(id=${source.id}, slot=${nextKey})}">Câu sau</a>
                     </div>
 
+                    <!--/* [Luồng] th:if chỉ hiện khi: editSlot.problems ← Model "editSlot" (xem đầu file) */-->
                     <div th:if="${!#lists.isEmpty(editSlot.problems)}" class="cm-flash info" style="margin-top: 12px;">
                         <span>i</span>
+                        <!--/* [Luồng] th:text hiển thị: editSlot.problems ← Model "editSlot" (xem đầu file) */-->
                         <span th:text="${#strings.listJoin(editSlot.problems, ' ')}">Thiếu đáp án</span>
                     </div>
 
+                    <!--/* [Luồng] th:if chỉ hiện khi: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 | editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                     <th:block th:if="${editSlot.writing and editSlot.no >= 53}">
                         <label for="writingPassage">Đoạn văn</label>
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                        <!--/* [Luồng] th:text hiển thị: editSlot.passage ← Model "editSlot" (xem đầu file) */-->
                         <textarea id="writingPassage" name="passage" rows="4" class="form-control ko" th:disabled="${!editable}" th:text="${editSlot.passage}"></textarea>
                     </th:block>
                     <label for="prompt">Câu hỏi / đề bài (không bắt buộc)</label>
+                    <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                    <!--/* [Luồng] th:text hiển thị: editSlot.prompt ← Model "editSlot" (xem đầu file) — prompt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                     <textarea id="prompt" name="prompt" rows="4" class="form-control ko" th:disabled="${!editable}" th:text="${editSlot.prompt}"></textarea>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 | editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                     <div th:if="${editSlot.writing and editSlot.no >= 53}">
                         <label>Ảnh đề bài (không bắt buộc, chỉ của câu này)</label>
+                        <!--/* [Luồng] th:value giá trị: editSlot.chart ← Model "editSlot" (xem đầu file) */-->
                         <input type="hidden" name="chart" th:value="${editSlot.chart}">
+                        <!--/* [Luồng] th:value giá trị: editSlot.modelAnswer ← Model "editSlot" (xem đầu file) — modelAnswer được gán ở QuestionReportService.updateWritingAndResolve() dòng 399, WritingSubmissionService.submit() dòng 106 … */-->
                         <input type="hidden" name="modelAnswer" th:value="${editSlot.modelAnswer}">
+                        <!--/* [Luồng] th:value giá trị: editSlot.rubric ← Model "editSlot" (xem đầu file) — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
                         <input type="hidden" name="rubric" th:value="${editSlot.rubric}">
                         <div class="img-input-wrap" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input type="file" name="questionImage" data-question-image accept="image/png,image/jpeg,image/webp,image/gif" class="form-control" th:disabled="${!editable}" style="flex:1; min-width:180px;">
                             <button type="button" class="btn btn-ssak-light btn-sm paste-clip-btn" title="Dán ảnh từ Clipboard (hoặc nhấn Ctrl + V)" style="font-size:12px; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">📋 Dán ảnh (Ctrl+V)</button>
                             <button type="button" class="btn btn-ssak-light btn-sm remove-img-btn" title="Xóa ảnh này" style="font-size:12px; padding:4px 8px; border-radius:6px; color:#e11d48; display:none; white-space:nowrap;">✕ Xóa ảnh</button>
                         </div>
+                        <!--/* [Luồng] th:hidden hidden: editSlot.chart ← Model "editSlot" (xem đầu file) */-->
+                        <!--/* [Luồng] th:src src: editSlot.chart ← Model "editSlot" (xem đầu file) | source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <img data-image-preview th:hidden="${#strings.isEmpty(editSlot.chart) or #strings.startsWith(editSlot.chart, '[')}"
                              th:src="${!#strings.isEmpty(editSlot.chart) and !#strings.startsWith(editSlot.chart, '[')} ? @{/content/media/{s}/{f}(s=${source.id},f=${editSlot.chart})} : null"
                              alt="Ảnh của câu đang nhập" style="max-width:100%;max-height:480px;object-fit:contain;margin-top:12px">
                     </div>
 
+                    <!--/* [Luồng] th:unless ẩn khi: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
                     <div th:unless="${editSlot.writing}">
                         <label>Bốn phương án. Chọn ô tròn ở đáp án đúng.</label>
                         <div class="opt-line">
+                            <!--/* [Luồng] th:checked tích khi: editSlot.answer ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input type="radio" name="answer" value="1" th:checked="${editSlot.answer == '1' or #strings.toUpperCase(editSlot.answer) == 'A'}" th:disabled="${!editable}" aria-label="Đáp án 1">
                             <span class="mark">①</span>
+                            <!--/* [Luồng] th:value giá trị: editSlot.opt1 ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input name="opt1" class="form-control ko" th:value="${editSlot.opt1}" th:disabled="${!editable}" placeholder="Phương án ① (text, không bắt buộc)">
+                            <!--/* [Luồng] th:value giá trị: ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                             <input type="hidden" name="opt1Img" th:value="${ask?.opt1Img}">
                         </div>
                         <div class="opt-line">
+                            <!--/* [Luồng] th:checked tích khi: editSlot.answer ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input type="radio" name="answer" value="2" th:checked="${editSlot.answer == '2' or #strings.toUpperCase(editSlot.answer) == 'B'}" th:disabled="${!editable}" aria-label="Đáp án 2">
                             <span class="mark">②</span>
+                            <!--/* [Luồng] th:value giá trị: editSlot.opt2 ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input name="opt2" class="form-control ko" th:value="${editSlot.opt2}" th:disabled="${!editable}" placeholder="Phương án ② (text, không bắt buộc)">
+                            <!--/* [Luồng] th:value giá trị: ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                             <input type="hidden" name="opt2Img" th:value="${ask?.opt2Img}">
                         </div>
                         <div class="opt-line">
+                            <!--/* [Luồng] th:checked tích khi: editSlot.answer ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input type="radio" name="answer" value="3" th:checked="${editSlot.answer == '3' or #strings.toUpperCase(editSlot.answer) == 'C'}" th:disabled="${!editable}" aria-label="Đáp án 3">
                             <span class="mark">③</span>
+                            <!--/* [Luồng] th:value giá trị: editSlot.opt3 ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input name="opt3" class="form-control ko" th:value="${editSlot.opt3}" th:disabled="${!editable}" placeholder="Phương án ③ (text, không bắt buộc)">
+                            <!--/* [Luồng] th:value giá trị: ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                             <input type="hidden" name="opt3Img" th:value="${ask?.opt3Img}">
                         </div>
                         <div class="opt-line">
+                            <!--/* [Luồng] th:checked tích khi: editSlot.answer ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input type="radio" name="answer" value="4" th:checked="${editSlot.answer == '4' or #strings.toUpperCase(editSlot.answer) == 'D'}" th:disabled="${!editable}" aria-label="Đáp án 4">
                             <span class="mark">④</span>
+                            <!--/* [Luồng] th:value giá trị: editSlot.opt4 ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input name="opt4" class="form-control ko" th:value="${editSlot.opt4}" th:disabled="${!editable}" placeholder="Phương án ④ (text, không bắt buộc)">
+                            <!--/* [Luồng] th:value giá trị: ask ← phần tử của ${editAsks} (th:each) (editAsks ← Model, xem đầu file) */-->
                             <input type="hidden" name="opt4Img" th:value="${ask?.opt4Img}">
                         </div>
                     </div>
 
+                    <!--/* [Luồng] th:if chỉ hiện khi: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 | editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                     <div th:if="${editSlot.writing and editSlot.no <= 52}">
                         <label for="keys1">Đáp án chấp nhận chỗ ㉠, ngăn bằng dấu |</label>
+                        <!--/* [Luồng] th:value giá trị: editSlot.keys1 ← Model "editSlot" (xem đầu file) — keys1 được gán ở QuestionReportService.updateWritingAndResolve() dòng 400, ExamImportService.activate() dòng 3397 … */-->
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <input id="keys1" name="keys1" class="form-control ko" th:value="${editSlot.keys1}" th:disabled="${!editable}">
                         <label for="keys2">Đáp án chấp nhận chỗ ㉡</label>
+                        <!--/* [Luồng] th:value giá trị: editSlot.keys2 ← Model "editSlot" (xem đầu file) — keys2 được gán ở QuestionReportService.updateWritingAndResolve() dòng 401, ExamImportService.activate() dòng 3398 … */-->
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <input id="keys2" name="keys2" class="form-control ko" th:value="${editSlot.keys2}" th:disabled="${!editable}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                         <div th:if="${editSlot.no == 53}">
                             <label for="chart">Biểu đồ câu 53: tên file ảnh hoặc mô tả</label>
+                            <!--/* [Luồng] th:value giá trị: editSlot.chart ← Model "editSlot" (xem đầu file) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                             <input id="chart" name="chart" class="form-control" th:value="${editSlot.chart}" th:disabled="${!editable}" list="media-names">
                         </div>
                         <label for="modelAnswer">Bài mẫu</label>
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                        <!--/* [Luồng] th:text hiển thị: editSlot.modelAnswer ← Model "editSlot" (xem đầu file) — modelAnswer được gán ở QuestionReportService.updateWritingAndResolve() dòng 399, WritingSubmissionService.submit() dòng 106 … */-->
                         <textarea id="modelAnswer" name="modelAnswer" rows="4" class="form-control ko" th:disabled="${!editable}" th:text="${editSlot.modelAnswer}"></textarea>
                         <label for="rubric">Ghi chú chấm</label>
+                        <!--/* [Luồng] th:value giá trị: editSlot.rubric ← Model "editSlot" (xem đầu file) — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <input id="rubric" name="rubric" class="form-control" th:value="${editSlot.rubric}" th:disabled="${!editable}">
                     </div>
 
+                    <!--/* [Luồng] th:unless ẩn khi: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 | editSlot.no ← Model "editSlot" (xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                     <th:block th:unless="${editSlot.writing and editSlot.no >= 53}">
                         <label for="explanation">Giải thích tiếng Việt <span style="font-weight: 600;">(điền sau cũng được, không chặn)</span></label>
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                        <!--/* [Luồng] th:text hiển thị: editSlot.explanation ← Model "editSlot" (xem đầu file) — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … */-->
                         <textarea id="explanation" name="explanation" rows="3" class="form-control" th:disabled="${!editable}" th:text="${editSlot.explanation}"></textarea>
                     </th:block>
 
+                    <!--/* [Luồng] th:unless ẩn khi: editSlot.writing ← Model "editSlot" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
+                    <!--/* [Luồng] th:open open: editSlot.audio ← Model "editSlot" (xem đầu file) | editSlot.script ← Model "editSlot" (xem đầu file) | editSlot.passage ← Model "editSlot" (xem đầu file) */-->
                     <details th:unless="${editSlot.writing}" th:open="${editSlot.audio != '' or editSlot.script != '' or editSlot.passage != '' or editSlot.image != ''}">
                         <summary>File nghe, lời thoại, đoạn văn, ảnh</summary>
                         <p class="cm-muted">Câu trong cùng một bài nhìn thấy chung file nghe và đoạn văn. Xóa trắng một ô rồi lưu sẽ không xóa nội dung cũ.</p>
                         <label for="audio">File nghe</label>
+                        <!--/* [Luồng] th:value giá trị: editSlot.audio ← Model "editSlot" (xem đầu file) */-->
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <input id="audio" name="audio" class="form-control" list="media-names" th:value="${editSlot.audio}" th:disabled="${!editable}" placeholder="vi-du-nghe.mp3">
+                        <!--/* [Luồng] th:if chỉ hiện khi: editSlot.audio ← Model "editSlot" (xem đầu file) */-->
+                        <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | editSlot.audio ← Model "editSlot" (xem đầu file) */-->
                         <audio th:if="${editSlot.audio != ''}" controls preload="metadata" style="width: 100%; margin-top: 8px;"
                                th:src="@{/content/media/{s}/{f}(s=${source.id}, f=${editSlot.audio})}">
+                            <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | editSlot.audio ← Model "editSlot" (xem đầu file) */-->
                             <source th:src="@{/content/media/{s}/{f}(s=${source.id}, f=${editSlot.audio})}" type="audio/mpeg">
                         </audio>
                         <label for="image">Ảnh</label>
+                        <!--/* [Luồng] th:value giá trị: editSlot.image ← Model "editSlot" (xem đầu file) */-->
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                         <input id="image" name="image" class="form-control" list="media-names" th:value="${editSlot.image}" th:disabled="${!editable}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: editSlot.image ← Model "editSlot" (xem đầu file) */-->
+                        <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | editSlot.image ← Model "editSlot" (xem đầu file) */-->
                         <img th:if="${editSlot.image != ''}" alt="Ảnh của câu" style="max-width: 100%; margin-top: 8px; border-radius: 12px;"
                              th:src="@{/content/media/{s}/{f}(s=${source.id}, f=${editSlot.image})}">
                         <label for="script">Lời thoại</label>
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                        <!--/* [Luồng] th:text hiển thị: editSlot.script ← Model "editSlot" (xem đầu file) */-->
                         <textarea id="script" name="script" rows="3" class="form-control ko" th:disabled="${!editable}" th:text="${editSlot.script}"></textarea>
                         <label for="passage">Đoạn văn</label>
+                        <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
+                        <!--/* [Luồng] th:text hiển thị: editSlot.passage ← Model "editSlot" (xem đầu file) */-->
                         <textarea id="passage" name="passage" rows="4" class="form-control ko" th:disabled="${!editable}" th:text="${editSlot.passage}"></textarea>
                     </details>
+                    <!--/* [Luồng] th:unless ẩn khi: writingEntry ← biến th:with = ${manual ? (entrySkill != null and entrySkill.name() == 'WRITING') : (editSlot != null and editSlot.writing)} */-->
                     <datalist id="media-names" th:unless="${writingEntry}">
+                        <!--/* [Luồng] th:each lặp qua: media ← Model "media" (xem đầu file) */-->
+                        <!--/* [Luồng] th:value giá trị: m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                         <option th:each="m : ${media}" th:value="${m.filename}"></option>
                     </datalist>
 
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                     <div class="cm-toolbar" style="margin-top: 16px;" th:if="${editable}">
                         <button class="btn btn-ssak-primary btn-sm" type="submit" name="andNext" value="false">Lưu câu này</button>
+                        <!--/* [Luồng] th:if chỉ hiện khi: nextKey ← Model "nextKey" (xem đầu file) */-->
                         <button class="btn btn-ssak-outline btn-sm" type="submit" name="andNext" value="true" th:if="${nextKey != null}">Lưu và sang câu sau</button>
                     </div>
+                    <!--/* [Luồng] th:unless ẩn khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                     <p class="cm-muted" th:unless="${editable}" style="margin-top: 12px;">Bạn đang ở chế độ xem.</p>
                 </form>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} | entrySkill ← Model "entrySkill" (xem đầu file) | entrySkill.name ← Model "entrySkill" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
             <details class="cm-card" id="tools" th:if="${!activated and (entrySkill == null or entrySkill.name() == 'LISTENING')}" open>
+                <!--/* [Luồng] th:text hiển thị: media ← Model "media" (xem đầu file) */-->
                 <summary style="font-weight: 800; cursor: pointer; font-size: 15px;">📁 Tệp đính kèm đã tải lên (<span id="mediaFileCount" th:text="${#lists.size(media)}">0</span> file)</summary>
                 <p class="cm-muted" style="margin-top: 8px;">File âm thanh (.mp3) và hình ảnh đã tải lên phục vụ bài nghe hoặc câu đọc/viết có ảnh minh họa.</p>
                 
                 <!-- Thanh công cụ xóa nhanh hàng loạt / toàn bộ -->
+                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                 <div style="display:flex; gap:8px; align-items:center; margin: 12px 0 8px;" th:if="${editable}">
                     <button type="button" class="btn btn-ssak-light btn-sm" id="btnDeleteSelectedMedia"
                             style="color:#e11d48; border-color:#fca5a5; display:none;"
                             onclick="deleteSelectedMedia()">
                         🗑 Xóa file đã chọn (<span id="selectedMediaCount">0</span>)
                     </button>
+                    <!--/* [Luồng] th:if chỉ hiện khi: media ← Model "media" (xem đầu file) */-->
                     <button type="button" class="btn btn-ssak-light btn-sm" style="color:#e11d48; border-color:#fca5a5;"
                             th:if="${not #lists.isEmpty(media)}"
                             onclick="deleteAllMedia()">
+                        <!--/* [Luồng] th:text hiển thị: media ← Model "media" (xem đầu file) */-->
                         💥 Xóa toàn bộ file (<span th:text="${#lists.size(media)}">0</span> file)
                     </button>
                 </div>
 
                 <div class="cm-table-wrap" style="margin-top: 8px;">
+                    <!--/* [Luồng] gửi form: POST /content/sources/{id}/media/delete-batch → ContentExamController.deleteMediaBatch() dòng 1131 */-->
+                    <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form id="bulkMediaDeleteForm" th:action="@{/content/sources/{id}/media/delete-batch(id=${source.id})}" method="post">
                         <table class="cm-table">
                             <thead>
                                 <tr>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <th th:if="${editable}" style="width:36px; text-align:center;">
+                                        <!--/* [Luồng] th:disabled khoá khi: media ← Model "media" (xem đầu file) */-->
                                         <input type="checkbox" id="selectAllMediaCb" onchange="toggleSelectAllMedia(this)" title="Chọn tất cả" th:disabled="${#lists.isEmpty(media)}">
                                     </th>
                                     <th>File</th>
                                     <th>Loại</th>
                                     <th>Dung lượng</th>
                                     <th>Nghe / xem</th>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                     <th th:if="${editable}"></th>
                                 </tr>
                             </thead>
                             <tbody id="mediaTableBody">
+                            <!--/* [Luồng] th:if chỉ hiện khi: media ← Model "media" (xem đầu file) */-->
                             <tr th:if="${#lists.isEmpty(media)}" id="emptyMediaRow">
+                                <!--/* [Luồng] th:colspan colspan: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                 <td th:colspan="${editable ? 6 : 5}" style="text-align:center; padding: 28px 16px; color:#64748b; font-style:italic;">
                                     Chưa có tệp đính kèm nào được tải lên cho nguồn đề này.
                                 </td>
                             </tr>
+                            <!--/* [Luồng] th:each lặp qua: media ← Model "media" (xem đầu file) */-->
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … | m.id ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <tr th:each="m : ${media}" th:attr="data-filename=${m.filename}, data-mid=${m.id}">
+                                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                 <td th:if="${editable}" style="text-align:center;">
+                                    <!--/* [Luồng] th:value giá trị: m.id ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                     <input type="checkbox" name="mediaIds" th:value="${m.id}" class="media-row-cb" onchange="onMediaCbChange()">
                                 </td>
+                                <!--/* [Luồng] th:text hiển thị: m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                                 <td class="code" th:text="${m.filename}">L01.mp3</td>
+                                <!--/* [Luồng] th:classappend thêm class theo: m.kind.name ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — kind được gán ở ExamImportService.confirmBulkAudio() dòng 1875, ExamImportService.storeOne() dòng 2138 … */-->
+                                <!--/* [Luồng] th:text hiển thị: m.kind.name ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — kind được gán ở ExamImportService.confirmBulkAudio() dòng 1875, ExamImportService.storeOne() dòng 2138 … */-->
                                 <td><span class="pill" th:classappend="${m.kind.name() == 'AUDIO'} ? 'pill-sky' : 'pill-honey'" th:text="${m.kind.name() == 'AUDIO'} ? 'Âm thanh' : 'Ảnh'">Âm thanh</span></td>
+                                <!--/* [Luồng] th:text hiển thị: m.sizeBytes ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — sizeBytes được gán ở ExamImportService.confirmBulkAudio() dòng 1876, ExamImportService.storeOne() dòng 2139 … */-->
                                 <td th:text="${m.sizeBytes >= 1048576} ? ${#numbers.formatDecimal(m.sizeBytes / 1048576.0, 1, 2) + ' MB'} : ${#numbers.formatDecimal(m.sizeBytes / 1024.0, 1, 1) + ' KB'}">1.2 MB</td>
                                 <td>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: m.kind.name ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — kind được gán ở ExamImportService.confirmBulkAudio() dòng 1875, ExamImportService.storeOne() dòng 2138 … */-->
+                                    <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                                     <audio th:if="${m.kind.name() == 'AUDIO'}" controls preload="metadata" style="height: 32px; max-width: 260px;"
                                            th:src="@{/content/media/{s}/{f}(s=${source.id}, f=${m.filename})}">
+                                        <!--/* [Luồng] th:src src: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                                         <source th:src="@{/content/media/{s}/{f}(s=${source.id}, f=${m.filename})}" type="audio/mpeg">
                                     </audio>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: m.kind.name ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — kind được gán ở ExamImportService.confirmBulkAudio() dòng 1875, ExamImportService.storeOne() dòng 2138 … */-->
+                                    <!--/* [Luồng] liên kết: GET /content/media/{s}/{f} → ContentExamController.media() dòng 1354 */-->
+                                    <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                                     <a th:if="${m.kind.name() == 'IMAGE'}" target="_blank" th:href="@{/content/media/{s}/{f}(s=${source.id}, f=${m.filename})}">Mở ảnh</a>
                                 </td>
+                                <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
                                 <td th:if="${editable}">
+                                    <!--/* [Luồng] th:data-sid dữ liệu: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                    <!--/* [Luồng] th:data-mid dữ liệu: m.id ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                    <!--/* [Luồng] th:data-filename dữ liệu: m.filename ← phần tử của ${media} (th:each) (media ← Model, xem đầu file) — filename được gán ở ExamImportService.confirmBulkAudio() dòng 1874, ExamImportService.storeOne() dòng 2137 … */-->
                                     <button class="btn btn-ssak-light btn-sm" type="button"
                                             th:data-sid="${source.id}" th:data-mid="${m.id}" th:data-filename="${m.filename}" onclick="deleteSingleMedia(this.dataset.sid, this.dataset.mid, this.dataset.filename)">Xóa</button>
                                 </td>
@@ -589,12 +976,21 @@
                 </div>
             </details>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: activated ← biến th:with = ${source.status.name() == 'ACTIVE'} */-->
             <th:block th:if="${activated}">
+                <!--/* [Luồng] th:unless ẩn khi: sourceExams ← Model "sourceExams" do ContentExamController.sourceDetail() dòng 716 gán = ExamComposerService.library("DRAFT", null, null).stream() (đưa "sourceExams" sang view (lấy từ composer.library())) */-->
                 <div class="cm-card" th:unless="${#lists.isEmpty(sourceExams)}">
                     <h2>Full Mock nháp từ bộ đề này</h2>
+                    <!--/* [Luồng] th:each lặp qua: sourceExams ← Model "sourceExams" (xem đầu file) */-->
                     <div class="cm-toolbar" style="margin-top: 10px;" th:each="e : ${sourceExams}">
+                        <!--/* [Luồng] liên kết: GET /content/exams/{id} → ContentExamController.composerPage() dòng 1445 */-->
+                        <!--/* [Luồng] th:href href: e.id ← phần tử của ${sourceExams} (th:each) (sourceExams ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                        <!--/* [Luồng] th:text hiển thị: e.code ← phần tử của ${sourceExams} (th:each) (sourceExams ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … | e.name ← phần tử của ${sourceExams} (th:each) (sourceExams ← Model, xem đầu file) — name được gán ở ExamComposerService.newFullMock() dòng 183, ExamComposerService.updateSettings() dòng 532 … */-->
                         <a class="code" th:href="@{/content/exams/{id}(id=${e.id})}" th:text="${e.code + ' · ' + e.name}">EX0001</a>
+                        <!--/* [Luồng] th:text hiển thị: e.status.name ← phần tử của ${sourceExams} (th:each) (sourceExams ← Model, xem đầu file) — status được gán ở ExamComposerService.newFullMock() dòng 184, ExamComposerService.releaseLegacyPendingExams() dòng 599 … */-->
                         <span class="pill pill-honey" th:text="${e.status.name() == 'DRAFT'} ? 'Nháp' : 'Chờ duyệt'">Nháp</span>
+                        <!--/* [Luồng] liên kết: GET /content/exams/{id} → ContentExamController.composerPage() dòng 1445 */-->
+                        <!--/* [Luồng] th:href href: e.id ← phần tử của ${sourceExams} (th:each) (sourceExams ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <a class="btn btn-ssak-primary btn-sm" th:href="@{/content/exams/{id}(id=${e.id})}">Mở trình soạn đề</a>
                     </div>
                 </div>
@@ -604,22 +1000,34 @@
                             <h2>Câu đã vào ngân hàng</h2>
                             <div class="cm-muted">Sửa chính tả hoặc giải thích trong ngân hàng câu hỏi. File nghe và đoạn văn của bài giữ nguyên.</div>
                         </div>
+                        <!--/* [Luồng] liên kết: GET /content/questions → ContentExamController.questions() dòng 1696 */-->
+                        <!--/* [Luồng] th:href href: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <a class="btn btn-ssak-outline btn-sm" th:href="@{/content/questions(source=${source.id})}">Mở ngân hàng</a>
                     </div>
                     <div class="cm-table-wrap" style="margin-top: 12px; max-height: 420px; overflow-y: auto;">
                         <table class="cm-table">
                             <thead><tr><th>Mã</th><th>Câu gốc</th><th>Dạng</th><th>Nội dung</th></tr></thead>
                             <tbody>
+                            <!--/* [Luồng] th:each lặp qua: createdQuestions ← Model "createdQuestions" do ContentExamController.sourceDetail() dòng 714 gán = ExamImportService.questionsOf(id) (đưa "createdQuestions" sang view (lấy từ importService.questionsOf())) */-->
                             <tr th:each="q : ${createdQuestions}">
+                                <!--/* [Luồng] th:text hiển thị: q.code ← phần tử của ${createdQuestions} (th:each) (createdQuestions ← Model, xem đầu file) — code được gán ở ExamImportService.activate() dòng 3384, ExamImportService.activateCards() dòng 3453 */-->
                                 <td class="code" th:text="${q.code}">E0001</td>
+                                <!--/* [Luồng] th:text hiển thị: q.skill.label ← phần tử của ${createdQuestions} (th:each) (createdQuestions ← Model, xem đầu file) — skill được gán ở ExamImportService.activate() dòng 3367, ExamImportService.activateCards() dòng 3464 … | q.originalNo ← phần tử của ${createdQuestions} (th:each) (createdQuestions ← Model, xem đầu file) — originalNo được gán ở ExamImportService.activate() dòng 3368, ExamImportService.activateCards() dòng 3488 */-->
                                 <td style="white-space: nowrap;" th:text="${q.skill.label + ' ' + q.originalNo}">Nghe 1</td>
+                                <!--/* [Luồng] th:text hiển thị: q.templateCode ← phần tử của ${createdQuestions} (th:each) (createdQuestions ← Model, xem đầu file) — templateCode được gán ở ExamImportService.activateCards() dòng 3485 | q.typeCode ← phần tử của ${createdQuestions} (th:each) (createdQuestions ← Model, xem đầu file) — typeCode được gán ở ExamImportService.activate() dòng 3365, ExamImportService.activateCards() dòng 3463 … */-->
                                 <td><span class="pill pill-sky" th:text="${q.templateCode != null ? q.templateCode : q.typeCode}">II-N1</span></td>
+                                <!--/* [Luồng] th:text hiển thị: q.promptKo ← phần tử của ${createdQuestions} (th:each) (createdQuestions ← Model, xem đầu file) — promptKo được gán ở ExamImportService.activate() dòng 3370, ExamImportService.activateCards() dòng 3442 */-->
                                 <td class="ko" th:text="${#strings.abbreviate(q.promptKo, 90)}">ΓÇª</td>
                             </tr>
+                            <!--/* [Luồng] th:each lặp qua: createdWriting ← Model "createdWriting" do ContentExamController.sourceDetail() dòng 715 gán = ExamImportService.writingOf(id) (đưa "createdWriting" sang view (lấy từ importService.writingOf())) */-->
                             <tr th:each="w : ${createdWriting}">
+                                <!--/* [Luồng] th:text hiển thị: w.code ← phần tử của ${createdWriting} (th:each) (createdWriting ← Model, xem đầu file) — code được gán ở ExamImportService.activate() dòng 3384, ExamImportService.activateCards() dòng 3453 */-->
                                 <td class="code" th:text="${w.code}">W0001</td>
+                                <!--/* [Luồng] th:text hiển thị: w.no ← phần tử của ${createdWriting} (th:each) (createdWriting ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 */-->
                                 <td th:text="${'Viß║┐t ' + w.no}">Viết 51</td>
+                                <!--/* [Luồng] th:text hiển thị: w.typeCode ← phần tử của ${createdWriting} (th:each) (createdWriting ← Model, xem đầu file) — typeCode được gán ở ExamImportService.activate() dòng 3365, ExamImportService.activateCards() dòng 3463 … */-->
                                 <td><span class="pill pill-honey" th:text="${w.typeCode()}">II-V1</span></td>
+                                <!--/* [Luồng] th:text hiển thị: w.promptKo ← phần tử của ${createdWriting} (th:each) (createdWriting ← Model, xem đầu file) — promptKo được gán ở ExamImportService.activate() dòng 3370, ExamImportService.activateCards() dòng 3442 */-->
                                 <td class="ko" th:text="${#strings.abbreviate(w.promptKo, 90)}">…</td>
                             </tr>
                             </tbody>
@@ -628,25 +1036,35 @@
                 </div>
             </th:block>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: history ← Model "history" do ContentExamController.sourceDetail() dòng 690 gán = ExamImportService.jobHistory(id) (Lịch sử các lần nhập) */-->
             <details class="cm-card" th:if="${#lists.size(history) > 1}">
                 <summary style="font-weight: 800; cursor: pointer;">Lịch sử file đã đổ</summary>
                 <table class="cm-table" style="margin-top: 8px;">
                     <thead><tr><th>File</th><th>Trạng thái</th><th>Lỗi / cảnh báo</th><th>Thời gian</th></tr></thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: history ← Model "history" (xem đầu file) */-->
                     <tr th:each="h : ${history}">
+                        <!--/* [Luồng] th:text hiển thị: h.fileName ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — fileName được gán ở ExamImportService.uploadExcel() dòng 261, ExamImportService.uploadSkillExcel() dòng 344 … */-->
                         <td th:text="${h.fileName}">de.xlsx</td>
                         <td>
+                            <!--/* [Luồng] th:classappend thêm class theo: h.status.name ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — status được gán ở ExamImportService.uploadExcel() dòng 247, ExamImportService.uploadSkillExcel() dòng 339 … */-->
+                            <!--/* [Luồng] th:text hiển thị: h.status.name ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — status được gán ở ExamImportService.uploadExcel() dòng 247, ExamImportService.uploadSkillExcel() dòng 339 … */-->
                             <span class="pill" th:classappend="${h.status.name() == 'SUPERSEDED'} ? 'pill-gray' : (${h.status.name() == 'HAS_ERRORS'} ? 'pill-peach' : 'pill-mint')"
                                   th:text="${h.status.name() == 'SUPERSEDED'} ? 'Đã thay' : (${h.status.name() == 'HAS_ERRORS'} ? 'Có lỗi' : (${h.status.name() == 'ACTIVATED'} ? 'Đã kích hoạt' : 'Hợp lệ'))">Hợp lệ</span>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: h.errorCount ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — errorCount được gán ở ExamImportService.runValidation() dòng 2448, ExamImportService.applyManualResult() dòng 2906 | h.warningCount ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — warningCount được gán ở ExamImportService.runValidation() dòng 2449, ExamImportService.applyManualResult() dòng 2907 */-->
                         <td th:text="${h.errorCount + ' / ' + h.warningCount}">0 / 0</td>
+                        <!--/* [Luồng] th:text hiển thị: h.createdAt ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — createdAt được gán ở OperationService.getReviews() dòng 193, UserService.mapToDTO() dòng 757 … */-->
                         <td th:text="${#temporals.format(h.createdAt, 'dd/MM/yyyy HH:mm')}">>—<</td>
                     </tr>
                     </tbody>
                 </table>
             </details>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and source.status.name() != 'ACTIVE'} */-->
             <div th:if="${editable}" class="cm-toolbar">
+                <!--/* [Luồng] gửi form: POST /content/sources/{id}/delete → ContentExamController.deleteSource() dòng 1256 */-->
+                <!--/* [Luồng] th:action action: source.id ← Model "source" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form th:action="@{/content/sources/{id}/delete(id=${source.id})}" method="post" onsubmit="return confirm('Xóa bộ đề nháp này và mọi câu đang nhập?');">
                     <button class="btn btn-ssak-light btn-sm" type="submit">Xóa bộ đề nháp</button>
                 </form>
@@ -937,6 +1355,7 @@
         formData.append('files', file);
         if (progressEl) progressEl.style.display = '';
         var sourceId = getSourceId();
+        // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
         fetch('/content/sources/' + sourceId + '/media/inline', { method: 'POST', body: formData })
             .then(function(r){ return r.json(); })
             .then(function(data){
@@ -1003,6 +1422,7 @@
             var formData = new FormData();
             formData.append('filename', oldName);
             if (cardId) formData.append('cardId', cardId);
+            // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
             fetch('/content/sources/' + sourceId + '/media/clear-card-audio', {
                 method: 'POST',
                 body: formData
@@ -1473,6 +1893,7 @@ function handleExcelImportSelected(fileInput, skill) {
         formData.append('skill', skill);
     }
 
+    // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
     fetch('/content/sources/' + sourceId + '/excel/pre-check', {
         method: 'POST',
         body: formData
@@ -1657,6 +2078,7 @@ function confirmExcelImport() {
     const formData = new FormData();
     formData.append('token', currentImportToken);
 
+    // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
     fetch('/content/sources/' + sourceId + '/excel/confirm', {
         method: 'POST',
         body: formData
@@ -1688,6 +2110,7 @@ function closeExcelPreCheckModal(alreadyConfirmed) {
         const sourceId = getSourceId();
         const tokenToCancel = currentImportToken;
         currentImportToken = null;
+        // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
         fetch('/content/sources/' + sourceId + '/excel/cancel?token=' + encodeURIComponent(tokenToCancel), {
             method: 'POST'
         }).catch(() => {});
@@ -1713,6 +2136,7 @@ function handleBulkAudioSelected(input) {
     const formData = new FormData();
     formData.append('file', file);
 
+    // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
     fetch('/content/sources/' + sourceId + '/listening/bulk-audio/pre-check', {
         method: 'POST',
         body: formData
@@ -1819,6 +2243,7 @@ function confirmBulkAudioImport() {
     const formData = new FormData();
     formData.append('token', currentBulkAudioToken);
 
+    // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
     fetch('/content/sources/' + sourceId + '/listening/bulk-audio/confirm', {
         method: 'POST',
         body: formData
@@ -1856,6 +2281,7 @@ function closeBulkAudioPreCheckModal(alreadyConfirmed) {
         const sourceId = getSourceId();
         const tokenToCancel = currentBulkAudioToken;
         currentBulkAudioToken = null;
+        // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
         fetch('/content/sources/' + sourceId + '/listening/bulk-audio/cancel?token=' + encodeURIComponent(tokenToCancel), {
             method: 'POST'
         }).catch(() => {});

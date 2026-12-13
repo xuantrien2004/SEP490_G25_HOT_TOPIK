@@ -1,26 +1,36 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/special.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Đặc thù tiếng Hàn · HOT TOPIK')}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0; padding: 0;">
 
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
 <main style="max-width: 1380px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box;">
 
     <!-- 4 TOP TABS -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px;">
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
         <a th:href="@{/ly-thuyet}" class="theory-tab-link">
             <div class="theory-tab-icon" style="background: #E8F5E9; color: #2E7D67;">가</div>
             <div><span class="theory-tab-title">Từ vựng</span><span class="theory-tab-sub">Theo chủ đề · flashcard · quiz</span></div>
         </a>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
         <a th:href="@{/ly-thuyet(tab='grammar')}" class="theory-tab-link">
             <div class="theory-tab-icon" style="background: #EBF3F8; color: #2B6CB0;">문</div>
             <div><span class="theory-tab-title">Ngữ pháp</span><span class="theory-tab-sub">Theo nhóm chức năng</span></div>
         </a>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet/han-viet → TheoryController.hanja() dòng 347 */-->
         <a th:href="@{/ly-thuyet/han-viet}" class="theory-tab-link">
             <div class="theory-tab-icon" style="background: #FDF2EB; color: #C05621;">學</div>
             <div><span class="theory-tab-title">Cầu nối Hán Việt</span><span class="theory-tab-sub">Gốc chữ Hán</span></div>
         </a>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet/dac-thu → TheoryController.special() dòng 372 */-->
         <a th:href="@{/ly-thuyet/dac-thu}" class="theory-tab-link active">
             <div class="theory-tab-icon" style="background: #FEF9E7; color: #B7791F;">한</div>
             <div><span class="theory-tab-title">Đặc thù tiếng Hàn</span><span class="theory-tab-sub">Biến âm, ngữ pháp dễ nhầm</span></div>
@@ -63,6 +73,7 @@
 
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <style>

@@ -21,6 +21,7 @@ public class PlanVersionService { // khai báo class PlanVersionService
     private final SubscriptionPlanFeatureRepository planFeatures; // quyền lợi gói
 
     // ===== CONSTRUCTOR: Spring truyền 3 repository =====
+    // [Luồng] Constructor: Spring tự tạo bean PlanVersionService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public PlanVersionService(SubscriptionPlanVersionRepository versions, SubscriptionFeatureRepository features, // constructor PlanVersionService
                               SubscriptionPlanFeatureRepository planFeatures) { // planFeatures = quyền lợi gói
         this.versions = versions; // gán versions do Spring truyền vào
@@ -33,7 +34,7 @@ public class PlanVersionService { // khai báo class PlanVersionService
     // Gọi từ SubscriptionPlanService.submitDraft(), currentFeatureCodes(), createVersion()
     // Quyền lợi mặc định theo loại gói: Free = quyền lợi FREE; Premium = FREE + PREMIUM (chỉ những quyền lợi đang bật).
     public List<String> defaultFeatureCodes(PlanTier tier) { // tier = FREE / PREMIUM
-        return features.findByActiveTrueOrderBySortOrderAscIdAsc().stream() // quyền lợi đang bật
+        return features.findByActiveTrueOrderBySortOrderAscIdAsc().stream() // quyền lợi đang bật → SubscriptionFeatureRepository.findByActiveTrueOrderBySortOrderAscIdAsc() dòng 19
                 .filter(f -> f.getTier() == PlanTier.FREE || tier == PlanTier.PREMIUM) // Free, hoặc mọi quyền lợi nếu gói Premium
                 .map(SubscriptionFeature::getCode) // lấy mã
                 .collect(Collectors.toList()); // danh sách
@@ -43,11 +44,11 @@ public class PlanVersionService { // khai báo class PlanVersionService
     // Gọi từ SubscriptionPlanService.requestPriceChange()
     // Mã quyền lợi của phiên bản gói hiện hành (gói chưa duyệt lần nào thì lấy quyền lợi mặc định).
     public List<String> currentFeatureCodes(SubscriptionPlan plan) { // plan = gói
-        if (plan.getCurrentVersionNo() <= 0) return defaultFeatureCodes(plan.getTier()); // chưa có phiên bản -> mặc định
-        return versions.findByPlan_IdAndVersionNumber(plan.getId(), plan.getCurrentVersionNo()) // phiên bản hiện tại
-                .map(v -> planFeatures.findActiveByVersionIds(List.of(v.getId())).stream() // quyền lợi của phiên bản
+        if (plan.getCurrentVersionNo() <= 0) return defaultFeatureCodes(plan.getTier()); // chưa có phiên bản -> mặc định → PlanVersionService.defaultFeatureCodes() dòng 36
+        return versions.findByPlan_IdAndVersionNumber(plan.getId(), plan.getCurrentVersionNo()) // phiên bản hiện tại → SubscriptionPlanVersionRepository.findByPlan_IdAndVersionNumber() dòng 22
+                .map(v -> planFeatures.findActiveByVersionIds(List.of(v.getId())).stream() // quyền lợi của phiên bản → SubscriptionPlanFeatureRepository.findActiveByVersionIds() dòng 19
                         .map(pf -> pf.getFeature().getCode()).collect(Collectors.toList())) // lấy mã
-                .orElseGet(() -> defaultFeatureCodes(plan.getTier())); // không tìm thấy -> mặc định
+                .orElseGet(() -> defaultFeatureCodes(plan.getTier())); // không tìm thấy -> mặc định → PlanVersionService.defaultFeatureCodes() dòng 36
     }
 
     // ===== TẠO PHIÊN BẢN GÓI MỚI =====
@@ -62,11 +63,11 @@ public class PlanVersionService { // khai báo class PlanVersionService
         v.setDescription(plan.getDescription()); // mô tả
         v.setPrice(plan.getPrice()); // giá
         v.setDurationDays(plan.getDurationDays()); // số ngày
-        v.setEffectiveAt(PaymentDateTimeUtil.now()); // hiệu lực từ bây giờ
+        v.setEffectiveAt(PaymentDateTimeUtil.now()); // hiệu lực từ bây giờ → PaymentDateTimeUtil.now() dòng 23
         v.setCreatedBy(actorName); // người tạo
         versions.save(v); // INSERT phiên bản
-        List<String> codes = featureCodes == null || featureCodes.isEmpty() ? defaultFeatureCodes(plan.getTier()) : featureCodes; // không truyền quyền lợi -> mặc định
-        for (SubscriptionFeature f : features.findByCodeIn(codes)) { // duyệt quyền lợi theo mã
+        List<String> codes = featureCodes == null || featureCodes.isEmpty() ? defaultFeatureCodes(plan.getTier()) : featureCodes; // không truyền quyền lợi -> mặc định → PlanVersionService.defaultFeatureCodes() dòng 36
+        for (SubscriptionFeature f : features.findByCodeIn(codes)) { // duyệt quyền lợi theo mã → SubscriptionFeatureRepository.findByCodeIn() dòng 25
             if (f.getTier() == PlanTier.PREMIUM && plan.getTier() != PlanTier.PREMIUM) continue; // gói Free không nhận quyền lợi Premium
             SubscriptionPlanFeature pf = new SubscriptionPlanFeature(); // liên kết mới
             pf.setPlanVersion(v); // phiên bản

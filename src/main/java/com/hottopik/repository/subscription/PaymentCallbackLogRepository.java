@@ -9,5 +9,6 @@ import java.util.List; // kiểu List
 // Dùng ở PaymentCallbackLogService, BillingPageSupport
 public interface PaymentCallbackLogRepository extends JpaRepository<PaymentCallbackLog, Long> { // kế thừa CRUD sẵn
 
+    // [Luồng] Gọi từ: BillingPageSupport.transactionDetail() dòng 121
     List<PaymentCallbackLog> findTop20ByOrderCodeOrderByReceivedAtDesc(String orderCode); // 20 callback mới nhất của 1 đơn
 }

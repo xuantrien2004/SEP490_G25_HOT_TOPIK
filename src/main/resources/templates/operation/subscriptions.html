@@ -1,91 +1,154 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/operation/subscriptions.html =====
+  Trang này được render khi trình duyệt gọi: OperationSubscriptionController.list() dòng 91 [GET /operation/subscriptions] → controller trả về view "operation/subscriptions" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - plans ← OperationSubscriptionController.list() dòng 98 gán = SubscriptionPlanService.search(q, st, page, 10) (Gọi SubscriptionPlanService.search() dòng 95: tìm gói theo từ khóa + trạng thái, trang page, 10 dòng/trang)
+  - summary ← OperationSubscriptionController.list() dòng 100 gán = SubscriptionPlanService.summary() dòng 107 (Gọi SubscriptionPlanService.summary() dòng 107: số gói theo từng trạng thái)
+  - planStatuses ← OperationSubscriptionController.list() dòng 102 gán = SubscriptionPlanStatus.values() (Mọi trạng thái cho ô lọc)
+  - q ← OperationSubscriptionController.list() dòng 104 gán = q == null ? "" : q (Giữ lại từ khóa đã nhập)
+  - statusFilter ← OperationSubscriptionController.list() dòng 106 gán = st == null ? "" : st.name() (Giữ lại trạng thái đang lọc)
+  - readOnly ← OperationSubscriptionController.list() dòng 108 gán = false (Cho phép thao tác (không phải chế độ chỉ xem))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-admin">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/billing.html dòng 40 */-->
     <aside th:replace="~{fragments/billing :: sidebar}"></aside>
     <main class="bl-main">
+        <!--/* [Luồng] th:href href: portal ← biến Model (không tìm thấy controller đặt biến này) */-->
+        <!--/* [Luồng] th:text hiển thị: portal ← biến Model (không tìm thấy controller đặt biến này) */-->
         <div class="bl-crumb"><a th:href="@{'/' + ${portal}}" th:text="${portal == 'admin' ? 'Admin' : 'Vận hành'}">Vận hành</a> › Gói học</div>
         <div class="bl-header">
             <div>
                 <h1 class="bl-title">Quản lý gói học</h1>
+                <!--/* [Luồng] th:text hiển thị: readOnly ← Model "readOnly" do OperationSubscriptionController.list() dòng 108 gán = false (Cho phép thao tác (không phải chế độ chỉ xem)) */-->
                 <p class="bl-subtitle" th:text="${readOnly} ? 'Xem toàn bộ gói học.' : 'Thay đổi thông tin, giá gói hoặc trạng thái được áp dụng trực tiếp và ghi lại trong Nhật ký kiểm toán.'"></p>
             </div>
+            <!--/* [Luồng] th:unless ẩn khi: readOnly ← Model "readOnly" (xem đầu file) */-->
+            <!--/* [Luồng] liên kết: GET /operation/subscriptions/create → OperationSubscriptionController.createForm() dòng 116 */-->
             <a th:unless="${readOnly}" th:href="@{/operation/subscriptions/create}" class="bl-btn primary">＋ Tạo bản nháp gói học</a>
         </div>
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
 
         <div class="bl-grid cols-3" style="margin:16px 0;">
+            <!--/* [Luồng] th:text hiển thị: summary.total ← Model "summary" do OperationSubscriptionController.list() dòng 100 gán = SubscriptionPlanService.summary() dòng 107 (Gọi SubscriptionPlanService.summary() dòng 107: số gói theo từng trạng thái) — total được gán ở PlacementService.start() dòng 184, PracticeService.start() dòng 158 … */-->
             <div class="bl-card bl-kpi"><span class="label">Tổng số gói</span><span class="value" th:text="${summary.total}">0</span></div>
+            <!--/* [Luồng] th:text hiển thị: summary.active ← Model "summary" (xem đầu file) — active được gán ở SubscriptionDataSeeder.feature() dòng 76 */-->
             <div class="bl-card bl-kpi"><span class="label">Đang bán</span><span class="value" th:text="${summary.active}">0</span></div>
+            <!--/* [Luồng] th:text hiển thị: summary.stopped ← Model "summary" (xem đầu file) */-->
             <div class="bl-card bl-kpi"><span class="label">Ngừng bán</span><span class="value" th:text="${summary.stopped}">0</span></div>
         </div>
 
         <form method="get" class="bl-filter">
+            <!--/* [Luồng] th:value giá trị: q ← Model "q" do OperationSubscriptionController.list() dòng 104 gán = q == null ? "" : q (Giữ lại từ khóa đã nhập) */-->
             <div><label for="q">Tìm kiếm</label><input id="q" name="q" class="bl-input" th:value="${q}" placeholder="Mã hoặc tên gói"></div>
             <div>
                 <label for="status">Trạng thái</label>
                 <select id="status" name="status" class="bl-input">
                     <option value="">Tất cả</option>
+                    <!--/* [Luồng] th:each lặp qua: planStatuses ← Model "planStatuses" do OperationSubscriptionController.list() dòng 102 gán = SubscriptionPlanStatus.values() (Mọi trạng thái cho ô lọc) */-->
+                    <!--/* [Luồng] th:value giá trị: s.name ← phần tử của ${planStatuses} (th:each) (planStatuses ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178 */-->
+                    <!--/* [Luồng] th:text hiển thị: s.label ← phần tử của ${planStatuses} (th:each) (planStatuses ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:selected chọn khi: s.name ← phần tử của ${planStatuses} (th:each) (planStatuses ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178 | statusFilter ← Model "statusFilter" do OperationSubscriptionController.list() dòng 106 gán = st == null ? "" : st.name() (Giữ lại trạng thái đang lọc) */-->
                     <option th:each="s : ${planStatuses}" th:value="${s.name()}" th:text="${s.label}" th:selected="${s.name() == statusFilter}"></option>
                 </select>
             </div>
             <button class="bl-btn primary" type="submit">Lọc</button>
+            <!--/* [Luồng] th:href href: portal ← biến Model (không tìm thấy controller đặt biến này) */-->
             <a class="bl-btn" th:href="@{'/' + ${portal} + '/subscriptions'}">Xóa lọc</a>
         </form>
 
         <div class="bl-card bl-table-wrap" style="padding:0;">
+            <!--/* [Luồng] th:if chỉ hiện khi: plans.empty ← Model "plans" do OperationSubscriptionController.list() dòng 98 gán = SubscriptionPlanService.search(q, st, page, 10) (Gọi SubscriptionPlanService.search() dòng 95: tìm gói theo từ khóa + trạng thái, trang page, 10 dòng/trang) */-->
             <div th:if="${plans.empty}" class="bl-empty"><span class="icon">📦</span>Không có gói học nào phù hợp.</div>
+            <!--/* [Luồng] th:unless ẩn khi: plans.empty ← Model "plans" (xem đầu file) */-->
             <table class="bl-table" th:unless="${plans.empty}">
                 <thead>
+                <!--/* [Luồng] th:unless ẩn khi: readOnly ← Model "readOnly" (xem đầu file) */-->
                 <tr><th>STT</th><th>Mã gói</th><th>Tên gói</th><th>Giá hiện tại</th><th>Thời hạn</th><th>Trạng thái</th><th>Cập nhật</th><th th:unless="${readOnly}">Hành động</th></tr>
                 </thead>
                 <tbody>
+                <!--/* [Luồng] th:each lặp qua: plans.content ← Model "plans" (xem đầu file) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                 <tr th:each="p, it : ${plans.content}">
+                    <!--/* [Luồng] th:text hiển thị: plans.number ← Model "plans" (xem đầu file) | plans.size ← Model "plans" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … | it.count ← trạng thái vòng lặp của p (index/count) */-->
                     <td th:text="${plans.number * plans.size + it.count}">1</td>
+                    <!--/* [Luồng] th:text hiển thị: p.code ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — code được gán ở SubscriptionPlanService.createDraft() dòng 140 */-->
                     <td><code th:text="${p.code}">CODE</code></td>
+                    <!--/* [Luồng] th:text hiển thị: p.name ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … */-->
+                    <!--/* [Luồng] th:if chỉ hiện khi: p.featured ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — featured được gán ở OperationSubscriptionController.editForm() dòng 186, SubscriptionPlanService.createDraft() dòng 146 … */-->
                     <td><strong th:text="${p.name}">Tên</strong> <span th:if="${p.featured}" title="Gói đề xuất">⭐</span>
+                        <!--/* [Luồng] th:text hiển thị: p.currentVersionNo ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — currentVersionNo được gán ở PlanVersionService.createVersion() dòng 77 */-->
                         <div style="font-size:12px;color:var(--ssak-text-muted);" th:text="${'Phiên bản ' + p.currentVersionNo}">v1</div></td>
+                    <!--/* [Luồng] th:text hiển thị: p.priceText ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) */-->
                     <td th:text="${p.priceText}">0đ</td>
+                    <!--/* [Luồng] th:text hiển thị: p.durationText ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) */-->
                     <td th:text="${p.durationText}">30 ngày</td>
+                    <!--/* [Luồng] th:classappend thêm class theo: p.status ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — status được gán ở SubscriptionPlanService.createDraft() dòng 148, SubscriptionPlanService.submitDraft() dòng 207 … */-->
+                    <!--/* [Luồng] th:text hiển thị: p.statusLabel ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — statusLabel được gán ở OperationService.toOrderDtos() dòng 149 */-->
                     <td><span class="bl-status" th:classappend="'st-' + ${p.status}" th:text="${p.statusLabel}">Đang bán</span></td>
+                    <!--/* [Luồng] th:text hiển thị: p.updatedAtText ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: p.updatedBy ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — updatedBy được gán ở SubscriptionPlanService.createDraft() dòng 150, SubscriptionPlanService.updatePlan() dòng 173 … */-->
                     <td><span th:text="${p.updatedAtText}">--</span><div style="font-size:12px;color:var(--ssak-text-muted);" th:text="${p.updatedBy}"></div></td>
+                    <!--/* [Luồng] th:unless ẩn khi: readOnly ← Model "readOnly" (xem đầu file) */-->
                     <td th:unless="${readOnly}">
+                        <!--/* [Luồng] th:if chỉ hiện khi: p.premium ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) */-->
                         <div class="bl-actions" th:if="${p.premium}">
+                            <!--/* [Luồng] liên kết: GET /operation/subscriptions/{id}/edit → OperationSubscriptionController.editForm() dòng 167 */-->
+                            <!--/* [Luồng] th:href href: p.id ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:classappend thêm class theo: p.status ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — status được gán ở SubscriptionPlanService.createDraft() dòng 148, SubscriptionPlanService.submitDraft() dòng 207 … */-->
                             <a class="bl-btn sm" th:href="@{/operation/subscriptions/{id}/edit(id=${p.id})}"
                                th:classappend="${p.status == 'ARCHIVED'} ? 'disabled'">Sửa</a>
+                            <!--/* [Luồng] th:if chỉ hiện khi: p.isDraft ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: p.id ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | p.name ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … */-->
                             <button th:if="${p.isDraft()}" type="button" class="bl-btn sm primary js-reason"
                                     th:attr="data-action=@{/operation/subscriptions/{id}/submit(id=${p.id})},data-title=${'Mở bán gói ' + p.name}"
                                     data-hint="Gói sẽ được kích hoạt mở bán trực tiếp cho học viên.">Mở bán</button>
+                            <!--/* [Luồng] th:if chỉ hiện khi: p.currentVersionNo ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — currentVersionNo được gán ở PlanVersionService.createVersion() dòng 77 | p.status ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — status được gán ở SubscriptionPlanService.createDraft() dòng 148, SubscriptionPlanService.submitDraft() dòng 207 … */-->
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: p.id ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | p.name ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … | p.price ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — price được gán ở OperationSubscriptionController.ed */-->
                             <button th:if="${p.currentVersionNo > 0 and (p.status == 'ACTIVE' or p.status == 'INACTIVE')}" type="button"
                                     class="bl-btn sm js-price"
                                     th:attr="data-action=@{/operation/subscriptions/{id}/change-price(id=${p.id})},data-name=${p.name},data-price=${p.price}">Đổi giá</button>
+                            <!--/* [Luồng] th:if chỉ hiện khi: p.status ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — status được gán ở SubscriptionPlanService.createDraft() dòng 148, SubscriptionPlanService.submitDraft() dòng 207 … | p.currentVersionNo ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — currentVersionNo được gán ở PlanVersionService.createVersion() dòng 77 */-->
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: p.id ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | p.name ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … */-->
                             <button th:if="${p.status == 'INACTIVE' and p.currentVersionNo > 0}" type="button" class="bl-btn sm js-reason"
                                     th:attr="data-action=@{/operation/subscriptions/{id}/activate(id=${p.id})},data-title=${'Kích hoạt mở bán lại ' + p.name}"
                                     data-hint="Gói sẽ được kích hoạt mở bán lại ngay lập tức.">Kích hoạt</button>
+                            <!--/* [Luồng] th:if chỉ hiện khi: p.status ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — status được gán ở SubscriptionPlanService.createDraft() dòng 148, SubscriptionPlanService.submitDraft() dòng 207 … */-->
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: p.id ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | p.name ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … */-->
                             <button th:if="${p.status == 'ACTIVE'}" type="button" class="bl-btn sm danger js-reason"
                                     th:attr="data-action=@{/operation/subscriptions/{id}/deactivate(id=${p.id})},data-title=${'Ngừng bán ' + p.name}"
                                     data-hint="Ngừng bán không ảnh hưởng học viên đã mua trước đó.">Ngừng bán</button>
+                            <!--/* [Luồng] th:if chỉ hiện khi: p.currentVersionNo ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — currentVersionNo được gán ở PlanVersionService.createVersion() dòng 77 */-->
+                            <!--/* [Luồng] liên kết: GET /operation/subscriptions/{id}/price-history → OperationSubscriptionController.priceHistory() dòng 340 */-->
+                            <!--/* [Luồng] th:href href: p.id ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <a th:if="${p.currentVersionNo > 0}" class="bl-btn sm" th:href="@{/operation/subscriptions/{id}/price-history(id=${p.id})}">Lịch sử giá</a>
                         </div>
+                        <!--/* [Luồng] th:unless ẩn khi: p.premium ← phần tử của ${plans.content} (th:each) (plans ← Model, xem đầu file) */-->
                         <span th:unless="${p.premium}" style="font-size:12.5px;color:var(--ssak-text-muted);">Gói Free không cần thanh toán</span>
                     </td>
                 </tr>
                 </tbody>
             </table>
         </div>
+        <!--/* [Luồng] chèn fragment "pager" từ templates/fragments/billing.html dòng 123 */-->
         <div th:replace="~{fragments/billing :: pager(${plans})}"></div>
     </main>
 </div>
 
 <!-- Modal: đổi giá -->
+<!--/* [Luồng] th:unless ẩn khi: readOnly ← Model "readOnly" (xem đầu file) */-->
 <div class="modal fade bl-modal" id="priceModal" tabindex="-1" aria-labelledby="priceModalTitle" aria-hidden="true" th:unless="${readOnly}">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content js-confirm" method="post" id="priceForm" data-confirm="Xác nhận thay đổi giá gói học này?">
             <div class="modal-header"><h5 class="modal-title" id="priceModalTitle">Thay đổi giá gói học</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
             <div class="modal-body bl-form">
+                <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <input type="hidden" name="_csrf" th:value="${csrfToken}">
                 <div class="row-field"><label>Tên gói</label><div id="pmName" style="font-weight:800;"></div></div>
                 <div class="row-field"><label>Giá hiện tại</label><div id="pmCurrent" style="font-weight:800;"></div></div>
@@ -103,12 +166,14 @@
 </div>
 
 <!-- Modal: thao tác cần lý do (gửi duyệt / kích hoạt / ngừng bán) -->
+<!--/* [Luồng] th:unless ẩn khi: readOnly ← Model "readOnly" (xem đầu file) */-->
 <div class="modal fade bl-modal" id="reasonModal" tabindex="-1" aria-labelledby="reasonModalTitle" aria-hidden="true" th:unless="${readOnly}">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content js-once" method="post" id="reasonForm">
             <div class="modal-header"><h5 class="modal-title" id="reasonModalTitle">Xác nhận</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
             <div class="modal-body bl-form">
+                <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <input type="hidden" name="_csrf" th:value="${csrfToken}">
                 <p id="reasonHint" style="font-size:14px;"></p>
                 <label for="rmReason">Lý do (bắt buộc)</label>
@@ -120,6 +185,7 @@
     </div>
 </div>
 
+<!--/* [Luồng] chèn fragment "confirmScript" từ templates/fragments/billing.html dòng 161 */-->
 <script th:replace="~{fragments/billing :: confirmScript}"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function () {

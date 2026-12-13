@@ -1,8 +1,15 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/navbar.html =====
+  File fragment (mảnh giao diện dùng chung): navbar. Được chèn vào: exam/index, exam/play, exam/result, info/faq, info/terms, learner/coins, learner/dashboard, learner/home, learner/mentor-reviews, learner/notifications …. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
+<!--/* [Luồng] định nghĩa fragment "navbar" */-->
+<!--/* [Luồng] được chèn ở: exam/index, exam/play, exam/result, info/faq … */-->
 <nav th:fragment="navbar(activePage)" class="ssak-topbar" aria-label="Điều hướng chính">
     <!-- Logo HOT TOPIK: Khách về /, Học viên về /trang-chu -->
+    <!--/* [Luồng] th:href href: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
     <a th:href="${session.LOGGED_IN_USER != null ? '/hom-nay' : '/'}" class="ssak-logo" aria-label="HOT TOPIK Trang chủ">
         <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 21V11" stroke="#2E7D67" stroke-width="2.4" stroke-linecap="round"/>
@@ -13,28 +20,45 @@
     </a>
 
     <div class="ssak-nav-menu">
+        <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/hom-nay}" th:classappend="${activePage == 'today' || activePage == 'hom-nay' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-sun-fill me-1" style="font-size: 13px;"></i>Hôm nay
         </a>
+        <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/lo-trinh}" th:classappend="${activePage == 'roadmap' || activePage == 'lo-trinh' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-calendar-week me-1" style="font-size: 13px;"></i>Lộ trình
         </a>
+        <!--/* [Luồng] liên kết: GET /luyen-tap → PracticeController.practiceIndex() dòng 114 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/luyen-tap}" th:classappend="${activePage == 'practice' || activePage == 'luyen-tap' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-pencil-square me-1" style="font-size: 13px;"></i>Luyện tập
         </a>
+        <!--/* [Luồng] liên kết: GET /bai-cham → WritingController.feedback() dòng 254 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
+        <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
         <a th:href="@{/bai-cham}" th:classappend="${activePage == 'mentor-reviews' ? 'active' : ''}" class="ssak-nav-item"
            th:if="${session.LOGGED_IN_USER != null}">
             <i class="bi bi-person-video3 me-1" style="font-size: 13px;"></i>Bài viết GV
         </a>
+        <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/de-thi}" th:classappend="${activePage == 'exam' || activePage == 'de-thi' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-file-earmark-check me-1" style="font-size: 13px;"></i>Đề thi
         </a>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/ly-thuyet}" th:classappend="${activePage == 'theory' || activePage == 'ly-thuyet' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-book-half me-1" style="font-size: 13px;"></i>Lý thuyết
         </a>
+        <!--/* [Luồng] liên kết: GET /tien-do → LearnerController.progress() dòng 167 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/tien-do}" th:classappend="${activePage == 'progress' || activePage == 'tien-do' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-graph-up-arrow me-1" style="font-size: 13px;"></i>Tiến độ
         </a>
+        <!--/* [Luồng] liên kết: GET /ve-topik → HomeController.aboutTopik() dòng 128 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/ve-topik}" th:classappend="${activePage == 'topik' || activePage == 've-topik' ? 'active' : ''}" class="ssak-nav-item">
             <i class="bi bi-info-circle me-1" style="font-size: 13px;"></i>Về TOPIK
         </a>
@@ -43,16 +67,21 @@
     <!-- Quick Stats & Actions -->
     <div class="ssak-topbar-actions">
         <!-- Xu của bạn: mở /xu -->
+        <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
         <a th:href="@{/xu}" class="ssak-stat-pill badge-honey" title="Xu thưởng tích lũy · Bấm để đổi quà">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="10" fill="#F4C45A" stroke="#C99A2E" stroke-width="2"/>
                 <circle cx="12" cy="12" r="5" fill="none" stroke="#C99A2E" stroke-width="2"/>
             </svg>
+            <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.coinBalance: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
             <span><strong id="topbar-coins" th:text="${session.LOGGED_IN_USER != null && session.LOGGED_IN_USER.coinBalance != null ? session.LOGGED_IN_USER.coinBalance : 0}">0</strong> Xu</span>
         </a>
 
         <!-- Chuông thông báo: /thong-bao -->
         <div style="position: relative;" data-bell="1">
+            <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
+            <!--/* [Luồng] th:style style theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
             <button id="bellToggleBtn" class="ssak-icon-btn" th:classappend="${activePage == 'notifications'} ? 'active' : ''" th:attr="aria-current=${activePage == 'notifications' ? 'page' : null}" th:style="${activePage == 'notifications'} ? 'background: #DFF3E8; outline: 2px solid #2E7D67;' : null" aria-label="Thông báo" onclick="toggleBellDropdown()">
                 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="#24363D" stroke-width="2" stroke-linejoin="round"/>
@@ -65,6 +94,7 @@
             <div id="bellDropdown" class="ssak-dropdown-menu">
                 <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--ssak-border);">
                     <span style="font-family: var(--font-heading); font-size: 15px; font-weight: 800;">Thông báo mới</span>
+                    <!--/* [Luồng] liên kết: GET /thong-bao → QuestionReportController.viewNotifications() dòng 199 */-->
                     <a th:href="@{/thong-bao}" class="btn-ssak-link" style="font-size: 12px;">Xem tất cả</a>
                 </div>
                 <div id="bellDropdownList" style="display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto;">
@@ -117,26 +147,40 @@
         </div>
 
         <!-- VIP Status -->
+        <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.vip: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
         <th:block th:if="${session.LOGGED_IN_USER != null && session.LOGGED_IN_USER.vip}">
+            <!--/* [Luồng] liên kết: GET /goi-cua-toi → VipController.myPackage() dòng 34 */-->
             <a th:href="@{/goi-cua-toi}" class="ssak-stat-pill badge-honey text-decoration-none" title="Thành viên VIP">👑 VIP</a>
         </th:block>
+        <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.vip: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
         <th:block th:if="${session.LOGGED_IN_USER == null || !session.LOGGED_IN_USER.vip}">
+            <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
             <a th:href="@{/vip}" class="ssak-stat-pill badge-honey text-decoration-none" title="Nâng cấp gói VIP để mở khóa đặc quyền">👑 VIP</a>
         </th:block>
 
         <!-- User Profile & Auth Status -->
+        <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
         <th:block th:if="${session.LOGGED_IN_USER == null}">
             <div style="display: flex; gap: 8px; align-items: center;">
+                <!--/* [Luồng] liên kết: GET /login → AuthController.login() dòng 75 */-->
                 <a th:href="@{/login(tab='login')}" class="btn-ssak-outline" style="height: 36px; padding: 0 14px; font-size: 13px; font-weight: 700; text-decoration: none;">Đăng nhập</a>
+                <!--/* [Luồng] liên kết: GET /login → AuthController.login() dòng 75 */-->
                 <a th:href="@{/login(tab='register')}" class="btn-ssak-primary" style="height: 36px; padding: 0 16px; font-size: 13px; font-weight: 800; text-decoration: none;">Đăng ký</a>
             </div>
         </th:block>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
         <th:block th:if="${session.LOGGED_IN_USER != null}">
             <div style="position: relative; display: inline-flex; align-items: center; gap: 2px;">
+                <!--/* [Luồng] liên kết: GET /ho-so → LearnerController.profile() dòng 215 */-->
                 <a th:href="@{/ho-so}" class="ssak-avatar-badge" title="Bấm vào để xem Hồ sơ cá nhân">
+                    <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER.displayName: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <span class="ssak-user-name" th:text="${session.LOGGED_IN_USER.displayName}">Phạm Minh Anh</span>
                     <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                    <!--/* [Luồng] th:src src: session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                    <!--/* [Luồng] th:unless ẩn khi: session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                    <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER.displayName: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <span class="ssak-avatar-circle" style="overflow: hidden;"><img th:if="${session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;"><th:block th:unless="${session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${#strings.substring(session.LOGGED_IN_USER.displayName, 0, 1)}">P</th:block></span>
                 </a>
                 <button type="button" class="ssak-user-caret-btn" id="userCaretBtn" onclick="toggleUserDropdown(event)" aria-label="Tùy chọn tài khoản" title="Menu tùy chọn">
@@ -146,6 +190,7 @@
                 <!-- Dropdown Menu Tài khoản -->
                 <div id="userDropdownMenu" class="ssak-dropdown-menu" style="right: 0; top: 44px; width: 230px; padding: 8px;">
                     <div style="padding: 8px 12px; border-bottom: 1px solid var(--ssak-border); margin-bottom: 6px;">
+                        <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER.displayName: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                         <div class="fw-bold" style="font-size: 13.5px; color: var(--ssak-text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${session.LOGGED_IN_USER.displayName}">Phạm Minh Anh</div>
 <!--                        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 3px;">-->
 <!--                            <small class="text-muted" style="font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${session.LOGGED_IN_USER.email}">learner@hottopik.com</small>-->
@@ -154,28 +199,45 @@
                     </div>
 
                     <!-- Lối tắt vào các Cổng nghiệp vụ theo Role -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER.admin: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <th:block th:if="${session.LOGGED_IN_USER.admin}">
+                        <!--/* [Luồng] liên kết: GET /admin → AdminController.adminDashboard() dòng 58 */-->
                         <a class="ssak-user-drop-item text-danger fw-bold" th:href="@{/admin}"><i class="bi bi-shield-check me-2"></i>Cổng Quản trị (Admin)</a>
+                        <!--/* [Luồng] liên kết: GET /admin/profile → AdminController.adminProfile() dòng 267 */-->
                         <a class="ssak-user-drop-item" th:href="@{/admin/profile}"><i class="bi bi-person-badge me-2 text-danger"></i>Hồ sơ Quản trị viên</a>
                     </th:block>
+                    <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER.contentManager: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <th:block th:if="${session.LOGGED_IN_USER.contentManager}">
+                        <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
                         <a class="ssak-user-drop-item text-primary fw-bold" th:href="@{/content}"><i class="bi bi-file-earmark-ruled me-2"></i>Cổng Nội dung (Content)</a>
+                        <!--/* [Luồng] liên kết: GET /content/profile → ContentPortalController.profilePage() dòng 887 */-->
                         <a class="ssak-user-drop-item" th:href="@{/content/profile}"><i class="bi bi-person-badge me-2 text-primary"></i>Hồ sơ Content Manager</a>
                     </th:block>
+                    <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER.operationManager: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <th:block th:if="${session.LOGGED_IN_USER.operationManager}">
+                        <!--/* [Luồng] liên kết: GET /operation → OperationPortalController.dashboard() dòng 75 */-->
                         <a class="ssak-user-drop-item text-warning fw-bold" th:href="@{/operation}"><i class="bi bi-kanban me-2"></i>Cổng Vận hành (Operation)</a>
+                        <!--/* [Luồng] liên kết: GET /operation/profile → OperationPortalController.operationProfile() dòng 793 */-->
                         <a class="ssak-user-drop-item" th:href="@{/operation/profile}"><i class="bi bi-person-badge me-2 text-warning"></i>Hồ sơ Operation Manager</a>
                     </th:block>
+                    <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER.mentor: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <th:block th:if="${session.LOGGED_IN_USER.mentor}">
+                        <!--/* [Luồng] liên kết: GET /teacher → TeacherPortalController.dashboard() dòng 64 */-->
                         <a class="ssak-user-drop-item text-success fw-bold" th:href="@{/teacher}"><i class="bi bi-mortarboard me-2"></i>Cổng Giảng viên (Mentor)</a>
+                        <!--/* [Luồng] liên kết: GET /teacher/profile → TeacherPortalController.teacherProfile() dòng 442 */-->
                         <a class="ssak-user-drop-item" th:href="@{/teacher/profile}"><i class="bi bi-person-badge me-2 text-success"></i>Hồ sơ Giáo viên</a>
                     </th:block>
 
+                    <!--/* [Luồng] liên kết: GET /ho-so → LearnerController.profile() dòng 215 */-->
                     <a class="ssak-user-drop-item" th:href="@{/ho-so}"><i class="bi bi-person me-2 text-primary"></i>Hồ sơ Học viên</a>
+                    <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
                     <a class="ssak-user-drop-item" th:href="@{/xu}"><i class="bi bi-coin me-2 text-warning"></i>Kho Xu của bạn</a>
+                    <!--/* [Luồng] liên kết: GET /goi-cua-toi → VipController.myPackage() dòng 34 */-->
                     <a class="ssak-user-drop-item" th:href="@{/goi-cua-toi}"><i class="bi bi-gem me-2 text-danger"></i>Gói VIP của tôi</a>
+                    <!--/* [Luồng] liên kết: GET /cai-dat → LearnerController.settings() dòng 583 */-->
                     <a class="ssak-user-drop-item" th:href="@{/cai-dat}"><i class="bi bi-gear me-2 text-secondary"></i>Cài đặt học tập</a>
                     <div style="height: 1px; background: var(--ssak-border); margin: 4px 0;"></div>
+                    <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
                     <a class="ssak-user-drop-item text-danger fw-bold" th:href="@{/logout}"><i class="bi bi-box-arrow-right me-2"></i>Đăng xuất</a>
                 </div>
             </div>
@@ -183,31 +245,44 @@
     </div>
 
     <!-- Modal Cẩm nang Tính năng Hữu ích (Báo lỗi, Khiếu nại, Tự động lưu, Đổi Xu) -->
+    <!--/* [Luồng] chèn fragment "helpModal" từ templates/fragments/help-modal.html dòng 12 */-->
     <div th:replace="~{fragments/help-modal :: helpModal}"></div>
 </nav>
 
 <!-- Mobile Bottom Navigation -->
 <div class="ssak-mobile-nav d-lg-none" style="position: fixed; bottom: 0; left: 0; right: 0; background: #FFFFFF; border-top: 1px solid var(--ssak-border); display: flex; justify-content: space-around; padding: 8px 2px; z-index: 1040; box-shadow: 0 -4px 16px rgba(0,0,0,0.06);">
+    <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
+    <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
     <a th:href="@{/hom-nay}" th:classappend="${activePage == 'today' || activePage == 'hom-nay' ? 'active' : ''}" class="mobile-nav-item" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; text-align: center; font-size: 10px; text-decoration: none; color: var(--ssak-text-muted);">
         <i class="bi bi-sun-fill" style="font-size: 18px;"></i>
         <span>Hôm nay</span>
     </a>
+    <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
+    <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
     <a th:href="@{/lo-trinh}" th:classappend="${activePage == 'roadmap' || activePage == 'lo-trinh' ? 'active' : ''}" class="mobile-nav-item" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; text-align: center; font-size: 10px; text-decoration: none; color: var(--ssak-text-muted);">
         <i class="bi bi-calendar-week" style="font-size: 18px;"></i>
         <span>Lộ trình</span>
     </a>
+    <!--/* [Luồng] liên kết: GET /luyen-tap → PracticeController.practiceIndex() dòng 114 */-->
+    <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
     <a th:href="@{/luyen-tap}" th:classappend="${activePage == 'practice' || activePage == 'luyen-tap' ? 'active' : ''}" class="mobile-nav-item" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; text-align: center; font-size: 10px; text-decoration: none; color: var(--ssak-text-muted);">
         <i class="bi bi-pencil-square" style="font-size: 18px;"></i>
         <span>Luyện tập</span>
     </a>
+    <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
+    <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
     <a th:href="@{/de-thi}" th:classappend="${activePage == 'exam' || activePage == 'de-thi' ? 'active' : ''}" class="mobile-nav-item" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; text-align: center; font-size: 10px; text-decoration: none; color: var(--ssak-text-muted);">
         <i class="bi bi-file-earmark-check" style="font-size: 18px;"></i>
         <span>Đề thi</span>
     </a>
+    <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
+    <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
     <a th:href="@{/ly-thuyet}" th:classappend="${activePage == 'theory' || activePage == 'ly-thuyet' ? 'active' : ''}" class="mobile-nav-item" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; text-align: center; font-size: 10px; text-decoration: none; color: var(--ssak-text-muted);">
         <i class="bi bi-book-half" style="font-size: 18px;"></i>
         <span>Lý thuyết</span>
     </a>
+    <!--/* [Luồng] liên kết: GET /tien-do → LearnerController.progress() dòng 167 */-->
+    <!--/* [Luồng] th:classappend thêm class theo: activePage ← tham số fragment (trang chèn truyền vào) */-->
     <a th:href="@{/tien-do}" th:classappend="${activePage == 'progress' || activePage == 'tien-do' ? 'active' : ''}" class="mobile-nav-item" style="display: flex; flex-direction: column; align-items: center; flex: 1; min-width: 0; text-align: center; font-size: 10px; text-decoration: none; color: var(--ssak-text-muted);">
         <i class="bi bi-three-dots" style="font-size: 18px;"></i>
         <span>Thêm</span>

@@ -1,8 +1,17 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/info/terms.html =====
+  Trang này được render khi trình duyệt gọi: HomeController.terms() dòng 176 [GET /terms] → controller trả về view "info/terms" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← HomeController.terms() dòng 178 gán = "Điều khoản & Chính sách bảo mật" (Tiêu đề tab trình duyệt)
+  - activePage ← HomeController.terms() dòng 180 gán = "terms" (Mục navbar đang sáng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Điều khoản sử dụng & Bảo mật (FAQ) · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); display: flex; flex-direction: column;">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('faq')}"></div>
 
     <main style="flex-grow: 1; padding: 40px 100px; display: flex; flex-direction: column; gap: 24px;">
@@ -35,6 +44,7 @@
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 </body>

@@ -1,7 +1,25 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/practice/index.html =====
+  Trang này được render khi trình duyệt gọi: PracticeController.practiceIndex() dòng 114 [GET /luyen-tap, GET /practice] → controller trả về view "practice/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← PracticeController.practiceIndex() dòng 150 gán = "Luyện tập theo dạng câu · HOT TOPIK" (Tiêu đề tab trình duyệt, được fragments/head.html đọc ra)
+  - activePage ← PracticeController.practiceIndex() dòng 152 gán = "practice" (Đánh dấu mục "Luyện tập" đang sáng trên navbar (fragments/navbar.html))
+  - listeningI ← PracticeController.practiceIndex() dòng 154 gán = summaries.stream() (Danh sách dạng Nghe TOPIK I cho practice/index.html render thẻ bài)
+  - listeningII ← PracticeController.practiceIndex() dòng 156 gán = summaries.stream() (Danh sách dạng Nghe TOPIK II)
+  - readingI ← PracticeController.practiceIndex() dòng 158 gán = summaries.stream() (Danh sách dạng Đọc TOPIK I)
+  - readingII ← PracticeController.practiceIndex() dòng 160 gán = summaries.stream() (Danh sách dạng Đọc TOPIK II)
+  - writingII ← PracticeController.practiceIndex() dòng 162 gán = summaries.stream() (Danh sách dạng Viết TOPIK II)
+  - currentUser ← PracticeController.practiceIndex() dòng 164 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại để template hiện badge VIP / khóa câu 53–54)
+  - practiceQuota ← PracticeController.practiceIndex() dòng 166 gán = LearnerQuotaService.getPracticeQuota(user) (Gọi LearnerQuotaService.getPracticeQuota() dòng 139: số lượt luyện còn lại hôm nay (hiện trên trang))
+  - initialSkill ← PracticeController.practiceIndex() dòng 114 (Tab kỹ năng cần mở sẵn khi quay lại từ 1 dạng (vd: ?skill=writing))
+  - initialTrack ← PracticeController.practiceIndex() dòng 114 (Cột track cần mở sẵn (vd: ?track=TOPIK_II))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg, #F4F3EF); color: var(--ssak-text-main, #24363D);">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('practice')}"></div>
 <main class="container py-4" style="max-width: 1200px; min-height: 85vh;">
     <div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -9,17 +27,24 @@
             <h1 class="h2 fw-bold mb-1" style="font-family: var(--font-heading, sans-serif);">Luyện tập</h1>
             <p class="text-muted mb-0">Chọn kỹ năng và cấp độ để xem các dạng câu.</p>
         </div>
+        <!--/* [Luồng] th:if chỉ hiện khi: practiceQuota ← Model "practiceQuota" do PracticeController.practiceIndex() dòng 166 gán = LearnerQuotaService.getPracticeQuota(user) (Gọi LearnerQuotaService.getPracticeQuota() dòng 139: số lượt luyện còn lại hôm nay (hiện trên trang)) */-->
         <div th:if="${practiceQuota != null}">
+            <!--/* [Luồng] th:if chỉ hiện khi: practiceQuota.isVip ← Model "practiceQuota" (xem đầu file) */-->
             <span th:if="${practiceQuota.isVip}" class="badge bg-warning-subtle text-warning-emphasis border border-warning fs-6 px-3 py-2 rounded-pill">
                 👑 Học viên VIP · Luyện tập không giới hạn
             </span>
+            <!--/* [Luồng] th:unless ẩn khi: practiceQuota.isVip ← Model "practiceQuota" (xem đầu file) */-->
+            <!--/* [Luồng] th:classappend thêm class theo: practiceQuota.remainingCount ← Model "practiceQuota" (xem đầu file) */-->
             <span th:unless="${practiceQuota.isVip}" class="badge bg-success-subtle text-success-emphasis border border-success fs-6 px-3 py-2 rounded-pill"
                   th:classappend="${practiceQuota.remainingCount == 0} ? 'bg-danger-subtle text-danger-emphasis border-danger' : ''">
+                <!--/* [Luồng] th:text hiển thị: practiceQuota.remainingCount ← Model "practiceQuota" (xem đầu file) | practiceQuota.dailyLimit ← Model "practiceQuota" (xem đầu file) */-->
                 ⚡ Lượt luyện tập hôm nay: <strong th:text="${practiceQuota.remainingCount + '/' + practiceQuota.dailyLimit}">3/3</strong>
             </span>
         </div>
     </div>
 
+    <!--/* [Luồng] th:if chỉ hiện khi: practiceError ← flash attribute (thông báo sau redirect) do PracticeController.playPractice() dòng 412, PracticeController.practiceResult() dòng 729 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: practiceError ← flash attribute (thông báo sau redirect) do PracticeController.playPractice() dòng 412, PracticeController.practiceResult() dòng 729 đặt */-->
     <div th:if="${practiceError}" class="alert alert-warning" th:text="${practiceError}"></div>
 
     <ul class="nav nav-pills nav-fill p-2 rounded-3 mb-3 bg-white border" id="skillTabs" role="tablist">
@@ -30,26 +55,33 @@
 
     <div class="tab-content">
         <div class="tab-pane fade show active" id="content-listening" role="tabpanel">
+            <!--/* [Luồng] chèn fragment "levelPicker" từ templates/practice/fragments.html dòng 9 */-->
             <div th:replace="~{practice/fragments :: levelPicker('listening', ${listeningI.size()}, ${listeningII.size()})}"></div>
             <section class="practice-track listening-track" data-track="TOPIK_I">
+                <!--/* [Luồng] chèn fragment "typeGrid" từ templates/practice/fragments.html dòng 27 */-->
                 <div th:replace="~{practice/fragments :: typeGrid(${listeningI})}"></div>
             </section>
             <section class="practice-track listening-track d-none" data-track="TOPIK_II">
+                <!--/* [Luồng] chèn fragment "typeGrid" từ templates/practice/fragments.html dòng 27 */-->
                 <div th:replace="~{practice/fragments :: typeGrid(${listeningII})}"></div>
             </section>
         </div>
 
         <div class="tab-pane fade" id="content-reading" role="tabpanel">
+            <!--/* [Luồng] chèn fragment "levelPicker" từ templates/practice/fragments.html dòng 9 */-->
             <div th:replace="~{practice/fragments :: levelPicker('reading', ${readingI.size()}, ${readingII.size()})}"></div>
             <section class="practice-track reading-track" data-track="TOPIK_I">
+                <!--/* [Luồng] chèn fragment "typeGrid" từ templates/practice/fragments.html dòng 27 */-->
                 <div th:replace="~{practice/fragments :: typeGrid(${readingI})}"></div>
             </section>
             <section class="practice-track reading-track d-none" data-track="TOPIK_II">
+                <!--/* [Luồng] chèn fragment "typeGrid" từ templates/practice/fragments.html dòng 27 */-->
                 <div th:replace="~{practice/fragments :: typeGrid(${readingII})}"></div>
             </section>
         </div>
 
         <div class="tab-pane fade" id="content-writing" role="tabpanel">
+            <!--/* [Luồng] chèn fragment "levelPicker" từ templates/practice/fragments.html dòng 9 */-->
             <div th:replace="~{practice/fragments :: levelPicker('writing', 0, ${writingII.size()})}"></div>
             <section class="practice-track writing-track d-none" data-track="TOPIK_I">
                 <div class="bg-white border rounded-3 p-4">
@@ -58,11 +90,13 @@
                 </div>
             </section>
             <section class="practice-track writing-track" data-track="TOPIK_II">
+                <!--/* [Luồng] chèn fragment "typeGrid" từ templates/practice/fragments.html dòng 27 */-->
                 <div th:replace="~{practice/fragments :: typeGrid(${writingII})}"></div>
             </section>
         </div>
     </div>
 </main>
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <script th:inline="javascript">
@@ -92,7 +126,9 @@
         });
     });
     // Chọn dạng khác mang skill/track trong URL; sau khi tab mở, áp lại ngữ cảnh này để không tự quay về TOPIK I Nghe.
+    // [Luồng] dữ liệu server đưa vào JS: initialSkill ← Model "initialSkill" do PracticeController.practiceIndex() dòng 114 (Tab kỹ năng cần mở sẵn khi quay lại từ 1 dạng (vd: ?skill=writing))
     const initialSkill = /*[[${initialSkill}]]*/ null;
+    // [Luồng] dữ liệu server đưa vào JS: initialTrack ← Model "initialTrack" do PracticeController.practiceIndex() dòng 114 (Cột track cần mở sẵn (vd: ?track=TOPIK_II))
     const initialTrack = /*[[${initialTrack}]]*/ null;
     if (initialSkill) {
         const tabButton = document.getElementById('tab-' + initialSkill.toLowerCase());

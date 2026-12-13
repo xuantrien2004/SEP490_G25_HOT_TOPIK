@@ -1,9 +1,15 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/learner/home.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Trang chủ học viên · HOT TOPIK')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between;">
 
 <!-- Navbar học viên 7 mục -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('home')}"></div>
 
 <main class="container my-auto py-5" style="max-width: 1140px;">
@@ -22,6 +28,7 @@
                 <!-- Nhãn chào mừng -->
                 <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white mb-3 shadow-sm border" style="border-color: var(--ssak-primary) !important;">
                     <span class="badge rounded-pill bg-success px-2 py-1" style="background-color: var(--ssak-primary) !important; font-size: 11px;">MỤC TIÊU</span>
+                    <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.fullName: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                     <span class="fw-bold" style="font-size: 13px;" th:text="'Chào mừng trở lại, ' + (${session.LOGGED_IN_USER != null ? session.LOGGED_IN_USER.fullName : 'Minh Anh'}) + '!'">Chào mừng trở lại, Minh Anh!</span>
                 </div>
 
@@ -36,9 +43,11 @@
 
                 <!-- 2 Nút chính theo v21: "Vào học hôm nay" & "Xem lộ trình" -->
                 <div class="d-flex flex-wrap gap-3 align-items-center mb-4">
+                    <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
                     <a th:href="@{/hom-nay}" class="btn-ssak-primary" style="height: 54px; padding: 0 32px; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border-radius: var(--radius-pill); font-weight: 800;">
                         <i class="bi bi-play-fill me-2 fs-4"></i>Vào học hôm nay
                     </a>
+                    <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                     <a th:href="@{/lo-trinh}" class="btn-ssak-outline" style="height: 54px; padding: 0 28px; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border-radius: var(--radius-pill); background: #FFFFFF; font-weight: 700;">
                         <i class="bi bi-calendar3 me-2"></i>Xem lộ trình
                     </a>
@@ -82,6 +91,7 @@
                     </div>
 
                     <!-- Bé Ssak -->
+                    <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                     <div th:replace="~{fragments/ssak :: mascot('cheer', 'young', 280, 'Bé Ssak cổ vũ')}"></div>
                 </div>
             </div>
@@ -89,6 +99,7 @@
     </div>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

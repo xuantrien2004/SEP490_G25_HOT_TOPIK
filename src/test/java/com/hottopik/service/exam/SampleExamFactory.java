@@ -26,6 +26,21 @@ public final class SampleExamFactory {
     private SampleExamFactory() {
     }
 
+    /** Nạp và kích hoạt 1 đề mẫu đầy đủ để test tự có câu hỏi trong ngân hàng (không phụ thuộc dữ liệu của lớp test khác). */
+    public static ExamImportService.ActivationResult importAndActivate(ExamImportService imports, Track track, int variant) throws IOException {
+        Actor cm = new Actor("Content Manager", Actor.ROLE_CONTENT);
+        var source = imports.createSource(new ExamImportService.SourceForm("Đề mẫu " + UUID.randomUUID(), track,
+                2026, null, null, false, "Đề nội bộ", null), cm);
+        Sample sample = full(track, variant);
+        List<org.springframework.web.multipart.MultipartFile> media = new ArrayList<>();
+        for (String name : sample.audioFiles()) media.add(new org.springframework.mock.web.MockMultipartFile("files", name, "audio/mpeg", fakeMp3()));
+        for (String name : sample.imageFiles()) media.add(new org.springframework.mock.web.MockMultipartFile("files", name, "image/png", fakePng()));
+        imports.uploadMedia(source.getId(), media, cm);
+        imports.uploadExcel(source.getId(), new org.springframework.mock.web.MockMultipartFile("file", "de.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", sample.excel()), cm);
+        return imports.activate(source.getId(), cm);
+    }
+
     public static Sample full(Track track, int variant) throws IOException {
         Set<String> audio = new TreeSet<>();
         Set<String> images = new TreeSet<>();

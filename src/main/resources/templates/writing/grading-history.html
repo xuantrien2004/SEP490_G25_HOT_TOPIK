@@ -1,4 +1,11 @@
 <!DOCTYPE html><html xmlns:th="http://www.thymeleaf.org" lang="vi"><body>
+<!--/* ===== [Luồng] templates/writing/grading-history.html =====
+  File fragment (mảnh giao diện dùng chung): history. Được chèn vào: teacher/dashboard. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
+<!--/* [Luồng] định nghĩa fragment "history" */-->
+<!--/* [Luồng] được chèn ở: teacher/dashboard */-->
+<!--/* [Luồng] th:if chỉ hiện khi: s ← tham số fragment (trang chèn truyền vào) | s.appealUsed ← tham số fragment (trang chèn truyền vào) — appealUsed được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
 <section th:fragment="history(s)" th:if="${s != null and s.appealUsed}"
          style="margin-top:16px;padding:24px;border-radius:20px;background:#FFFFFF;border:2px solid #E6E1D3;">
 
@@ -11,15 +18,20 @@
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:10px;padding:12px 14px;border-radius:12px;background:#F8F6EF;border:1.5px solid #E6E1D3;margin-bottom:14px;font-size:12.5px;">
         <div>
             <span style="color:#5C6E72;font-weight:700;">📝 Gửi bài:</span>
+            <!--/* [Luồng] th:text hiển thị: s.submittedAt ← tham số fragment (trang chèn truyền vào) — submittedAt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
             <b style="color:#24363D;" th:text="${s.submittedAt}">16/10/2026</b>
         </div>
         <div>
             <span style="color:#B45309;font-weight:700;">⚠️ Gửi khiếu nại:</span>
+            <!--/* [Luồng] th:text hiển thị: s.appealedAt ← tham số fragment (trang chèn truyền vào) — appealedAt được gán ở WritingSubmissionService.appealSubmission() dòng 536 | s.originalGradedAt ← tham số fragment (trang chèn truyền vào) — originalGradedAt được gán ở WritingSubmissionService.appealSubmission() dòng 535 | s.submittedAt ← tham số fragment (trang chèn truyền vào) — submittedAt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
             <b style="color:#B45309;" th:text="${s.appealedAt != null ? s.appealedAt : (s.originalGradedAt != null ? s.originalGradedAt : s.submittedAt)}">20/10/2026</b>
         </div>
         <div>
             <span style="color:#1F6B56;font-weight:700;">👩‍🏫 Kết quả khiếu nại:</span>
+            <!--/* [Luồng] th:if chỉ hiện khi: s.appealResolved ← tham số fragment (trang chèn truyền vào) — appealResolved được gán ở WritingSubmissionService.gradeSubmission() dòng 459 */-->
+            <!--/* [Luồng] th:text hiển thị: s.appealResolvedAt ← tham số fragment (trang chèn truyền vào) — appealResolvedAt được gán ở WritingSubmissionService.gradeSubmission() dòng 462 | s.gradedAt ← tham số fragment (trang chèn truyền vào) — gradedAt được gán ở WritingSubmissionService.gradeSubmission() dòng 456 */-->
             <b th:if="${s.appealResolved}" style="color:#1F6B56;" th:text="${s.appealResolvedAt != null ? s.appealResolvedAt : s.gradedAt}">21/10/2026</b>
+            <!--/* [Luồng] th:unless ẩn khi: s.appealResolved ← tham số fragment (trang chèn truyền vào) — appealResolved được gán ở WritingSubmissionService.gradeSubmission() dòng 459 */-->
             <span th:unless="${s.appealResolved}" style="color:#B45309;font-weight:700;">Đang chờ xử lý</span>
         </div>
     </div>
@@ -27,6 +39,7 @@
     <!-- Lý do khiếu nại -->
     <div style="padding:12px 14px;border-radius:12px;background:#FBF0D3;border:1.5px solid #E0A33A;margin-bottom:16px;">
         <span style="font-size:12px;font-weight:800;color:#7A5A12;text-transform:uppercase;letter-spacing:.4px;">⚠️ Lý do khiếu nại</span>
+        <!--/* [Luồng] th:text hiển thị: s.appealReason ← tham số fragment (trang chèn truyền vào) — appealReason được gán ở WritingSubmissionService.appealSubmission() dòng 537 */-->
         <p style="margin:6px 0 0;font-size:14px;color:#3D2B00;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;" th:text="${s.appealReason}">Lý do khiếu nại...</p>
     </div>
 
@@ -38,12 +51,15 @@
             <div>
                 <div style="font-size:11px;font-weight:800;color:#5C6E72;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">📋 Điểm ban đầu</div>
                 <div style="display:flex;align-items:baseline;gap:6px;">
+                    <!--/* [Luồng] th:text hiển thị: s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
                     <span style="font-family:var(--font-heading);font-size:36px;font-weight:800;color:#5C6E72;" th:text="${s.originalScore}">25</span>
+                    <!--/* [Luồng] th:text hiển thị: s.maxScore ← tham số fragment (trang chèn truyền vào) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                     <span style="font-size:14px;font-weight:700;color:#9BA8AB;" th:text="${'/ ' + s.maxScore + ' điểm'}">/ 30 điểm</span>
                 </div>
             </div>
             <div style="background:#FFFFFF;border-radius:12px;padding:12px 14px;border:1px solid #E2E8F0;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 3px rgba(0,0,0,0.03);">
                 <span style="font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.4px;">💬 Nhận xét cũ:</span>
+                <!--/* [Luồng] th:text hiển thị: s.originalFeedback ← tham số fragment (trang chèn truyền vào) — originalFeedback được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
                 <p style="margin:0;font-size:13.5px;color:#475569;line-height:1.6;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;" th:text="${s.originalFeedback}">Nhận xét cũ...</p>
             </div>
         </div>
@@ -54,6 +70,8 @@
         </div>
 
         <!-- Sau khi xử lý -->
+        <!--/* [Luồng] th:if chỉ hiện khi: s.appealResolved ← tham số fragment (trang chèn truyền vào) — appealResolved được gán ở WritingSubmissionService.gradeSubmission() dòng 459 */-->
+        <!--/* [Luồng] th:style style theo: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
         <div th:if="${s.appealResolved}"
              th:style="${s.totalScore != null and s.originalScore != null and s.totalScore > s.originalScore}
                        ? 'padding:16px 18px;border-radius:16px;background:#E3F2EA;border:2px solid #A7D7BE;display:flex;flex-direction:column;justify-content:space-between;gap:12px;'
@@ -62,6 +80,7 @@
                           : 'padding:16px 18px;border-radius:16px;background:#F8F6EF;border:2px solid #E6E1D3;display:flex;flex-direction:column;justify-content:space-between;gap:12px;')">
             <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                    <!--/* [Luồng] th:style style theo: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
                     <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;"
                           th:style="${s.totalScore != null and s.originalScore != null and s.totalScore > s.originalScore}
                                     ? 'color:#1F6B56;'
@@ -70,22 +89,30 @@
                         ⚖️ Sau khi xử lý khiếu nại
                     </span>
                     <!-- Badge chênh lệch -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
+                    <!--/* [Luồng] th:text hiển thị: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
                     <span th:if="${s.totalScore != null and s.originalScore != null and s.totalScore > s.originalScore}"
                           style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:6px;background:#2E7D67;color:#fff;box-shadow:0 1px 3px rgba(46,125,103,0.2);"
                           th:text="${'+' + (s.totalScore - s.originalScore) + ' điểm'}">+2 điểm</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
+                    <!--/* [Luồng] th:text hiển thị: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
                     <span th:if="${s.totalScore != null and s.originalScore != null and s.totalScore < s.originalScore}"
                           style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:6px;background:#CF1322;color:#fff;box-shadow:0 1px 3px rgba(207,19,34,0.2);"
                           th:text="${(s.totalScore - s.originalScore) + ' điểm'}">-1 điểm</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
                     <span th:if="${s.totalScore != null and s.originalScore != null and s.totalScore == s.originalScore}"
                           style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;background:#ECE7DA;color:#5C6E72;">Giữ nguyên điểm</span>
                 </div>
 
                 <!-- Điểm mới + chênh lệch -->
                 <div style="display:flex;align-items:baseline;gap:6px;">
+                    <!--/* [Luồng] th:style style theo: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
+                    <!--/* [Luồng] th:text hiển thị: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … */-->
                     <span style="font-family:var(--font-heading);font-size:36px;font-weight:800;"
                           th:style="${s.totalScore != null and s.originalScore != null and s.totalScore > s.originalScore}
                                     ? 'color:#1F6B56;' : (s.totalScore != null and s.originalScore != null and s.totalScore < s.originalScore ? 'color:#CF1322;' : 'color:#5C6E72;')"
                           th:text="${s.totalScore}">27</span>
+                    <!--/* [Luồng] th:text hiển thị: s.maxScore ← tham số fragment (trang chèn truyền vào) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                     <span style="font-size:14px;font-weight:700;color:#9BA8AB;" th:text="${'/ ' + s.maxScore + ' điểm'}">/ 30 điểm</span>
                 </div>
             </div>
@@ -93,20 +120,25 @@
             <!-- Nhận xét mới -->
             <div style="background:#FFFFFF;border-radius:12px;padding:12px 14px;border:1.5px solid #A7D7BE;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 4px rgba(31,107,86,0.06);">
                 <span style="font-size:11px;font-weight:800;color:#1F6B56;text-transform:uppercase;letter-spacing:.4px;">✨ Nhận xét mới:</span>
+                <!--/* [Luồng] th:style style theo: s.totalScore ← tham số fragment (trang chèn truyền vào) — totalScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … | s.originalScore ← tham số fragment (trang chèn truyền vào) — originalScore được gán ở WritingSubmissionService.appealSubmission() dòng 534 */-->
+                <!--/* [Luồng] th:text hiển thị: s.overallFeedback ← tham số fragment (trang chèn truyền vào) — overallFeedback được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.gradeSubmission() dòng 454 … */-->
                 <p style="margin:0;font-size:13.5px;font-weight:600;line-height:1.6;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;"
                    th:style="${s.totalScore != null and s.originalScore != null and s.totalScore > s.originalScore} ? 'color:#164E40;' : 'color:#5C6E72;'"
                    th:text="${s.overallFeedback}">Nhận xét sau khiếu nại...</p>
             </div>
 
             <!-- Lời nhắn GV nếu có -->
+            <!--/* [Luồng] th:if chỉ hiện khi: s.appealMessage ← tham số fragment (trang chèn truyền vào) — appealMessage được gán ở WritingSubmissionService.gradeSubmission() dòng 461, WritingSubmissionService.saveGradingDraft() dòng 522 */-->
             <div th:if="${s.appealMessage != null and !#strings.isEmpty(s.appealMessage)}"
                  style="padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.04);font-size:13px;color:#24363D;margin-top:6px;">
                 <span style="font-weight:800;">💬 Lời nhắn:</span>
+                <!--/* [Luồng] th:text hiển thị: s.appealMessage ← tham số fragment (trang chèn truyền vào) — appealMessage được gán ở WritingSubmissionService.gradeSubmission() dòng 461, WritingSubmissionService.saveGradingDraft() dòng 522 */-->
                 <span th:text="${s.appealMessage}"></span>
             </div>
         </div>
 
         <!-- Đang chờ xử lý -->
+        <!--/* [Luồng] th:unless ẩn khi: s.appealResolved ← tham số fragment (trang chèn truyền vào) — appealResolved được gán ở WritingSubmissionService.gradeSubmission() dòng 459 */-->
         <div th:unless="${s.appealResolved}"
              style="padding:16px 18px;border-radius:16px;background:#F8F6EF;border:2px dashed #E0A33A;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;">
             <span style="font-size:28px;">⏳</span>

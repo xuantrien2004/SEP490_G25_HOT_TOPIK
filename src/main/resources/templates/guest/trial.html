@@ -1,18 +1,30 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/guest/trial.html =====
+  Trang này được render khi trình duyệt gọi: HomeController.trial() dòng 149 [GET /lam-thu, GET /trial] → controller trả về view "guest/trial" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - trialQuestions ← HomeController.trial() dòng 152 gán = PlacementService.trialQuestions() dòng 202 (Gọi PlacementService.trialQuestions() dòng 202: 8 câu cố định trong ngân hàng (Nghe câu 1–4 + Đọc câu 31–34 TOPIK I), mọi Guest, mọi lần mở trang đều nhận cùng 1 bộ; JS )
+  - pageTitle ← HomeController.trial() dòng 154 gán = "Làm thử 8 câu miễn phí · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  - activePage ← HomeController.trial() dòng 156 gán = "trial" (Mục navbar đang sáng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Làm thử 8 câu Nghe – Đọc TOPIK I · Trải nghiệm miễn phí')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
 
 <!-- Trial Header -->
 <header class="py-3 px-4 bg-white border-bottom shadow-sm">
     <div class="d-flex justify-content-between align-items-center max-w" style="max-width: 1200px; margin: 0 auto;">
+        <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
         <a th:href="@{/}" class="d-flex align-items-center gap-2 text-decoration-none text-dark">
+            <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
             <div th:replace="~{fragments/ssak :: mascot('happy', 'sprout', 36, 'Bé Ssak')}"></div>
             <span style="font-family: var(--font-heading); font-size: 22px; font-weight: 800; color: var(--ssak-primary);">HOT TOPIK</span>
             <span class="badge rounded-pill bg-light text-muted border ms-2">Làm thử 8 câu</span>
         </a>
         <div class="d-flex align-items-center gap-3">
             <span class="text-muted small d-none d-sm-inline">Trải nghiệm không cần tài khoản</span>
+            <!--/* [Luồng] liên kết: GET /register → AuthController.register() dòng 223 */-->
             <a th:href="@{/register}" class="btn-ssak-primary px-3 py-2 rounded-pill text-decoration-none" style="font-size: 14px;">Tạo tài khoản lưu kết quả</a>
         </div>
     </div>
@@ -31,9 +43,12 @@
     </div>
 
     <!-- Engine Interface 2 cột (70% - 30%) theo mục 7.3 -->
+    <!--/* [Luồng] th:if chỉ hiện khi: trialQuestions ← Model "trialQuestions" do HomeController.trial() dòng 152 gán = PlacementService.trialQuestions() dòng 202 (Gọi PlacementService.trialQuestions() dòng 202: 8 câu cố định trong ngân hàng (Nghe câu 1–4 + Đọc câu 31–34 TOPIK I), mọi Guest, mọi lần mở trang đều nhận cùng 1 bộ */-->
+    <!--/* [Luồng] JS ) */-->
     <div class="alert alert-warning rounded-4" th:if="${#lists.isEmpty(trialQuestions)}">
         Bộ câu làm thử đang được cập nhật. Vui lòng quay lại sau.
     </div>
+    <!--/* [Luồng] th:unless ẩn khi: trialQuestions ← Model "trialQuestions" (xem đầu file) */-->
     <div th:unless="${#lists.isEmpty(trialQuestions)}">
     <div class="row g-4">
         <!-- Cột trái (70%): Đoạn văn + Câu hỏi + 4 đáp án -->
@@ -105,6 +120,7 @@
 
             <!-- Mascot cổ vũ -->
             <div class="p-3 rounded-4 mt-4 bg-white border text-center shadow-sm">
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('cheer', 'sprout', 120, 'Bé Ssak cổ vũ')}"></div>
                 <div class="small fw-bold text-muted mt-2">Bình tĩnh làm bài nhé, không tính điểm phạt!</div>
             </div>
@@ -117,6 +133,7 @@
 <div class="modal fade" id="trialResultModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-5 border-0 shadow-lg p-4 text-center">
+            <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
             <div th:replace="~{fragments/ssak :: mascot('happy', 'young', 160, 'Bé Ssak vui vẻ')}"></div>
             <h3 style="font-family: var(--font-heading); font-size: 28px; font-weight: 800;" class="mt-3">Hoàn thành bài làm thử!</h3>
             <p class="text-muted">Bạn đã trả lời đúng <strong class="text-success fs-5" id="trialScore">0 / 8 câu</strong></p>
@@ -127,9 +144,11 @@
             </div>
 
             <div class="d-flex flex-column gap-2">
+                <!--/* [Luồng] liên kết: GET /register → AuthController.register() dòng 223 */-->
                 <a th:href="@{/register}" class="btn-ssak-primary py-3 rounded-pill fw-bold text-decoration-none">
                     Đăng ký miễn phí & Tạo lộ trình
                 </a>
+                <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
                 <a th:href="@{/}" class="btn-ssak-outline py-2 rounded-pill text-decoration-none">
                     Quay về Trang chủ
                 </a>
@@ -139,6 +158,7 @@
 </div>
 
 <script th:inline="javascript">
+    // [Luồng] dữ liệu server đưa vào JS: trialQuestions ← Model "trialQuestions" (xem đầu file)
     const trialQuestions = /*[[${trialQuestions}]]*/ [];
     const total = trialQuestions.length;
     const answers = {};
@@ -281,6 +301,7 @@
     if (total) { renderQuestion(); startTimer(); }
 </script>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

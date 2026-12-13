@@ -16,19 +16,25 @@ import java.util.Optional; // kiểu Optional
 // Dùng ở VocabularyService
 public interface TopicRepository extends JpaRepository<Topic, Long> { // kế thừa CRUD sẵn
 
+    // [Luồng] Gọi từ: VocabularyService.resolveCanonicalTopic() dòng 1187
     List<Topic> findByLevel(Integer level); // SELECT theo level
 
+    // [Luồng] Spring Data JPA tự sinh câu truy vấn; chưa thấy service nào gọi hàm này
     List<Topic> findByLevelAndStatus(Integer level, String status); // SELECT theo level và status
 
+    // [Luồng] Spring Data JPA tự sinh câu truy vấn; chưa thấy service nào gọi hàm này
     Optional<Topic> findByLevelAndName(Integer level, String name); // SELECT theo level và name
 
+    // [Luồng] Gọi từ: VocabularyService.updateTopic() dòng 505, VocabularyService.toggleTopicStatus() dòng 990, VocabularyService.toggleTopikLevelStatus() dòng 1040
     Optional<Topic> findFirstByLevelAndName(Integer level, String name); // SELECT bản đầu tiên theo level và name
 
+    // [Luồng] Gọi từ: VocabularyService.initDatabaseSync() dòng 126, VocabularyService.saveOrUpdate() dòng 805, VocabularyService.bulkCreateEntities() dòng 1120
     boolean existsByLevelAndName(Integer level, String name); // kiểm tra tồn tại theo level và name
 
     @Modifying // truy vấn thay đổi dữ liệu (UPDATE / DELETE)
     @Transactional // chạy trong giao dịch DB
     // Xoá chủ đề theo cấp + tên (không phân biệt hoa thường)
+    // [Luồng] Gọi từ: VocabularyService.deleteTopic() dòng 538
     @Query("DELETE FROM Topic t WHERE t.level = :level AND LOWER(t.name) = LOWER(:name)") // câu JPQL tự viết
     int deleteByLevelAndName(@Param("level") Integer level, @Param("name") String name); // trả số dòng đã xoá
 }

@@ -57,27 +57,31 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
                          int baseQuota, int heavyNewDays) { // baseQuota = base hạn mức; heavyNewDays = heavy mới Days
     }
 
+    // [Luồng] Constructor private: RoadmapSketch là lớp tiện ích chỉ có hàm static (gọi thẳng RoadmapSketch.tênHàm(...)), không tạo đối tượng
     private RoadmapSketch() { // Không cho tạo đối tượng
     }
 
     // ===== SINH LỊCH ===== Lịch theo số ngày. Số bài mỗi ngày học mới do số dạng và các ngày được mở quyết định.
+    // [Luồng] Gọi từ: ProgramRoadmapService.preview() dòng 110, ProgramVersionSeeder.migrateLegacyItems() dòng 120, 125
     public static Result build(List<TypeRef> types, int totalDays, int[] reviewGaps,
                                int sessionsPerType, int[] phaseSplit) { // Gọi bản đầy đủ với baseQuota = 0
-        return build(types, totalDays, 0, reviewGaps, sessionsPerType, phaseSplit); // trả build(types, totalDays, 0, reviewGaps, sessionsPe…
+        return build(types, totalDays, 0, reviewGaps, sessionsPerType, phaseSplit); // trả build(types, totalDays, 0, reviewGaps, sessionsPe… → RoadmapSketch.build() dòng 73
     }
 
     // Bản đầy đủ: tham số baseQuota giữ cho lời gọi cũ. Công thức không dùng sàn này.
+    // [Luồng] Gọi từ: RoadmapSketch.build() dòng 68
     public static Result build(List<TypeRef> types, int totalDays, int baseQuota, int[] reviewGaps,
                                int sessionsPerType, int[] phaseSplit) { // Kiểm tra đầu vào và chuẩn bị dữ liệu
-        Prepared prepared = prepare(types, totalDays, baseQuota, reviewGaps, sessionsPerType, phaseSplit); // Xếp lịch, không được thì báo số ngày cần
-        return placedOrExplain(prepared, sessionsPerType); // trả placedOrExplain(prepared, sessionsPerType)
+        Prepared prepared = prepare(types, totalDays, baseQuota, reviewGaps, sessionsPerType, phaseSplit); // Xếp lịch, không được thì báo số ngày cần → RoadmapSketch.prepare() dòng 249
+        return placedOrExplain(prepared, sessionsPerType); // trả placedOrExplain(prepared, sessionsPerType) → RoadmapSketch.placedOrExplain() dòng 81
     }
 // Hàm phụ: xếp lịch; không được thì tìm số ngày tối thiểu và ném lỗi giải thích
 
+    // [Luồng] Gọi từ: RoadmapSketch.build() dòng 76
     private static Result placedOrExplain(Prepared prepared, int sessionsPerType) { // Thử xếp
-        Result result = place(prepared); // Được -> trả
+        Result result = place(prepared); // Được -> trả → RoadmapSketch.place() dòng 157
         if (result != null) return result; // Tìm số ngày ít nhất xếp được
-        int least = search(prepared.ordered, prepared.gaps, sessionsPerType, prepared.phaseSplit); // Không tìm thấy trong 31..200
+        int least = search(prepared.ordered, prepared.gaps, sessionsPerType, prepared.phaseSplit); // Không tìm thấy trong 31..200 → RoadmapSketch.search() dòng 239
         if (least < 0) { // nếu least < 0
             throw new ExamDomainException("Kéo đến 200 ngày vẫn chưa đủ chỗ cho " + sessionsPerType // báo lỗi: Kéo đến 200 ngày vẫn chưa đủ chỗ cho
                     + " lần học mỗi dạng."); // tiếp biểu thức của dòng trên
@@ -87,9 +91,10 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 
     // Số ngày ít nhất mà vẫn còn một ngày học mới trước hạn ôn.
+    // [Luồng] Gọi từ: ProgramRoadmapService.minimumDays() dòng 118
     public static int minimumDays(List<TypeRef> types, int[] reviewGaps, int sessionsPerType, int[] phaseSplit) { // Chuẩn bị với 31 ngày
-        Prepared sample = prepare(types, 31, 0, reviewGaps, sessionsPerType, phaseSplit); // Tìm số ngày nhỏ nhất
-        int least = search(sample.ordered, sample.gaps, sessionsPerType, phaseSplit); // Không có
+        Prepared sample = prepare(types, 31, 0, reviewGaps, sessionsPerType, phaseSplit); // Tìm số ngày nhỏ nhất → RoadmapSketch.prepare() dòng 249
+        int least = search(sample.ordered, sample.gaps, sessionsPerType, phaseSplit); // Không có → RoadmapSketch.search() dòng 239
         if (least < 0) { // nếu least < 0
             throw new ExamDomainException("Kéo đến 200 ngày vẫn chưa đủ chỗ cho " + sessionsPerType // báo lỗi: Kéo đến 200 ngày vẫn chưa đủ chỗ cho
                     + " lần học mỗi dạng."); // tiếp biểu thức của dòng trên
@@ -98,6 +103,7 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Dạng chưa có chỗ, hoặc đã có bài nhưng chưa đủ số lần học.
     // Dạng chưa có chỗ, hoặc đã có bài nhưng chưa đủ số lần học.
+    // [Luồng] Gọi từ: ContentRoadmapController.editor() dòng 162, LearnerRoadmapService.lessonsFor() dòng 212, RoadmapController.showPreview() dòng 405
     public static List<String> incomplete(Result result, int sessions) { // Mã dạng -> số lần xuất hiện
         java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>(); // Mã dạng -> tên
         java.util.Map<String, String> names = new java.util.LinkedHashMap<>(); // Duyệt ngày
@@ -121,6 +127,7 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Chia số ngày thành 3 chặng theo tỉ lệ phần trăm
 
+    // [Luồng] Gọi từ: RoadmapSketch.place() dòng 185
     static List<Phase> phases(int totalDays, int[] split) { // Độ dài 3 chặng
         int[] lens = new int[3]; // Tổng đã chia
         int assigned = 0; // Duyệt 3 chặng
@@ -146,14 +153,15 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Hàm phụ: xếp bài mới và bài ôn vào lưới ngày; trả null nếu không đủ chỗ
 
+    // [Luồng] Gọi từ: RoadmapSketch.placedOrExplain() dòng 82, RoadmapSketch.search() dòng 242
     private static Result place(Prepared prepared) { // Số ngày học (trừ 5 ngày thi)
         int studyDays = prepared.totalDays - TEST_DAYS; // Lưới: ngày -> các ô
         List<List<Slot>> grid = new ArrayList<>(); // Tạo ô rỗng cho mỗi ngày
         for (int day = 0; day <= studyDays; day++) grid.add(new ArrayList<>()); // Mốc ôn xa nhất
-        int horizon = horizon(prepared.gaps); // Ngày được mở bài mới (đảm bảo lần ôn cuối trước ngày thi)
-        List<Integer> legal = legalNewDays(studyDays - horizon, prepared.gaps); // Có dạng mà không có ngày -> null
+        int horizon = horizon(prepared.gaps); // Ngày được mở bài mới (đảm bảo lần ôn cuối trước ngày thi) → RoadmapSketch.horizon() dòng 295
+        List<Integer> legal = legalNewDays(studyDays - horizon, prepared.gaps); // Có dạng mà không có ngày -> null → RoadmapSketch.legalNewDays() dòng 207
         if (legal.isEmpty() && !prepared.ordered.isEmpty()) return null; // Số bài mới mỗi ngày được mở
-        int[] lessons = lessonCounts(prepared.ordered.size(), legal.size()); // Con trỏ dạng tiếp theo
+        int[] lessons = lessonCounts(prepared.ordered.size(), legal.size()); // Con trỏ dạng tiếp theo → RoadmapSketch.lessonCounts() dòng 224
         int cursor = 0; // Duyệt ngày được mở
         for (int index = 0; index < legal.size(); index++) { // Ngày
             int day = legal.get(index); // Đặt số bài của ngày
@@ -174,7 +182,7 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
             if (count == baseQuota + 1) heavy++; // nếu count == baseQuota + 1
         } // Chia chặng
  // Danh sách ngày
-        List<Phase> phases = phases(prepared.totalDays, prepared.phaseSplit); // Đếm bài mới
+        List<Phase> phases = phases(prepared.totalDays, prepared.phaseSplit); // Đếm bài mới → RoadmapSketch.phases() dòng 131
         List<DayPlan> days = new ArrayList<>(); // Đếm bài ôn
         int news = 0; // Duyệt ngày học
         int reviews = 0; // Ô của ngày
@@ -184,17 +192,18 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
                 if ("NEW".equals(slot.kind())) news++; // nếu "NEW".equals(slot.kind())
                 else if ("REVIEW".equals(slot.kind())) reviews++; // Thêm DayPlan
             }
-            days.add(new DayPlan(day, weekOf(day), phaseOf(phases, day), List.copyOf(slots))); // 5 ngày thi cuối
+            days.add(new DayPlan(day, weekOf(day), phaseOf(phases, day), List.copyOf(slots))); // 5 ngày thi cuối → RoadmapSketch.weekOf() dòng 303 → RoadmapSketch.phaseOf() dòng 309
         } // Ngày
         for (int i = 0; i < TEST_DAYS; i++) { // Ô mini/full
             int day = studyDays + 1 + i; // Thêm DayPlan
             Slot slot = new Slot(TEST_KINDS[i], null, TEST_NAMES[i], TEST_KINDS[i].equals("FULL") ? 1 : i + 1); // slot = tạo mới Slot
-            days.add(new DayPlan(day, weekOf(day), phaseOf(phases, day), List.of(slot))); // Trả kết quả (4 mini + 1 full)
+            days.add(new DayPlan(day, weekOf(day), phaseOf(phases, day), List.of(slot))); // Trả kết quả (4 mini + 1 full) → RoadmapSketch.weekOf() dòng 303 → RoadmapSketch.phaseOf() dòng 309
         }
         return new Result(phases, days, news, reviews, List.of(), TEST_DAYS - 1, 1, baseQuota, heavy); // trả new Result(phases, days, news, reviews, List.of()…
     }
 // Ngày được mở bài mới: đi từ ngày 1, bỏ ngày trùng mốc ôn của một ngày đã chọn, dừng trước hạn.
     // Ngày được mở bài mới: đi từ ngày 1, bỏ ngày trùng mốc ôn của một ngày đã chọn, dừng trước hạn.
+    // [Luồng] Gọi từ: RoadmapSketch.place() dòng 162
     static List<Integer> legalNewDays(int lastLegal, int[] gaps) { // Kết quả
         List<Integer> days = new ArrayList<>(); // Không có ngày
         if (lastLegal < 1) return days; // Ngày bị chặn
@@ -211,6 +220,7 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Phần nguyên ở các ngày đầu, phần dư mỗi bài một ngày ở cuối. Hết dạng thì ngày sau để 0.
     // Phần nguyên ở các ngày đầu, phần dư mỗi bài một ngày ở cuối. Hết dạng thì ngày sau để 0.
+    // [Luồng] Gọi từ: RoadmapSketch.place() dòng 164
     static int[] lessonCounts(int types, int days) { // Mảng số bài
         int[] counts = new int[days]; // Không có dạng hoặc ngày
         if (types <= 0 || days <= 0) return counts; // Ít dạng hơn ngày
@@ -225,15 +235,17 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Hàm phụ: tìm số ngày nhỏ nhất (31..200) xếp được lịch, không có trả -1
 
+    // [Luồng] Gọi từ: RoadmapSketch.placedOrExplain() dòng 84, RoadmapSketch.minimumDays() dòng 97
     private static int search(List<TypeRef> ordered, int[] gaps, int sessionsPerType, int[] phaseSplit) { // Thử từng số ngày
         for (int days = 31; days <= 200; days++) { // Chuẩn bị
             Prepared prepared = new Prepared(ordered, days, gaps, phaseSplit); // Xếp được -> trả
-            if (place(prepared) != null) return days; // nếu place(prepared) != null -> dừng, trả kết quả
+            if (place(prepared) != null) return days; // nếu place(prepared) != null -> dừng, trả kết quả → RoadmapSketch.place() dòng 157
         } // Không có
         return -1; // trả -1
     }
 // Hàm phụ: kiểm tra đầu vào và chuẩn bị dữ liệu xếp lịch
 
+    // [Luồng] Gọi từ: RoadmapSketch.build() dòng 75, RoadmapSketch.minimumDays() dòng 96
     private static Prepared prepare(List<TypeRef> types, int totalDays, int baseQuota, int[] reviewGaps,
                                     int sessionsPerType, int[] phaseSplit) { // Ngoài 31..200
         if (totalDays < 31 || totalDays > 200) { // nếu totalDays < 31 hoặc totalDays > 200
@@ -256,11 +268,12 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
         } // Số mốc ôn dùng = số lần học - 1
         int reviewUses = Math.min(Math.max(sessionsPerType - 1, 0), reviewGaps.length); // Lấy đúng số mốc
         int[] gaps = Arrays.copyOf(reviewGaps, reviewUses); // Xen kẽ Nghe/Đọc
-        List<TypeRef> ordered = interleave(types == null ? List.of() : types); // Trả dữ liệu đã chuẩn bị
+        List<TypeRef> ordered = interleave(types == null ? List.of() : types); // Trả dữ liệu đã chuẩn bị → RoadmapSketch.interleave() dòng 277
         return new Prepared(ordered, totalDays, gaps, phaseSplit); // trả new Prepared(ordered, totalDays, gaps, phaseSplit)
     }
 // Nghe rồi Đọc theo thứ tự trong từng kỹ năng (xen kẽ). Đọc còn lại xếp tiếp khi Nghe đã hết.
     // Nghe rồi Đọc theo thứ tự trong từng kỹ năng. Đọc còn lại xếp tiếp khi Nghe đã hết.
+    // [Luồng] Gọi từ: RoadmapSketch.prepare() dòng 271
     static List<TypeRef> interleave(List<TypeRef> types) { // Danh sách Nghe
         List<TypeRef> listening = new ArrayList<>(); // Danh sách Đọc
         List<TypeRef> reading = new ArrayList<>(); // Phân loại
@@ -278,6 +291,7 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Hàm phụ: mốc ôn xa nhất
 
+    // [Luồng] Gọi từ: RoadmapSketch.place() dòng 161
     private static int horizon(int[] gaps) {
         int horizon = 0; // Lấy max
         for (int gap : gaps) horizon = Math.max(horizon, gap); // duyệt từng gap trong gaps
@@ -285,11 +299,13 @@ public final class RoadmapSketch { // Lớp tiện ích tĩnh
     }
 // Hàm phụ: số tuần của ngày
 
+    // [Luồng] Gọi từ: RoadmapSketch.place() dòng 195, 200
     private static int weekOf(int day) { // (ngày - 1) / 7 + 1
         return (day - 1) / 7 + 1; // trả (day - 1) / 7 + 1
     }
 // Hàm phụ: tên chặng của ngày
 
+    // [Luồng] Gọi từ: RoadmapSketch.place() dòng 195, 200
     private static String phaseOf(List<Phase> phases, int day) { // Duyệt chặng
         for (Phase phase : phases) { // Ngày thuộc chặng
             if (day >= phase.fromDay() && day <= phase.toDay()) return phase.name(); // nếu day >= phase.fromDay() và day <= phase.toDay() -> dừng, trả kết quả

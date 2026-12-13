@@ -18,12 +18,14 @@ import java.util.List; // List
 // Gọi từ các controller phát media (đề thi, luyện tập, kiểm tra trình độ).
 public final class MediaResponses { // Lớp tiện ích tĩnh
 
+    // [Luồng] Constructor private: MediaResponses là lớp tiện ích chỉ có hàm static (gọi thẳng MediaResponses.tênHàm(...)), không tạo đối tượng
     private MediaResponses() { // Không cho tạo đối tượng
     }
 
     // Kiểu MIME theo đuôi file
+    // [Luồng] Gọi từ: MediaResponses.play() dòng 44
     public static String contentType(String filename, MediaKind kind) {
-        return switch (MediaStorageService.extension(filename)) { // Gọi MediaStorageService.extension(): lấy đuôi file viết thường
+        return switch (MediaStorageService.extension(filename)) { // Gọi MediaStorageService.extension() dòng 215: lấy đuôi file viết thường
             case "mp3" -> "audio/mpeg"; // trường hợp "mp3"
             case "png" -> "image/png"; // trường hợp "png"
             case "jpg", "jpeg" -> "image/jpeg"; // trường hợp "jpg", "jpeg"
@@ -35,10 +37,11 @@ public final class MediaResponses { // Lớp tiện ích tĩnh
 
     // ===== PHÁT FILE MEDIA =====
     // path: file trên đĩa; rangeHeader: header "Range" của trình duyệt (tua audio); response: nơi ghi dữ liệu
+    // [Luồng] Gọi từ: ContentExamController.media() dòng 1388, LearnerExamController.media() dòng 418, PracticeController.media() dòng 818
     public static void play(Path path, String filename, MediaKind kind, String rangeHeader,
                             HttpServletResponse response) throws IOException { // response = response HTTP
         long size = Files.size(path); // Kích thước file
-        String type = contentType(filename, kind); // Kiểu MIME
+        String type = contentType(filename, kind); // Kiểu MIME → MediaResponses.contentType() dòng 27
         long start = 0; // Byte bắt đầu
         long end = size == 0 ? 0 : size - 1; // Byte kết thúc
         boolean partial = false; // Có trả 1 phần không

@@ -10,7 +10,9 @@ import java.util.List; // kiểu List
 // Dùng ở LearnerRoadmapService, ProgramVersionSeeder
 public interface StudyPlanRepository extends JpaRepository<StudyPlan, Long> { // kế thừa CRUD sẵn
 
+    // [Luồng] Gọi từ: LearnerRoadmapService.find() dòng 48, LearnerRoadmapService.open() dòng 90, LearnerRoadmapService.reshape() dòng 112, LearnerRoadmapService.restoreRhythm() dòng 134, LearnerRoadmapService.matchesPracticeSlot() dòng 447, LearnerRoadmapService.setDone() dòng 520
     Optional<StudyPlan> findByOwnerEmail(String ownerEmail); // kế hoạch theo email học viên
 
+    // [Luồng] Gọi từ: ProgramVersionSeeder.migrateLegacyItems() dòng 117
     List<StudyPlan> findByProgramId(Long programId); // các kế hoạch đang theo 1 lộ trình
 }

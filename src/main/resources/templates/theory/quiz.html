@@ -1,14 +1,29 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/quiz.html =====
+  Trang này được render khi trình duyệt gọi: TheoryController.quiz() dòng 285 [GET /ly-thuyet/quiz, GET /theory/quiz] → controller trả về view "theory/quiz" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← TheoryController.quiz() dòng 312 gán = "Quiz kiểm tra từ vựng · " + (activeTopic != null ? activeTopic : VocabularyDTO.formatTopikName(level)) (Tiêu đề tab)
+  - activePage ← TheoryController.quiz() dòng 314 gán = "theory" (Mục navbar đang sáng)
+  - currentTopic ← TheoryController.quiz() dòng 316 gán = activeTopic != null ? activeTopic : "" (Chủ đề)
+  - currentLevel ← TheoryController.quiz() dòng 318 gán = level (Cấp)
+  - currentLevelName ← TheoryController.quiz() dòng 320 gán = VocabularyDTO.formatTopikName(level) (Tên cấp)
+  - vocabList ← TheoryController.quiz() dòng 322 gán = (activeTopic != null) ? VocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList() (Danh sách từ)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh;">
 
 <header class="py-3 px-4 bg-white border-bottom shadow-sm">
     <div class="d-flex justify-content-between align-items-center" style="max-width: 860px; margin: 0 auto; width: 100%;">
+        <!--/* [Luồng] liên kết: GET /ly-thuyet/tu-vung → TheoryController.vocabulary() dòng 189 */-->
+        <!--/* [Luồng] th:href href: currentTopic ← Model "currentTopic" do TheoryController.quiz() dòng 316 gán = activeTopic != null ? activeTopic : "" (Chủ đề) | currentLevel ← Model "currentLevel" do TheoryController.quiz() dòng 318 gán = level (Cấp) */-->
         <a id="quizExitLink" th:href="@{/ly-thuyet/tu-vung(topic=${currentTopic}, level=${currentLevel})}" class="text-decoration-none fw-bold small text-muted">
             ← Thoát Quiz
         </a>
         <div class="fw-bold" style="font-family: var(--font-heading); font-size: 18px; color: var(--ssak-primary);" id="quizHeaderTitle">
+            <!--/* [Luồng] th:text hiển thị: currentTopic ← Model "currentTopic" (xem đầu file) */-->
             Quiz Từ vựng: <span th:text="${currentTopic}">Chủ đề</span>
         </div>
         <span class="badge bg-light text-muted border">Tự động chấm</span>
@@ -24,6 +39,7 @@
             <strong style="color: var(--ssak-terracotta);"><i class="bi bi-question-circle-fill me-2"></i>Quiz Ôn tập riêng: Sổ từ chưa thuộc</strong>
             <span class="text-muted small d-block">Đang làm Quiz kiểm tra các từ vựng tự chọn trong Sổ từ chưa thuộc.</span>
         </div>
+        <!--/* [Luồng] liên kết: GET /tu-chua-thuoc → TheoryController.unlearnedWords() dòng 332 */-->
         <a th:href="@{/tu-chua-thuoc}" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold">
             Về Sổ chưa thuộc
         </a>
@@ -64,10 +80,12 @@
 
     <!-- KHUNG KẾT QUẢ QUIZ (Ẩn mặc định) -->
     <div class="p-4 p-md-5 rounded-5 bg-white border shadow-sm text-center d-none" id="quizResultBox">
+        <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
         <div th:replace="~{fragments/ssak :: mascot('happy', 'bloom', 150, 'Bé Ssak hoa nở')}"></div>
         <h2 style="font-family: var(--font-heading); font-size: 32px; font-weight: 800;" class="mt-3 mb-1" id="quizFinalScoreText">
             Đúng 0 / 0 câu
         </h2>
+        <!--/* [Luồng] th:text hiển thị: currentTopic ← Model "currentTopic" (xem đầu file) */-->
         <p class="text-muted" id="quizResultSubText">Hoàn thành bài Quiz từ vựng chủ đề <strong th:text="${currentTopic}"></strong></p>
 
         <!-- 2 Ô: Đã thuộc / Chưa thuộc -->
@@ -93,15 +111,20 @@
 
         <!-- Các nút hành động -->
         <div class="d-flex flex-wrap justify-content-center gap-3" id="quizActionButtons">
+            <!--/* [Luồng] liên kết: GET /ly-thuyet/the → TheoryController.flashcard() dòng 239 */-->
+            <!--/* [Luồng] th:href href: currentTopic ← Model "currentTopic" (xem đầu file) | currentLevel ← Model "currentLevel" (xem đầu file) */-->
             <a id="btnReviewFlashcard" th:href="@{/ly-thuyet/the(topic=${currentTopic}, level=${currentLevel})}" class="btn btn-outline-danger rounded-pill px-4 py-2 fw-bold">
                 <i class="bi bi-card-text me-1"></i> Học lại bằng Flashcard
             </a>
             <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold" onclick="restartQuiz()">
                 <i class="bi bi-arrow-repeat me-1"></i> Làm lại Quiz
             </button>
+            <!--/* [Luồng] liên kết: GET /tu-chua-thuoc → TheoryController.unlearnedWords() dòng 332 */-->
             <a th:href="@{/tu-chua-thuoc}" class="btn btn-warning rounded-pill px-4 py-2 fw-bold text-dark">
                 <i class="bi bi-journal-bookmark me-1"></i> Mở Sổ từ chưa thuộc
             </a>
+            <!--/* [Luồng] liên kết: GET /ly-thuyet/tu-vung → TheoryController.vocabulary() dòng 189 */-->
+            <!--/* [Luồng] th:href href: currentTopic ← Model "currentTopic" (xem đầu file) | currentLevel ← Model "currentLevel" (xem đầu file) */-->
             <a id="btnBackToVocab" th:href="@{/ly-thuyet/tu-vung(topic=${currentTopic}, level=${currentLevel})}" class="btn-ssak-primary rounded-pill px-4 py-2 fw-bold text-decoration-none">
                 Về danh sách từ vựng →
             </a>
@@ -111,8 +134,11 @@
 </main>
 
 <script th:inline="javascript">
+    // [Luồng] dữ liệu server đưa vào JS: currentTopic ← Model "currentTopic" (xem đầu file)
     const currentTopicName = /*[[${currentTopic}]]*/ 'Chủ đề';
+    // [Luồng] dữ liệu server đưa vào JS: currentLevel ← Model "currentLevel" (xem đầu file)
     const currentLevelNum = /*[[${currentLevel}]]*/ 1;
+    // [Luồng] dữ liệu server đưa vào JS: vocabList ← Model "vocabList" do TheoryController.quiz() dòng 322 gán = (activeTopic != null) ? VocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList() (Danh sách từ)
     const defaultVocabs = /*[[${vocabList}]]*/ [];
 
     const urlParams = new URLSearchParams(window.location.search);
@@ -359,6 +385,7 @@
     init();
 </script>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

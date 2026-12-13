@@ -1,26 +1,52 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/redirect.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.confirmCheckout() dòng 230 [POST /subscription/checkout]; SubscriptionController.retry() dòng 324 [POST /subscription/payment/{orderCode}/retry] → controller trả về view "subscription/redirect" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - errorMessage ← SubscriptionController.confirmCheckout() dòng 242 gán = "Phiên làm việc đã hết hạn. Vui lòng tải lại trang và thử lại." (Mã sai/hết hạn -> báo lỗi)
+  - warningMessage ← SubscriptionController.confirmCheckout() dòng 262 gán = e.getMessage() (Giá đã đổi so với lúc người dùng xem -> báo cảnh báo để xác nhận lại)
+  - pageTitle ← SubscriptionController.confirmCheckout() dòng 438 gán = "Chuyển đến VNPay Sandbox" (Tiêu đề tab trình duyệt)
+  - order ← SubscriptionController.confirmCheckout() dòng 440 gán = SubscriptionOrderService.getOrderForUser(orderCode, user.getId()) (Dữ liệu đơn)
+  - paymentUrl ← SubscriptionController.confirmCheckout() dòng 442 gán = PaymentService.createPayment(orderCode, user.getId(), request.getRemoteAddr()) (URL VNPay; subscription/redirect.html tự chuyển trình duyệt sang URL này)
+  - infoMessage ← SubscriptionController.confirmCheckout() dòng 230 gán = "Gói Free không cần thanh toán – bạn đang được dùng các quyền lợi Free." (Thông báo thông tin)
+  - plan ← SubscriptionController.confirmCheckout() dòng 230 gán = SubscriptionPlanService.getPlanDetail(planId) (Gói cần mua (tên, giá, thời hạn))
+  - buyer ← SubscriptionController.confirmCheckout() dòng 230 gán = AuthHelper.getLoggedInUser(session) (Thông tin người mua hiển thị trên đơn)
+  - currentSub ← SubscriptionController.confirmCheckout() dòng 230 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng (để báo sẽ gia hạn nối tiếp))
+  - pendingOrder ← SubscriptionController.confirmCheckout() dòng 230 gán = SubscriptionOrderService.findReusablePendingOrder(user.getId(), planId).orElse(null) (Gọi SubscriptionOrderService.findReusablePendingOrder() dòng 54: đơn chờ thanh toán của cùng gói còn dùng lại được (nếu có))
+  - gatewayReady ← SubscriptionController.confirmCheckout() dòng 230 gán = PaymentGateway.isConfigured() dòng 15 (Gọi PaymentGateway.isConfigured() dòng 15: VNPay đã cấu hình chưa (chưa thì template khóa nút thanh toán))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container narrow">
         <div class="bl-card bl-result">
             <div class="bl-spinner" aria-hidden="true"></div>
             <h1 class="bl-title" style="font-size:24px;margin-top:16px;">Đang chuyển đến VNPay Sandbox...</h1>
+            <!--/* [Luồng] chèn fragment "sandboxNotice" từ templates/fragments/billing.html dòng 12 */-->
             <div th:replace="~{fragments/billing :: sandboxNotice}"></div>
             <dl class="bl-detail-list" style="max-width:460px;margin:18px auto;">
+                <!--/* [Luồng] th:text hiển thị: order.orderCode ← Model "order" do SubscriptionController.confirmCheckout() dòng 440 gán = SubscriptionOrderService.getOrderForUser(orderCode, user.getId()) (Dữ liệu đơn) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                 <dt>Mã đơn hàng</dt><dd th:text="${order.orderCode}">HT...</dd>
+                <!--/* [Luồng] th:text hiển thị: order.planNameSnapshot ← Model "order" (xem đầu file) — planNameSnapshot được gán ở SubscriptionOrderService.createOrder() dòng 94 */-->
                 <dt>Gói học</dt><dd th:text="${order.planNameSnapshot}">Premium</dd>
+                <!--/* [Luồng] th:text hiển thị: order.totalAmountText ← Model "order" (xem đầu file) */-->
                 <dt>Số tiền thử nghiệm</dt><dd th:text="${order.totalAmountText}">99.000đ</dd>
             </dl>
             <p style="font-size:14px;color:var(--ssak-text-muted);">
                 Nếu trình duyệt không tự chuyển trang, hãy bấm nút bên dưới. Hãy nhập thông tin thẻ thử nghiệm của VNPay Sandbox,
                 không dùng thẻ ngân hàng thật.
             </p>
+            <!--/* [Luồng] th:href href: paymentUrl ← Model "paymentUrl" do SubscriptionController.confirmCheckout() dòng 442 gán = PaymentService.createPayment(orderCode, user.getId(), request.getRemoteAddr()) (URL VNPay */-->
+            <!--/* [Luồng] subscription/redirect.html tự chuyển trình duyệt sang URL này) */-->
             <a id="vnpayLink" th:href="${paymentUrl}" class="bl-btn primary">Mở trang thanh toán VNPay Sandbox</a>
+            <!--/* [Luồng] liên kết: GET /subscription/payment/{c} → SubscriptionController.orderDetail() dòng 291 */-->
+            <!--/* [Luồng] th:href href: order.orderCode ← Model "order" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
             <a th:href="@{/subscription/payment/{c}(c=${order.orderCode})}" class="bl-btn">Xem đơn hàng</a>
         </div>
     </main>

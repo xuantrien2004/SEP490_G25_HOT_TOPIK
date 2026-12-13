@@ -1,26 +1,55 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/roadmap/editor.html =====
+  Trang này được render khi trình duyệt gọi: ContentRoadmapController.editor() dòng 109 [GET /content/roadmap/{id}] → controller trả về view "content/roadmap/editor" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - program ← ContentRoadmapController.editor() dòng 141 gán = ProgramRoadmapService.get(id) (Phiên bản lộ trình cho template)
+  - columns ← ContentRoadmapController.editor() dòng 143 gán = new ArrayList<>() (Hai cột TOPIK I / TOPIK II)
+  - editable ← ContentRoadmapController.editor() dòng 145 gán = program.getStatus() == ProgramStatus.DRAFT && Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ sửa được khi phiên bản là bản nháp VÀ người dùng là Content Manager)
+  - previewTrack ← ContentRoadmapController.editor() dòng 149 gán = "TOPIK_II".equalsIgnoreCase(track) ? Track.TOPIK_II : Track.TOPIK_I (Track đang xem trước)
+  - days ← ContentRoadmapController.editor() dòng 109 (Số ngày của lịch mẫu)
+  - perDay ← ContentRoadmapController.editor() dòng 109 (Số bài mỗi ngày của lịch mẫu)
+  - preview ← ContentRoadmapController.editor() dòng 158 gán = ProgramRoadmapService.preview(program, previewTrack, days) (Kết quả lịch mẫu (tổng số buổi, số buổi ôn tuần, mini test...))
+  - previewDays ← ContentRoadmapController.editor() dòng 160 gán = preview.days().stream().limit(21).toList() (Chỉ hiện 21 ngày đầu (3 tuần) trên bảng xem trước)
+  - shortfalls ← ContentRoadmapController.editor() dòng 162 gán = RoadmapSketch.incomplete(preview, program.getSessionsPerType()) (Gọi RoadmapSketch.incomplete() dòng 107: các dạng chưa có chỗ hoặc chưa đủ số lần học)
+  - previewError ← ContentRoadmapController.editor() dòng 165 gán = e.getMessage() (Không dựng được lịch (vd số ngày quá ít) -> hiện thông báo lỗi ở khu xem trước)
+  - currentUser ← ContentRoadmapController.editor() dòng 313 gán = user (Người dùng hiện tại cho thanh bên cổng Content)
+  - canEdit ← ContentRoadmapController.editor() dòng 315 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ Content Manager được sửa)
+  - pageTitle ← ContentRoadmapController.editor() dòng 317 gán = title (Tiêu đề tab trình duyệt)
+  - writingSkill ← ContentRoadmapController.editor() dòng 319 gán = Skill.WRITING (Hằng kỹ năng Viết để template so sánh (đánh dấu dạng Viết))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('roadmap')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header(${program.versionCode}, 'Sắp thứ tự dạng. Học viên đổi lịch khi Content Manager kích hoạt bản này.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: program.status.name ← Model "program" do ContentRoadmapController.editor() dòng 141 gán = ProgramRoadmapService.get(id) (Phiên bản lộ trình cho template) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
             <div class="cm-flash info" th:if="${program.status.name() == 'PUBLISHED'}">
                 <span>i</span><span>Đây là bản học viên đang dùng. Muốn đổi thứ tự, hãy tạo bản nháp.</span>
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: program.status.name ← Model "program" (xem đầu file) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
             <div class="cm-flash info" th:if="${program.status.name() == 'PENDING_APPROVAL'}">
                 <span>i</span><span>Bản này còn trạng thái chờ duyệt từ luồng cũ; khi sửa hoặc kích hoạt, hệ thống tự đưa về bản nháp. Học viên vẫn học theo bản đang phát hành.</span>
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: program.status.name ← Model "program" (xem đầu file) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
             <div class="cm-flash info" th:if="${program.status.name() == 'ARCHIVED'}">
                 <span>i</span><span>Bản đã lưu trữ, chỉ để xem lại.</span>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" do ContentRoadmapController.editor() dòng 315 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ Content Manager được sửa) | program.status.name ← Model "program" (xem đầu file) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
             <div class="cm-toolbar" th:if="${canEdit and program.status.name() == 'PUBLISHED'}">
+                <!--/* [Luồng] gửi form: POST /content/roadmap → ContentRoadmapController.createDraft() dòng 92 */-->
                 <form th:action="@{/content/roadmap}" method="post">
                     <button class="btn btn-ssak-primary btn-sm" type="submit">Tạo bản nháp từ bản này</button>
                 </form>
@@ -29,29 +58,42 @@
             <section class="cm-card">
                 <h2>Quy tắc xếp lịch</h2>
                 <p class="cm-muted">Lần 1 là bài mới, Nghe và Đọc xếp xen kẽ. Bài ôn khóa đúng mốc, không dời sang ngày khác. Ngày ôn bị trùng thì thêm một chỗ. Năm ngày cuối là mini test Đọc, mini test Nghe, mini test Đọc, mini test Nghe và full test.</p>
+                <!--/* [Luồng] gửi form: POST /content/roadmap/{id}/settings → ContentRoadmapController.saveSettings() dòng 175 */-->
+                <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form class="cm-form" style="margin-top: 14px;" method="post" th:action="@{/content/roadmap/{id}/settings(id=${program.id})}">
                     <div>
                         <label for="reviews">Mốc ôn (ngày)</label>
+                        <!--/* [Luồng] th:value giá trị: program.reviewOffsets ← Model "program" (xem đầu file) — reviewOffsets được gán ở ProgramRoadmapService.saveSettings() dòng 165, ProgramRoadmapService.copyOf() dòng 272 */-->
+                        <!--/* [Luồng] th:readonly readonly: editable ← Model "editable" do ContentRoadmapController.editor() dòng 145 gán = program.getStatus() == ProgramStatus.DRAFT && Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ sửa được khi phiên bản là bản nháp VÀ người dùng là Content Manager) */-->
                         <input id="reviews" class="form-control ssak-input" name="reviewOffsets" th:value="${program.reviewOffsets}" th:readonly="${!editable}" required>
                         <div class="hint">Ví dụ 2, 7, 14. Cần đủ số mốc cho số lần học trừ lần đầu.</div>
                     </div>
                     <div>
                         <label for="phases">Ba chặng (%)</label>
+                        <!--/* [Luồng] th:value giá trị: program.phaseSplit ← Model "program" (xem đầu file) — phaseSplit được gán ở ProgramRoadmapService.saveSettings() dòng 166, ProgramRoadmapService.copyOf() dòng 274 */-->
+                        <!--/* [Luồng] th:readonly readonly: editable ← Model "editable" (xem đầu file) */-->
                         <input id="phases" class="form-control ssak-input" name="phaseSplit" th:value="${program.phaseSplit}" th:readonly="${!editable}" required>
                         <div class="hint">Làm quen, Tăng tốc, Nước rút. Cộng đủ 100.</div>
                     </div>
                     <div>
                         <label for="sessions">Số lần học mỗi dạng</label>
+                        <!--/* [Luồng] th:value giá trị: program.sessionsPerType ← Model "program" (xem đầu file) — sessionsPerType được gán ở ProgramRoadmapService.saveSettings() dòng 167, ProgramRoadmapService.copyOf() dòng 275 */-->
+                        <!--/* [Luồng] th:readonly readonly: editable ← Model "editable" (xem đầu file) */-->
                         <input id="sessions" class="form-control ssak-input" type="number" min="1" max="4" name="sessions" th:value="${program.sessionsPerType}" th:readonly="${!editable}" required>
                     </div>
                     <div>
                         <label for="questions">Số câu mỗi bài</label>
+                        <!--/* [Luồng] th:value giá trị: program.questionsPerSession ← Model "program" (xem đầu file) — questionsPerSession được gán ở ProgramRoadmapService.saveSettings() dòng 168, ProgramRoadmapService.copyOf() dòng 276 */-->
+                        <!--/* [Luồng] th:readonly readonly: editable ← Model "editable" (xem đầu file) */-->
                         <input id="questions" class="form-control ssak-input" type="number" min="5" max="30" name="questions" th:value="${program.questionsPerSession}" th:readonly="${!editable}" required>
                     </div>
                     <div class="full">
                         <label for="note">Ghi chú</label>
+                        <!--/* [Luồng] th:value giá trị: program.note ← Model "program" (xem đầu file) — note được gán ở ProgramRoadmapService.saveSettings() dòng 164, ProgramRoadmapService.copyOf() dòng 270 */-->
+                        <!--/* [Luồng] th:readonly readonly: editable ← Model "editable" (xem đầu file) */-->
                         <input id="note" class="form-control ssak-input" name="note" maxlength="500" th:value="${program.note}" th:readonly="${!editable}">
                     </div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← Model "editable" (xem đầu file) */-->
                     <div class="full" th:if="${editable}">
                         <button class="btn btn-ssak-outline btn-sm" type="submit">Lưu quy tắc</button>
                     </div>
@@ -59,50 +101,89 @@
             </section>
 
             <div class="cm-grid-2">
+                <!--/* [Luồng] th:each lặp qua: columns ← Model "columns" do ContentRoadmapController.editor() dòng 143 gán = new ArrayList<>() (Hai cột TOPIK I / TOPIK II) */-->
                 <section class="cm-card" th:each="col : ${columns}">
+                    <!--/* [Luồng] th:text hiển thị: col.track.label ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                     <h2 th:text="${col.track.label}">TOPIK I</h2>
                     <p class="cm-muted">Học từ trên xuống. Dạng Viết không có trong danh sách này.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: col.items ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) */-->
                     <div th:if="${#lists.isEmpty(col.items)}" class="cm-empty" style="padding: 16px 0;">
                         <h3>Chưa có dạng</h3>
                     </div>
+                    <!--/* [Luồng] th:unless ẩn khi: col.items ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) */-->
                     <ol class="rd-order" th:unless="${#lists.isEmpty(col.items)}">
+                        <!--/* [Luồng] th:each lặp qua: col.items ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:id id: item.id ← phần tử của ${col.items} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <li th:each="item, stat : ${col.items}" th:id="${'item-' + item.id}">
                             <div>
+                                <!--/* [Luồng] th:data-code dữ liệu: item.template.code ← phần tử của ${col.items} (th:each) — template được gán ở ProgramRoadmapService.createDraft() dòng 147, ProgramRoadmapService.add() dòng 226 … */-->
+                                <!--/* [Luồng] th:text hiển thị: stat.count ← trạng thái vòng lặp của phase (index/count) | item.template.code ← phần tử của ${col.items} (th:each) — template được gán ở ProgramRoadmapService.createDraft() dòng 147, ProgramRoadmapService.add() dòng 226 … */-->
                                 <b th:data-code="${item.template.code}" th:text="${stat.count + '. ' + item.template.code}">1. TPL1-LIS-01</b>
+                                <!--/* [Luồng] th:text hiển thị: item.template.name ← phần tử của ${col.items} (th:each) — template được gán ở ProgramRoadmapService.createDraft() dòng 147, ProgramRoadmapService.add() dòng 226 … */-->
                                 <div th:text="${item.template.name}">Nghe câu hỏi</div>
+                                <!--/* [Luồng] th:text hiển thị: item.template.skill.label ← phần tử của ${col.items} (th:each) — template được gán ở ProgramRoadmapService.createDraft() dòng 147, ProgramRoadmapService.add() dòng 226 … | item.template.zoneMin ← phần tử của ${col.items} (th:each) — template được gán ở ProgramRoadmapService.createDraft() dòng 147, ProgramRoadmapService.add() dòng 226 … | item.template.zoneMax ← phần tử của ${col.items} (th:each) — template được gán ở ProgramRoadmapService.createDraft() dòng 147, ProgramRoadmapService.add() dòng 226 … */-->
                                 <div class="cm-muted" th:text="${item.template.skill.label + ' · vùng ' + item.template.zoneMin + '–' + item.template.zoneMax}">Nghe</div>
                             </div>
+                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← Model "editable" (xem đầu file) */-->
                             <div class="rd-actions" th:if="${editable}">
+                                <!--/* [Luồng] gửi form: POST /content/roadmap/{id}/items/{itemId}/move → ContentRoadmapController.move() dòng 196 */-->
+                                <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | item.id ← phần tử của ${col.items} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <form method="post" th:action="@{/content/roadmap/{id}/items/{itemId}/move(id=${program.id}, itemId=${item.id})}">
                                     <input type="hidden" name="dir" value="up">
+                                    <!--/* [Luồng] th:value giá trị: previewTrack ← Model "previewTrack" do ContentRoadmapController.editor() dòng 149 gán = "TOPIK_II".equalsIgnoreCase(track) ? Track.TOPIK_II : Track.TOPIK_I (Track đang xem trước) */-->
                                     <input type="hidden" name="track" th:value="${previewTrack}">
+                                    <!--/* [Luồng] th:value giá trị: days ← Model "days" do ContentRoadmapController.editor() dòng 109 (Số ngày của lịch mẫu) */-->
                                     <input type="hidden" name="days" th:value="${days}">
+                                    <!--/* [Luồng] th:value giá trị: perDay ← Model "perDay" do ContentRoadmapController.editor() dòng 109 (Số bài mỗi ngày của lịch mẫu) */-->
                                     <input type="hidden" name="perDay" th:value="${perDay}">
+                                    <!--/* [Luồng] th:disabled khoá khi: stat.first ← trạng thái vòng lặp của phase (index/count) */-->
                                     <button class="btn btn-ssak-outline btn-sm" type="submit" th:disabled="${stat.first}">Lên</button>
                                 </form>
+                                <!--/* [Luồng] gửi form: POST /content/roadmap/{id}/items/{itemId}/move → ContentRoadmapController.move() dòng 196 */-->
+                                <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | item.id ← phần tử của ${col.items} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <form method="post" th:action="@{/content/roadmap/{id}/items/{itemId}/move(id=${program.id}, itemId=${item.id})}">
                                     <input type="hidden" name="dir" value="down">
+                                    <!--/* [Luồng] th:value giá trị: previewTrack ← Model "previewTrack" (xem đầu file) */-->
                                     <input type="hidden" name="track" th:value="${previewTrack}">
+                                    <!--/* [Luồng] th:value giá trị: days ← Model "days" (xem đầu file) */-->
                                     <input type="hidden" name="days" th:value="${days}">
+                                    <!--/* [Luồng] th:value giá trị: perDay ← Model "perDay" (xem đầu file) */-->
                                     <input type="hidden" name="perDay" th:value="${perDay}">
+                                    <!--/* [Luồng] th:disabled khoá khi: stat.last ← trạng thái vòng lặp của phase (index/count) */-->
                                     <button class="btn btn-ssak-outline btn-sm" type="submit" th:disabled="${stat.last}">Xuống</button>
                                 </form>
+                                <!--/* [Luồng] gửi form: POST /content/roadmap/{id}/items/{itemId}/remove → ContentRoadmapController.remove() dòng 213 */-->
+                                <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | item.id ← phần tử của ${col.items} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <form method="post" th:action="@{/content/roadmap/{id}/items/{itemId}/remove(id=${program.id}, itemId=${item.id})}">
+                                    <!--/* [Luồng] th:value giá trị: previewTrack ← Model "previewTrack" (xem đầu file) */-->
                                     <input type="hidden" name="track" th:value="${previewTrack}">
+                                    <!--/* [Luồng] th:value giá trị: days ← Model "days" (xem đầu file) */-->
                                     <input type="hidden" name="days" th:value="${days}">
+                                    <!--/* [Luồng] th:value giá trị: perDay ← Model "perDay" (xem đầu file) */-->
                                     <input type="hidden" name="perDay" th:value="${perDay}">
                                     <button class="btn btn-sm" type="submit" style="color:#9C4A2E;">Gỡ</button>
                                 </form>
                             </div>
                         </li>
                     </ol>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← Model "editable" (xem đầu file) | col.available ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] gửi form: POST /content/roadmap/{id}/items → ContentRoadmapController.add() dòng 232 */-->
+                    <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form th:if="${editable and !#lists.isEmpty(col.available)}" method="post" th:action="@{/content/roadmap/{id}/items(id=${program.id})}" class="rd-add">
+                        <!--/* [Luồng] th:value giá trị: previewTrack ← Model "previewTrack" (xem đầu file) */-->
                         <input type="hidden" name="track" th:value="${previewTrack}">
+                        <!--/* [Luồng] th:value giá trị: days ← Model "days" (xem đầu file) */-->
                         <input type="hidden" name="days" th:value="${days}">
+                        <!--/* [Luồng] th:value giá trị: perDay ← Model "perDay" (xem đầu file) */-->
                         <input type="hidden" name="perDay" th:value="${perDay}">
+                        <!--/* [Luồng] th:for for: col.track ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                         <label class="cm-muted" th:for="${'add-' + col.track}">Thêm dạng</label>
                         <div>
+                            <!--/* [Luồng] th:id id: col.track ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                             <select class="form-select ssak-input" name="templateId" th:id="${'add-' + col.track}" required>
+                                <!--/* [Luồng] th:each lặp qua: col.available ← phần tử của ${columns} (th:each) (columns ← Model, xem đầu file) */-->
+                                <!--/* [Luồng] th:value giá trị: t.id ← phần tử của ${col.available} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                <!--/* [Luồng] th:text hiển thị: t.code ← phần tử của ${col.available} (th:each) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … | t.name ← phần tử của ${col.available} (th:each) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                 <option th:each="t : ${col.available}" th:value="${t.id}" th:text="${t.code + ' · ' + t.name}">TPL</option>
                             </select>
                             <button class="btn btn-ssak-outline btn-sm" type="submit">Thêm vào cuối</button>
@@ -111,9 +192,12 @@
                 </section>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: editable ← Model "editable" (xem đầu file) */-->
             <section class="cm-card" th:if="${editable}">
                 <h2>Kích hoạt lộ trình</h2>
                 <p class="cm-muted">Khi kích hoạt, bản đang phát hành chuyển vào lưu trữ. Học viên tạo lộ trình mới sẽ dùng bản này. Lộ trình đã tạo của học viên không bị xếp lại.</p>
+                <!--/* [Luồng] gửi form: POST /content/roadmap/{id}/publish → ContentRoadmapController.publish() dòng 251 */-->
+                <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form method="post" th:action="@{/content/roadmap/{id}/publish(id=${program.id})}" style="margin-top: 12px;"
                       onsubmit="return confirm('Kích hoạt bản lộ trình này để áp dụng cho học viên? Bản đang phát hành sẽ chuyển vào lưu trữ.');">
                     <button class="btn btn-ssak-primary btn-sm" type="submit">Kích hoạt lộ trình</button>
@@ -122,53 +206,88 @@
 
             <section class="cm-card" id="roadmap-preview">
                 <div class="cm-toolbar">
+                    <!--/* [Luồng] th:text hiển thị: previewDays ← Model "previewDays" do ContentRoadmapController.editor() dòng 160 gán = preview.days().stream().limit(21).toList() (Chỉ hiện 21 ngày đầu (3 tuần) trên bảng xem trước) | previewDays.size ← Model "previewDays" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … */-->
                     <h2 style="margin: 0;" th:text="${previewDays != null ? 'Lịch mẫu ' + previewDays.size() + ' ngày đầu' : 'Lịch mẫu'}">Lịch mẫu</h2>
+                    <!--/* [Luồng] gửi form: GET /content/roadmap/{id} → ContentRoadmapController.editor() dòng 109 */-->
+                    <!--/* [Luồng] th:action action: program.id ← Model "program" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form id="preview-form" method="get" th:action="@{/content/roadmap/{id}(id=${program.id})}" class="rd-add" style="margin: 0;">
                         <div>
                             <select class="form-select ssak-input" name="track" onchange="this.form.submit()">
+                                <!--/* [Luồng] th:selected chọn khi: previewTrack.name ← Model "previewTrack" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                 <option value="TOPIK_I" th:selected="${previewTrack.name() == 'TOPIK_I'}">TOPIK I</option>
+                                <!--/* [Luồng] th:selected chọn khi: previewTrack.name ← Model "previewTrack" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                 <option value="TOPIK_II" th:selected="${previewTrack.name() == 'TOPIK_II'}">TOPIK II</option>
                             </select>
                             <label class="cm-muted" for="days">Số ngày</label>
+                            <!--/* [Luồng] th:value giá trị: days ← Model "days" (xem đầu file) */-->
                             <input id="days" class="form-control ssak-input" type="number" name="days" min="31" max="200" th:value="${days}" style="width: 96px;">
                             <button class="btn btn-ssak-outline btn-sm" type="submit">Xem lịch</button>
                         </div>
                     </form>
                 </div>
+                <!--/* [Luồng] th:if chỉ hiện khi: previewError ← Model "previewError" do ContentRoadmapController.editor() dòng 165 gán = e.getMessage() (Không dựng được lịch (vd số ngày quá ít) -> hiện thông báo lỗi ở khu xem trước) */-->
+                <!--/* [Luồng] th:text hiển thị: previewError ← Model "previewError" (xem đầu file) */-->
                 <p class="cm-flash err" th:if="${previewError != null}" th:text="${previewError}">Lỗi</p>
+                <!--/* [Luồng] th:if chỉ hiện khi: preview ← Model "preview" do ContentRoadmapController.editor() dòng 158 gán = ProgramRoadmapService.preview(program, previewTrack, days) (Kết quả lịch mẫu (tổng số buổi, số buổi ôn tuần, mini test...)) */-->
                 <div th:if="${preview != null}">
+                    <!--/* [Luồng] th:if chỉ hiện khi: preview.phases ← Model "preview" (xem đầu file) */-->
                     <div class="rd-phases" th:if="${!#lists.isEmpty(preview.phases)}">
+                        <!--/* [Luồng] th:each lặp qua: preview.phases ← Model "preview" (xem đầu file) */-->
+                        <!--/* [Luồng] th:style style theo: phase.days ← phần tử của ${preview.phases} (th:each) (preview ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: phase.name ← phần tử của ${preview.phases} (th:each) (preview ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | phase.fromDay ← phần tử của ${preview.phases} (th:each) (preview ← Model, xem đầu file) | phase.toDay ← phần tử của ${preview.phases} (th:each) (preview ← Model, xem đầu file) */-->
                         <div th:each="phase, stat : ${preview.phases}" class="rd-phase"
                              th:style="'flex:' + ${phase.days()}"
                              th:text="${phase.name + ' · ngày ' + phase.fromDay + '–' + phase.toDay}">Làm quen</div>
                     </div>
                     <p class="cm-muted" style="margin: 10px 0;">
+                        <!--/* [Luồng] th:text hiển thị: preview.newCount ← Model "preview" (xem đầu file) */-->
                         <span th:text="${preview.newCount + ' bài mới'}">0</span>
+                        <!--/* [Luồng] th:text hiển thị: preview.reviewCount ← Model "preview" (xem đầu file) */-->
                         · <span th:text="${preview.reviewCount + ' bài ôn'}">0</span>
+                        <!--/* [Luồng] th:text hiển thị: preview.heavyNewDays ← Model "preview" (xem đầu file) | preview.baseQuota ← Model "preview" (xem đầu file) */-->
                         · <span th:text="${preview.heavyNewDays > 0
                             ? ('ngày học mới đầu ' + preview.baseQuota + ' bài, ' + preview.heavyNewDays + ' ngày cuối ' + (preview.baseQuota + 1) + ' bài')
                             : ('mỗi ngày học mới ' + preview.baseQuota + ' bài')}">mỗi ngày học mới 1 bài</span>
+                        <!--/* [Luồng] th:text hiển thị: preview.miniCount ← Model "preview" (xem đầu file) */-->
                         · <span th:text="${preview.miniCount + ' mini test'}">mini</span>
+                        <!--/* [Luồng] th:text hiển thị: preview.fullCount ← Model "preview" (xem đầu file) */-->
                         · <span th:text="${preview.fullCount + ' full test'}">full</span>
+                        <!--/* [Luồng] th:text hiển thị: program.questionsPerSession ← Model "program" (xem đầu file) — questionsPerSession được gán ở ProgramRoadmapService.saveSettings() dòng 168, ProgramRoadmapService.copyOf() dòng 276 */-->
                         · mỗi bài mới hoặc bài ôn lấy <span th:text="${program.questionsPerSession}">8</span> câu của dạng.
                     </p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: shortfalls ← Model "shortfalls" do ContentRoadmapController.editor() dòng 162 gán = RoadmapSketch.incomplete(preview, program.getSessionsPerType()) (Gọi RoadmapSketch.incomplete() dòng 107: các dạng chưa có chỗ hoặc chưa đủ số lần học) | shortfalls ← Model "shortfalls" (xem đầu file) */-->
                     <p class="cm-flash err" th:if="${shortfalls != null and !#lists.isEmpty(shortfalls)}">
                         <span>!</span>
                         <span>Số ngày này chưa bao hết dạng hoặc chưa đủ số lần học. Thêm ngày rồi bấm Xem lịch.</span>
                     </p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: shortfalls ← Model "shortfalls" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: shortfalls ← Model "shortfalls" (xem đầu file) */-->
                     <p class="cm-muted" th:if="${shortfalls != null and !#lists.isEmpty(shortfalls)}"
                        th:text="${#strings.listJoin(shortfalls, ' · ')}">thiếu</p>
                     <div class="rd-days">
+                        <!--/* [Luồng] th:each lặp qua: previewDays ← Model "previewDays" (xem đầu file) */-->
                         <article class="rd-day" th:each="day : ${previewDays}">
+                            <!--/* [Luồng] th:text hiển thị: day.day ← phần tử của ${previewDays} (th:each) (previewDays ← Model, xem đầu file) | day.week ← phần tử của ${previewDays} (th:each) (previewDays ← Model, xem đầu file) */-->
                             <div class="n" th:text="${'Ngày ' + day.day + ' · tuần ' + day.week}">Ngày 1</div>
+                            <!--/* [Luồng] th:text hiển thị: day.phase ← phần tử của ${previewDays} (th:each) (previewDays ← Model, xem đầu file) */-->
                             <div class="cm-muted" th:text="${day.phase}">Làm quen</div>
+                            <!--/* [Luồng] th:if chỉ hiện khi: day.slots ← phần tử của ${previewDays} (th:each) (previewDays ← Model, xem đầu file) */-->
                             <div th:if="${#lists.isEmpty(day.slots)}" class="rd-slot">Trống, chờ mốc</div>
+                            <!--/* [Luồng] th:each lặp qua: day.slots ← phần tử của ${previewDays} (th:each) (previewDays ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:classappend thêm class theo: slot.kind ← phần tử của ${day.slots} (th:each) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                             <div th:each="slot : ${day.slots}" class="rd-slot"
                                  th:classappend="${slot.kind == 'NEW'} ? 'new' : (${slot.kind == 'MINI' or slot.kind == 'FULL'} ? 'test' : 'review')">
+                                <!--/* [Luồng] th:if chỉ hiện khi: slot.kind ← phần tử của ${day.slots} (th:each) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                                 <span th:if="${slot.kind == 'NEW'}">Bài mới</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: slot.kind ← phần tử của ${day.slots} (th:each) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
+                                <!--/* [Luồng] th:text hiển thị: slot.repetition ← phần tử của ${day.slots} (th:each) */-->
                                 <span th:if="${slot.kind == 'REVIEW'}" th:text="${'Ôn lần ' + slot.repetition}">Ôn</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: slot.kind ← phần tử của ${day.slots} (th:each) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                                 <span th:if="${slot.kind == 'MINI'}">Mini test</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: slot.kind ← phần tử của ${day.slots} (th:each) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                                 <span th:if="${slot.kind == 'FULL'}">Full test</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: slot.name ← phần tử của ${day.slots} (th:each) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                                <!--/* [Luồng] th:text hiển thị: slot.name ← phần tử của ${day.slots} (th:each) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                                 <div th:if="${slot.name != null}" th:text="${slot.name}">Tên dạng</div>
                             </div>
                         </article>
@@ -178,6 +297,7 @@
         </main>
     </div>
 </div>
+<!--/* [Luồng] th:if chỉ hiện khi: editable ← Model "editable" (xem đầu file) */-->
 <script th:if="${editable}">
 (function () {
     document.documentElement.style.overflowAnchor = "none";

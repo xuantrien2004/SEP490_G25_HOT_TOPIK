@@ -1,15 +1,22 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/practice/writing.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Luyện Viết · Câu 53 TOPIK II')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('practice')}"></div>
 
 <main class="container my-4" style="max-width: 1240px;">
     <!-- Đầu trang theo mục 9.2: Liên kết quay lại, Tiêu đề, Số lượt AI chấm còn lại -->
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
+            <!--/* [Luồng] liên kết: GET /luyen-tap → PracticeController.practiceIndex() dòng 114 */-->
             <a th:href="@{/luyen-tap}" class="text-decoration-none fw-bold small text-muted">
                 ‹ Luyện tập · Viết
             </a>
@@ -23,6 +30,7 @@
             <div class="px-3 py-2 rounded-pill bg-white border shadow-sm d-flex align-items-center gap-2" style="font-size: 13px;">
                 <i class="bi bi-robot text-success" style="color: var(--ssak-primary) !important;"></i>
                 <span>Lượt AI chấm hôm nay: <strong class="text-success" style="color: var(--ssak-primary) !important;">18 / 20</strong></span>
+                <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
                 <a th:href="@{/xu}" class="badge rounded-pill bg-warning text-dark text-decoration-none" title="Đổi 50 Xu thêm 1 lượt">+ 50 Xu</a>
             </div>
             <span class="badge rounded-pill bg-light text-muted border px-3 py-2" id="autosaveStatus">
@@ -204,11 +212,13 @@
     }
     function sendToMentor() {
         if(confirm('Gửi bài viết này cho Giáo viên (Mentor) chấm chi tiết? Kết quả sẽ có trong vòng 48 giờ.')) {
+            // [Luồng] chuyển trang: GET /bai-cham → WritingController.feedback() dòng 254
             window.location.href = '/bai-cham';
         }
     }
 </script>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

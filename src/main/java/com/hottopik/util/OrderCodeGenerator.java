@@ -11,13 +11,14 @@ public final class OrderCodeGenerator { // class tiện ích tĩnh
     private static final SecureRandom RANDOM = new SecureRandom(); // bộ sinh ngẫu nhiên
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyMMddHHmmss"); // định dạng yyMMddHHmmss
 
+    // [Luồng] Constructor private: OrderCodeGenerator là lớp tiện ích chỉ có hàm static (gọi thẳng OrderCodeGenerator.tênHàm(...)), không tạo đối tượng
     private OrderCodeGenerator() {} // không cho tạo đối tượng
 
     // ===== MÃ ĐƠN HÀNG =====
     // Gọi từ SubscriptionOrderService.newUniqueCode()
     // Ví dụ: HT2611251430228391. Cột order_code có unique constraint, service thử lại nếu trùng.
     public static String newOrderCode() { // hàm
-        return "HT" + PaymentDateTimeUtil.now().format(TIME) + String.format("%04d", RANDOM.nextInt(10_000)); // "HT" + thời gian + 4 số ngẫu nhiên
+        return "HT" + PaymentDateTimeUtil.now().format(TIME) + String.format("%04d", RANDOM.nextInt(10_000)); // "HT" + thời gian + 4 số ngẫu nhiên → PaymentDateTimeUtil.now() dòng 23
     }
 
     // ===== MÃ GIAO DỊCH VNPAY =====
@@ -31,6 +32,6 @@ public final class OrderCodeGenerator { // class tiện ích tĩnh
     // Gọi từ VNPaySandboxPaymentGateway.queryTransaction()
     // Mã yêu cầu duy nhất cho API QueryDR (vnp_RequestId).
     public static String requestId() { // hàm
-        return PaymentDateTimeUtil.now().format(TIME) + String.format("%06d", RANDOM.nextInt(1_000_000)); // thời gian + 6 số ngẫu nhiên
+        return PaymentDateTimeUtil.now().format(TIME) + String.format("%06d", RANDOM.nextInt(1_000_000)); // thời gian + 6 số ngẫu nhiên → PaymentDateTimeUtil.now() dòng 23
     }
 }

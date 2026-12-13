@@ -68,53 +68,53 @@ public class ExamScoreDTO implements Serializable { // class DTO
     }
 
     public String getFormattedTotalScore() { // getter formattedTotalScore
-        return formatScore(totalEarnedScore); // tổng điểm đạt
+        return formatScore(totalEarnedScore); // tổng điểm đạt → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedMaxScore() { // getter formattedMaxScore
-        return formatScore(totalMaxScore); // tổng điểm tối đa
+        return formatScore(totalMaxScore); // tổng điểm tối đa → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedListenScore() { // getter formattedListenScore
-        return formatScore(listenScore); // điểm Nghe
+        return formatScore(listenScore); // điểm Nghe → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedListenMaxScore() { // getter formattedListenMaxScore
-        return formatScore(listenMaxScore); // điểm Nghe tối đa
+        return formatScore(listenMaxScore); // điểm Nghe tối đa → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedReadScore() { // getter formattedReadScore
-        return formatScore(readScore); // điểm Đọc
+        return formatScore(readScore); // điểm Đọc → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedReadMaxScore() { // getter formattedReadMaxScore
-        return formatScore(readMaxScore); // điểm Đọc tối đa
+        return formatScore(readMaxScore); // điểm Đọc tối đa → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedWritingScore() { // getter formattedWritingScore
-        return writingTotalScore != null ? formatScore(writingTotalScore) : "0"; // điểm Viết (null -> "0")
+        return writingTotalScore != null ? formatScore(writingTotalScore) : "0"; // điểm Viết (null -> "0") → ExamScoreDTO.formatScore() dòng 63
     }
 
     public String getFormattedWriting51Score() { // getter formattedWriting51Score
-        if (writing51Score != null) return formatScore(writing51Score); // có điểm câu 51
+        if (writing51Score != null) return formatScore(writing51Score); // có điểm câu 51 → ExamScoreDTO.formatScore() dòng 63
         if ("WAITING".equals(writing51Status)) return "Chờ chấm"; // đang chờ chấm
         return "—"; // chưa có
     }
 
     public String getFormattedWriting52Score() { // getter formattedWriting52Score
-        if (writing52Score != null) return formatScore(writing52Score); // có điểm câu 52
+        if (writing52Score != null) return formatScore(writing52Score); // có điểm câu 52 → ExamScoreDTO.formatScore() dòng 63
         if ("WAITING".equals(writing52Status)) return "Chờ chấm"; // đang chờ chấm
         return "—"; // chưa có
     }
 
     public String getFormattedWriting53Score() { // getter formattedWriting53Score
-        if (writing53Score != null) return formatScore(writing53Score); // có điểm câu 53
+        if (writing53Score != null) return formatScore(writing53Score); // có điểm câu 53 → ExamScoreDTO.formatScore() dòng 63
         if ("WAITING".equals(writing53Status)) return "Chờ chấm"; // đang chờ chấm
         return "—"; // chưa có
     }
 
     public String getFormattedWriting54Score() { // getter formattedWriting54Score
-        if (writing54Score != null) return formatScore(writing54Score); // có điểm câu 54
+        if (writing54Score != null) return formatScore(writing54Score); // có điểm câu 54 → ExamScoreDTO.formatScore() dòng 63
         if ("WAITING".equals(writing54Status)) return "Chờ chấm"; // đang chờ chấm
         return "—"; // chưa có
     }

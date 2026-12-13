@@ -32,36 +32,40 @@ public class ContentManagementService { // khai báo class ContentManagementServ
     private com.hottopik.repository.exam.QuestionRepository questionRepository; // repo câu hỏi
 
     // Tổng số mẫu ngữ pháp (lỗi -> 0)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public int getTotalGrammarCount() {
         try { // bắt lỗi cho khối lệnh bên dưới
-            return grammarService.getAllGrammars().size(); // trả kết quả của grammarService.getAllGrammars()
+            return grammarService.getAllGrammars().size(); // trả kết quả của grammarService.getAllGrammars() → GrammarService.getAllGrammars() dòng 71
         } catch (Exception e) { // nếu gặp lỗi Exception
             return 0; // trả 0
         }
     }
 
     // Số mẫu ngữ pháp đang ACTIVE
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public int getActiveGrammarCount() {
         try { // bắt lỗi cho khối lệnh bên dưới
-            return (int) grammarService.getAllGrammars().stream().filter(g -> "ACTIVE".equalsIgnoreCase(g.getStatus())).count(); // trả kết quả của grammarService.getAllGrammars()
+            return (int) grammarService.getAllGrammars().stream().filter(g -> "ACTIVE".equalsIgnoreCase(g.getStatus())).count(); // trả kết quả của grammarService.getAllGrammars() → GrammarService.getAllGrammars() dòng 71
         } catch (Exception e) { // nếu gặp lỗi Exception
             return 0; // trả 0
         }
     }
 
     // Số mẫu ngữ pháp không ACTIVE
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public int getInactiveGrammarCount() {
         try { // bắt lỗi cho khối lệnh bên dưới
-            return (int) grammarService.getAllGrammars().stream().filter(g -> !"ACTIVE".equalsIgnoreCase(g.getStatus())).count(); // trả kết quả của grammarService.getAllGrammars()
+            return (int) grammarService.getAllGrammars().stream().filter(g -> !"ACTIVE".equalsIgnoreCase(g.getStatus())).count(); // trả kết quả của grammarService.getAllGrammars() → GrammarService.getAllGrammars() dòng 71
         } catch (Exception e) { // nếu gặp lỗi Exception
             return 0; // trả 0
         }
     }
 
     // Tổng số nhóm ngữ pháp
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public int getTotalGrammarTypeCount() {
         try { // bắt lỗi cho khối lệnh bên dưới
-            return grammarGroupService.getAllGroups().size(); // trả kết quả của grammarGroupService.getAllGroups()
+            return grammarGroupService.getAllGroups().size(); // trả kết quả của grammarGroupService.getAllGroups() → GrammarGroupService.getAllGroups() dòng 51
         } catch (Exception e) { // nếu gặp lỗi Exception
             return 0; // trả 0
         }
@@ -70,6 +74,7 @@ public class ContentManagementService { // khai báo class ContentManagementServ
     // ===== TÓM TẮT 6 CẤP NGỮ PHÁP =====
     // Dùng cho tầng 1 (thẻ TOPIK 1..6) ở ContentPortalController.grammarPage()
     // Mỗi cấp: số nhóm (GrammarGroupService.getGroupsByLevel) + số mẫu (GrammarService.filterGrammars)
+    // [Luồng] Gọi từ: ContentPortalController.grammarPage() dòng 367
     public List<GrammarLevelSummaryDTO> getGrammarLevelSummaries() {
         // Kết quả
         List<GrammarLevelSummaryDTO> list = new ArrayList<>();
@@ -82,9 +87,9 @@ public class ContentManagementService { // khai báo class ContentManagementServ
             int gramCount = 0; // gramCount = 0
             try { // bắt lỗi cho khối lệnh bên dưới
                 // Số nhóm của cấp
-                typeCount = grammarGroupService.getGroupsByLevel(lvl).size();
+                typeCount = grammarGroupService.getGroupsByLevel(lvl).size(); // → GrammarGroupService.getGroupsByLevel() dòng 60
                 // Số mẫu của cấp
-                gramCount = grammarService.filterGrammars(lvl, null, null, null).size();
+                gramCount = grammarService.filterGrammars(lvl, null, null, null).size(); // → GrammarService.filterGrammars() dòng 108
             } catch (Exception ignored) {} // nếu gặp lỗi Exception
 
             // Thêm thẻ cấp
@@ -94,15 +99,16 @@ public class ContentManagementService { // khai báo class ContentManagementServ
     }
 
     // ===== CÁC THẺ NHÓM NGỮ PHÁP CỦA 1 CẤP =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public List<GrammarTypeDTO> getGrammarTypesForLevel(int level) {
         try { // bắt lỗi cho khối lệnh bên dưới
             // Mỗi nhóm -> GrammarTypeDTO (id, tên, cấp, số mẫu, mô tả, đang bật)
-            return grammarGroupService.getGroupsByLevel((short) level).stream().map(g ->
+            return grammarGroupService.getGroupsByLevel((short) level).stream().map(g -> // → GrammarGroupService.getGroupsByLevel() dòng 60
                     new GrammarTypeDTO( // tạo mới GrammarTypeDTO
                             g.getId(), // gọi g.getId()
                             g.getNameVi(), // gọi g.getNameVi()
                             (int) g.getLevel(), // gọi g.getLevel()
-                            grammarService.getGrammarsByGroup(g.getId()).size(), // gọi grammarService.getGrammarsByGroup()
+                            grammarService.getGrammarsByGroup(g.getId()).size(), // gọi grammarService.getGrammarsByGroup() → GrammarService.getGrammarsByGroup() dòng 153
                             "Nhóm ngữ pháp số " + g.getGroupNo(), // tiếp chuỗi của dòng trên
                             true // tiếp câu lệnh của dòng trên
                     )
@@ -114,16 +120,19 @@ public class ContentManagementService { // khai báo class ContentManagementServ
     }
 
     // Đổi trạng thái phát hành đề (mẫu: chỉ trả true khi có id)
+    // [Luồng] Gọi từ: ContentPortalController.toggleExamStatus() dòng 206
     public boolean toggleMockTestStatus(Long testId) {
         return testId != null; // trả testId != null
     }
 
     // Nhập đề mẫu (chỉ trả lại số câu)
+    // [Luồng] Gọi từ: ContentPortalController.importExam() dòng 301
     public int importExamsMock(String fileName, int questionCount) {
         return questionCount; // trả questionCount
     }
 
     // Tổng số câu hỏi trong ngân hàng (không có repository / lỗi -> 0)
+    // [Luồng] Gọi từ: ContentPortalController.dashboard() dòng 166
     public int getTotalQuestionCount() {
         if (questionRepository != null) { // nếu questionRepository có giá trị
             try { // bắt lỗi cho khối lệnh bên dưới

@@ -12,6 +12,7 @@ public record BillingActor(Long id, String name, String role) { // id, tên hi�
 
     // ===== TẠO TỪ USER ĐĂNG NHẬP =====
     // Tạo người thực hiện từ tài khoản đang đăng nhập.
+    // [Luồng] Gọi từ: OperationService.directRefundOrder() dòng 243, OperationService.compensateVip() dòng 274, OperationSubscriptionController.create() dòng 149, OperationSubscriptionController.update() dòng 232, OperationSubscriptionController.actor() dòng 458, SubscriptionController.confirmCheckout() dòng 259
     public static BillingActor of(UserDTO user) { // user = UserDTO trong session
         String name = user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : user.getEmail(); // tên = họ tên, không có thì email
         return new BillingActor(user.getId(), name, user.getRole()); // tạo BillingActor

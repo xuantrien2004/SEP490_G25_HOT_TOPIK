@@ -1,14 +1,28 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/my-plan.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.myPlan() dòng 162 [GET /subscription/my-plan, GET /subscription/history] → controller trả về view "subscription/my-plan" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← SubscriptionController.myPlan() dòng 170 gán = "Gói của tôi" (Tiêu đề tab trình duyệt)
+  - currentSub ← SubscriptionController.myPlan() dòng 172 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng)
+  - history ← SubscriptionController.myPlan() dòng 174 gán = UserSubscriptionService.getSubscriptionHistory(user.getId()) (Gọi UserSubscriptionService.getSubscriptionHistory() dòng 286: các lần kích hoạt / gia hạn gói)
+  - recentOrders ← SubscriptionController.myPlan() dòng 176 gán = SubscriptionOrderService.getUserOrders(user.getId(), null, 0, 5).getContent() (Gọi SubscriptionOrderService.getUserOrders() dòng 133: 5 đơn gần nhất (mọi trạng thái), lấy nội dung trang 0)
+  - errorMessage ← SubscriptionController.myPlan() dòng 462 gán = "Chỉ tài khoản học viên mới mua và sử dụng gói học." (Thông báo lỗi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container">
+        <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
         <div class="bl-crumb"><a th:href="@{/subscription/plans}">Gói học</a> › Gói của tôi</div>
         <h1 class="bl-title">Gói của tôi</h1>
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
 
         <div class="bl-grid cols-2" style="margin-top:16px;align-items:start;">
@@ -17,31 +31,47 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
                     <div>
                         <div style="font-size:13px;color:var(--ssak-text-muted);font-weight:800;">GÓI HIỆN TẠI</div>
+                        <!--/* [Luồng] th:text hiển thị: currentSub.planName ← Model "currentSub" do SubscriptionController.myPlan() dòng 172 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng) — planName được gán ở SubscriptionPlanService.updatePlan() dòng 182, SubscriptionPlanService.requestPriceChange() dòng 236 */-->
                         <div style="font-family:var(--font-heading);font-size:26px;font-weight:800;" th:text="${currentSub.planName}">Free</div>
                     </div>
+                    <!--/* [Luồng] th:classappend thêm class theo: currentSub.premium ← Model "currentSub" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                     <span class="bl-status" th:classappend="'st-' + ${currentSub.premium ? 'ACTIVE' : 'FREE'}"
                           th:text="${currentSub.premium} ? 'Premium đang hoạt động' : 'Free'">Free</span>
                 </div>
 
+                <!--/* [Luồng] th:if chỉ hiện khi: currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                 <th:block th:if="${currentSub.premium}">
                     <dl class="bl-detail-list" style="grid-template-columns:140px 1fr;">
+                        <!--/* [Luồng] th:text hiển thị: currentSub.startsAtText ← Model "currentSub" (xem đầu file) */-->
                         <dt>Ngày bắt đầu</dt><dd th:text="${currentSub.startsAtText}">--</dd>
+                        <!--/* [Luồng] th:text hiển thị: currentSub.endsAtText ← Model "currentSub" (xem đầu file) */-->
                         <dt>Ngày hết hạn</dt><dd th:text="${currentSub.endsAtText}">--</dd>
+                        <!--/* [Luồng] th:text hiển thị: currentSub.remainingDays ← Model "currentSub" (xem đầu file) */-->
                         <dt>Còn lại</dt><dd th:text="${currentSub.remainingDays >= 0 ? currentSub.remainingDays + ' ngày' : 'Không thời hạn'}">--</dd>
                     </dl>
+                    <!--/* [Luồng] th:if chỉ hiện khi: currentSub.endsAt ← Model "currentSub" (xem đầu file) — endsAt được gán ở UserSubscriptionService.activateOrRenew() dòng 85, UserSubscriptionService.refundOrder() dòng 170 … */-->
+                    <!--/* [Luồng] th:attr gắn thuộc tính theo: currentSub.usedPercent ← Model "currentSub" (xem đầu file) */-->
                     <div class="bl-progress" th:if="${currentSub.endsAt != null}" role="progressbar" aria-label="Thời gian đã sử dụng"
                          th:attr="aria-valuenow=${currentSub.usedPercent}" aria-valuemin="0" aria-valuemax="100">
+                        <!--/* [Luồng] th:style style theo: currentSub.usedPercent ← Model "currentSub" (xem đầu file) */-->
                         <span th:style="'width:' + ${currentSub.usedPercent} + '%'"></span>
                     </div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: currentSub.endsAt ← Model "currentSub" (xem đầu file) — endsAt được gán ở UserSubscriptionService.activateOrRenew() dòng 85, UserSubscriptionService.refundOrder() dòng 170 … */-->
+                    <!--/* [Luồng] th:text hiển thị: currentSub.usedPercent ← Model "currentSub" (xem đầu file) */-->
                     <div style="font-size:12.5px;color:var(--ssak-text-muted);margin-top:6px;" th:if="${currentSub.endsAt != null}"
                          th:text="'Đã dùng ' + ${currentSub.usedPercent} + '% thời gian'">Đã dùng</div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: currentSub.expiringSoon ← Model "currentSub" (xem đầu file) */-->
                     <div th:if="${currentSub.expiringSoon}" class="bl-alert warning">Premium sắp hết hạn. Gia hạn để không bị gián đoạn quyền lợi.</div>
+                    <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
                     <a th:href="@{/subscription/plans}" class="bl-btn primary" style="margin-top:14px;">Gia hạn Premium</a>
                 </th:block>
+                <!--/* [Luồng] th:unless ẩn khi: currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                 <th:block th:unless="${currentSub.premium}">
                     <p style="color:var(--ssak-text-muted);font-size:14px;margin:12px 0;">
                         Bạn đang dùng gói Free. Nâng cấp Premium để mở thêm quyền lợi. Dữ liệu học tập của bạn luôn được giữ nguyên.
                     </p>
+                    <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
                     <a th:href="@{/subscription/plans}" class="bl-btn primary">Nâng cấp Premium</a>
                 </th:block>
             </div>
@@ -50,8 +80,12 @@
             <div class="bl-card">
                 <h2 style="font-family:var(--font-heading);font-size:18px;font-weight:800;margin:0 0 10px;">Quyền lợi của bạn</h2>
                 <ul class="bl-features">
+                    <!--/* [Luồng] th:each lặp qua: currentSub.features ← Model "currentSub" (xem đầu file) */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: f.premiumOnly ← phần tử của ${currentSub.features} (th:each) (currentSub ← Model, xem đầu file) */-->
                     <li th:each="f : ${currentSub.features}" th:classappend="${f.premiumOnly} ? 'premium'">
+                        <!--/* [Luồng] th:text hiển thị: f.name ← phần tử của ${currentSub.features} (th:each) (currentSub ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <span th:text="${f.name}"></span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: f.premiumOnly ← phần tử của ${currentSub.features} (th:each) (currentSub ← Model, xem đầu file) */-->
                         <span th:if="${f.premiumOnly}" class="bl-status st-ACTIVE" style="margin-left:6px;">Premium</span>
                     </li>
                 </ul>
@@ -62,15 +96,24 @@
         <div class="bl-section" id="history">
             <h2>Lịch sử đăng ký</h2>
             <div class="bl-card bl-table-wrap" style="padding:0;">
+                <!--/* [Luồng] th:if chỉ hiện khi: history ← Model "history" do SubscriptionController.myPlan() dòng 174 gán = UserSubscriptionService.getSubscriptionHistory(user.getId()) (Gọi UserSubscriptionService.getSubscriptionHistory() dòng 286: các lần kích hoạt / gia hạn gói) */-->
                 <div th:if="${#lists.isEmpty(history)}" class="bl-empty"><span class="icon">🗂️</span>Chưa có lịch sử kích hoạt hoặc gia hạn.</div>
+                <!--/* [Luồng] th:unless ẩn khi: history ← Model "history" (xem đầu file) */-->
                 <table class="bl-table" th:unless="${#lists.isEmpty(history)}">
                     <thead><tr><th>Thời gian</th><th>Sự kiện</th><th>Hết hạn cũ</th><th>Hết hạn mới</th><th>Mô tả</th></tr></thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: history ← Model "history" (xem đầu file) */-->
                     <tr th:each="h : ${history}">
+                        <!--/* [Luồng] th:text hiển thị: h.createdAtText ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) */-->
                         <td th:text="${h.createdAtText}">--</td>
+                        <!--/* [Luồng] th:classappend thêm class theo: h.actionType.name ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — actionType được gán ở UserSubscriptionService.addHistory() dòng 238 */-->
+                        <!--/* [Luồng] th:text hiển thị: h.actionType.label ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — actionType được gán ở UserSubscriptionService.addHistory() dòng 238 */-->
                         <td><span class="bl-status" th:classappend="${h.actionType.name() == 'EXPIRED'} ? 'st-EXPIRED' : 'st-ACTIVE'" th:text="${h.actionType.label}">Kích hoạt</span></td>
+                        <!--/* [Luồng] th:text hiển thị: h.oldEndDateText ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) */-->
                         <td th:text="${h.oldEndDateText}">--</td>
+                        <!--/* [Luồng] th:text hiển thị: h.newEndDateText ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) */-->
                         <td th:text="${h.newEndDateText}">--</td>
+                        <!--/* [Luồng] th:text hiển thị: h.description ← phần tử của ${history} (th:each) (history ← Model, xem đầu file) — description được gán ở UserSubscriptionService.addHistory() dòng 242 */-->
                         <td th:text="${h.description}">--</td>
                     </tr>
                     </tbody>
@@ -79,17 +122,29 @@
         </div>
 
         <div class="bl-section">
+            <!--/* [Luồng] liên kết: GET /subscription/transactions → SubscriptionController.transactions() dòng 407 */-->
             <div class="bl-header"><h2>Đơn hàng gần đây</h2><a th:href="@{/subscription/transactions}" class="bl-btn sm">Xem tất cả</a></div>
             <div class="bl-card bl-table-wrap" style="padding:0;">
+                <!--/* [Luồng] th:if chỉ hiện khi: recentOrders ← Model "recentOrders" do SubscriptionController.myPlan() dòng 176 gán = SubscriptionOrderService.getUserOrders(user.getId(), null, 0, 5).getContent() (Gọi SubscriptionOrderService.getUserOrders() dòng 133: 5 đơn gần nhất (mọi trạng thái), lấy nội dung trang 0) */-->
                 <div th:if="${#lists.isEmpty(recentOrders)}" class="bl-empty"><span class="icon">🧾</span>Bạn chưa có đơn hàng nào.</div>
+                <!--/* [Luồng] th:unless ẩn khi: recentOrders ← Model "recentOrders" (xem đầu file) */-->
                 <table class="bl-table" th:unless="${#lists.isEmpty(recentOrders)}">
                     <thead><tr><th>Mã đơn</th><th>Gói học</th><th>Số tiền</th><th>Ngày tạo</th><th>Trạng thái</th></tr></thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: recentOrders ← Model "recentOrders" (xem đầu file) */-->
                     <tr th:each="o : ${recentOrders}">
+                        <!--/* [Luồng] liên kết: GET /subscription/transactions/{c} → SubscriptionController.orderDetail() dòng 291 */-->
+                        <!--/* [Luồng] th:href href: o.orderCode ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
+                        <!--/* [Luồng] th:text hiển thị: o.orderCode ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                         <td><a th:href="@{/subscription/transactions/{c}(c=${o.orderCode})}" th:text="${o.orderCode}">HT</a></td>
+                        <!--/* [Luồng] th:text hiển thị: o.planNameSnapshot ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) — planNameSnapshot được gán ở SubscriptionOrderService.createOrder() dòng 94 */-->
                         <td th:text="${o.planNameSnapshot}">Premium</td>
+                        <!--/* [Luồng] th:text hiển thị: o.totalAmountText ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) */-->
                         <td th:text="${o.totalAmountText}">99.000đ</td>
+                        <!--/* [Luồng] th:text hiển thị: o.createdAtText ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) */-->
                         <td th:text="${o.createdAtText}">--</td>
+                        <!--/* [Luồng] th:classappend thêm class theo: o.status.name ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
+                        <!--/* [Luồng] th:text hiển thị: o.status.label ← phần tử của ${recentOrders} (th:each) (recentOrders ← Model, xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
                         <td><span class="bl-status" th:classappend="'st-' + ${o.status.name()}" th:text="${o.status.label}">--</span></td>
                     </tr>
                     </tbody>
@@ -98,6 +153,7 @@
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 </body>

@@ -13,7 +13,9 @@ import java.util.Optional; // kiểu Optional
 // Dùng ở LearnerQuotaService
 public interface UserDailyQuotaRepository extends JpaRepository<UserDailyQuota, Long> { // kế thừa CRUD sẵn
 
+    // [Luồng] Gọi từ: LearnerQuotaService.getOrCreateDailyQuota() dòng 120, 130, LearnerQuotaService.getPracticeQuota() dòng 151, LearnerQuotaService.getAiWritingQuota() dòng 201
     Optional<UserDailyQuota> findByUserIdAndUsageDate(Long userId, LocalDate usageDate); // hạn mức của học viên trong 1 ngày
 
+    // [Luồng] Gọi từ: LearnerQuotaService.getTeacherReviewQuota() dòng 273
     List<UserDailyQuota> findByUserIdAndUsageDateBetween(Long userId, LocalDate startDate, LocalDate endDate); // hạn mức trong khoảng ngày (thống kê)
 }

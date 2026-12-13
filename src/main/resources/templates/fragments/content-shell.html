@@ -1,7 +1,13 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/content-shell.html =====
+  File fragment (mảnh giao diện dùng chung): styles, sidebar, header, flash. Được chèn vào: content/exam/composer, content/exam/library, content/exam/preview, content/exam/questions, content/exam/source-detail, content/exam/source-new, content/exam/sources, content/exam/template-detail, content/exam/templates, content/exam/types …. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
+<!--/* [Luồng] định nghĩa fragment "styles" */-->
+<!--/* [Luồng] được chèn ở: content/exam/composer, content/exam/library, content/exam/preview, content/exam/questions … */-->
 <th:block th:fragment="styles">
     <link rel="stylesheet" th:href="@{/css/content-admin.css}">
     <style>
@@ -187,10 +193,13 @@
     </style>
 </th:block>
 
+<!--/* [Luồng] định nghĩa fragment "sidebar" */-->
+<!--/* [Luồng] được chèn ở: content/exam/composer, content/exam/library, content/exam/preview, content/exam/questions … */-->
 <aside th:fragment="sidebar(active)" class="cm-shell-sidebar" aria-label="Menu quản trị nội dung">
 
     <!-- Brand / Logo -->
     <div class="brand-wrap">
+        <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
         <a th:href="@{/content}" class="brand-link">
             <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 21V11" stroke="#6CC49F" stroke-width="2.5" stroke-linecap="round"/>
@@ -200,6 +209,7 @@
             <span class="brand-name">HOT TOPIK</span>
         </a>
         <div>
+            <!--/* [Luồng] th:text hiển thị: currentUser ← Model của trang chèn fragment này | currentUser.role ← Model của trang chèn fragment này — role được gán ở UserSeeder.run() dòng 89, UserService.createStaffUser() dòng 446 */-->
             <span class="role-badge"
                   th:text="${currentUser != null and currentUser.role == 'ROLE_ADMIN'} ? '🔒 Admin · chỉ xem' : '📝 Content Manager'">
                 📝 Content Manager
@@ -208,13 +218,19 @@
     </div>
 
     <!-- User Profile Card -->
+    <!--/* [Luồng] liên kết: GET /content/profile → ContentPortalController.profilePage() dòng 887 */-->
     <a th:href="@{/content/profile}" class="profile-card">
         <div class="profile-avatar">
             <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+            <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+            <!--/* [Luồng] th:src src: session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
             <img th:if="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+            <!--/* [Luồng] th:unless ẩn khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+            <!--/* [Luồng] th:text hiển thị: currentUser ← Model của trang chèn fragment này | currentUser.fullName ← Model của trang chèn fragment này — fullName được gán ở AdminController.updateAdminProfile() dòng 340, ContentPortalController.updateProfile() dòng 952 … */-->
             <span th:unless="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${currentUser != null ? #strings.substring(currentUser.fullName, 0, 1) : 'U'}">H</span>
         </div>
         <div class="profile-info">
+            <!--/* [Luồng] th:text hiển thị: currentUser ← Model của trang chèn fragment này | currentUser.fullName ← Model của trang chèn fragment này — fullName được gán ở AdminController.updateAdminProfile() dòng 340, ContentPortalController.updateProfile() dòng 952 … */-->
             <span class="profile-name" th:text="${currentUser != null ? currentUser.fullName : 'Người dùng'}">Lê Thu Hà</span>
             <span class="profile-hint">Xem hồ sơ cá nhân →</span>
         </div>
@@ -226,6 +242,8 @@
         <div class="nav-group-label">Tác vụ Chuyên môn</div>
 
         <!-- Tổng quan -->
+        <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content}" class="cs-nav-item" th:classappend="${active == 'overview'} ? ' active'">
             <span>🏠</span><span>Tổng quan</span>
         </a>
@@ -235,14 +253,20 @@
             <span class="cs-nav-item" style="cursor:default;">
                 <span>📖</span><span style="flex-grow:1;">Quản lý Lý thuyết</span>
             </span>
+            <!--/* [Luồng] liên kết: GET /content/vocabulary → ContentVocabularyController.viewVocabularyHierarchy() dòng 78 */-->
+            <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
             <a th:href="@{/content/vocabulary}" class="cs-nav-sub"
                th:classappend="${active == 'vocabulary'} ? ' active'">
                 <span>↳</span><span>Kho Từ vựng TOPIK 1-6</span>
             </a>
+            <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
+            <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
             <a th:href="@{/content/grammar}" class="cs-nav-sub"
                th:classappend="${active == 'grammar'} ? ' active'">
                 <span>↳</span><span>Kho Ngữ pháp TOPIK 1-6</span>
             </a>
+            <!--/* [Luồng] liên kết: GET /content/hanja → ContentHanjaController.viewHanjaManagement() dòng 86 */-->
+            <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
             <a th:href="@{/content/hanja}" class="cs-nav-sub"
                th:classappend="${active == 'hanja'} ? ' active'">
                 <span>↳</span><span>Kho từ Hán Việt</span>
@@ -250,33 +274,53 @@
         </div>
 
         <!-- Thư viện đề -->
+        <!--/* [Luồng] liên kết: GET /content/exams → ContentExamController.library() dòng 1397 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/exams}" class="cs-nav-item" th:classappend="${active == 'exams'} ? ' active'">
             <span>📚</span><span>Thư viện đề</span>
         </a>
 
         <!-- Nhập đề mới -->
+        <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/sources}" class="cs-nav-item" th:classappend="${active == 'sources'} ? ' active'">
             <span>📥</span><span>Nhập đề mới</span>
         </a>
 
         <!-- Ngân hàng câu hỏi -->
+        <!--/* [Luồng] liên kết: GET /content/questions → ContentExamController.questions() dòng 1696 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/questions}" class="cs-nav-item" th:classappend="${active == 'questions'} ? ' active'">
             <span>📝</span><span>Ngân hàng câu hỏi</span>
         </a>
 
         <!-- Dạng câu -->
+        <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/templates}" class="cs-nav-item" th:classappend="${active == 'templates'} ? ' active'">
             <span>🧩</span><span>Dạng câu</span>
         </a>
 
         <!-- Vị trí trong đề chuẩn -->
+        <!--/* [Luồng] liên kết: GET /content/question-types → ContentExamController.questionTypes() dòng 170 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/question-types}" class="cs-nav-item" th:classappend="${active == 'types'} ? ' active'">
             <span>🗂</span><span>Vị trí trong đề chuẩn</span>
         </a>
+        <!-- Tiêu chí chấm kỹ năng Viết (ContentWritingCriteriaController) -->
+        <!--/* [Luồng] liên kết: GET /content/writing-criteria → ContentWritingCriteriaController.page() dòng 45 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
+        <a th:href="@{/content/writing-criteria}" class="cs-nav-item" th:classappend="${active == 'writingCriteria'} ? ' active'">
+            <span>✍️</span><span>Tiêu chí chấm Viết</span>
+        </a>
+        <!--/* [Luồng] liên kết: GET /content/roadmap → ContentRoadmapController.list() dòng 70 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/roadmap}" class="cs-nav-item" th:classappend="${active == 'roadmap'} ? ' active'">
             <span>🗺</span><span>Lộ trình học</span>
         </a>
         <div class="nav-group-label" style="margin-top:6px;">Đầu vào</div>
+        <!--/* [Luồng] liên kết: GET /content/placement → ContentPlacementController.editor() dòng 68 */-->
+        <!--/* [Luồng] th:classappend thêm class theo: active ← tham số fragment (trang chèn truyền vào) */-->
         <a th:href="@{/content/placement}" class="cs-nav-item" th:classappend="${active == 'placement'} ? ' active'">
             <span>🎯</span><span>Đề kiểm tra trình độ</span>
         </a>
@@ -284,11 +328,13 @@
         <div class="nav-group-label" style="margin-top:6px;">Chất lượng</div>
 
         <!-- Xử lý Báo lỗi -->
+        <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
         <a th:href="@{/content(tab='reports')}" class="cs-nav-item">
             <span>⚠️</span><span>Xử lý Báo lỗi</span>
         </a>
 
         <!-- Nhật ký Thao tác -->
+        <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
         <a th:href="@{/content(tab='audit')}" class="cs-nav-item">
             <span>📜</span><span>Nhật ký Thao tác</span>
         </a>
@@ -297,6 +343,7 @@
 
     <!-- Footer -->
     <div class="foot-wrap">
+        <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
         <a th:href="@{/logout}" class="cs-foot-link logout">
             <span>🚪</span><span>Đăng xuất hệ thống</span>
         </a>
@@ -304,18 +351,32 @@
 
 </aside>
 
+<!--/* [Luồng] định nghĩa fragment "header" */-->
+<!--/* [Luồng] được chèn ở: content/exam/library, content/exam/questions, content/exam/source-new, content/exam/sources … */-->
 <header th:fragment="header(title, subtitle)" class="cm-header">
     <div>
+        <!--/* [Luồng] th:text hiển thị: title ← tham số fragment (trang chèn truyền vào) */-->
         <h1 th:text="${title}">Tiêu đề</h1>
+        <!--/* [Luồng] th:text hiển thị: subtitle ← tham số fragment (trang chèn truyền vào) */-->
         <div class="sub" th:text="${subtitle}">Mô tả</div>
     </div>
+    <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model của trang chèn fragment này */-->
     <span th:if="${canEdit}" class="perm perm-full">Toàn quyền</span>
+    <!--/* [Luồng] th:unless ẩn khi: canEdit ← Model của trang chèn fragment này */-->
     <span th:unless="${canEdit}" class="perm perm-view">Chỉ xem</span>
 </header>
 
+<!--/* [Luồng] định nghĩa fragment "flash" */-->
+<!--/* [Luồng] được chèn ở: content/exam/composer, content/exam/library, content/exam/questions, content/exam/source-detail … */-->
 <th:block th:fragment="flash">
+    <!--/* [Luồng] th:if chỉ hiện khi: flashOk ← flash attribute (thông báo sau redirect) do ContentExamController.activate() dòng 1212, ContentExamController.archive() dòng 1662 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: flashOk ← flash attribute (thông báo sau redirect) do ContentExamController.activate() dòng 1212, ContentExamController.archive() dòng 1662 đặt */-->
     <div th:if="${flashOk}" class="cm-flash ok" role="status"><span>✓</span><span th:text="${flashOk}"></span></div>
+    <!--/* [Luồng] th:if chỉ hiện khi: flashError ← flash attribute (thông báo sau redirect) do ContentExamController.composerPage() dòng 1445, ContentExamController.mutate() dòng 137 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: flashError ← flash attribute (thông báo sau redirect) do ContentExamController.composerPage() dòng 1445, ContentExamController.mutate() dòng 137 đặt */-->
     <div th:if="${flashError}" class="cm-flash err" role="alert"><span>!</span><span th:text="${flashError}"></span></div>
+    <!--/* [Luồng] th:if chỉ hiện khi: flashInfo ← flash attribute (thông báo sau redirect) do ContentExamController.uploadExcel() dòng 819, ContentExamController.uploadSkillExcel() dòng 844 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: flashInfo ← flash attribute (thông báo sau redirect) do ContentExamController.uploadExcel() dòng 819, ContentExamController.uploadSkillExcel() dòng 844 đặt */-->
     <div th:if="${flashInfo}" class="cm-flash info" role="status"><span>i</span><span th:text="${flashInfo}"></span></div>
 </th:block>
 

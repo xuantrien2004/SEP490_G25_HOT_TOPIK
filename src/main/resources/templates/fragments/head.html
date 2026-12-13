@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/head.html =====
+  File fragment (mảnh giao diện dùng chung): head. Được chèn vào: admin/dashboard, admin/profile, admin/vocabulary, auth/login, auth/reset-password, auth/reset-password-otp, auth/verify-otp, content/dashboard, content/exam/composer, content/exam/library …. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] định nghĩa fragment "head" */-->
+<!--/* [Luồng] được chèn ở: admin/dashboard, admin/profile, admin/vocabulary, auth/login … */-->
 <head th:fragment="head(pageTitle)">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!--/* [Luồng] th:text hiển thị: pageTitle ← tham số fragment (trang chèn truyền vào) */-->
     <title th:text="${pageTitle != null ? pageTitle + ' · HOT TOPIK' : 'HOT TOPIK - Hệ thống luyện thi TOPIK cùng Bé Ssak'}">HOT TOPIK</title>
 
     <!-- Google Fonts: Baloo 2, Nunito, Be Vietnam Pro, Noto Sans KR -->
@@ -24,6 +31,9 @@
     <!-- Mascot & App Interactive Scripts -->
     <script th:src="@{/js/ssak.js}"></script>
     <script th:src="@{/js/vocab-sync.js}"></script>
+    <!-- Id tài khoản đang đăng nhập: walkthrough-tour.js lưu trạng thái tour riêng cho từng tài khoản (trống = khách) -->
+    <!--/* [Luồng] th:content content: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.id: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+    <meta name="ht-user-id" th:content="${session.LOGGED_IN_USER != null ? session.LOGGED_IN_USER.id : ''}">
     <script th:src="@{/js/walkthrough-tour.js}" defer></script>
     <script th:src="@{/js/app.js}" defer></script>
 </head>

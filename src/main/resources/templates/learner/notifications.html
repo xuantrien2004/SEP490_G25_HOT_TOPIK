@@ -1,10 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/learner/notifications.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Trung tâm thông báo · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); font-family: var(--font-body); color: var(--ssak-text-main); display: flex; flex-direction: column;">
 
     <!-- TopBar Navigation -->
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('notifications')}"></div>
 
     <!-- Main Content -->
@@ -15,6 +21,8 @@
             <div>
                 <div style="display: flex; align-items: center; gap: 12px;">
                     <h1 style="margin: 0; font-family: var(--font-heading); font-size: 28px; font-weight: 800;">Trung tâm thông báo cá nhân</h1>
+                    <!--/* [Luồng] th:text hiển thị: unreadCount ← biến Model (không tìm thấy controller đặt biến này) */-->
+                    <!--/* [Luồng] th:style style theo: unreadCount ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <span id="unreadBadge" class="ssak-badge badge-honey" style="font-size: 13px; font-weight: 800;"
                           th:text="${unreadCount + ' chưa đọc'}"
                           th:style="${unreadCount == 0 ? 'display: none;' : ''}">3 chưa đọc</span>
@@ -43,6 +51,12 @@
         <!-- Notifications List -->
         <div id="notificationsContainer" style="display: flex; flex-direction: column; gap: 12px;">
             
+            <!--/* [Luồng] th:each lặp qua: notifications ← biến Model (không tìm thấy controller đặt biến này) */-->
+            <!--/* [Luồng] th:classappend thêm class theo: n.read ← phần tử của ${notifications} (th:each) — read được gán ở NotificationService.getNotificationsForUser() dòng 145, QuestionReportService.resolveReport() dòng 240 … */-->
+            <!--/* [Luồng] th:data-id dữ liệu: n.id ← phần tử của ${notifications} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+            <!--/* [Luồng] th:data-category dữ liệu: n.category ← phần tử của ${notifications} (th:each) */-->
+            <!--/* [Luồng] th:data-read dữ liệu: n.read ← phần tử của ${notifications} (th:each) — read được gán ở NotificationService.getNotificationsForUser() dòng 145, QuestionReportService.resolveReport() dòng 240 … */-->
+            <!--/* [Luồng] th:data-url dữ liệu: n.linkUrl ← phần tử của ${notifications} (th:each) */-->
             <div th:each="n : ${notifications}"
                  class="ssak-card notif-item"
                  th:classappend="${!n.read ? 'unread' : ''}"
@@ -52,8 +66,10 @@
                  th:data-url="${n.linkUrl}">
                 <div style="display: flex; gap: 16px; align-items: flex-start;">
                     <!-- Icon Box -->
+                    <!--/* [Luồng] th:styleappend style theo: n.category ← phần tử của ${notifications} (th:each) */-->
                     <div style="width: 44px; height: 44px; border-radius: 12px; background: #F1EEE6; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0;"
                          th:styleappend="${n.category == 'VIP' ? 'background: #FEF3C7;' : (n.category == 'WRITING' ? 'background: var(--ssak-mint);' : (n.category == 'STUDY' ? 'background: #E0E7FF;' : 'background: #F1EEE6;'))}">
+                        <!--/* [Luồng] th:text hiển thị: n.icon ← phần tử của ${notifications} (th:each) */-->
                         <span th:text="${n.icon != null ? n.icon : '📢'}">📢</span>
                     </div>
 
@@ -61,17 +77,23 @@
                     <div style="flex-grow: 1;">
                         <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;">
                             <div style="display: flex; align-items: center; gap: 8px;">
+                                <!--/* [Luồng] th:text hiển thị: n.title ← phần tử của ${notifications} (th:each) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
                                 <span style="font-family: var(--font-heading); font-size: 16px; font-weight: 800; color: var(--ssak-text-main);"
                                       th:text="${n.title}">
                                     Tiêu đề thông báo
                                 </span>
                                 <!-- Audience badge -->
+                                <!--/* [Luồng] th:if chỉ hiện khi: n.targetAudience ← phần tử của ${notifications} (th:each) */-->
                                 <span th:if="${n.targetAudience == 'VIP' || n.targetAudience == 'VIP_ONLY'}" class="ssak-badge badge-honey" style="font-size: 11px; padding: 2px 7px;">👑 VIP</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: n.targetAudience ← phần tử của ${notifications} (th:each) */-->
                                 <span th:if="${n.targetAudience == 'FREE' || n.targetAudience == 'FREE_ONLY'}" class="ssak-badge" style="background:#E2E8F0; color:#475569; font-size: 11px; padding: 2px 7px;">Cơ bản</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: n.targetAudience ← phần tử của ${notifications} (th:each) */-->
                                 <span th:if="${n.targetAudience == 'SPECIFIC'}" class="ssak-badge badge-mint" style="font-size: 11px; padding: 2px 7px;">Gửi riêng bạn</span>
                             </div>
+                            <!--/* [Luồng] th:text hiển thị: n.createdAt ← phần tử của ${notifications} (th:each) — createdAt được gán ở OperationService.getReviews() dòng 193, UserService.mapToDTO() dòng 757 … */-->
                             <span style="font-size: 12px; color: var(--ssak-text-muted);" th:text="${n.createdAt}">Vừa xong</span>
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: n.content ← phần tử của ${notifications} (th:each) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                         <p style="margin: 6px 0 0; font-size: 14px; color: var(--ssak-text-muted); line-height: 1.5;"
                            th:text="${n.content}">
                             Nội dung chi tiết thông báo được gửi đến người học.
@@ -79,11 +101,16 @@
                         
                         <!-- Quick actions -->
                         <div style="display: flex; align-items: center; gap: 12px; margin-top: 10px;">
+                            <!--/* [Luồng] th:if chỉ hiện khi: n.read ← phần tử của ${notifications} (th:each) — read được gán ở NotificationService.getNotificationsForUser() dòng 145, QuestionReportService.resolveReport() dòng 240 … */-->
+                            <!--/* [Luồng] th:onclick onclick: n.id ← phần tử của ${notifications} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <button th:if="${!n.read}" type="button" class="btn-mark-read"
                                     th:onclick="'markSingleAsRead(' + ${n.id} + ', event)'"
                                     style="background: transparent; border: 1px solid var(--ssak-border); border-radius: 8px; padding: 3px 10px; font-size: 12px; font-weight: 700; color: #1F6B56; cursor: pointer;">
                                 ✓ Đánh dấu đã đọc
                             </button>
+                            <!--/* [Luồng] th:if chỉ hiện khi: n.linkUrl ← phần tử của ${notifications} (th:each) | n.linkUrl.isEmpty ← phần tử của ${notifications} (th:each) */-->
+                            <!--/* [Luồng] th:href href: n.linkUrl ← phần tử của ${notifications} (th:each) */-->
+                            <!--/* [Luồng] th:onclick onclick: n.id ← phần tử của ${notifications} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <a th:if="${n.linkUrl != null && !n.linkUrl.isEmpty()}"
                                th:href="${n.linkUrl}"
                                th:onclick="'handleNotifLinkClick(' + ${n.id} + ', event)'"
@@ -94,6 +121,7 @@
                     </div>
 
                     <!-- Unread dot indicator -->
+                    <!--/* [Luồng] th:if chỉ hiện khi: n.read ← phần tử của ${notifications} (th:each) — read được gán ở NotificationService.getNotificationsForUser() dòng 145, QuestionReportService.resolveReport() dòng 240 … */-->
                     <span th:if="${!n.read}" class="unread-dot" style="width: 10px; height: 10px; border-radius: 50%; background: var(--ssak-honey); flex-shrink: 0; margin-top: 6px;"></span>
                 </div>
             </div>
@@ -113,6 +141,7 @@
     </main>
 
     <!-- Footer -->
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 
@@ -205,6 +234,7 @@ function markSingleAsRead(id, event) {
     const formData = new FormData();
     formData.append('id', id);
 
+    // [Luồng] gọi AJAX POST /thong-bao/read → LearnerController.markNotifAsRead() dòng 598
     fetch('/thong-bao/read', {
         method: 'POST',
         body: formData
@@ -235,6 +265,7 @@ function handleNotifLinkClick(id, event) {
 }
 
 function markAllAsRead() {
+    // [Luồng] gọi AJAX POST /thong-bao/read-all → LearnerController.markAllNotifsAsRead() dòng 639
     fetch('/thong-bao/read-all', {
         method: 'POST'
     })
@@ -282,6 +313,7 @@ function updateUnreadUI(count) {
 
 // Initial check on load
 document.addEventListener('DOMContentLoaded', () => {
+    // [Luồng] gọi AJAX GET /api/notifications/unread-count → LearnerController.getUnreadNotificationCount() dòng 676
     fetch('/api/notifications/unread-count')
         .then(r => r.json())
         .then(d => {

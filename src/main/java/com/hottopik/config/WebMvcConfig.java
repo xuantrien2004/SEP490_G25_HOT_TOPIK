@@ -12,6 +12,7 @@ public class WebMvcConfig implements WebMvcConfigurer { // cài đặt WebMvcCon
     private final RoleSecurityInterceptor roleSecurityInterceptor; // interceptor phân quyền
     private final SubscriptionSessionInterceptor subscriptionSessionInterceptor; // interceptor đồng bộ Premium
 
+    // [Luồng] Constructor: Spring tự tạo bean WebMvcConfig và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired // Spring inject
     public WebMvcConfig(RoleSecurityInterceptor roleSecurityInterceptor, // constructor
                         SubscriptionSessionInterceptor subscriptionSessionInterceptor) { // 2 interceptor

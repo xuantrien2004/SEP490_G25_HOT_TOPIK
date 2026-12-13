@@ -1,13 +1,34 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/sources.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.sources() dòng 356 [GET /content/sources] → controller trả về view "content/exam/sources" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - sources ← ContentExamController.sources() dòng 370 gán = sourcePage.getContent() (Các nguồn đề của trang)
+  - sourcePage ← ContentExamController.sources() dòng 372 gán = paginate(ExamImportService.listSources() dòng 3610, page, LIST_PAGE_SIZE) (Thông tin phân trang)
+  - jobs ← ContentExamController.sources() dòng 374 gán = new HashMap<>() (Lần nhập theo id nguồn đề)
+  - currentUser ← ContentExamController.sources() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.sources() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.sources() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.sources() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.sources() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.sources() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.sources() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.sources() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('sources')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header('Nhập đề mới', 'Tạo một bộ đề, chọn Nghe, Đọc hoặc Viết, rồi chọn dạng câu và bấm số câu trên lưới.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
             <div class="cm-steps" aria-label="Quy trình nhập đề">
@@ -20,16 +41,23 @@
                 <div class="grow cm-muted">
                     Mỗi dòng là một bộ đề. Mở ra, chọn dạng câu, rồi bấm số câu trên lưới. Sửa một câu không làm mất các câu khác. Bạn có thể điều chỉnh trạng thái giữa Bản nháp và Đã kích hoạt bất kỳ lúc nào.
                 </div>
+                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" do ContentExamController.sources() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager */-->
+                <!--/* [Luồng] Admin chỉ xem)) */-->
+                <!--/* [Luồng] liên kết: GET /content/sources/new → ContentExamController.newSource() dòng 383 */-->
                 <a th:if="${canEdit}" th:href="@{/content/sources/new}" class="btn btn-ssak-primary btn-sm">+ Tạo nguồn đề</a>
             </div>
 
             <div class="cm-table-wrap">
+                <!--/* [Luồng] th:if chỉ hiện khi: sources ← Model "sources" do ContentExamController.sources() dòng 370 gán = sourcePage.getContent() (Các nguồn đề của trang) */-->
                 <div th:if="${#lists.isEmpty(sources)}" class="cm-empty">
                     <div class="icon">📥</div>
                     <h3>Chưa có nguồn đề nào</h3>
                     <p>Mỗi nguồn đề là một bộ câu, ví dụ "TOPIK II kỳ 83 (2022)". Nhập trên web, không cần có sẵn file Excel.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) */-->
+                    <!--/* [Luồng] liên kết: GET /content/sources/new → ContentExamController.newSource() dòng 383 */-->
                     <a th:if="${canEdit}" th:href="@{/content/sources/new}" class="btn btn-ssak-primary btn-sm">Tạo nguồn đề đầu tiên</a>
                 </div>
+                <!--/* [Luồng] th:unless ẩn khi: sources ← Model "sources" (xem đầu file) */-->
                 <table th:unless="${#lists.isEmpty(sources)}" class="cm-table">
                     <thead>
                     <tr>
@@ -40,37 +68,65 @@
                         <th>Lần tải gần nhất</th>
                         <th>Trạng thái</th>
                         <th>Người tạo</th>
+                        <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                         <th th:if="${canEdit}">Thao tác</th>
                     </tr>
                     </thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: sources ← Model "sources" (xem đầu file) */-->
+                    <!--/* [Luồng] th:with khai báo biến: jobs ← Model "jobs" do ContentExamController.sources() dòng 374 gán = new HashMap<>() (Lần nhập theo id nguồn đề) | s.id ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <tr th:each="s : ${sources}" th:with="j=${jobs[s.id]}">
                         <td>
+                            <!--/* [Luồng] liên kết: GET /content/sources/{id} → ContentExamController.sourceDetail() dòng 633 */-->
+                            <!--/* [Luồng] th:href href: s.id ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:text hiển thị: s.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <a class="code" th:href="@{/content/sources/{id}(id=${s.id})}" th:text="${s.name}">TOPIK II kỳ 83</a>
+                            <!--/* [Luồng] th:if chỉ hiện khi: s.assessment ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — assessment được gán ở ExamImportService.createSource() dòng 219, PlacementBankSeeder.newSource() dòng 171 … */-->
                             <div th:if="${s.assessment}"><span class="pill pill-sky">Bài đánh giá đầu vào</span></div>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: s.track.label ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                         <td th:text="${s.track.label}">TOPIK II</td>
+                        <!--/* [Luồng] th:text hiển thị: s.round ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — round được gán ở ExamImportService.createSource() dòng 217 | s.year ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — year được gán ở ExamImportService.createSource() dòng 216 */-->
                         <td th:text="${(s.round != null ? 'Kỳ ' + s.round : '—') + (s.year != null ? ' · ' + s.year : '')}">Kỳ 83 · 2022</td>
                         <td>
+                            <!--/* [Luồng] th:text hiển thị: s.expectedCount ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — expectedCount được gán ở ExamImportService.createSource() dòng 218, PlacementBankSeeder.newSource() dòng 170 … */-->
                             <span th:text="${s.expectedCount}">104</span>
+                            <!--/* [Luồng] th:if chỉ hiện khi: s.fullExam ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) */-->
                             <span th:if="${s.fullExam}" class="pill pill-mint">Đề đầy đủ</span>
                         </td>
                         <td>
+                            <!--/* [Luồng] th:if chỉ hiện khi: j ← biến th:with = ${jobs[s.id]} */-->
                             <span th:if="${j == null}" class="cm-muted">Chưa mở đề</span>
+                            <!--/* [Luồng] th:if chỉ hiện khi: j ← biến th:with = ${jobs[s.id]} */-->
                             <th:block th:if="${j != null}">
+                                <!--/* [Luồng] th:text hiển thị: j.fileName ← biến th:with = ${jobs[s.id]} — fileName được gán ở ExamImportService.uploadExcel() dòng 261, ExamImportService.uploadSkillExcel() dòng 344 … */-->
                                 <div th:text="${j.fileName == 'Nhập trên web'} ? 'Nhập trên web' : ${j.fileName}" style="font-size: 13px;">Nhập trên web</div>
+                                <!--/* [Luồng] th:if chỉ hiện khi: j.mcqRows ← biến th:with = ${jobs[s.id]} — mcqRows được gán ở ExamImportService.runValidation() dòng 2446, ExamImportService.applyManualResult() dòng 2903 | j.writingRows ← biến th:with = ${jobs[s.id]} — writingRows được gán ở ExamImportService.runValidation() dòng 2447, ExamImportService.applyManualResult() dòng 2904 | j.fileName ← biến th:with = ${jobs[s.id]} — fileName được gán ở ExamImportService.uploadExcel() dòng 261, ExamImportService.uploadSkillExcel() dòng 344 … */-->
                                 <span th:if="${j.mcqRows == 0 and j.writingRows == 0 and j.fileName == 'Nhập trên web'}" class="pill pill-gray">Chưa nhập câu nào</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: j.errorCount ← biến th:with = ${jobs[s.id]} — errorCount được gán ở HanjaServiceImpl.importExcel() dòng 686, HanjaServiceImpl.previewImportExcel() dòng 884 … | j.mcqRows ← biến th:with = ${jobs[s.id]} — mcqRows được gán ở ExamImportService.runValidation() dòng 2446, ExamImportService.applyManualResult() dòng 2903 | j.writingRows ← biến th:with = ${jobs[s.id]} — writingRows được gán ở ExamImportService.runValidation() dòng 2447, ExamImportService.applyManualResult() dòng 2904 */-->
+                                <!--/* [Luồng] th:text hiển thị: j.errorCount ← biến th:with = ${jobs[s.id]} — errorCount được gán ở HanjaServiceImpl.importExcel() dòng 686, HanjaServiceImpl.previewImportExcel() dòng 884 … */-->
                                 <span th:if="${j.errorCount > 0 and (j.mcqRows > 0 or j.writingRows > 0 or j.fileName != 'Nhập trên web')}" class="pill pill-peach" th:text="${j.errorCount + ' lỗi'}">3 lỗi</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: j.warningCount ← biến th:with = ${jobs[s.id]} — warningCount được gán ở ExamImportService.runValidation() dòng 2449, ExamImportService.applyManualResult() dòng 2907 | j.errorCount ← biến th:with = ${jobs[s.id]} — errorCount được gán ở HanjaServiceImpl.importExcel() dòng 686, HanjaServiceImpl.previewImportExcel() dòng 884 … */-->
+                                <!--/* [Luồng] th:text hiển thị: j.warningCount ← biến th:with = ${jobs[s.id]} — warningCount được gán ở ExamImportService.runValidation() dòng 2449, ExamImportService.applyManualResult() dòng 2907 */-->
                                 <span th:if="${j.warningCount > 0 and j.errorCount == 0}" class="pill pill-honey" th:text="${j.warningCount + ' cảnh báo'}">2 cảnh báo</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: j.errorCount ← biến th:with = ${jobs[s.id]} — errorCount được gán ở HanjaServiceImpl.importExcel() dòng 686, HanjaServiceImpl.previewImportExcel() dòng 884 … | j.warningCount ← biến th:with = ${jobs[s.id]} — warningCount được gán ở ExamImportService.runValidation() dòng 2449, ExamImportService.applyManualResult() dòng 2907 */-->
                                 <span th:if="${j.errorCount == 0 and j.warningCount == 0}" class="pill pill-mint">Sẵn sàng</span>
                             </th:block>
                         </td>
                         <td>
                             <div style="display:flex; align-items:center; gap:6px;">
+                                <!--/* [Luồng] th:if chỉ hiện khi: s.status.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                                 <span th:if="${s.status.name() == 'ACTIVE'}" class="pill pill-mint">Đã kích hoạt</span>
+                                <!--/* [Luồng] th:unless ẩn khi: s.status.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                                 <span th:unless="${s.status.name() == 'ACTIVE'}" class="pill pill-gray">Bản nháp</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) | j ← biến th:with = ${jobs[s.id]} | j.status.name ← biến th:with = ${jobs[s.id]} — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                                <!--/* [Luồng] gửi form: POST /content/sources/{id}/status → ContentExamController.updateSourceStatus() dòng 1231 */-->
+                                <!--/* [Luồng] th:action action: s.id ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <form th:if="${canEdit and (j == null or j.status.name() != 'ACTIVATED')}" th:action="@{/content/sources/{id}/status(id=${s.id})}" method="post" style="display:inline; margin:0;">
+                                    <!--/* [Luồng] th:value giá trị: s.status.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … | j ← biến th:with = ${jobs[s.id]} | j.status.name ← biến th:with = ${jobs[s.id]} — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                                     <input type="hidden" name="status" th:value="${s.status.name() == 'ACTIVE' and j != null and j.status.name() == 'ACTIVATED' ? 'DRAFT' : 'ACTIVE'}" />
+                                    <!--/* [Luồng] th:text hiển thị: s.status.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … | j ← biến th:with = ${jobs[s.id]} | j.status.name ← biến th:with = ${jobs[s.id]} — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                                    <!--/* [Luồng] th:title tooltip: s.status.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … | j ← biến th:with = ${jobs[s.id]} | j.status.name ← biến th:with = ${jobs[s.id]} — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                                     <button type="submit" class="btn btn-ssak-outline btn-xs" style="padding: 2px 7px; font-size: 11px;"
                                             th:text="${s.status.name() == 'ACTIVE' and j != null and j.status.name() == 'ACTIVATED' ? 'Về Nháp' : (s.status.name() == 'ACTIVE' ? 'Hoàn tất kích hoạt' : 'Kích hoạt')}"
                                             th:title="${s.status.name() == 'ACTIVE' and j != null and j.status.name() == 'ACTIVATED' ? 'Chuyển về trạng thái Bản nháp' : 'Đưa câu vào ngân hàng và tạo đề trong thư viện'}">
@@ -80,12 +136,20 @@
                             </div>
                         </td>
                         <td>
+                            <!--/* [Luồng] th:text hiển thị: s.createdBy ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — createdBy được gán ở ExamComposerService.newFullMock() dòng 192, ExamComposerService.synchronizeMinis() dòng 665 … */-->
                             <div th:text="${s.createdBy}">Lê Thu Hà</div>
+                            <!--/* [Luồng] th:text hiển thị: s.createdAt ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — createdAt được gán ở OperationService.getReviews() dòng 193, UserService.mapToDTO() dòng 757 … */-->
                             <div class="cm-muted" th:text="${#temporals.format(s.createdAt, 'dd/MM/yyyy HH:mm')}">01/10/2026</div>
                         </td>
+                        <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                         <td th:if="${canEdit}">
                             <div style="display: flex; align-items: center; gap: 6px;">
+                                <!--/* [Luồng] liên kết: GET /content/sources/{id} → ContentExamController.sourceDetail() dòng 633 */-->
+                                <!--/* [Luồng] th:href href: s.id ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <a th:href="@{/content/sources/{id}(id=${s.id})}" class="btn btn-ssak-outline btn-xs" style="padding: 3px 8px; font-size: 12px;">Vào sửa</a>
+                                <!--/* [Luồng] th:if chỉ hiện khi: s.status.name ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                                <!--/* [Luồng] gửi form: POST /content/sources/{id}/delete → ContentExamController.deleteSource() dòng 1256 */-->
+                                <!--/* [Luồng] th:action action: s.id ← phần tử của ${sources} (th:each) (sources ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <form th:if="${s.status.name() != 'ACTIVE'}" th:action="@{/content/sources/{id}/delete(id=${s.id})}" method="post"
                                       onsubmit="return confirm('Xoá nguồn đề nháp này?');" style="display:inline; margin:0;">
                                     <button type="submit" class="btn btn-ssak-outline btn-xs" style="padding: 3px 8px; font-size: 12px; color: #ff4d4f; border-color: #ffccc7;">Xoá</button>
@@ -97,15 +161,29 @@
                 </table>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: sourcePage ← Model "sourcePage" do ContentExamController.sources() dòng 372 gán = paginate(ExamImportService.listSources() dòng 3610, page, LIST_PAGE_SIZE) (Thông tin phân trang) | sourcePage.totalPages ← Model "sourcePage" (xem đầu file) */-->
             <nav th:if="${sourcePage != null and sourcePage.totalPages > 1}" class="cm-toolbar" style="margin-top: 16px;" aria-label="Phân trang">
+                <!--/* [Luồng] th:text hiển thị: sourcePage.number ← Model "sourcePage" (xem đầu file) | sourcePage.totalPages ← Model "sourcePage" (xem đầu file) | sourcePage.totalElements ← Model "sourcePage" (xem đầu file) */-->
                 <span class="cm-muted grow" th:text="${'Trang ' + (sourcePage.number + 1) + ' / ' + sourcePage.totalPages + ' · ' + sourcePage.totalElements + ' nguồn đề (10 nguồn mỗi trang)'}"></span>
+                <!--/* [Luồng] th:if chỉ hiện khi: sourcePage.hasPrevious ← Model "sourcePage" (xem đầu file) */-->
+                <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
+                <!--/* [Luồng] th:href href: sourcePage.number ← Model "sourcePage" (xem đầu file) */-->
                 <a th:if="${sourcePage.hasPrevious()}" class="btn btn-sm btn-ssak-light"
                    th:href="@{/content/sources(page=${sourcePage.number - 1})}">‹ Trước</a>
+                <!--/* [Luồng] th:each lặp qua: sourcePage.totalPages ← Model "sourcePage" (xem đầu file) */-->
+                <!--/* [Luồng] th:if chỉ hiện khi: i ← phần tử của ${#numbers.sequence(0, sourcePage.totalPages - 1)} (th:each) (sourcePage ← Model, xem đầu file) | sourcePage.totalPages ← Model "sourcePage" (xem đầu file) | sourcePage.number ← Model "sourcePage" (xem đầu file) */-->
+                <!--/* [Luồng] th:classappend thêm class theo: i ← phần tử của ${#numbers.sequence(0, sourcePage.totalPages - 1)} (th:each) (sourcePage ← Model, xem đầu file) | sourcePage.number ← Model "sourcePage" (xem đầu file) */-->
+                <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
+                <!--/* [Luồng] th:href href: i ← phần tử của ${#numbers.sequence(0, sourcePage.totalPages - 1)} (th:each) (sourcePage ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:text hiển thị: i ← phần tử của ${#numbers.sequence(0, sourcePage.totalPages - 1)} (th:each) (sourcePage ← Model, xem đầu file) */-->
                 <a th:each="i : ${#numbers.sequence(0, sourcePage.totalPages - 1)}"
                    th:if="${i == 0 or i == sourcePage.totalPages - 1 or (i >= sourcePage.number - 2 and i <= sourcePage.number + 2)}"
                    class="btn btn-sm" th:classappend="${i == sourcePage.number} ? 'btn-ssak-primary' : 'btn-ssak-light'"
                    th:href="@{/content/sources(page=${i})}"
                    th:text="${i + 1}">1</a>
+                <!--/* [Luồng] th:if chỉ hiện khi: sourcePage.hasNext ← Model "sourcePage" (xem đầu file) */-->
+                <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
+                <!--/* [Luồng] th:href href: sourcePage.number ← Model "sourcePage" (xem đầu file) */-->
                 <a th:if="${sourcePage.hasNext()}" class="btn btn-sm btn-ssak-light"
                    th:href="@{/content/sources(page=${sourcePage.number + 1})}">Sau ›</a>
             </nav>

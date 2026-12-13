@@ -1,39 +1,83 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/exam/play.html =====
+  Trang này được render khi trình duyệt gọi: LearnerExamController.play() dòng 131 [GET /lam-bai/{id}, GET /exam/attempt/{id}] → controller trả về view "exam/play" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - checkedAnswersJson ← LearnerExamController.play() dòng 143 gán = paper.attempt().getCheckedAnswersJson() (JSON các câu đã bấm "Kiểm tra" trong lượt này (để trang tô lại kết quả khi mở lại))
+  - creditedAnswers ← LearnerExamController.play() dòng 145 gán = CheckedAnswers.read(paper.attempt().getCreditedAnswersJson()) (Các câu đã được tính điểm lúc kiểm tra (CheckedAnswers.read đọc JSON thành map key -> đáp án))
+  - playerQuestions ← LearnerExamController.play() dòng 147 gán = paper.questions().stream() (Chuyển từng câu thành QuestionPlayerItem (dữ liệu cho JS trình phát câu hỏi dùng chung))
+  - writingReviews ← LearnerExamController.play() dòng 131 gán = LearnerExamService.writingReviews(user.getId(), id) (Kết quả chấm câu Viết)
+  - sentByPrompt ← LearnerExamController.play() dòng 131 gán = LearnerExamService.sentToTeacherByPrompt(user.getId()) (Trạng thái đã gửi giáo viên)
+  - canSendByPrompt ← LearnerExamController.play() dòng 131 gán = new java.util.HashMap<>() (Câu nào được gửi)
+  - canSendWriting ← LearnerExamController.play() dòng 131 gán = canSendByPrompt.containsValue(true) (Có ít nhất 1 câu được gửi -> hiện nút gửi chung)
+  - scoreSummary ← LearnerExamController.play() dòng 131 gán = ExamScoreCalculator.calculate(paper, reviews, creditedAnswers, sentByPrompt) (Bảng điểm)
+  - historyItems ← LearnerExamController.play() dòng 131 gán = ExamScoreCalculator.calculateHistory(paper, scoreSummary, allReviews) (Lịch sử các lượt)
+  - paper ← LearnerExamController.play() dòng 131 (Toàn bộ dữ liệu bài thi)
+  - currentUser ← LearnerExamController.play() dòng 460 gán = user (Người dùng hiện tại)
+  - pageTitle ← LearnerExamController.play() dòng 462 gán = paper.title() + " · HOT TOPIK" (Tiêu đề tab = tên đề)
+  - activePage ← LearnerExamController.play() dòng 464 gán = "exam" (Mục navbar đang sáng)
+  - sections ← LearnerExamController.play() dòng 466 gán = QuestionTypeCatalog.sections(paper.track()) (Gọi QuestionTypeCatalog.sections() dòng 213: các phần thi theo cấp TOPIK I/II (để chia nhóm câu))
+  - backUrl ← LearnerExamController.play() dòng 468 gán = back(paper) (Link quay lại đúng cấp độ/loại đề trong thư viện (hàm back() bên dưới))
+  - availableSkills ← LearnerExamController.play() dòng 474 gán = LearnerExamService.availableSkills(exam) (Danh sách kỹ năng cho tab lọc)
+  - isMultiSkill ← LearnerExamController.play() dòng 476 gán = availableSkills.size() > 1 && paper.kind() == ExamKind.FULL (Đề Full nhiều kỹ năng -> giao diện chia ca)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background:#F8F6EF;color:#24363D;font-family:var(--font-body)">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('exam')}"></div>
+<!--/* [Luồng] chèn fragment "assets" từ templates/fragments/question-player.html dòng 11 */-->
 <th:block th:replace="~{fragments/question-player :: assets}"></th:block>
 <main class="container-fluid py-4" style="max-width:1440px">
+    <!--/* [Luồng] th:if chỉ hiện khi: errorMessage ← flash attribute (thông báo sau redirect) do AuthController.handleForgotPassword() dòng 344, AuthController.handleRegister() dòng 239 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: errorMessage ← flash attribute (thông báo sau redirect) do AuthController.handleForgotPassword() dòng 344, AuthController.handleRegister() dòng 239 đặt */-->
     <p th:if="${errorMessage}" class="alert alert-danger" th:text="${errorMessage}"></p>
+    <!--/* [Luồng] th:if chỉ hiện khi: examMessage ← flash attribute (thông báo sau redirect) do LearnerExamController.finish() dòng 183 đặt */-->
     <div th:if="${examMessage}" class="alert alert-info alert-dismissible fade show" role="alert">
+        <!--/* [Luồng] th:text hiển thị: examMessage ← flash attribute (thông báo sau redirect) do LearnerExamController.finish() dòng 183 đặt */-->
         <span th:text="${examMessage}"></span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
+    <!--/* [Luồng] th:attr gắn thuộc tính theo: paper.attempt.id ← Model "paper" do LearnerExamController.play() dòng 131 (Toàn bộ dữ liệu bài thi) | paper.writing ← Model "paper" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
+    <!--/* [Luồng] gửi form: POST /exam/attempt/{id}/submit → LearnerExamController.finish() dòng 183 */-->
+    <!--/* [Luồng] th:action action: paper.attempt.id ← Model "paper" (xem đầu file) */-->
     <form id="examForm" data-exam-form data-report-attempt-kind="EXAM" th:attr="data-report-attempt-id=${paper.attempt.id},data-writing-submit=${!#lists.isEmpty(paper.writing)}" method="post" th:action="@{/exam/attempt/{id}/submit(id=${paper.attempt.id})}">
+        <!--/* [Luồng] th:value giá trị: paper.remainingSeconds ← Model "paper" (xem đầu file) — remainingSeconds được gán ở FullMockHistorySeeder.seedAttempt() dòng 206, LearnerExamService.start() dòng 191 … */-->
         <input type="hidden" name="remainingSeconds" id="remainingSecondsInput" th:value="${paper.remainingSeconds}">
         <!-- Khung đầu bài thi dính dưới navbar (cao 60px): z-index 990 < navbar 1000 để dropdown thông báo / tài khoản không bị che -->
         <header class="sticky-top bg-white border rounded-4 p-3 mb-4 shadow-sm" style="top:72px; z-index:990">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
+                    <!--/* [Luồng] th:text hiển thị: paper.track.label ← Model "paper" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                     <span class="badge text-bg-success" th:text="${paper.track.label}"></span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: paper.attempt.currentSkill ← Model "paper" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: paper.attempt.currentSkill.label ← Model "paper" (xem đầu file) | isMultiSkill ← Model "isMultiSkill" do LearnerExamController.play() dòng 476 gán = availableSkills.size() > 1 && paper.kind() == ExamKind.FULL (Đề Full nhiều kỹ năng -> giao diện chia ca) | availableSkills ← Model "availableSkills" do LearnerExamController.play() dòng 474 gán = LearnerExamService.availableSkills(exam) (Danh sách kỹ năng cho tab lọc) */-->
                     <span th:if="${paper.attempt.currentSkill != null}"
                           class="badge text-bg-primary ms-1"
                           th:text="${paper.attempt.currentSkill.label + (isMultiSkill and availableSkills != null and availableSkills.contains(paper.attempt.currentSkill) ? ' · Phần ' + (availableSkills.indexOf(paper.attempt.currentSkill) + 1) : '')}">
                     </span>
+                    <!--/* [Luồng] th:text hiển thị: paper.title ← Model "paper" (xem đầu file) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
                     <h1 class="h5 mt-2 mb-0" th:text="${paper.title}"></h1>
                 </div>
                 <div class="d-flex align-items-center gap-3">
                     <strong id="timer" class="font-monospace"></strong>
+                    <!--/* [Luồng] nút gửi form tới: POST /exam/attempt/{id}/pause → LearnerExamController.finish() dòng 183 */-->
+                    <!--/* [Luồng] th:formaction formaction: paper.attempt.id ← Model "paper" (xem đầu file) */-->
                     <button class="btn btn-outline-secondary" type="submit" th:formaction="@{/exam/attempt/{id}/pause(id=${paper.attempt.id})}">Lưu và thoát</button>
                 </div>
             </div>
             <!-- Thanh tiến trình kỹ năng cho Full Mock -->
+            <!--/* [Luồng] th:if chỉ hiện khi: paper.kind.name ← Model "paper" (xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … | isMultiSkill ← Model "isMultiSkill" (xem đầu file) */-->
             <div th:if="${paper.kind.name() == 'FULL' and isMultiSkill}" class="d-flex align-items-center gap-2 mt-3 pt-2 border-top flex-wrap" style="font-size: 13px;">
                 <span class="text-muted fw-bold">Tiến trình thi:</span>
+                <!--/* [Luồng] th:each lặp qua: availableSkills ← Model "availableSkills" (xem đầu file) */-->
                 <th:block th:each="s, iterStat : ${availableSkills}">
+                    <!--/* [Luồng] th:classappend thêm class theo: paper.attempt.currentSkill ← Model "paper" (xem đầu file) | s ← phần tử của ${availableSkills} (th:each) (availableSkills ← Model, xem đầu file) */-->
                     <span class="badge" th:classappend="${paper.attempt.currentSkill != null and paper.attempt.currentSkill == s ? 'bg-primary text-white' : 'bg-light text-secondary border'}">
+                        <!--/* [Luồng] th:text hiển thị: iterStat.index ← trạng thái vòng lặp của s (index/count) | s.label ← phần tử của ${availableSkills} (th:each) (availableSkills ← Model, xem đầu file) */-->
                         <span th:text="${(iterStat.index + 1) + '. ' + s.label}">1. Nghe</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: paper.attempt.currentSkill ← Model "paper" (xem đầu file) | s ← phần tử của ${availableSkills} (th:each) (availableSkills ← Model, xem đầu file) */-->
                         <span th:if="${paper.attempt.currentSkill != null and paper.attempt.currentSkill == s}">● Đang làm</span>
                     </span>
                     <span>→</span>
@@ -42,23 +86,36 @@
             </div>
             <div id="saveStatus" class="small text-muted mt-2" role="status">Câu trả lời được lưu tự động. Bạn có thể lưu và làm tiếp trong 7 ngày.</div>
         </header>
+        <!--/* [Luồng] chèn fragment "player" từ templates/fragments/question-player.html dòng 22 */-->
         <div th:replace="~{fragments/question-player :: player(${playerQuestions}, false, ${paper.attempt.exam.id}, ${paper.title})}"></div>
+        <!--/* [Luồng] th:unless ẩn khi: paper.writing ← Model "paper" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
         <section th:unless="${#lists.isEmpty(paper.writing)}" class="mb-4">
             <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Câu hỏi viết">
+                <!--/* [Luồng] th:each lặp qua: paper.writing ← Model "paper" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: stat.first ← trạng thái vòng lặp của q (index/count) */-->
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: q.key ← phần tử của ${paper.writing} (th:each) (paper ← Model, xem đầu file) | stat.first ← trạng thái vòng lặp của q (index/count) */-->
+                <!--/* [Luồng] th:text hiển thị: q.no ← phần tử của ${paper.writing} (th:each) (paper ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                 <button th:each="q, stat : ${paper.writing}" type="button" class="writing-number" data-writing-tab
                         th:classappend="${stat.first ? 'current' : ''}" th:attr="data-writing-target=${q.key},aria-pressed=${stat.first}" th:text="${'Câu ' + q.no}"></button>
             </nav>
             <p class="small text-muted">Không màu: chưa làm · Nền vàng: chưa hoàn thành · Nền xanh: hoàn thành · Viền xanh: đang xem · Viền ngoài vàng: chưa chắc. Câu 51–52 cần đủ hai ô; câu 53: 200–300 ký tự, câu 54: 600–700 ký tự. Bạn vẫn có thể nộp bài đang viết dở.</p>
+            <!--/* [Luồng] th:each lặp qua: paper.writing ← Model "paper" (xem đầu file) — writing được gán ở ContentExamController.writing() dòng 1583 */-->
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: q.key ← phần tử của ${paper.writing} (th:each) (paper ← Model, xem đầu file) */-->
+            <!--/* [Luồng] th:hidden hidden: stat.first ← trạng thái vòng lặp của q (index/count) */-->
             <article th:each="q, stat : ${paper.writing}" class="qp-writing exam-writing-question" th:attr="data-writing-question=${q.key}" th:hidden="${!stat.first}">
                 <div class="d-flex flex-column gap-3">
+                    <!--/* [Luồng] chèn fragment "prompt" từ templates/fragments/writing-form.html dòng 10 */-->
                     <div th:replace="~{fragments/writing-form :: prompt(${q.no}, ${q.prompt}, ${q.id}, ${q.image}, ${q.chart}, ${paper.attempt.exam.id}, ${paper.title}, false, false)}"></div>
+                    <!--/* [Luồng] chèn fragment "editor" từ templates/fragments/writing-form.html dòng 55 */-->
                     <div th:replace="~{fragments/writing-form :: editor(${q.no}, ${q.selected}, ${q.key}, false, ~{::examWritingHint})}">
+                        <!--/* [Luồng] định nghĩa fragment "examWritingHint" */-->
                         <p th:fragment="examWritingHint" class="small text-muted mb-0">Bài đã nộp được khóa chỉnh sửa. Kết quả được cập nhật sau khi Giáo viên chấm.</p>
                     </div>
                     <button type="button" class="btn btn-sm btn-outline-warning align-self-start writing-uncertain" data-writing-uncertain aria-pressed="false">Chưa chắc</button>
                 </div>
             </article>
         </section>
+        <!--/* [Luồng] th:if chỉ hiện khi: playerQuestions ← Model "playerQuestions" do LearnerExamController.play() dòng 147 gán = paper.questions().stream() (Chuyển từng câu thành QuestionPlayerItem (dữ liệu cho JS trình phát câu hỏi dùng chung)) */-->
         <aside th:if="${#lists.isEmpty(playerQuestions)}" class="qp-player qp-sidebar mb-4 ms-auto" style="max-width:320px">
             <div class="qp-card"><h2>Phiếu câu hỏi</h2>
                 <p>Bài thi kỹ năng Viết</p>
@@ -72,19 +129,17 @@
     <div class="ssak-modal" style="width:620px;max-width:95vw">
         <h3 id="examSubmitTitle" class="fw-bold mb-3">Xác nhận nộp bài thi</h3>
         <p id="examSubmitSummary" class="p-3 bg-light rounded-3 font-monospace small" style="white-space:pre-line; max-height: 160px; overflow-y: auto;"></p>
+        <!-- Nộp bài: câu Viết có nội dung gửi Giáo viên chấm ngay (VIP); câu để trống không gửi. Free: AI chấm tham khảo -->
         <div class="alert alert-warning py-2 px-3 small d-flex align-items-start gap-2 mb-3" style="background: #FFFBEB; border: 1.5px solid #FDE68A !important; color: #92400E;">
-            <span>⚠️</span>
-            <div><strong>Lưu ý:</strong> Kết quả AI chấm điểm chỉ mang tính chất <strong>tham khảo</strong> (AI có thể có sai sót). Sau khi nộp AI chấm, học viên VIP vẫn có thể gửi bài cho Giáo viên chấm chi tiết từ trang kết quả.</div>
+            <span>👩‍🏫</span>
+            <!--/* [Luồng] th:if chỉ hiện khi: currentUser.vip ← Model "currentUser" do LearnerExamController.play() dòng 460 gán = user (Người dùng hiện tại) — vip được gán ở SubscriptionSessionInterceptor.preHandle() dòng 50, UserService.mapToDTO() dòng 753 */-->
+            <div th:if="${currentUser.vip}"><strong>Lưu ý:</strong> Khi nộp bài, các câu Viết <strong>có nội dung</strong> sẽ được <strong>gửi Giáo viên chấm ngay</strong>; câu để trống sẽ không được gửi. Trong lúc chờ Giáo viên, bạn có thể xem <strong>AI chấm tham khảo</strong> ở trang kết quả.</div>
+            <!--/* [Luồng] th:unless ẩn khi: currentUser.vip ← Model "currentUser" (xem đầu file) — vip được gán ở SubscriptionSessionInterceptor.preHandle() dòng 50, UserService.mapToDTO() dòng 753 */-->
+            <div th:unless="${currentUser.vip}"><strong>Lưu ý:</strong> Bài Viết sẽ được <strong>AI chấm tham khảo</strong> ngay khi nộp (AI có thể có sai sót). Gửi Giáo viên chấm là đặc quyền dành cho học viên VIP.</div>
         </div>
         <div class="d-flex justify-content-end flex-wrap gap-2 pt-2 border-top">
             <button type="button" class="btn btn-outline-secondary" id="examContinue">Làm tiếp</button>
-            <button type="button" class="btn btn-primary fw-bold" id="examCancelSubmit">⚡ Nộp AI chấm</button>
-            <button th:if="${currentUser.vip}" type="button" class="btn btn-success fw-bold" id="examConfirmSubmit">👩‍🏫 Gửi Giáo viên chấm</button>
-            <span th:unless="${currentUser.vip}" onclick="showVipTeacherNotice()" style="display: inline-block; cursor: pointer;" title="Đặc quyền dành riêng cho học viên VIP">
-                <button type="button" class="btn btn-secondary disabled" disabled style="pointer-events: none; opacity: 0.7; font-weight: 700;">
-                    👑 Gửi Giáo viên chấm <span class="badge bg-warning text-dark ms-1">VIP</span>
-                </button>
-            </span>
+            <button type="button" class="btn btn-success fw-bold" id="examCancelSubmit">📤 Nộp bài</button>
         </div>
     </div>
 </div>
@@ -97,6 +152,7 @@
         </p>
         <div style="display: flex; justify-content: center; gap: 12px;">
             <button type="button" class="btn-ssak-light" onclick="closeVipTeacherNotice()" style="height: 42px; padding: 0 20px;">Đóng</button>
+            <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
             <a th:href="@{/vip}" class="btn-ssak-primary" style="background: #F59E0B; color: #FFFFFF; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 22px; border-radius: 12px; font-weight: 800; border: none;">
                 👑 Nâng cấp VIP ngay
             </a>
@@ -144,10 +200,15 @@ document.querySelectorAll('[data-writing-uncertain]').forEach(button => button.a
 document.querySelectorAll('[data-writing-editor]').forEach(editor => editor.addEventListener('input', refreshWritingStates));
 refreshWritingStates();
 const form = document.getElementById('examForm');
+// [Luồng] URL do Thymeleaf sinh: POST /exam/attempt/{id}/save → LearnerExamController.save() dòng 159
 const saveUrl = /*[[@{/exam/attempt/{id}/save(id=${paper.attempt.id})}]]*/ '';
+// [Luồng] URL do Thymeleaf sinh: GET /ket-qua/{id} → LearnerExamController.result() dòng 322
 const resultUrl = /*[[@{/ket-qua/{id}(id=${paper.attempt.id})}]]*/ '';
+// [Luồng] URL do Thymeleaf sinh: POST /exam/attempt/{id}/submit → LearnerExamController.finish() dòng 183
 const submitUrl = /*[[@{/exam/attempt/{id}/submit(id=${paper.attempt.id})}]]*/ '';
+// [Luồng] URL do Thymeleaf sinh: POST /exam/attempt/{id}/submit-teacher → LearnerExamController.sendTeacher() dòng 217
 const teacherUrl = /*[[@{/exam/attempt/{id}/submit-teacher(id=${paper.attempt.id})}]]*/ '';
+// [Luồng] dữ liệu server đưa vào JS: paper.remainingSeconds ← Model "paper" (xem đầu file) — remainingSeconds được gán ở FullMockHistorySeeder.seedAttempt() dòng 206, LearnerExamService.start() dòng 191 …
 let seconds = /*[[${paper.remainingSeconds}]]*/ 0;
 let leaving = false, saving = Promise.resolve(), queued = false;
 function syncRemainingSeconds() {
@@ -247,7 +308,9 @@ document.addEventListener('visibilitychange', () => {
 });
 </script>
 <!-- Modal và Script Báo lỗi câu hỏi -->
+<!--/* [Luồng] chèn fragment "reportModal" từ templates/fragments/report-modal.html dòng 26 */-->
 <div th:replace="~{fragments/report-modal :: reportModal}"></div>
+<!--/* [Luồng] chèn fragment "reportScript" từ templates/fragments/report-modal.html dòng 102 */-->
 <div th:replace="~{fragments/report-modal :: reportScript}"></div>
 </body>
 </html>

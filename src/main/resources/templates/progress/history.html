@@ -1,14 +1,24 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/progress/history.html =====
+  Trang này được render khi trình duyệt gọi: LearnerController.history() dòng 203 [GET /lich-su, GET /history] → controller trả về view "progress/history" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← LearnerController.history() dòng 205 gán = "Lịch sử làm bài" (Tiêu đề tab)
+  - activePage ← LearnerController.history() dòng 207 gán = "history" (Mục navbar đang sáng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Lịch sử bài làm · HOT TOPIK')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh;">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('progress')}"></div>
 
 <main class="container my-4" style="max-width: 1140px;">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
+            <!--/* [Luồng] liên kết: GET /tien-do → LearnerController.progress() dòng 167 */-->
             <a th:href="@{/tien-do}" class="text-decoration-none fw-bold small text-muted">
                 ‹ Báo cáo Tiến độ
             </a>
@@ -44,6 +54,7 @@
                 <small class="text-muted">Bắt đầu lúc 14:00 hôm nay · Đã xong Tiết 1</small>
             </div>
         </div>
+        <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
         <a th:href="@{/de-thi}" class="btn-ssak-primary rounded-pill px-4 py-2 text-decoration-none fw-bold" style="font-size: 13px;">
             Tiếp tục bài thi →
         </a>
@@ -71,6 +82,7 @@
                         <td><span class="text-success fw-bold">8 / 8 (100%)</span></td>
                         <td>10 phút</td>
                         <td class="text-center">
+                            <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
                             <a th:href="@{/de-thi}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Chi tiết</a>
                         </td>
                     </tr>
@@ -81,6 +93,7 @@
                         <td><span class="fw-bold text-success">25 / 30đ</span></td>
                         <td>25 phút</td>
                         <td class="text-center">
+                            <!--/* [Luồng] liên kết: GET /viet/sub-101 (không thấy controller xử lý) */-->
                             <a th:href="@{/viet/sub-101}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Chi tiết</a>
                         </td>
                     </tr>
@@ -91,6 +104,7 @@
                         <td><span class="fw-bold" style="color: #2F5F7D;">16 / 20 (80%)</span></td>
                         <td>22 phút</td>
                         <td class="text-center">
+                            <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                             <a th:href="@{/lo-trinh}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Chi tiết</a>
                         </td>
                     </tr>
@@ -104,6 +118,7 @@
                         <td><span class="fw-bold text-success">162 / 300 (Cấp 4)</span></td>
                         <td>165 phút</td>
                         <td class="text-center">
+                            <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
                             <a th:href="@{/de-thi}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">Chi tiết</a>
                         </td>
                     </tr>
@@ -113,6 +128,7 @@
     </div>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

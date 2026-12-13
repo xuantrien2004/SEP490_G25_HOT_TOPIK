@@ -1,61 +1,91 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/progress/index.html =====
+  Trang này được render khi trình duyệt gọi: LearnerController.progress() dòng 167 [GET /tien-do, GET /progress] → controller trả về view "progress/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← LearnerController.progress() dòng 169 gán = "Ph\u00e2n t\u00edch ti\u1ebfn \u0111\u1ed9 h\u1ecdc t\u1eadp" (Tiêu đề tab: chuỗi "Phân tích tiến độ học tập" viết bằng mã Unicode escape)
+  - activePage ← LearnerController.progress() dòng 171 gán = "progress" (Mục navbar đang sáng)
+  - progressData ← LearnerController.progress() dòng 179 gán = ProgressService.load(user.getId()) (Số liệu cho biểu đồ)
+  - currentUser ← LearnerController.progress() dòng 181 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - targetLevelNo ← LearnerController.progress() dòng 183 gán = levelNumber(user.getTargetLevel()) (Cấp TOPIK mục tiêu (1..6, null nếu chưa đặt): vẽ ngưỡng điểm mục tiêu trên biểu đồ Full Mock)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Tiến độ học tập · HOT TOPIK')}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0; padding: 0;">
 
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('progress')}"></div>
 
 <main style="max-width: 1380px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box;">
 
     <!-- PAGE TITLE -->
     <h1 style="margin: 0 0 20px; font-family: var(--font-heading); font-size: 32px; font-weight: 800; color: #24363D;">
+        <!--/* [Luồng] th:text hiển thị: currentUser ← Model "currentUser" do LearnerController.progress() dòng 181 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại) | currentUser.displayName ← Model "currentUser" (xem đầu file) — displayName được gán ở LearnerController.handleUpdateProfile() dòng 300 */-->
         Tiến độ của <span th:text="${currentUser != null ? currentUser.displayName : 'bạn'}">bạn</span>
     </h1>
 
-    <!-- 1. BIỂU ĐỒ ĐIỂM THI THỬ FULL MOCK -->
+    <!-- 1. BIỂU ĐỒ ĐIỂM THI THỬ FULL MOCK: mọi lần làm theo thời gian nộp, đường mục tiêu, nhận xét xu hướng, lọc Top 5/10 -->
     <div style="background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 20px; padding: 26px 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); margin-bottom: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
             <div>
                 <h2 style="margin: 0 0 4px; font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #24363D;">
-                    Điểm thi thử theo thời gian
+                    Điểm thi thử Full Mock theo thời gian
                 </h2>
                 <div style="font-size: 13px; color: #8C9BA2; font-weight: 600;">
-                    Hiển thị điểm số lần làm cao nhất của từng đề thi Full Mock · Cột xếp chồng theo kỹ năng
+                    Mỗi cột là 1 lượt làm, xếp theo thời gian nộp (lượt trước bên trái) · Đề làm nhiều lần được đánh số "Lần n"
                 </div>
             </div>
-            <!-- Tab chọn cấp độ TOPIK I / TOPIK II (chỉ hiện khi có dữ liệu) -->
-            <div th:if="${progressData != null and progressData.hasAnyMockScores()}" style="display: flex; gap: 8px;">
+            <!-- Chọn khung TOPIK I / II + bộ lọc số lần hiển thị (chỉ hiện khi có dữ liệu) -->
+            <!--/* [Luồng] th:if chỉ hiện khi: progressData ← Model "progressData" do LearnerController.progress() dòng 179 gán = ProgressService.load(user.getId()) (Số liệu cho biểu đồ) | progressData.hasAnyMockScores ← Model "progressData" (xem đầu file) */-->
+            <div th:if="${progressData != null and progressData.hasAnyMockScores()}" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <!--/* [Luồng] th:if chỉ hiện khi: progressData.topikIScores ← Model "progressData" (xem đầu file) */-->
                 <button type="button" class="mock-track-btn" id="btnTrackI"
                         th:if="${!progressData.topikIScores().isEmpty()}"
                         onclick="switchMockTrack('TOPIK_I')">
                     TOPIK I (200đ)
                 </button>
+                <!--/* [Luồng] th:if chỉ hiện khi: progressData.topikIIScores ← Model "progressData" (xem đầu file) */-->
                 <button type="button" class="mock-track-btn" id="btnTrackII"
                         th:if="${!progressData.topikIIScores().isEmpty()}"
                         onclick="switchMockTrack('TOPIK_II')">
                     TOPIK II (300đ)
                 </button>
+                <select id="mockFilter" class="mock-filter" onchange="filterMock(this.value)" aria-label="Lọc các lần làm">
+                    <option value="all">Tất cả các lần</option>
+                    <option value="5">Top 5 lần điểm cao nhất</option>
+                    <option value="10">Top 10 lần điểm cao nhất</option>
+                </select>
             </div>
         </div>
 
         <!-- Không có dữ liệu -->
+        <!--/* [Luồng] th:if chỉ hiện khi: progressData ← Model "progressData" (xem đầu file) | progressData.hasAnyMockScores ← Model "progressData" (xem đầu file) */-->
         <div th:if="${progressData == null or !progressData.hasAnyMockScores()}"
              style="padding: 40px; text-align: center; color: #8C9BA2; font-size: 14px;">
-            Chưa có lần làm Full Mock nào. Hãy thử sức với đề Full Mock để ghi nhận điểm kỷ lục của bạn!
+            Chưa có lần làm Full Mock nào. Hãy thử sức với đề Full Mock để theo dõi tiến độ của bạn!
         </div>
 
-        <!-- Biểu đồ Chart.js (Cột chồng) -->
-        <div th:unless="${progressData == null or !progressData.hasAnyMockScores()}"
-             style="position: relative; height: 320px;">
-            <canvas id="mockScoreChart"></canvas>
-        </div>
-        <div th:unless="${progressData == null or !progressData.hasAnyMockScores()}"
-             style="margin-top: 12px; font-size: 12.5px; color: #8C9BA2; text-align: center; font-style: italic;">
-            💡 Bấm vào cột hoặc tên bài thi trên sơ đồ để xem chi tiết bài làm đạt điểm cao nhất đó.
-        </div>
+        <!--/* [Luồng] th:unless ẩn khi: progressData ← Model "progressData" (xem đầu file) | progressData.hasAnyMockScores ← Model "progressData" (xem đầu file) */-->
+        <th:block th:unless="${progressData == null or !progressData.hasAnyMockScores()}">
+            <!-- Chỉ số nhanh: lần gần nhất, cao nhất, mục tiêu, còn thiếu (JS điền) -->
+            <div class="mock-stats" id="mockStats"></div>
+            <!-- Nhận xét xu hướng điểm (JS điền) -->
+            <div class="mock-trend" id="mockTrend"></div>
+            <!-- Biểu đồ có thanh cuộn ngang khi nhiều lần làm -->
+            <div class="mock-scroll" id="mockScroll">
+                <div id="mockChartInner" style="position: relative; height: 340px;">
+                    <canvas id="mockScoreChart"></canvas>
+                </div>
+            </div>
+            <div style="margin-top: 10px; font-size: 12.5px; color: #8C9BA2; text-align: center; font-style: italic;">
+                💡 Điểm hiện ngay trên cột (trong cột là điểm từng kỹ năng). Trỏ vào cột để xem thời gian làm, bấm vào cột để xem chi tiết bài làm. Đường xanh đậm là ngưỡng điểm mục tiêu; cột viền xanh là lượt đã đạt mục tiêu.
+            </div>
+        </th:block>
     </div>
 
     <!-- 2. CÁC DẠNG CÂU -->
+    <!--/* [Luồng] th:if chỉ hiện khi: progressData ← Model "progressData" (xem đầu file) */-->
     <div th:if="${progressData != null}"
          style="background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 20px; padding: 26px 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
 
@@ -93,24 +123,36 @@
                     </tr>
                 </thead>
                 <tbody>
+                    <!--/* [Luồng] th:each lặp qua: progressData.listeningTypes ← Model "progressData" (xem đầu file) */-->
+                    <!--/* [Luồng] th:data-acc dữ liệu: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:data-done dữ liệu: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 | t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                     <tr th:each="t : ${progressData.listeningTypes()}"
                         th:data-acc="${t.accuracy()}" th:data-done="${t.done()}"
                         th:classappend="${t.done() == 0 ? 'row-empty' : (t.accuracy() < 0.6 ? 'row-weak' : '')}">
                         <td style="font-weight: 800; color: #24363D;">
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <span th:text="${t.name()}">Tên dạng</span>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                         <td style="color: #53646C; font-weight: 700;" th:text="${t.done()}">0</td>
                         <td>
+                            <!--/* [Luồng] th:if chỉ hiện khi: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                             <div th:if="${t.done() > 0}" style="display: flex; align-items: center; gap: 10px;">
                                 <div style="flex-grow: 1; height: 8px; background: #F1EEE6; border-radius: 4px;">
+                                    <!--/* [Luồng] th:style style theo: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                                     <div th:style="'width:' + ${#numbers.formatDecimal(t.accuracy()*100,1,0)} + '%; height:100%; border-radius:4px; background:' + (${t.accuracy()} < 0.6 ? '#E8A838' : '#2E7D67') + ';'"></div>
                                 </div>
+                                <!--/* [Luồng] th:text hiển thị: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
+                                <!--/* [Luồng] th:style style theo: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                                 <span th:text="${#numbers.formatDecimal(t.accuracy()*100,1,0) + '%'}"
                                       th:style="'font-weight:800;font-size:13px;width:40px;color:' + (${t.accuracy()} < 0.6 ? '#D97706' : '#24363D') + ';'">0%</span>
                             </div>
+                            <!--/* [Luồng] th:unless ẩn khi: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                             <span th:unless="${t.done() > 0}" style="color: #C4C0B4; font-size: 13px;">Chưa luyện</span>
                         </td>
                         <td style="text-align:right;">
+                            <!--/* [Luồng] th:href href: t.practiceUrl ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                             <a th:href="${t.practiceUrl()}"
                                style="color: #2E7D67; font-weight: 800; font-size: 13px; text-decoration: underline;">Luyện</a>
                         </td>
@@ -132,24 +174,36 @@
                     </tr>
                 </thead>
                 <tbody>
+                    <!--/* [Luồng] th:each lặp qua: progressData.readingTypes ← Model "progressData" (xem đầu file) */-->
+                    <!--/* [Luồng] th:data-acc dữ liệu: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:data-done dữ liệu: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 | t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                     <tr th:each="t : ${progressData.readingTypes()}"
                         th:data-acc="${t.accuracy()}" th:data-done="${t.done()}"
                         th:classappend="${t.done() == 0 ? 'row-empty' : (t.accuracy() < 0.6 ? 'row-weak' : '')}">
                         <td style="font-weight: 800; color: #24363D;">
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <span th:text="${t.name()}">Tên dạng</span>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                         <td style="color: #53646C; font-weight: 700;" th:text="${t.done()}">0</td>
                         <td>
+                            <!--/* [Luồng] th:if chỉ hiện khi: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                             <div th:if="${t.done() > 0}" style="display: flex; align-items: center; gap: 10px;">
                                 <div style="flex-grow: 1; height: 8px; background: #F1EEE6; border-radius: 4px;">
+                                    <!--/* [Luồng] th:style style theo: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                                     <div th:style="'width:' + ${#numbers.formatDecimal(t.accuracy()*100,1,0)} + '%; height:100%; border-radius:4px; background:' + (${t.accuracy()} < 0.6 ? '#E8A838' : '#2E7D67') + ';'"></div>
                                 </div>
+                                <!--/* [Luồng] th:text hiển thị: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
+                                <!--/* [Luồng] th:style style theo: t.accuracy ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                                 <span th:text="${#numbers.formatDecimal(t.accuracy()*100,1,0) + '%'}"
                                       th:style="'font-weight:800;font-size:13px;width:40px;color:' + (${t.accuracy()} < 0.6 ? '#D97706' : '#24363D') + ';'">0%</span>
                             </div>
+                            <!--/* [Luồng] th:unless ẩn khi: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                             <span th:unless="${t.done() > 0}" style="color: #C4C0B4; font-size: 13px;">Chưa luyện</span>
                         </td>
                         <td style="text-align:right;">
+                            <!--/* [Luồng] th:href href: t.practiceUrl ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                             <a th:href="${t.practiceUrl()}"
                                style="color: #2E7D67; font-weight: 800; font-size: 13px; text-decoration: underline;">Luyện</a>
                         </td>
@@ -169,11 +223,16 @@
                     </tr>
                 </thead>
                 <tbody>
+                    <!--/* [Luồng] th:each lặp qua: progressData.writingTypes ← Model "progressData" (xem đầu file) */-->
+                    <!--/* [Luồng] th:data-done dữ liệu: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                     <tr th:each="t : ${progressData.writingTypes()}"
                         th:data-acc="0" th:data-done="${t.done()}">
+                        <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <td style="font-weight: 800; color: #24363D;" th:text="${t.name()}">Tên dạng</td>
+                        <!--/* [Luồng] th:text hiển thị: t.done ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) — done được gán ở PracticeController.submitPractice() dòng 694, RoadmapController.mark() dòng 242 */-->
                         <td style="color: #53646C; font-weight: 700;" th:text="${t.done()}">0</td>
                         <td style="text-align:right;">
+                            <!--/* [Luồng] th:href href: t.practiceUrl ← phần tử của ${progressData.writingTypes()} (th:each) (progressData ← Model, xem đầu file) */-->
                             <a th:href="${t.practiceUrl()}"
                                style="color: #2E7D67; font-weight: 800; font-size: 13px; text-decoration: underline;">Luyện</a>
                         </td>
@@ -186,121 +245,238 @@
     </div><!-- end các dạng câu -->
 
     <!-- Khi chưa đăng nhập -->
+    <!--/* [Luồng] th:if chỉ hiện khi: progressData ← Model "progressData" (xem đầu file) */-->
     <div th:if="${progressData == null}"
          style="background:#FFFFFF;border:1.5px solid #E8E5DC;border-radius:20px;padding:60px 30px;text-align:center;color:#8C9BA2;">
         <div style="font-size: 20px; font-weight: 800; margin-bottom: 10px;">Vui lòng đăng nhập để xem tiến độ</div>
+        <!--/* [Luồng] liên kết: GET /login → AuthController.login() dòng 75 */-->
         <a href="/login" style="color:#2E7D67;font-weight:800;">Đăng nhập ngay →</a>
     </div>
 
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <!-- Chart.js CDN (chỉ load khi có data) -->
+<!--/* [Luồng] th:if chỉ hiện khi: progressData ← Model "progressData" (xem đầu file) | progressData.hasAnyMockScores ← Model "progressData" (xem đầu file) */-->
 <script th:if="${progressData != null and progressData.hasAnyMockScores()}"
         src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
+<!--/* [Luồng] th:if chỉ hiện khi: progressData ← Model "progressData" (xem đầu file) | progressData.hasAnyMockScores ← Model "progressData" (xem đầu file) */-->
 <script th:if="${progressData != null and progressData.hasAnyMockScores()}" th:inline="javascript">
 (function () {
+    // Mọi lần làm Full Mock đã nộp, theo thời gian nộp (lần cũ trước) — ProgressService.buildMockBarStats
+    // [Luồng] dữ liệu server đưa vào JS: progressData.topikIScores ← Model "progressData" (xem đầu file)
     const topikIScores = /*[[${progressData.topikIScores()}]]*/ [];
+    // [Luồng] dữ liệu server đưa vào JS: progressData.topikIIScores ← Model "progressData" (xem đầu file)
     const topikIIScores = /*[[${progressData.topikIIScores()}]]*/ [];
+    // Cấp TOPIK mục tiêu của người học (1..6, null nếu chưa đặt ở Hồ sơ)
+    // [Luồng] dữ liệu server đưa vào JS: targetLevelNo ← Model "targetLevelNo" do LearnerController.progress() dòng 183 gán = levelNumber(user.getTargetLevel()) (Cấp TOPIK mục tiêu (1..6, null nếu chưa đặt): vẽ ngưỡng điểm mục tiêu trên biểu đồ Full Mock)
+    const targetLevelNo = /*[[${targetLevelNo}]]*/ null;
     let currentTrack = (topikIScores && topikIScores.length > 0) ? 'TOPIK_I' : ((topikIIScores && topikIIScores.length > 0) ? 'TOPIK_II' : null);
+    // Bộ lọc: 'all' = tất cả các lần, '5' / '10' = Top N lần điểm cao nhất (vẫn giữ thứ tự thời gian)
+    let currentFilter = 'all';
 
     const ctx = document.getElementById('mockScoreChart');
     if (!ctx || typeof Chart === 'undefined' || !currentTrack) return;
 
     let chartInstance = null;
 
+    // Ngưỡng điểm đạt cấp TOPIK: TOPIK I (200đ) cấp 1 ≥ 80, cấp 2 ≥ 140; TOPIK II (300đ) cấp 3 ≥ 120, 4 ≥ 150, 5 ≥ 190, 6 ≥ 230
+    const LEVEL_CUTOFF = { TOPIK_I: { 1: 80, 2: 140 }, TOPIK_II: { 3: 120, 4: 150, 5: 190, 6: 230 } };
+
+    // Mục tiêu áp cho khung đang xem; cấp mục tiêu ngoài khung thì lấy cấp gần nhất của khung đó
+    function targetFor(track) {
+        if (!targetLevelNo) return null;
+        const isI = track === 'TOPIK_I';
+        const level = isI ? Math.min(Math.max(targetLevelNo, 1), 2) : Math.min(Math.max(targetLevelNo, 3), 6);
+        let note = '';
+        if (isI && targetLevelNo > 2) note = ' (cấp cao nhất của TOPIK I)';
+        if (!isI && targetLevelNo < 3) note = ' (cấp thấp nhất của TOPIK II)';
+        return { level: level, score: LEVEL_CUTOFF[track][level], note: note };
+    }
+
+    // Làm tròn điểm: số nguyên thì bỏ phần thập phân, còn lại 1 chữ số
+    const fmt = v => (Math.abs(v - Math.round(v)) < 0.01) ? Math.round(v) : (Math.round(v * 10) / 10);
+
+    // Giây -> "1 giờ 05 phút" / "42 phút 10 giây"
+    function fmtDuration(sec) {
+        if (!sec || sec <= 0) return 'Không xác định';
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        if (h > 0) return h + ' giờ ' + String(m).padStart(2, '0') + ' phút';
+        return m + ' phút ' + String(s).padStart(2, '0') + ' giây';
+    }
+
+    // Lọc Top N lượt điểm cao nhất (bằng điểm -> lượt trước), rồi trả lại đúng thứ tự thời gian làm (seq)
+    function applyFilter(data) {
+        if (currentFilter === 'all') return data.slice();
+        const n = parseInt(currentFilter, 10);
+        const top = data.slice().sort((a, b) => (b.totalScore - a.totalScore) || (a.seq - b.seq)).slice(0, n);
+        return top.sort((a, b) => a.seq - b.seq);
+    }
+
+    // "Lần n" chỉ khi đề đó được làm từ 2 lần trở lên; đề làm 1 lần thì không đánh số
+    const attemptTag = d => d.examAttemptCount > 1 ? 'Lần ' + d.examAttemptNo : '';
+    // Tên lượt ngắn: tên đề (+ "lần n" nếu đề làm nhiều lần)
+    const attemptName = d => d.shortName + (d.examAttemptCount > 1 ? ' · lần ' + d.examAttemptNo : '');
+
+    // Nhận xét xu hướng trên toàn bộ các lần làm của khung (theo thời gian), không phụ thuộc bộ lọc
+    function renderTrend(data, target) {
+        const box = document.getElementById('mockTrend');
+        const latest = data[data.length - 1];
+        let cls = 'neutral', icon = '📊', text;
+        if (target && latest.totalScore >= target.score) {
+            cls = 'excellent'; icon = '🏆';
+            text = 'Rất xuất sắc! Lần làm gần nhất đã đạt mục tiêu TOPIK ' + target.level + '. Bạn hãy cố gắng duy trì thành tích này!';
+        } else if (data.length < 2) {
+            text = 'Hãy làm thêm đề Full Mock để hệ thống theo dõi xu hướng điểm của bạn.';
+        } else {
+            // Độ dốc (hồi quy tuyến tính) của tối đa 5 lần làm gần nhất: điểm thay đổi trung bình mỗi lần
+            const recent = data.slice(-5).map(d => d.totalScore);
+            const n = recent.length, mx = (n - 1) / 2, my = recent.reduce((s, v) => s + v, 0) / n;
+            let num = 0, den = 0;
+            recent.forEach((v, i) => { num += (i - mx) * (v - my); den += (i - mx) * (i - mx); });
+            const slope = den ? num / den : 0;
+            if (slope > 1) {
+                cls = 'good'; icon = '📈';
+                text = 'Rất tốt! Điểm của bạn đang tăng đều qua các lần làm. Bạn hãy cố gắng phát huy!';
+            } else if (slope < -1) {
+                cls = 'warn'; icon = '📉';
+                text = 'Điểm của bạn đang giảm dần qua các lần làm. Bạn cần phải cố gắng hơn!';
+            } else {
+                text = 'Điểm của bạn đang giữ ổn định quanh mức ' + fmt(my) + ' điểm. Hãy luyện tập đều để bứt phá!';
+            }
+            if (target) text += ' Còn thiếu ' + fmt(target.score - latest.totalScore) + ' điểm để đạt mục tiêu TOPIK ' + target.level + '.';
+        }
+        box.className = 'mock-trend ' + cls;
+        box.innerHTML = '<span class="icon"></span><span class="text"></span>';
+        box.querySelector('.icon').textContent = icon;
+        box.querySelector('.text').textContent = text;
+    }
+
+    // Ô chỉ số: lần gần nhất, cao nhất, mục tiêu, còn thiếu
+    function renderStats(data, target, maxScore) {
+        const latest = data[data.length - 1];
+        const best = data.reduce((m, d) => d.totalScore > m.totalScore ? d : m, data[0]);
+        const cell = (cls, label, value) => '<div class="mock-stat ' + cls + '"><div class="mock-stat-label">' + label + '</div><div class="mock-stat-value">' + value + '</div></div>';
+        const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+        let html = cell('', 'Gần nhất · ' + esc(attemptName(latest)), fmt(latest.totalScore) + ' <small>/ ' + maxScore + 'đ</small>')
+            + cell('', 'Cao nhất · ' + esc(attemptName(best)), fmt(best.totalScore) + ' <small>/ ' + maxScore + 'đ</small>');
+        if (target) {
+            const gap = target.score - latest.totalScore;
+            html += cell('goal', '🎯 Mục tiêu TOPIK ' + target.level + target.note, target.score + ' <small>điểm</small>')
+                + cell('gap' + (gap <= 0 ? ' done' : ''), 'Cần thêm so với lần gần nhất', gap <= 0 ? 'Đã đạt ✓' : fmt(gap) + ' <small>điểm</small>');
+        } else {
+            html += '<div class="mock-stat" style="grid-column: span 2;"><div class="mock-stat-label">🎯 Mục tiêu</div>'
+                + '<div style="font-size: 13px; font-weight: 600; color: #53646C;">Bạn chưa đặt cấp mục tiêu. <a href="/ho-so">Đặt mục tiêu ở Hồ sơ →</a></div></div>';
+        }
+        document.getElementById('mockStats').innerHTML = html;
+    }
+
+    // Plugin vẽ: điểm từng kỹ năng trong cột + tổng điểm trên cột, đường mục tiêu xanh đậm, viền xanh quanh cột đạt mục tiêu
+    const targetPlugin = {
+        id: 'mockTarget',
+        afterDatasetsDraw(chart, args, opts) {
+            const t = opts.target, rows = opts.rows;
+            const { ctx: c, chartArea: area, scales: { y } } = chart;
+            const last = chart.getDatasetMeta(chart.data.datasets.length - 1).data;
+            const first = chart.getDatasetMeta(0).data;
+            c.save();
+            c.textAlign = 'center';
+            // Điểm từng kỹ năng ghi giữa đoạn cột (đoạn đủ cao mới ghi)
+            c.font = '700 10.5px sans-serif'; c.fillStyle = '#FFFFFF'; c.textBaseline = 'middle';
+            chart.data.datasets.forEach((ds, di) => {
+                chart.getDatasetMeta(di).data.forEach((bar, i) => {
+                    const v = ds.data[i];
+                    if (!v || Math.abs(bar.base - bar.y) < 15) return;
+                    c.fillText(fmt(v), bar.x, (bar.y + bar.base) / 2);
+                });
+            });
+            // Tổng điểm ghi ngay trên đỉnh cột
+            c.font = '800 12.5px sans-serif'; c.fillStyle = '#24363D'; c.textBaseline = 'bottom';
+            rows.forEach((d, i) => {
+                if (!last[i]) return;
+                c.fillText(fmt(d.totalScore), last[i].x, y.getPixelForValue(d.totalScore) - 4);
+            });
+            c.textAlign = 'left';
+            if (!t) { c.restore(); return; }
+            // Viền xanh đậm cho cột có tổng điểm đạt mục tiêu
+            c.strokeStyle = '#16A34A'; c.lineWidth = 3;
+            rows.forEach((d, i) => {
+                if (d.totalScore < t.score || !last[i] || !first[i]) return;
+                const w = last[i].width, x = last[i].x - w / 2, top = y.getPixelForValue(d.totalScore), bottom = first[i].base;
+                c.strokeRect(x - 1.5, top - 1.5, w + 3, bottom - top + 1.5);
+            });
+            // Đường ngưỡng mục tiêu
+            const ty = y.getPixelForValue(t.score);
+            c.beginPath(); c.moveTo(area.left, ty); c.lineTo(area.right, ty);
+            c.lineWidth = 3; c.strokeStyle = '#16A34A'; c.stroke();
+            // Nhãn mục tiêu ở đầu đường
+            const label = '🎯 Mục tiêu TOPIK ' + t.level + ' · ' + t.score + 'đ';
+            c.font = '800 12px sans-serif';
+            const tw = c.measureText(label).width + 14;
+            c.fillStyle = '#16A34A';
+            c.fillRect(area.left + 6, ty - 24, tw, 20);
+            c.fillStyle = '#FFFFFF'; c.textBaseline = 'middle';
+            c.fillText(label, area.left + 13, ty - 14);
+            c.restore();
+        }
+    };
+
     function renderChart(track) {
         const isTopikI = track === 'TOPIK_I';
-        const rawData = isTopikI ? topikIScores : topikIIScores;
-        if (!rawData || rawData.length === 0) return;
+        const allData = isTopikI ? topikIScores : topikIIScores;
+        if (!allData || allData.length === 0) return;
 
         document.getElementById('btnTrackI')?.classList.toggle('active', isTopikI);
         document.getElementById('btnTrackII')?.classList.toggle('active', !isTopikI);
 
-        const labels = rawData.map(d => d.shortName);
         const maxScore = isTopikI ? 200 : 300;
+        const target = targetFor(track);
+        renderStats(allData, target, maxScore);
+        renderTrend(allData, target);
+
+        const rawData = applyFilter(allData);
+        // Nhãn trục X nhiều dòng: tên đề ngắn, "Lần n" (chỉ khi đề làm nhiều lần), ngày giờ nộp rút gọn
+        const labels = rawData.map(d => [d.shortName, attemptTag(d), (d.completedDate || '').slice(0, 5) + ' ' + (d.completedDate || '').slice(11)]);
+
+        // Độ rộng vùng vẽ: mỗi cột tối thiểu 76px, nhiều lần làm thì cuộn ngang
+        const scroll = document.getElementById('mockScroll');
+        const inner = document.getElementById('mockChartInner');
+        inner.style.width = Math.max(scroll.clientWidth, rawData.length * 76 + 60) + 'px';
 
         const datasets = [
-            {
-                label: '🎧 Nghe',
-                data: rawData.map(d => d.listenScore),
-                backgroundColor: '#1F6B56',
-                hoverBackgroundColor: '#164E40',
-                borderRadius: isTopikI ? 0 : 0,
-                stack: 'score'
-            },
-            {
-                label: '📖 Đọc',
-                data: rawData.map(d => d.readScore),
-                backgroundColor: '#2563EB',
-                hoverBackgroundColor: '#1D4ED8',
-                borderRadius: isTopikI ? 6 : 0,
-                stack: 'score'
-            }
+            { label: '🎧 Nghe', data: rawData.map(d => d.listenScore), backgroundColor: '#1F6B56', hoverBackgroundColor: '#164E40', borderRadius: 0, stack: 'score' },
+            { label: '📖 Đọc', data: rawData.map(d => d.readScore), backgroundColor: '#2563EB', hoverBackgroundColor: '#1D4ED8', borderRadius: isTopikI ? 6 : 0, stack: 'score' }
         ];
-
         if (!isTopikI) {
-            datasets.push({
-                label: '✍️ Viết',
-                data: rawData.map(d => d.writingScore),
-                backgroundColor: '#D97706',
-                hoverBackgroundColor: '#B45309',
-                borderRadius: 6,
-                stack: 'score'
-            });
+            datasets.push({ label: '✍️ Viết', data: rawData.map(d => d.writingScore), backgroundColor: '#D97706', hoverBackgroundColor: '#B45309', borderRadius: 6, stack: 'score' });
         }
 
-        if (chartInstance) {
-            chartInstance.destroy();
-        }
+        if (chartInstance) chartInstance.destroy();
 
         chartInstance = new Chart(ctx, {
             type: 'bar',
-            data: {
-                labels: labels,
-                datasets: datasets
-            },
+            data: { labels: labels, datasets: datasets },
+            plugins: [targetPlugin],
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                barPercentage: 0.45,
-                categoryPercentage: 0.65,
+                layout: { padding: { top: 22 } },
+                interaction: { mode: 'index', intersect: true }, // trỏ vào bất kỳ đoạn nào của cột -> 1 tooltip cho cả lượt
+                maxBarThickness: 46,
+                barPercentage: 0.6,
+                categoryPercentage: 0.75,
                 scales: {
-                    x: {
-                        stacked: true,
-                        grid: { display: false },
-                        ticks: {
-                            color: '#24363D',
-                            font: { weight: '700', size: 13 }
-                        }
-                    },
-                    y: {
-                        stacked: true,
-                        min: 0,
-                        max: maxScore,
-                        grid: { color: '#F1EEE6' },
-                        ticks: {
-                            color: '#8C9BA2',
-                            font: { weight: '700', size: 12 },
-                            stepSize: 50
-                        }
-                    }
+                    x: { stacked: true, grid: { display: false }, ticks: { color: '#24363D', font: { weight: '700', size: 12 }, maxRotation: 0, autoSkip: false } },
+                    y: { stacked: true, min: 0, max: maxScore, grid: { color: '#F1EEE6' }, ticks: { color: '#8C9BA2', font: { weight: '700', size: 12 }, stepSize: 50 } }
                 },
                 plugins: {
+                    mockTarget: { target: target, rows: rawData },
                     legend: {
-                        display: true,
-                        position: 'top',
-                        align: 'end',
-                        labels: {
-                            boxWidth: 14,
-                            boxHeight: 14,
-                            useBorderRadius: true,
-                            borderRadius: 4,
-                            font: { weight: '700', size: 12 },
-                            color: '#53646C'
-                        }
+                        display: true, position: 'top', align: 'end',
+                        labels: { boxWidth: 14, boxHeight: 14, useBorderRadius: true, borderRadius: 4, font: { weight: '700', size: 12 }, color: '#53646C' }
                     },
                     tooltip: {
                         backgroundColor: 'rgba(36, 54, 61, 0.95)',
@@ -308,57 +484,42 @@
                         bodyFont: { size: 13 },
                         padding: 12,
                         cornerRadius: 10,
+                        displayColors: false,
                         callbacks: {
-                            title: function (items) {
-                                if (!items || items.length === 0) return '';
-                                const idx = items[0].dataIndex;
-                                return rawData[idx]?.examName || items[0].label;
-                            },
-                            label: function () {
-                                return null;
-                            },
-                            afterBody: function (items) {
-                                if (!items || items.length === 0) return [];
-                                const idx = items[0].dataIndex;
-                                const item = rawData[idx];
-                                if (!item) return [];
-                                const maxPts = isTopikI ? 200 : 300;
-                                const fmt = v => (Math.abs(v - Math.round(v)) < 0.01) ? Math.round(v) : (Math.round(v * 10) / 10);
-                                const lines = [
-                                    '🏆 Điểm tổng: ' + fmt(item.totalScore) + '/' + maxPts + ' đ'
-                                ];
-                                if (isTopikI) {
-                                    lines.push('🎧 Nghe: ' + fmt(item.listenScore) + 'đ · 📖 Đọc: ' + fmt(item.readScore) + 'đ');
-                                } else {
-                                    lines.push('🎧 Nghe: ' + fmt(item.listenScore) + 'đ · 📖 Đọc: ' + fmt(item.readScore) + 'đ · ✍️ Viết: ' + fmt(item.writingScore) + 'đ');
-                                }
-                                lines.push('📅 Kỷ lục ngày: ' + item.completedDate);
-                                lines.push('🔄 Đã thử sức: ' + item.attemptCount + ' lần');
-                                lines.push('👉 Bấm vào cột để xem chi tiết bài làm');
-                                return lines;
+                            // Trỏ vào cột chỉ xem thông tin thời gian làm bài (điểm đã hiện trên cột)
+                            title: () => '⏱ Thời gian làm bài',
+                            label: ctxItem => {
+                                const item = rawData[ctxItem.dataIndex];
+                                return item ? ['Làm trong: ' + fmtDuration(item.durationSeconds), 'Nộp lúc: ' + item.completedDate] : '';
                             }
-                        }
+                        },
+                        filter: ctxItem => ctxItem.datasetIndex === 0
                     }
                 },
-                onHover: (event, chartElements) => {
-                    ctx.style.cursor = chartElements.length > 0 ? 'pointer' : 'default';
-                },
-                onClick: (event, chartElements) => {
-                    if (chartElements.length > 0) {
-                        const idx = chartElements[0].index;
-                        const item = rawData[idx];
-                        if (item && item.attemptId) {
-                            window.location.href = '/ket-qua/' + item.attemptId;
-                        }
+                onHover: (event, els) => { ctx.style.cursor = els.length > 0 ? 'pointer' : 'default'; },
+                onClick: (event, els) => {
+                    if (els.length > 0) {
+                        const item = rawData[els[0].index];
+                        // [Luồng] chuyển trang: GET /ket-qua/ → LearnerExamController.result() dòng 322
+                        if (item && item.attemptId) window.location.href = '/ket-qua/' + item.attemptId;
                     }
                 }
             }
         });
+        // Cuộn tới lần làm mới nhất (bên phải)
+        scroll.scrollLeft = scroll.scrollWidth;
     }
 
+    // Đổi khung TOPIK I / II
     window.switchMockTrack = function (track) {
         currentTrack = track;
         renderChart(track);
+    };
+
+    // Đổi bộ lọc Tất cả / Top 5 / Top 10
+    window.filterMock = function (value) {
+        currentFilter = value;
+        renderChart(currentTrack);
     };
 
     renderChart(currentTrack);
@@ -435,6 +596,32 @@ document.addEventListener('DOMContentLoaded', () => sortTypes('acc-asc'));
     border-color: #2E7D67;
     color: #2E7D67;
 }
+/* Bộ lọc số lần làm */
+.mock-filter { height: 34px; padding: 0 12px; border-radius: 17px; border: 1.5px solid #E8E5DC; background: #FFFFFF; font-size: 13px; font-weight: 700; color: #24363D; font-family: inherit; cursor: pointer; }
+.mock-filter:focus { outline: none; border-color: #2E7D67; }
+/* Chỉ số nhanh */
+.mock-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.mock-stat { border: 1.5px solid #EEE9DD; border-radius: 14px; padding: 10px 14px; background: #FCFBF8; }
+.mock-stat-label { font-size: 12px; font-weight: 700; color: #8C9BA2; }
+.mock-stat-value { font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #24363D; }
+.mock-stat-value small { font-size: 12px; color: #8C9BA2; font-weight: 700; }
+.mock-stat.goal { border-color: #16A34A; background: #F0FDF4; }
+.mock-stat.goal .mock-stat-value { color: #15803D; }
+.mock-stat.gap .mock-stat-value { color: #B45309; }
+.mock-stat.gap.done .mock-stat-value { color: #15803D; }
+.mock-stat a { color: #2E7D67; font-weight: 800; font-size: 13px; }
+/* Nhận xét xu hướng */
+.mock-trend { display: flex; gap: 10px; align-items: center; border-radius: 14px; padding: 12px 16px; margin-bottom: 14px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.mock-trend .icon { font-size: 22px; }
+.mock-trend.excellent { background: #ECFDF3; border: 1.5px solid #86EFAC; color: #166534; }
+.mock-trend.good { background: #EFF6FF; border: 1.5px solid #BFDBFE; color: #1E40AF; }
+.mock-trend.warn { background: #FFF7ED; border: 1.5px solid #FED7AA; color: #9A3412; }
+.mock-trend.neutral { background: #F8F7F3; border: 1.5px solid #E8E5DC; color: #53646C; }
+/* Vùng cuộn ngang của biểu đồ */
+.mock-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 6px; }
+.mock-scroll::-webkit-scrollbar { height: 8px; }
+.mock-scroll::-webkit-scrollbar-thumb { background: #D6D1C4; border-radius: 999px; }
+@media (max-width: 767.98px) { .mock-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .skill-tab {
     padding: 10px 20px;

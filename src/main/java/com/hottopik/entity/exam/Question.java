@@ -124,7 +124,7 @@ public class Question { // khai báo entity
 
     // ===== 4 PHƯƠNG ÁN DẠNG DANH SÁCH =====
     public List<String> options() {
-        return List.of(text(option1), text(option2), text(option3), text(option4)); // null -> ""
+        return List.of(text(option1), text(option2), text(option3), text(option4)); // null -> "" → Question.text() dòng 131
     }
 
     // Hàm phụ: null -> ""
@@ -142,7 +142,7 @@ public class Question { // khai báo entity
     // Dễ ≥ 75%, Vừa 45–74%, Khó < 45% (BRD 10.2).
     // ===== ĐỘ KHÓ THEO TỈ LỆ ĐÚNG =====
     public String difficulty() {
-        Integer r = correctRate(); // tỉ lệ đúng
+        Integer r = correctRate(); // tỉ lệ đúng → Question.correctRate() dòng 137
         if (r == null) return "NONE"; // chưa có dữ liệu
         if (r >= 75) return "EASY"; // >= 75% dễ
         if (r >= 45) return "MEDIUM"; // >= 45% trung bình
@@ -151,7 +151,7 @@ public class Question { // khai báo entity
 
     // ===== TỈ LỆ BẤT THƯỜNG? (< 20% HOẶC > 95%) =====
     public boolean isAbnormal() { // getter abnormal
-        Integer r = correctRate(); // tỉ lệ đúng
+        Integer r = correctRate(); // tỉ lệ đúng → Question.correctRate() dòng 137
         return r != null && (r < 20 || r > 95); // bất thường thì cảnh báo xem lại câu
     }
 }

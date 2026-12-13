@@ -20,6 +20,7 @@ public class AuthTokenService { // khai báo class AuthTokenService
 
     // ===== SINH TOKEN THÔ =====
     // Sinh chuỗi token ngẫu nhiên an toàn (64 ký tự hex) gửi cho người dùng qua URL
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public String generateRawToken() {
         // Ghép 2 UUID ngẫu nhiên và bỏ dấu gạch ngang để tạo chuỗi 64 ký tự hex
         return (UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "")).toLowerCase();
@@ -28,6 +29,7 @@ public class AuthTokenService { // khai báo class AuthTokenService
     // ===== BĂM TOKEN =====
     // Băm token bằng thuật toán SHA-256 trước khi lưu vào dbo.auth_tokens.token_hash
     // (DB chỉ giữ bản băm; khi người dùng bấm link, token trên URL được băm lại để so khớp)
+    // [Luồng] Gọi từ: UserService.registerStudent() dòng 341, UserService.verifyRegistrationOtp() dòng 465, UserService.resendRegistrationOtp() dòng 536, UserService.sendPasswordResetOtp() dòng 574, UserService.resetPasswordWithOtp() dòng 613, UserService.verifyEmailByToken() dòng 676
     public String hashToken(String rawToken) {
         if (rawToken == null) return null; // Trả về null nếu token đầu vào rỗng
         try { // bắt lỗi cho khối lệnh bên dưới

@@ -32,10 +32,12 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
 
     public static final String DANG_CAU_NOTE = "(*) GHI CHÚ: Cột 'Vị trí câu' và 'Số câu yêu cầu' là mặc định, có thể thay đổi tuỳ vào đề. Nếu đề không có gì khác biệt thì phải theo thông số của 2 cột này."; // Ghi chú in ở đầu sheet DANG_CAU
 
+    // [Luồng] Constructor private: ExamTemplateBuilder là lớp tiện ích chỉ có hàm static (gọi thẳng ExamTemplateBuilder.tênHàm(...)), không tạo đối tượng
     private ExamTemplateBuilder() { // Không cho tạo đối tượng
     }
 
     // Hàm phụ: style dòng tiêu đề (đậm, nền xanh nhạt, canh giữa, viền)
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 153, ExamTemplateBuilder.buildFullTemplate() dòng 242
     private static CellStyle createHeaderStyle(Workbook wb) {
         CellStyle header = wb.createCellStyle(); // Style mới
         Font bold = wb.createFont(); // Font
@@ -53,6 +55,7 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: style dòng ghi chú (nghiêng, đậm, đỏ, nền vàng nhạt)
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 201, ExamTemplateBuilder.buildFullTemplate() dòng 289
     private static CellStyle createNoteStyle(Workbook wb) {
         CellStyle noteStyle = wb.createCellStyle(); // Style mới
         Font noteFont = wb.createFont(); // Font
@@ -71,6 +74,7 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: style ô dữ liệu (xuống dòng, canh trên)
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 154, ExamTemplateBuilder.buildFullTemplate() dòng 243
     private static CellStyle createWrapStyle(Workbook wb) {
         CellStyle wrap = wb.createCellStyle(); // Style mới
         wrap.setWrapText(true); // Xuống dòng
@@ -79,6 +83,7 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: style ô canh giữa
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 155, ExamTemplateBuilder.buildFullTemplate() dòng 244
     private static CellStyle createCenterStyle(Workbook wb) {
         CellStyle centerWrap = wb.createCellStyle(); // Style mới
         centerWrap.setWrapText(true); // Xuống dòng
@@ -88,6 +93,7 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: style ô mã dạng (canh giữa + đậm)
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 156, ExamTemplateBuilder.buildFullTemplate() dòng 245
     private static CellStyle createCodeStyle(Workbook wb, CellStyle centerWrap) {
         CellStyle codeStyle = wb.createCellStyle(); // Style mới
         codeStyle.cloneStyleFrom(centerWrap); // Chép từ style canh giữa
@@ -98,6 +104,7 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: đặt độ rộng cột theo kỹ năng (đơn vị 1/256 ký tự)
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 197, ExamTemplateBuilder.buildFullTemplate() dòng 284
     private static void setColumnWidths(Sheet sheet, Skill skill) {
         if (skill == Skill.LISTENING) { // Sheet Nghe: 11 cột
             sheet.setColumnWidth(0, 8 * 256); // gọi sheet.setColumnWidth()
@@ -137,15 +144,16 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
 
     // ===== FILE MẪU THEO 1 KỸ NĂNG =====
     // Sheet chính có sẵn số câu của phần thi + sheet DANG_CAU liệt kê dạng câu.
+    // [Luồng] Gọi từ: ContentExamController.template() dòng 1292, ContentExamController.sourceTemplate() dòng 1329
     public static byte[] buildSkillTemplate(Track track, Skill skill) throws IOException {
         if (track == Track.TOPIK_I && skill == Skill.WRITING) { // TOPIK I không có Viết
             throw new IllegalArgumentException("TOPIK I không có kỹ năng Viết."); // báo lỗi: TOPIK I không có kỹ năng Viết.
         }
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) { // Tạo workbook + bộ đệm
-            CellStyle header = createHeaderStyle(wb); // Style tiêu đề
-            CellStyle wrap = createWrapStyle(wb); // Style dữ liệu
-            CellStyle centerWrap = createCenterStyle(wb); // Style canh giữa
-            CellStyle codeStyle = createCodeStyle(wb, centerWrap); // Style mã dạng
+            CellStyle header = createHeaderStyle(wb); // Style tiêu đề → ExamTemplateBuilder.createHeaderStyle() dòng 41
+            CellStyle wrap = createWrapStyle(wb); // Style dữ liệu → ExamTemplateBuilder.createWrapStyle() dòng 78
+            CellStyle centerWrap = createCenterStyle(wb); // Style canh giữa → ExamTemplateBuilder.createCenterStyle() dòng 87
+            CellStyle codeStyle = createCodeStyle(wb, centerWrap); // Style mã dạng → ExamTemplateBuilder.createCodeStyle() dòng 97
 
             String sheetName = switch (skill) { // Tên sheet theo kỹ năng
                 case LISTENING -> "NGHE"; // trường hợp LISTENING
@@ -160,9 +168,9 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
                 case WRITING -> HEADERS_WRITING; // trường hợp WRITING
             };
 
-            writeRow(mainSheet, 0, headers, header); // Hàm phụ writeRow(): ghi dòng tiêu đề
+            writeRow(mainSheet, 0, headers, header); // Hàm phụ writeRow(): ghi dòng tiêu đề → ExamTemplateBuilder.writeRow() dòng 336
 
-            QuestionTypeCatalog.Section section = QuestionTypeCatalog.section(track, skill) // Phần thi (số câu đầu/cuối) của track + kỹ năng
+            QuestionTypeCatalog.Section section = QuestionTypeCatalog.section(track, skill) // Phần thi (số câu đầu/cuối) của track + kỹ năng → QuestionTypeCatalog.section() dòng 227
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy section cho " + track + " - " + skill));
 
             int rowIdx = 1; // Dòng bắt đầu dữ liệu
@@ -186,11 +194,11 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
                 }
             }
 
-            setColumnWidths(mainSheet, skill); // Đặt độ rộng cột
+            setColumnWidths(mainSheet, skill); // Đặt độ rộng cột → ExamTemplateBuilder.setColumnWidths() dòng 108
 
             // Sheet 2: Danh sách dạng câu (DANG_CAU)
             Sheet typesSheet = wb.createSheet("DANG_CAU"); // Sheet tra cứu dạng câu
-            CellStyle noteStyle = createNoteStyle(wb); // Style ghi chú
+            CellStyle noteStyle = createNoteStyle(wb); // Style ghi chú → ExamTemplateBuilder.createNoteStyle() dòng 59
 
             Row noteRow = typesSheet.createRow(0); // Dòng ghi chú
             noteRow.setHeightInPoints(24); // Chiều cao
@@ -204,16 +212,16 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
             typesSheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 5)); // Gộp ô A1:F1
 
             String[] typeHeaders = {"Mã dạng câu", "Tên dạng câu", "Vị trí câu (*Mặc định)", "Đề bài mẫu tiếng Hàn", "Số câu yêu cầu (*Mặc định)", "Cấu trúc bài / Ghi chú"}; // Tiêu đề sheet DANG_CAU
-            writeRow(typesSheet, 1, typeHeaders, header); // Ghi tiêu đề ở dòng 2
+            writeRow(typesSheet, 1, typeHeaders, header); // Ghi tiêu đề ở dòng 2 → ExamTemplateBuilder.writeRow() dòng 336
             int tr = 2; // Dòng bắt đầu
-            for (QuestionTypeDef d : QuestionTypeCatalog.forTrackAndSkill(track, skill)) { // Mỗi dạng câu của track + kỹ năng 1 dòng
+            for (QuestionTypeDef d : QuestionTypeCatalog.forTrackAndSkill(track, skill)) { // Mỗi dạng câu của track + kỹ năng 1 dòng → QuestionTypeCatalog.forTrackAndSkill() dòng 199
                 Row r = typesSheet.createRow(tr++); // Tạo dòng
                 Cell c0 = r.createCell(0); c0.setCellValue(d.code()); c0.setCellStyle(codeStyle); // Mã dạng
                 Cell c1 = r.createCell(1); c1.setCellValue(d.name()); c1.setCellStyle(wrap); // Tên dạng
-                Cell c2 = r.createCell(2); c2.setCellValue(d.rangeLabel()); c2.setCellStyle(centerWrap); // Dải số câu
+                Cell c2 = r.createCell(2); c2.setCellValue(d.rangeLabel()); c2.setCellStyle(centerWrap); // Dải số câu → QuestionTypeDef.rangeLabel() dòng 64
                 Cell c3 = r.createCell(3); c3.setCellValue(d.instructionKo()); c3.setCellStyle(wrap); // Hướng dẫn tiếng Hàn
-                Cell c4 = r.createCell(4); c4.setCellValue(d.requiredCount()); c4.setCellStyle(centerWrap); // Số câu yêu cầu
-                Cell c5 = r.createCell(5); c5.setCellValue(d.groupLabel()); c5.setCellStyle(wrap); // Kiểu nhóm câu
+                Cell c4 = r.createCell(4); c4.setCellValue(d.requiredCount()); c4.setCellStyle(centerWrap); // Số câu yêu cầu → QuestionTypeDef.requiredCount() dòng 27
+                Cell c5 = r.createCell(5); c5.setCellValue(d.groupLabel()); c5.setCellStyle(wrap); // Kiểu nhóm câu → QuestionTypeDef.groupLabel() dòng 93
             }
             typesSheet.setColumnWidth(0, 15 * 256); // Độ rộng các cột sheet DANG_CAU
             typesSheet.setColumnWidth(1, 35 * 256); // gọi typesSheet.setColumnWidth()
@@ -228,14 +236,15 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // ===== FILE MẪU CẢ ĐỀ (mỗi kỹ năng 1 sheet) =====
+    // [Luồng] Gọi từ: ExamTemplateBuilder.build() dòng 331, ContentExamController.template() dòng 1303, ContentExamController.sourceFullTemplate() dòng 1348
     public static byte[] buildFullTemplate(Track track) throws IOException {
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) { // Tạo workbook + bộ đệm
-            CellStyle header = createHeaderStyle(wb); // Style tiêu đề
-            CellStyle wrap = createWrapStyle(wb); // Style dữ liệu
-            CellStyle centerWrap = createCenterStyle(wb); // Style canh giữa
-            CellStyle codeStyle = createCodeStyle(wb, centerWrap); // Style mã dạng
+            CellStyle header = createHeaderStyle(wb); // Style tiêu đề → ExamTemplateBuilder.createHeaderStyle() dòng 41
+            CellStyle wrap = createWrapStyle(wb); // Style dữ liệu → ExamTemplateBuilder.createWrapStyle() dòng 78
+            CellStyle centerWrap = createCenterStyle(wb); // Style canh giữa → ExamTemplateBuilder.createCenterStyle() dòng 87
+            CellStyle codeStyle = createCodeStyle(wb, centerWrap); // Style mã dạng → ExamTemplateBuilder.createCodeStyle() dòng 97
 
-            List<QuestionTypeCatalog.Section> sections = QuestionTypeCatalog.sections(track); // Các phần thi của track
+            List<QuestionTypeCatalog.Section> sections = QuestionTypeCatalog.sections(track); // Các phần thi của track → QuestionTypeCatalog.sections() dòng 213
             for (QuestionTypeCatalog.Section section : sections) { // Mỗi phần 1 sheet
                 Skill skill = section.skill(); // Kỹ năng
                 String sheetName = switch (skill) { // Tên sheet
@@ -250,7 +259,7 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
                 };
 
                 Sheet sheet = wb.createSheet(sheetName); // Tạo sheet
-                writeRow(sheet, 0, headers, header); // Ghi tiêu đề
+                writeRow(sheet, 0, headers, header); // Ghi tiêu đề → ExamTemplateBuilder.writeRow() dòng 336
 
                 int rowIdx = 1; // Dòng bắt đầu
                 for (int no = section.firstNo(); no <= section.lastNo(); no++) { // Mỗi số câu 1 dòng (giống bản theo kỹ năng)
@@ -272,12 +281,12 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
                         }
                     }
                 }
-                setColumnWidths(sheet, skill); // Độ rộng cột
+                setColumnWidths(sheet, skill); // Độ rộng cột → ExamTemplateBuilder.setColumnWidths() dòng 108
             }
 
             // Sheet DANG_CAU: Danh sách toàn bộ dạng câu của track
             Sheet typesSheet = wb.createSheet("DANG_CAU"); // Sheet tra cứu dạng câu
-            CellStyle noteStyle = createNoteStyle(wb); // Style ghi chú
+            CellStyle noteStyle = createNoteStyle(wb); // Style ghi chú → ExamTemplateBuilder.createNoteStyle() dòng 59
 
             Row noteRow = typesSheet.createRow(0); // Dòng ghi chú
             noteRow.setHeightInPoints(24); // Chiều cao
@@ -291,17 +300,17 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
             typesSheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 6)); // Gộp ô A1:G1
 
             String[] typeHeaders = {"Mã dạng câu", "Kỹ năng", "Tên dạng câu", "Vị trí câu (*Mặc định)", "Đề bài mẫu tiếng Hàn", "Số câu yêu cầu (*Mặc định)", "Cấu trúc bài / Ghi chú"}; // Tiêu đề sheet DANG_CAU (thêm cột Kỹ năng)
-            writeRow(typesSheet, 1, typeHeaders, header); // Ghi tiêu đề
+            writeRow(typesSheet, 1, typeHeaders, header); // Ghi tiêu đề → ExamTemplateBuilder.writeRow() dòng 336
             int tr = 2; // Dòng bắt đầu
-            for (QuestionTypeDef d : QuestionTypeCatalog.forTrack(track)) { // Mỗi dạng câu của track 1 dòng
+            for (QuestionTypeDef d : QuestionTypeCatalog.forTrack(track)) { // Mỗi dạng câu của track 1 dòng → QuestionTypeCatalog.forTrack() dòng 187
                 Row r = typesSheet.createRow(tr++); // Tạo dòng
                 Cell c0 = r.createCell(0); c0.setCellValue(d.code()); c0.setCellStyle(codeStyle); // Mã dạng
                 Cell c1 = r.createCell(1); c1.setCellValue(d.skill().getLabel()); c1.setCellStyle(wrap); // Kỹ năng
                 Cell c2 = r.createCell(2); c2.setCellValue(d.name()); c2.setCellStyle(wrap); // Tên dạng
-                Cell c3 = r.createCell(3); c3.setCellValue(d.rangeLabel()); c3.setCellStyle(centerWrap); // Dải số câu
+                Cell c3 = r.createCell(3); c3.setCellValue(d.rangeLabel()); c3.setCellStyle(centerWrap); // Dải số câu → QuestionTypeDef.rangeLabel() dòng 64
                 Cell c4 = r.createCell(4); c4.setCellValue(d.instructionKo()); c4.setCellStyle(wrap); // Hướng dẫn tiếng Hàn
-                Cell c5 = r.createCell(5); c5.setCellValue(d.requiredCount()); c5.setCellStyle(centerWrap); // Số câu yêu cầu
-                Cell c6 = r.createCell(6); c6.setCellValue(d.groupLabel()); c6.setCellStyle(wrap); // Kiểu nhóm câu
+                Cell c5 = r.createCell(5); c5.setCellValue(d.requiredCount()); c5.setCellStyle(centerWrap); // Số câu yêu cầu → QuestionTypeDef.requiredCount() dòng 27
+                Cell c6 = r.createCell(6); c6.setCellValue(d.groupLabel()); c6.setCellStyle(wrap); // Kiểu nhóm câu → QuestionTypeDef.groupLabel() dòng 93
             }
             typesSheet.setColumnWidth(0, 15 * 256); // Độ rộng các cột
             typesSheet.setColumnWidth(1, 15 * 256); // gọi typesSheet.setColumnWidth()
@@ -317,11 +326,13 @@ public final class ExamTemplateBuilder { // Lớp tiện ích tĩnh
     }
 
     // Mặc định: file mẫu cả đề TOPIK II
+    // [Luồng] Gọi từ: ContentExamController.template() dòng 1276, 1290, 1301, ContentExamController.sourceTemplate() dòng 1313, 1327, ContentExamController.sourceFullTemplate() dòng 1338, 1346, ContentExamController.candidates() dòng 1538, ContentExamController.questionDetail() dòng 1756 …
     public static byte[] build() throws IOException {
-        return buildFullTemplate(Track.TOPIK_II); // Gọi buildFullTemplate
+        return buildFullTemplate(Track.TOPIK_II); // Gọi buildFullTemplate → ExamTemplateBuilder.buildFullTemplate() dòng 240
     }
 
     // Hàm phụ: ghi 1 dòng giá trị vào sheet với style
+    // [Luồng] Gọi từ: ExamTemplateBuilder.buildSkillTemplate() dòng 171, 215, ExamTemplateBuilder.buildFullTemplate() dòng 262, 303
     private static void writeRow(Sheet sheet, int idx, String[] values, CellStyle style) {
         Row row = sheet.createRow(idx); // Tạo dòng
         for (int i = 0; i < values.length; i++) { // Duyệt giá trị

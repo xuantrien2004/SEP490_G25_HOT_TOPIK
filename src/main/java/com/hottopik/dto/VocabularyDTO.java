@@ -38,7 +38,7 @@ public class    VocabularyDTO { // class DTO
         this.meaning = meaning; // gán meaning
         this.wordType = wordType; // gán wordType
         this.topikLevel = topikLevel; // gán topikLevel
-        this.topikLevelName = formatTopikName(topikLevel); // tên cấp TOPIK
+        this.topikLevelName = formatTopikName(topikLevel); // tên cấp TOPIK → VocabularyDTO.formatTopikName() dòng 52
         this.topic = topic; // gán topic
         this.audioUrl = audioUrl; // gán audioUrl
         this.exampleKr = exampleKr; // gán exampleKr
@@ -98,7 +98,7 @@ public class    VocabularyDTO { // class DTO
     }
     public void setTopikLevel(Integer topikLevel) { // setter topikLevel
         this.topikLevel = topikLevel; // gán topikLevel
-        this.topikLevelName = formatTopikName(topikLevel); // cập nhật tên cấp khi đổi cấp
+        this.topikLevelName = formatTopikName(topikLevel); // cập nhật tên cấp khi đổi cấp → VocabularyDTO.formatTopikName() dòng 52
     }
     public String getTopikLevelName() { // getter topikLevelName
         return topikLevelName; // trả topikLevelName

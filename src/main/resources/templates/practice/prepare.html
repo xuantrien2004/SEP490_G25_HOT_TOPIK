@@ -1,13 +1,46 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/practice/prepare.html =====
+  Trang này được render khi trình duyệt gọi: PracticeController.preparePractice() dòng 180 [GET /practice/prepare, GET /luyen-tap/chuan-bi] → controller trả về view "practice/prepare" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - practiceError ← PracticeController.preparePractice() dòng 192 gán = "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở k (Gửi thông báo lỗi sang trang sau redirect; practice/index.html đọc biến "practiceError" để hiện cảnh báo)
+  - pageTitle ← PracticeController.preparePractice() dòng 223 gán = "Chuẩn bị bài luyện · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  - activePage ← PracticeController.preparePractice() dòng 225 gán = "practice" (Mục navbar đang sáng)
+  - type ← PracticeController.preparePractice() dòng 227 gán = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode)) (Định nghĩa dạng câu (tên, số câu, hướng dẫn) cho prepare.html hiển thị)
+  - summary ← PracticeController.preparePractice() dòng 229 gán = PracticeService.allSummaries(userId, email).stream() (Thống kê dạng (điểm cao nhất, số lần làm))
+  - writingCriteriaNo ← PracticeController.preparePractice() dòng 234 gán = writingQuestionNo(type.code()) (Số câu để hiện tiêu đề khung)
+  - writingCriteriaGroups ← PracticeController.preparePractice() dòng 236 gán = WritingCriterionService.groupsForQuestion(writingNo) (Nhóm tiêu chí của câu (+ quy tắc chung với câu 53/54))
+  - pendingAttempt ← PracticeController.preparePractice() dòng 239 gán = pendingAttempt.orElse(null) (Lượt làm dở (null nếu không có); prepare.html hiện banner "Làm tiếp bài dở" khi khác null)
+  - history ← PracticeController.preparePractice() dòng 241 gán = PracticeService.allHistoryOfType(userId, typeCode) (Lịch sử các lượt đã làm)
+  - practiceQuota ← PracticeController.preparePractice() dòng 243 gán = LearnerQuotaService.getPracticeQuota(user) (Hạn mức luyện tập còn lại hôm nay)
+  - writingHistory ← PracticeController.preparePractice() dòng 263 gán = new java.util.ArrayList<>(submitted) (Danh sách bài viết cho prepare.html hiển thị bảng "Lịch sử bài viết")
+  - currentUser ← PracticeController.preparePractice() dòng 269 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - day ← PracticeController.preparePractice() dòng 180 (Ngày của Lộ trình (null nếu mở từ trang Luyện tập); prepare.html gửi lại khi bấm "Bắt đầu")
+  - slot ← PracticeController.preparePractice() dòng 180 (Ô bài trong ngày của Lộ trình (null nếu không mở từ Lộ trình))
+  - listeningI ← PracticeController.preparePractice() dòng 180 gán = summaries.stream() (Danh sách dạng Nghe TOPIK I cho practice/index.html render thẻ bài)
+  - listeningII ← PracticeController.preparePractice() dòng 180 gán = summaries.stream() (Danh sách dạng Nghe TOPIK II)
+  - readingI ← PracticeController.preparePractice() dòng 180 gán = summaries.stream() (Danh sách dạng Đọc TOPIK I)
+  - readingII ← PracticeController.preparePractice() dòng 180 gán = summaries.stream() (Danh sách dạng Đọc TOPIK II)
+  - writingII ← PracticeController.preparePractice() dòng 180 gán = summaries.stream() (Danh sách dạng Viết TOPIK II)
+  - initialSkill ← PracticeController.preparePractice() dòng 180 (Tab kỹ năng cần mở sẵn khi quay lại từ 1 dạng (vd: ?skill=writing))
+  - initialTrack ← PracticeController.preparePractice() dòng 180 (Cột track cần mở sẵn (vd: ?track=TOPIK_II))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg, #F4F3EF); color: var(--ssak-text-main, #24363D); font-family: var(--font-body, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);">
 
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('practice')}"></div>
 
 <main class="container py-4" style="max-width: 860px; min-height: 85vh;">
+    <!--/* [Luồng] th:if chỉ hiện khi: practiceError ← Model "practiceError" do PracticeController.preparePractice() dòng 192 gán = "Luyện viết câu " + type.numbers().get(0) + " là quyền lợi dành riêng cho học viên VIP. Vui lòng đăng ký gói VIP để mở k (Gửi thông báo lỗi sang trang sau redirect */-->
+    <!--/* [Luồng] practice/index.html đọc biến "practiceError" để hiện cảnh báo) */-->
+    <!--/* [Luồng] th:text hiển thị: practiceError ← Model "practiceError" (xem đầu file) */-->
     <div th:if="${practiceError}" class="alert alert-warning" th:text="${practiceError}"></div>
 
+    <!--/* [Luồng] liên kết: GET /practice → PracticeController.practiceIndex() dòng 114 */-->
+    <!--/* [Luồng] th:href href: type.skill.name ← Model "type" do PracticeController.preparePractice() dòng 227 gán = QuestionTypeCatalog.byCode(typeCode).orElseThrow(() -> new IllegalArgumentException("Dạng câu không hợp lệ: " + typeCode)) (Định nghĩa dạng câu (tên, số câu, hướng dẫn) cho prepare.html hiển thị) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | type.track.name ← Model "type" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
     <a th:href="@{/practice(skill=${type.skill.name()},track=${type.track.name()})}" class="btn btn-sm btn-outline-secondary mb-4 rounded-3">
         ← Quay lại danh sách dạng câu
     </a>
@@ -16,51 +49,69 @@
     <section class="bg-white border rounded-4 p-4 p-md-5 shadow-sm mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div class="d-flex align-items-center gap-2">
+                <!--/* [Luồng] th:text hiển thị: type.code ← Model "type" (xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                 <span class="badge text-bg-light border fw-bold text-dark fs-6" th:text="${type.code}">I-N1</span>
+                <!--/* [Luồng] th:text hiển thị: type.track.label ← Model "type" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                 <span class="badge bg-success-subtle text-success-emphasis border border-success" th:text="${type.track.label}">TOPIK I</span>
+                <!--/* [Luồng] th:text hiển thị: type.skill.label ← Model "type" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                 <span class="badge bg-primary-subtle text-primary-emphasis border border-primary" th:text="${type.skill.label}">Nghe</span>
             </div>
         </div>
 
+        <!--/* [Luồng] th:text hiển thị: type.name ← Model "type" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
         <h1 class="h3 fw-bold mb-3 text-dark" th:text="${type.name}">Chọn câu trả lời phù hợp</h1>
 
         <!-- Hướng dẫn dạng bài -->
+        <!--/* [Luồng] th:if chỉ hiện khi: type.instructionKo ← Model "type" (xem đầu file) — instructionKo được gán ở QuestionTypeSeeder.run() dòng 40 | type.instructionKo.isBlank ← Model "type" (xem đầu file) — instructionKo được gán ở QuestionTypeSeeder.run() dòng 40 */-->
         <div th:if="${type.instructionKo != null and !type.instructionKo.isBlank()}"
              class="p-3 mb-4 rounded-3 border"
              style="background: #FFFDF0; border-color: #FDE68A !important;">
             <div class="small fw-bold text-warning-emphasis mb-1">💡 ĐỀ BÀI MẪU TIẾNG HÀN:</div>
+            <!--/* [Luồng] th:text hiển thị: type.learnerInstructionKo ← Model "type" (xem đầu file) */-->
             <div class="fw-medium text-dark" style="font-size: 15px;" th:text="${type.learnerInstructionKo()}"></div>
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: type.isWriting ← Model "type" (xem đầu file) | summary.latestPercent ← Model "summary" do PracticeController.preparePractice() dòng 229 gán = PracticeService.allSummaries(userId, email).stream() (Thống kê dạng (điểm cao nhất, số lần làm)) */-->
         <div th:if="${!type.isWriting() and summary.latestPercent != null}" class="py-3 border-top border-bottom my-4">
+            <!--/* [Luồng] th:text hiển thị: summary.latestPercent ← Model "summary" (xem đầu file) */-->
             <span class="text-muted">Kết quả gần nhất: </span><strong th:text="${summary.latestPercent} + '%'">—</strong>
         </div>
 
         <!-- Cảnh báo nếu chưa có câu hỏi -->
+        <!--/* [Luồng] th:if chỉ hiện khi: summary.available ← Model "summary" (xem đầu file) | type.isWriting ← Model "type" (xem đầu file) */-->
         <div th:if="${summary.available == 0 and !type.isWriting()}" class="alert alert-warning rounded-3 mb-4">
             Dạng câu này hiện chưa có bài luyện. Bạn có thể chọn dạng câu khác.
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: type.isWriting ← Model "type" (xem đầu file) | summary.available ← Model "summary" (xem đầu file) */-->
         <div th:if="${type.isWriting() and summary.available == 0}" class="alert alert-warning rounded-3 mb-4">
             Dạng câu này hiện chưa có bài luyện. Bạn có thể chọn dạng câu khác.
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: type.isWriting ← Model "type" (xem đầu file) | summary.available ← Model "summary" (xem đầu file) */-->
         <div th:if="${type.isWriting() and summary.available > 0}" class="alert alert-info rounded-3 mb-4">
             ✍️ <strong>Kỹ năng Viết:</strong> Bài viết được thực hiện trong khu vực Luyện Viết tương tác với sự hỗ trợ của AI chấm bài và Mentor phản hồi.
         </div>
 
         <!-- Thong bao neu co bai luyen tap dang lam do -->
+        <!--/* [Luồng] th:if chỉ hiện khi: pendingAttempt ← Model "pendingAttempt" do PracticeController.preparePractice() dòng 239 gán = pendingAttempt.orElse(null) (Lượt làm dở (null nếu không có) */-->
+        <!--/* [Luồng] prepare.html hiện banner "Làm tiếp bài dở" khi khác null) */-->
         <div th:if="${pendingAttempt != null}" class="alert alert-warning border-warning rounded-4 p-4 mb-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
                     <h5 class="fw-bold text-dark mb-1">⚠️ Bạn có bài luyện tập đang làm dở</h5>
                     <div class="text-muted small">
+                        <!--/* [Luồng] th:text hiển thị: pendingAttempt.startedAt ← Model "pendingAttempt" (xem đầu file) — startedAt được gán ở FullMockHistorySeeder.seedAttempt() dòng 208 */-->
                         Bắt đầu lúc: <span class="fw-semibold text-dark" th:text="${#temporals.format(pendingAttempt.startedAt, 'dd/MM/yyyy HH:mm')}">--</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: pendingAttempt.elapsedSeconds ← Model "pendingAttempt" (xem đầu file) — elapsedSeconds được gán ở PracticeService.save() dòng 336, PracticeService.submit() dòng 403 */-->
                         <span th:if="${pendingAttempt.elapsedSeconds != null and pendingAttempt.elapsedSeconds > 0}">
+                            <!--/* [Luồng] th:text hiển thị: java.lang.String ← biến Model (không tìm thấy controller đặt biến này) | pendingAttempt.elapsedSeconds ← Model "pendingAttempt" (xem đầu file) — elapsedSeconds được gán ở PracticeService.save() dòng 336, PracticeService.submit() dòng 403 */-->
                             · Đã làm: <span class="fw-semibold text-dark" th:text="${T(java.lang.String).format('%02d:%02d', pendingAttempt.elapsedSeconds / 60, pendingAttempt.elapsedSeconds % 60)}">00:00</span>
                         </span>
                     </div>
                 </div>
+                <!--/* [Luồng] liên kết: GET /practice/play/{id} → PracticeController.playPractice() dòng 412 */-->
+                <!--/* [Luồng] th:href href: pendingAttempt.id ← Model "pendingAttempt" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <a th:href="@{/practice/play/{id}(id=${pendingAttempt.id})}" class="btn btn-warning fw-bold text-dark px-4 py-2 rounded-3 shadow-sm">
                     ▶ Làm tiếp bài dở
                 </a>
@@ -72,18 +123,31 @@
             Lịch sử bên dưới chỉ gồm lượt đã nộp; Chi tiết đọc kết quả cũ, Làm lại tạo lượt mới giữ câu.
         -->
         <!-- Nút Bắt đầu luyện -->
+        <!--/* [Luồng] th:if chỉ hiện khi: summary.available ← Model "summary" (xem đầu file) */-->
+        <!--/* [Luồng] gửi form: POST /practice/start → PracticeController.startPractice() dòng 283 */-->
         <form th:if="${summary.available > 0}" id="practiceStartForm" method="post" th:action="@{/practice/start}" class="m-0">
+            <!--/* [Luồng] th:value giá trị: type.code ← Model "type" (xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
             <input type="hidden" name="typeCode" th:value="${type.code}">
+            <!--/* [Luồng] th:if chỉ hiện khi: day ← Model "day" do PracticeController.preparePractice() dòng 180 (Ngày của Lộ trình (null nếu mở từ trang Luyện tập) */-->
+            <!--/* [Luồng] prepare.html gửi lại khi bấm "Bắt đầu") | slot ← Model "slot" do PracticeController.preparePractice() dòng 180 (Ô bài trong ngày của Lộ trình (null nếu không mở từ Lộ trình)) */-->
+            <!--/* [Luồng] th:value giá trị: day ← Model "day" (xem đầu file) */-->
             <input th:if="${day != null and slot != null}" type="hidden" name="day" th:value="${day}">
+            <!--/* [Luồng] th:if chỉ hiện khi: day ← Model "day" (xem đầu file) | slot ← Model "slot" (xem đầu file) */-->
+            <!--/* [Luồng] th:value giá trị: slot ← Model "slot" (xem đầu file) */-->
             <input th:if="${day != null and slot != null}" type="hidden" name="slot" th:value="${slot}">
             <!--/* So cau tuy chon: chi hien khi khong phai Writing. Nut -/+ tang giam theo buoc so cau mac dinh. */-->
+            <!--/* [Luồng] th:unless ẩn khi: type.isWriting ← Model "type" (xem đầu file) */-->
             <div th:unless="${type.isWriting()}" class="pp-count">
                 <div>
                     <label for="questionCount" class="pp-count-label">Số câu muốn làm</label>
+                    <!--/* [Luồng] th:text hiển thị: type.requiredCount ← Model "type" (xem đầu file) — requiredCount được gán ở QuestionTypeSeeder.run() dòng 39 */-->
                     <div class="pp-count-hint">Mặc định <strong th:text="${type.requiredCount()}">3</strong> câu. Tăng thêm để luyện nhiều hơn.</div>
                 </div>
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: type.requiredCount ← Model "type" (xem đầu file) — requiredCount được gán ở QuestionTypeSeeder.run() dòng 39 */-->
                 <div class="pp-stepper" th:attr="data-step=${type.requiredCount()}">
                     <button type="button" class="pp-step-btn" data-delta="-1" aria-label="Giảm số câu">−</button>
+                    <!--/* [Luồng] th:min min: type.requiredCount ← Model "type" (xem đầu file) — requiredCount được gán ở QuestionTypeSeeder.run() dòng 39 */-->
+                    <!--/* [Luồng] th:value giá trị: type.requiredCount ← Model "type" (xem đầu file) — requiredCount được gán ở QuestionTypeSeeder.run() dòng 39 */-->
                     <input type="number" id="questionCount" name="questionCount"
                            th:min="${type.requiredCount()}"
                            th:value="${type.requiredCount()}"
@@ -94,16 +158,20 @@
             </div>
         </form>
         <!-- Cảnh báo nếu hết lượt luyện tập hôm nay -->
+        <!--/* [Luồng] th:if chỉ hiện khi: practiceQuota ← Model "practiceQuota" do PracticeController.preparePractice() dòng 243 gán = LearnerQuotaService.getPracticeQuota(user) (Hạn mức luyện tập còn lại hôm nay) | practiceQuota.canPractice ← Model "practiceQuota" (xem đầu file) */-->
         <div th:if="${practiceQuota != null and !practiceQuota.canPractice}" class="alert alert-warning border-warning rounded-4 p-4 mb-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
                     <h5 class="fw-bold text-dark mb-1">🔒 Đã đạt giới hạn luyện tập hôm nay</h5>
+                    <!--/* [Luồng] th:text hiển thị: practiceQuota.message ← Model "practiceQuota" (xem đầu file) — message được gán ở HanjaServiceImpl.importExcel() dòng 564, HanjaServiceImpl.previewImportExcel() dòng 730 … */-->
                     <div class="text-muted small" th:text="${practiceQuota.message}">Hết lượt luyện tập hôm nay.</div>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
+                    <!--/* [Luồng] liên kết: GET /xu → LearnerController.coins() dòng 699 */-->
                     <a th:href="@{/xu}" class="btn btn-outline-warning fw-bold text-dark px-3 py-2 rounded-3 bg-white">
                         🪙 Đổi +1 lượt (20 Xu)
                     </a>
+                    <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
                     <a th:href="@{/vip}" class="btn btn-warning fw-bold text-dark px-4 py-2 rounded-3 shadow-sm">
                         👑 Nâng cấp VIP không giới hạn
                     </a>
@@ -112,17 +180,33 @@
         </div>
 
         <div class="pp-actions">
+            <!--/* [Luồng] th:if chỉ hiện khi: summary.available ← Model "summary" (xem đầu file) | practiceQuota ← Model "practiceQuota" (xem đầu file) | practiceQuota.canPractice ← Model "practiceQuota" (xem đầu file) */-->
             <button th:if="${summary.available > 0 and (practiceQuota == null or practiceQuota.canPractice)}" form="practiceStartForm" type="submit" class="btn btn-success btn-lg fw-bold rounded-3 shadow-sm pp-btn">
+                <!--/* [Luồng] th:text hiển thị: type.isWriting ← Model "type" (xem đầu file) */-->
                 <span th:text="${type.isWriting()} ? 'Mở khu vực luyện Viết →' : 'Bắt đầu bài luyện mới →'">Bắt đầu bài luyện mới →</span>
             </button>
+            <!--/* [Luồng] th:if chỉ hiện khi: summary.available ← Model "summary" (xem đầu file) | practiceQuota ← Model "practiceQuota" (xem đầu file) | practiceQuota.canPractice ← Model "practiceQuota" (xem đầu file) */-->
+            <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
             <a th:if="${summary.available > 0 and practiceQuota != null and !practiceQuota.canPractice}" th:href="@{/vip}" class="btn btn-warning btn-lg fw-bold rounded-3 shadow-sm pp-btn text-dark">
                 Nâng cấp VIP để luyện tiếp 👑
             </a>
+            <!--/* [Luồng] liên kết: GET /practice → PracticeController.practiceIndex() dòng 114 */-->
+            <!--/* [Luồng] th:href href: type.skill.name ← Model "type" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | type.track.name ← Model "type" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
             <a th:href="@{/practice(skill=${type.skill.name()},track=${type.track.name()})}" class="btn btn-outline-secondary btn-lg fw-bold rounded-3 pp-btn">Chọn dạng khác</a>
         </div>
     </section>
 
+    <!-- Dạng Viết: tiêu chí chấm của đúng câu (II-V1 = 51 … II-V4 = 54), bản gọn dạng lưới thẻ, đóng sẵn để không đẩy Lịch sử xuống xa -->
+    <!--/* [Luồng] th:if chỉ hiện khi: writingCriteriaGroups ← Model "writingCriteriaGroups" do PracticeController.preparePractice() dòng 236 gán = WritingCriterionService.groupsForQuestion(writingNo) (Nhóm tiêu chí của câu (+ quy tắc chung với câu 53/54)) */-->
+    <th:block th:if="${writingCriteriaGroups != null}">
+        <div class="mb-4 wcl-compact">
+            <!--/* [Luồng] chèn fragment "box" từ templates/fragments/writing-criteria.html dòng 18 */-->
+            <div th:replace="~{fragments/writing-criteria :: box(${writingCriteriaGroups}, ${'Tiêu chí chấm câu ' + writingCriteriaNo + ' (' + type.code + ')'}, false)}"></div>
+        </div>
+    </th:block>
+
     <!-- Bảng lịch sử các lượt luyện trước của dạng câu này -->
+    <!--/* [Luồng] th:if chỉ hiện khi: history ← Model "history" do PracticeController.preparePractice() dòng 241 gán = PracticeService.allHistoryOfType(userId, typeCode) (Lịch sử các lượt đã làm) | history.isEmpty ← Model "history" (xem đầu file) */-->
     <section th:if="${history != null and !history.isEmpty()}" class="bg-white border rounded-4 p-4 shadow-sm mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-3">
             <h2 class="h5 fw-bold mb-0">Lịch sử rèn luyện dạng này</h2>
@@ -139,30 +223,49 @@
                 </tr>
                 </thead>
                 <tbody>
+                <!--/* [Luồng] th:each lặp qua: history ← Model "history" (xem đầu file) */-->
                 <tr th:each="h, iter : ${history}" class="prep-hist-row">
                     <td>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
+                        <!--/* [Luồng] th:text hiển thị: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
                         <span th:if="${h.completedAt != null}" th:text="${#temporals.format(h.completedAt, 'dd/MM/yyyy HH:mm')}">21/10/2026 17:00</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
                         <span th:if="${h.completedAt == null}" class="badge bg-warning text-dark">Đang làm dở</span>
                     </td>
                     <td>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
+                        <!--/* [Luồng] th:text hiển thị: h.score ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … | h.total ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — total được gán ở PlacementService.start() dòng 184, PracticeService.start() dòng 158 … */-->
                         <strong th:if="${h.completedAt != null}" class="text-success" th:text="${h.score} + '/' + ${h.total}">8/10</strong>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
                         <span th:if="${h.completedAt == null}" class="text-muted">—</span>
                     </td>
                     <td>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: h.total ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — total được gán ở PlacementService.start() dòng 184, PracticeService.start() dòng 158 … | h.score ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
+                        <!--/* [Luồng] th:text hiển thị: h.total ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — total được gán ở PlacementService.start() dòng 184, PracticeService.start() dòng 158 … | h.score ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — score được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 329 … */-->
                         <span th:if="${h.completedAt != null}" class="badge"
                               th:classappend="${h.total > 0 and (h.score * 100 / h.total) >= 80} ? 'bg-success' : (${h.total > 0 and (h.score * 100 / h.total) >= 50} ? 'bg-warning text-dark' : 'bg-danger')"
                               th:text="${h.total == 0 ? 0 : (h.score * 100 / h.total)} + '%'">80%</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
                         <span th:if="${h.completedAt == null}" class="badge bg-secondary">Chưa nộp</span>
                     </td>
                     <td class="text-end">
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
                         <div th:if="${h.completedAt != null}" class="btn-group btn-group-sm">
+                            <!--/* [Luồng] liên kết: GET /practice/result/{id} → PracticeController.practiceResult() dòng 729 */-->
+                            <!--/* [Luồng] th:href href: h.id ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <a th:href="@{/practice/result/{id}(id=${h.id})}" class="btn btn-outline-secondary" title="Xem chi tiết các câu đã làm">
                                 Chi tiết
                             </a>
+                            <!--/* [Luồng] liên kết: GET /practice/retry/{id} → PracticeController.retryPractice() dòng 376 */-->
+                            <!--/* [Luồng] th:href href: h.id ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <a th:href="@{/practice/retry/{id}(id=${h.id})}" class="btn btn-outline-success" title="Làm lại đúng bộ câu hỏi này">
                                 Làm lại
                             </a>
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: h.completedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — completedAt được gán ở PlacementService.submit() dòng 279, PracticeService.submit() dòng 403 … */-->
+                        <!--/* [Luồng] liên kết: GET /practice/play/{id} → PracticeController.playPractice() dòng 412 */-->
+                        <!--/* [Luồng] th:href href: h.id ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <a th:if="${h.completedAt == null}" th:href="@{/practice/play/{id}(id=${h.id})}" class="btn btn-sm btn-warning fw-bold">
                             Làm tiếp
                         </a>
@@ -193,23 +296,40 @@
             if(rows.length>0)render();
         })();
         </script>
+        <!--/* [Luồng] th:if chỉ hiện khi: type.isWriting ← Model "type" (xem đầu file) | writingHistory ← Model "writingHistory" do PracticeController.preparePractice() dòng 263 gán = new java.util.ArrayList<>(submitted) (Danh sách bài viết cho prepare.html hiển thị bảng "Lịch sử bài viết") | writingHistory.isEmpty ← Model "writingHistory" (xem đầu file) */-->
         <section th:if="${type.isWriting() and writingHistory != null and !writingHistory.isEmpty()}" class="bg-white border rounded-4 p-4 shadow-sm mb-4">
         <h2 class="h5 fw-bold mb-3">Lịch sử luyện Viết</h2>
+        <!--/* [Luồng] th:each lặp qua: writingHistory ← Model "writingHistory" (xem đầu file) */-->
         <div th:each="h : ${writingHistory}" class="d-flex justify-content-between align-items-center border-bottom py-3 write-hist-row">
             <span>
+                <!--/* [Luồng] th:text hiển thị: h.questionNo ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
                 <b th:text="${'Câu ' + h.questionNo}">Câu 53</b> ·
+                <!--/* [Luồng] th:text hiển thị: h.submittedAt ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — submittedAt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                 <span th:text="${h.submittedAt}">29/10/2026 10:00</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                 <span th:if="${h.status == 'draft'}" class="badge bg-warning text-dark ms-2">Đang làm dở</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                 <span th:if="${h.status == 'submitted'}" class="badge bg-secondary ms-2">Đã nộp</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                 <span th:if="${h.status == 'waiting' or h.status == 'claimed'}" class="badge bg-info text-dark ms-2">Chờ chấm</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                 <span th:if="${h.status == 'graded'}" class="badge bg-success ms-2">Đã chấm</span>
             </span>
             <div class="d-flex gap-2">
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                <!--/* [Luồng] liên kết: GET /writing → WritingController.writing() dòng 79 */-->
+                <!--/* [Luồng] th:href href: h.questionNo ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … | h.promptId ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — promptId được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                 <a th:if="${h.status == 'draft'}"
                    th:href="@{/writing(question=${h.questionNo}, promptId=${h.promptId}, resume='true')}"
                    class="btn btn-sm btn-warning fw-bold">Tiếp tục viết</a>
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                <!--/* [Luồng] liên kết: GET /writing/history → WritingController.history() dòng 223 */-->
+                <!--/* [Luồng] th:href href: h.id ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <a th:if="${h.status == 'submitted'}"
                    class="btn btn-sm btn-outline-secondary" th:href="@{/writing/history(id=${h.id})}">Xem bài làm</a>
+                <!--/* [Luồng] th:if chỉ hiện khi: h.status ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                <!--/* [Luồng] liên kết: GET /writing/feedback → WritingController.feedback() dòng 254 */-->
+                <!--/* [Luồng] th:href href: h.id ← phần tử của ${writingHistory} (th:each) (writingHistory ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <a th:if="${h.status == 'waiting' or h.status == 'claimed' or h.status == 'graded' or h.status == 'appeal'}"
                    class="btn btn-sm btn-outline-success" th:href="@{/writing/feedback(id=${h.id})}">Xem bài chấm</a>
             </div>
@@ -239,6 +359,7 @@
 
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 <style>
 .pp-count{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;background:var(--ssak-primary-light,#E3F2EA);border:1.5px solid #A7D7BE;border-radius:16px;padding:16px 20px;margin-bottom:16px}

@@ -47,6 +47,7 @@ public class UserService {
     // In-memory fallback map cho mục đích demo / test khi DB chưa sẵn sàng
     private final Map<Long, UserDTO> users = new ConcurrentHashMap<>(); // Id -> UserDTO: tài khoản mẫu / tài khoản dự phòng khi lỗi DB
 
+    // [Luồng] Constructor: Spring tự tạo bean UserService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired // Spring tiêm qua constructor này
     public UserService(UserRepository userRepository,
                        UserSettingRepository userSettingRepository, // userSettingRepository = repo người dùng Setting
@@ -223,13 +224,13 @@ public class UserService {
 
         // 1. Thử xác thực trực tiếp từ Database SQL Server
         try { // Bọc try để fallback in-memory nếu DB lỗi
-            Optional<User> dbUserOpt = userRepository.findByEmail(cleanId); // Tìm user theo email trong DB
+            Optional<User> dbUserOpt = userRepository.findByEmail(cleanId); // Tìm user theo email trong DB → UserRepository.findByEmail() dòng 20
             if (dbUserOpt.isPresent()) { // Có tài khoản trong DB
                 User user = dbUserOpt.get(); // Entity tài khoản
 
                 // Kiểm tra nếu tài khoản đang bị khóa tạm thời
                 if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(LocalDateTime.now())) { // lockedUntil còn trong tương lai
-                    UserDTO lockedDto = mapToDTO(user); // Hàm phụ mapToDTO(): entity -> DTO
+                    UserDTO lockedDto = mapToDTO(user); // Hàm phụ mapToDTO(): entity -> DTO → UserService.mapToDTO() dòng 705
                     lockedDto.setStatus("LOCKED"); // Gán trạng thái LOCKED để controller chặn đăng nhập
                     return Optional.of(lockedDto);
                 }
@@ -251,7 +252,7 @@ public class UserService {
                     user.setLastLoginAt(LocalDateTime.now()); // Cập nhật thời điểm đăng nhập cuối
                     userRepository.save(user); // Lưu DB
 
-                    return Optional.of(mapToDTO(user)); // Trả DTO cho controller (controller lưu vào session)
+                    return Optional.of(mapToDTO(user)); // Trả DTO cho controller (controller lưu vào session) → UserService.mapToDTO() dòng 705
                 } else { // Sai mật khẩu
                     short failed = (short) ((user.getFailedLoginCount() != null ? user.getFailedLoginCount() : 0) + 1); // Tăng số lần sai mật khẩu
                     user.setFailedLoginCount(failed); // Ghi số lần sai
@@ -286,7 +287,7 @@ public class UserService {
         }
         String cleanEmail = email.trim().toLowerCase(); // Chuẩn hóa email
         String cleanName = displayName.trim(); // Xóa khoảng trắng thừa ở tên hiển thị
-        String otpCode = generateOtpCode(); // Sinh mã OTP 6 số ngẫu nhiên
+        String otpCode = generateOtpCode(); // Sinh mã OTP 6 số ngẫu nhiên → UserService.generateOtpCode() dòng 211
 
         // Lưu OTP vào in-memory store (hạn 5 phút)
         otpStore.put(cleanEmail, otpCode); // Email -> OTP
@@ -294,7 +295,7 @@ public class UserService {
 
         // 1. Thử lưu vào DB
         try {
-            Optional<User> existingUserOpt = userRepository.findByEmail(cleanEmail); // Kiểm tra email đã tồn tại chưa
+            Optional<User> existingUserOpt = userRepository.findByEmail(cleanEmail); // Kiểm tra email đã tồn tại chưa → UserRepository.findByEmail() dòng 20
             User userToSave; // Tài khoản sẽ được lưu
 
             if (existingUserOpt.isPresent()) { // Email đã có
@@ -337,7 +338,7 @@ public class UserService {
             }
 
             // Lưu mã OTP (băm SHA-256) vào dbo.auth_tokens (hạn 5 phút theo auth.otp_minutes)
-            String tokenHash = authTokenService.hashToken(otpCode + "_" + cleanEmail); // Gọi AuthTokenService.hashToken(): băm "otp_email" để không lưu OTP dạng rõ
+            String tokenHash = authTokenService.hashToken(otpCode + "_" + cleanEmail); // Gọi AuthTokenService.hashToken() dòng 33: băm "otp_email" để không lưu OTP dạng rõ
             AuthToken authToken = AuthToken.builder() // Builder token xác thực
                     .userId(userToSave.getId())
                     .type("VERIFY") // Loại VERIFY (xác thực đăng ký)
@@ -357,7 +358,7 @@ public class UserService {
             emailOutboxRepository.save(emailItem); // Lưu bảng email_outbox
 
             // Cập nhật fallback in-memory
-            UserDTO dto = mapToDTO(userToSave); // Chuyển DTO
+            UserDTO dto = mapToDTO(userToSave); // Chuyển DTO → UserService.mapToDTO() dòng 705
             dto.setPassword(rawPassword); // Giữ mật khẩu thô cho fallback demo
             users.put(userToSave.getId(), dto); // Lưu vào map in-memory
 
@@ -374,7 +375,7 @@ public class UserService {
         }
 
         // 2. GỬI EMAIL THẬT CHỨA MÃ OTP
-        emailService.sendRegistrationOtp(cleanEmail, cleanName, otpCode); // Gọi EmailService.sendRegistrationOtp(): gửi email chứa OTP
+        emailService.sendRegistrationOtp(cleanEmail, cleanName, otpCode); // Gọi EmailService.sendRegistrationOtp() dòng 52: gửi email chứa OTP
         return true; // Báo thành công -> controller chuyển trang nhập OTP
     }
 
@@ -394,7 +395,7 @@ public class UserService {
 
         // Kiểm tra xem email đã tồn tại hay chưa
         try {
-            Optional<User> existing = userRepository.findByEmail(cleanEmail); // Tìm email trong DB
+            Optional<User> existing = userRepository.findByEmail(cleanEmail); // Tìm email trong DB → UserRepository.findByEmail() dòng 20
             if (existing.isPresent()) { // Đã tồn tại
                 return false; // Không tạo
             }
@@ -427,7 +428,7 @@ public class UserService {
                     .build(); // tạo đối tượng
             userSettingRepository.save(setting); // Lưu DB
 
-            UserDTO dto = mapToDTO(saved); // Chuyển DTO
+            UserDTO dto = mapToDTO(saved); // Chuyển DTO → UserService.mapToDTO() dòng 705
             dto.setFullName(cleanName); // Họ tên
             dto.setDisplayName(cleanName); // Tên hiển thị
             users.put(saved.getId(), dto); // Cập nhật map in-memory
@@ -461,8 +462,8 @@ public class UserService {
 
         // 1. Kiểm tra qua DB
         try {
-            String tokenHash = authTokenService.hashToken(cleanOtp + "_" + cleanEmail); // Băm chuỗi otp_email để đối chiếu DB
-            Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash); // Gọi AuthTokenRepository.findByTokenHash(): tìm token theo giá trị băm
+            String tokenHash = authTokenService.hashToken(cleanOtp + "_" + cleanEmail); // Băm chuỗi otp_email để đối chiếu DB → AuthTokenService.hashToken() dòng 33
+            Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash); // Gọi AuthTokenRepository.findByTokenHash() dòng 14: tìm token theo giá trị băm
 
             if (tokenOpt.isPresent()) { // Có token
                 AuthToken token = tokenOpt.get(); // Token
@@ -481,7 +482,7 @@ public class UserService {
                         token.setUsedAt(LocalDateTime.now()); // Đánh dấu token đã dùng để chống dùng lại
                         authTokenRepository.save(token); // Lưu DB
 
-                        UserDTO dto = mapToDTO(user); // Map sang DTO và đồng bộ vào RAM
+                        UserDTO dto = mapToDTO(user); // Map sang DTO và đồng bộ vào RAM → UserService.mapToDTO() dòng 705
                         users.put(user.getId(), dto); // Cập nhật map in-memory
 
                         otpStore.remove(cleanEmail); // Xóa OTP tạm trong RAM
@@ -520,19 +521,19 @@ public class UserService {
         String cleanEmail = email.trim().toLowerCase(); // Chuẩn hóa email
 
         String displayName = "Học viên"; // Tên mặc định trong email
-        Optional<UserDTO> uOpt = findByEmail(cleanEmail); // Gọi findByEmail() (bên dưới) để lấy tên hiển thị
+        Optional<UserDTO> uOpt = findByEmail(cleanEmail); // Gọi findByEmail() (bên dưới) để lấy tên hiển thị → UserService.findByEmail() dòng 837
         if (uOpt.isPresent()) { // nếu uOpt.isPresent()
             displayName = uOpt.get().getDisplayName(); // Dùng tên thật
         }
 
-        String newOtp = generateOtpCode(); // Sinh OTP mới
+        String newOtp = generateOtpCode(); // Sinh OTP mới → UserService.generateOtpCode() dòng 211
         otpStore.put(cleanEmail, newOtp); // Lưu OTP vào RAM
         otpExpiry.put(cleanEmail, LocalDateTime.now().plusMinutes(5)); // Hạn 5 phút
 
         try { // bắt lỗi cho khối lệnh bên dưới
-            Optional<User> dbUserOpt = userRepository.findByEmail(cleanEmail); // Tìm tài khoản trong DB
+            Optional<User> dbUserOpt = userRepository.findByEmail(cleanEmail); // Tìm tài khoản trong DB → UserRepository.findByEmail() dòng 20
             if (dbUserOpt.isPresent()) { // Có tài khoản
-                String tokenHash = authTokenService.hashToken(newOtp + "_" + cleanEmail); // Băm "otp_email"
+                String tokenHash = authTokenService.hashToken(newOtp + "_" + cleanEmail); // Băm "otp_email" → AuthTokenService.hashToken() dòng 33
                 AuthToken authToken = AuthToken.builder() // Builder token VERIFY mới
                         .userId(dbUserOpt.get().getId())
                         .type("VERIFY") // gọi tiếp type()
@@ -545,7 +546,7 @@ public class UserService {
             log.warn("Lỗi lưu lại OTP mới: {}", ex.getMessage()); // Ghi log
         }
 
-        emailService.sendRegistrationOtp(cleanEmail, displayName, newOtp); // Gọi EmailService.sendRegistrationOtp(): gửi email OTP mới
+        emailService.sendRegistrationOtp(cleanEmail, displayName, newOtp); // Gọi EmailService.sendRegistrationOtp() dòng 52: gửi email OTP mới
         return true; // Luôn báo đã gửi
     }
 
@@ -557,7 +558,7 @@ public class UserService {
             return false; // trả false
         }
         String cleanEmail = email.trim().toLowerCase(); // Chuẩn hóa email
-        String otpCode = generateOtpCode(); // Sinh OTP
+        String otpCode = generateOtpCode(); // Sinh OTP → UserService.generateOtpCode() dòng 211
 
         otpStore.put(cleanEmail, otpCode); // Lưu OTP vào RAM
         otpExpiry.put(cleanEmail, LocalDateTime.now().plusMinutes(5)); // Hạn 5 phút
@@ -565,12 +566,12 @@ public class UserService {
         String displayName = "Bạn"; // Tên mặc định trong email
 
         try {
-            Optional<User> userOpt = userRepository.findByEmail(cleanEmail); // Tìm tài khoản trong DB
+            Optional<User> userOpt = userRepository.findByEmail(cleanEmail); // Tìm tài khoản trong DB → UserRepository.findByEmail() dòng 20
             if (userOpt.isPresent()) { // Có tài khoản
                 User user = userOpt.get(); // Entity
                 displayName = user.getDisplayName(); // Lấy tên hiển thị
 
-                String tokenHash = authTokenService.hashToken(otpCode + "_" + cleanEmail); // Băm "otp_email"
+                String tokenHash = authTokenService.hashToken(otpCode + "_" + cleanEmail); // Băm "otp_email" → AuthTokenService.hashToken() dòng 33
                 AuthToken resetToken = AuthToken.builder() // Builder token loại RESET (đặt lại mật khẩu)
                         .userId(user.getId())
                         .type("RESET") // gọi tiếp type()
@@ -593,7 +594,7 @@ public class UserService {
         }
 
         // GỬI EMAIL THẬT QUA SMTP
-        emailService.sendForgotPasswordOtp(cleanEmail, displayName, otpCode); // Gọi EmailService.sendForgotPasswordOtp()
+        emailService.sendForgotPasswordOtp(cleanEmail, displayName, otpCode); // Gọi EmailService.sendForgotPasswordOtp() dòng 71
         return true; // Báo đã gửi
     }
 
@@ -609,8 +610,8 @@ public class UserService {
 
         // 1. Kiểm tra qua DB
         try {
-            String tokenHash = authTokenService.hashToken(cleanOtp + "_" + cleanEmail); // Băm "otp_email" để tra DB
-            Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash); // Tìm token
+            String tokenHash = authTokenService.hashToken(cleanOtp + "_" + cleanEmail); // Băm "otp_email" để tra DB → AuthTokenService.hashToken() dòng 33
+            Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash); // Tìm token → AuthTokenRepository.findByTokenHash() dòng 14
 
             if (tokenOpt.isPresent()) { // Có token
                 AuthToken token = tokenOpt.get(); // Token
@@ -672,9 +673,9 @@ public class UserService {
         if (rawToken == null || rawToken.trim().isEmpty()) { // Thiếu token
             return false; // trả false
         }
-        String tokenHash = authTokenService.hashToken(rawToken.trim()); // Băm token
+        String tokenHash = authTokenService.hashToken(rawToken.trim()); // Băm token → AuthTokenService.hashToken() dòng 33
         try { // bắt lỗi cho khối lệnh bên dưới
-            Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash); // Tìm token trong DB
+            Optional<AuthToken> tokenOpt = authTokenRepository.findByTokenHash(tokenHash); // Tìm token trong DB → AuthTokenRepository.findByTokenHash() dòng 14
             if (tokenOpt.isPresent()) { // Có token
                 AuthToken token = tokenOpt.get(); // Token
                 if ("VERIFY".equalsIgnoreCase(token.getType()) // Đúng loại VERIFY, chưa dùng, còn hạn
@@ -747,7 +748,7 @@ public class UserService {
         dto.setLockReason(u.getLockReason()); // Lý do khóa
         dto.setTimezone(u.getTimezone() != null ? u.getTimezone() : "Asia/Ho_Chi_Minh"); // Múi giờ
         // Thời gian subscription lưu theo giờ Việt Nam (Asia/Ho_Chi_Minh), thống nhất với module gói học.
-        boolean vip = userRepository.countActiveSubscriptions(u.getId(), // Gọi UserRepository.countActiveSubscriptions(): đếm gói VIP còn hiệu lực
+        boolean vip = userRepository.countActiveSubscriptions(u.getId(), // Gọi UserRepository.countActiveSubscriptions() dòng 34: đếm gói VIP còn hiệu lực
                 com.hottopik.util.PaymentDateTimeUtil.now()) > 0; // Thời điểm hiện tại theo giờ VN (PaymentDateTimeUtil)
         dto.setVip(vip); // Cờ VIP
         dto.setVipPackage(vip ? "VIP" : null); // Tên gói
@@ -776,7 +777,7 @@ public class UserService {
             List<User> dbUsers = userRepository.findAll(); // Tất cả tài khoản trong DB
             for (User u : dbUsers) { // Duyệt
                 if (u.getEmail() != null) { // Có email
-                    UserDTO dto = mapToDTO(u); // Chuyển DTO
+                    UserDTO dto = mapToDTO(u); // Chuyển DTO → UserService.mapToDTO() dòng 705
                     merged.put(u.getEmail().trim().toLowerCase(), dto); // Ghi vào map theo email
                     if (dto.getId() != null) { // Có id
                         usedIds.add(dto.getId()); // Ghi nhận id
@@ -804,25 +805,26 @@ public class UserService {
 
     // ===== DANH SÁCH NHÂN SỰ ===== Lọc danh sách tài khoản nhân sự nội bộ (Admin, Content Manager, Operation Manager, Mentor). Gọi từ AdminController.
     public List<UserDTO> getStaffUsers() {
-        return getAllUsers().stream() // Lấy tất cả người dùng
+        return getAllUsers().stream() // Lấy tất cả người dùng → UserService.getAllUsers() dòng 773
                 .filter(u -> u.isAdmin() || u.isContentManager() || u.isOperationManager() || u.isMentor()) // Giữ vai trò nhân sự
                 .collect(Collectors.toList()); // Gom thành List
     }
 
     // ===== DANH SÁCH HỌC VIÊN ===== Lọc danh sách tài khoản học viên (loại trừ các vai trò nhân sự nội bộ). Gọi từ OperationPortalController.
     public List<UserDTO> getLearners() {
-        return getAllUsers().stream() // Lấy tất cả người dùng
+        return getAllUsers().stream() // Lấy tất cả người dùng → UserService.getAllUsers() dòng 773
                 .filter(u -> !u.isAdmin() && !u.isContentManager() && !u.isOperationManager() && !u.isMentor()) // Loại vai trò nhân sự
                 .collect(Collectors.toList()); // Gom thành List
     }
 
     // ===== TÌM NGƯỜI DÙNG THEO ID ===== Tìm kiếm người dùng theo ID trong DB (fallback sang in-memory nếu không thấy).
+    // [Luồng] Gọi từ: UserService.toggleUserLock() dòng 988, AdminController.toggleStaffLock() dòng 124, 137, LearnerExamService.submitWritingOnFinish() dòng 630, LearnerExamService.gradeWritingWithAi() dòng 645, LearnerExamService.gradeWritingWithAiForAttempt() dòng 666, OperationPortalController.lockLearner() dòng 218 … (+5 nơi khác)
     public Optional<UserDTO> findById(Long id) {
         if (id == null) return Optional.empty(); // Id null
         try { // bắt lỗi cho khối lệnh bên dưới
             Optional<User> uOpt = userRepository.findById(id); // Tìm trong DB
             if (uOpt.isPresent()) { // Có
-                return Optional.of(mapToDTO(uOpt.get())); // Chuyển DTO
+                return Optional.of(mapToDTO(uOpt.get())); // Chuyển DTO → UserService.mapToDTO() dòng 705
             }
         } catch (Exception ex) { // DB lỗi
             log.warn("Lỗi tìm user qua DB: {}", ex.getMessage()); // Ghi log
@@ -831,13 +833,14 @@ public class UserService {
     }
 
     // ===== TÌM NGƯỜI DÙNG THEO EMAIL ===== Tìm kiếm người dùng theo email trong DB (fallback sang in-memory nếu không thấy).
+    // [Luồng] Gọi từ: UserService.resendRegistrationOtp() dòng 524
     public Optional<UserDTO> findByEmail(String email) {
         if (email == null) return Optional.empty(); // Email null
         String cleanEmail = email.trim().toLowerCase(); // Chuẩn hóa email
         try { // bắt lỗi cho khối lệnh bên dưới
-            Optional<User> uOpt = userRepository.findByEmail(cleanEmail); // Tìm trong DB
+            Optional<User> uOpt = userRepository.findByEmail(cleanEmail); // Tìm trong DB → UserRepository.findByEmail() dòng 20
             if (uOpt.isPresent()) { // Có
-                return Optional.of(mapToDTO(uOpt.get())); // Chuyển DTO
+                return Optional.of(mapToDTO(uOpt.get())); // Chuyển DTO → UserService.mapToDTO() dòng 705
             }
         } catch (Exception ex) { // DB lỗi
             log.warn("Lỗi tìm user theo email qua DB: {}", ex.getMessage()); // Ghi log
@@ -982,11 +985,11 @@ public class UserService {
     @Transactional
     public boolean toggleUserLock(Long id) { // hàm toggleUserLock: bật/tắt người dùng khóa (trả boolean)
         if (id == null) return false; // Id null
-        Optional<UserDTO> uOpt = findById(id); // Lấy tài khoản hiện tại
+        Optional<UserDTO> uOpt = findById(id); // Lấy tài khoản hiện tại → UserService.findById() dòng 822
         if (uOpt.isPresent() && "LOCKED".equalsIgnoreCase(uOpt.get().getStatus())) { // Đang khóa
-            return unlockUser(id); // Gọi unlockUser()
+            return unlockUser(id); // Gọi unlockUser() → UserService.unlockUser() dòng 943
         } else { // trường hợp còn lại
-            return lockUserTemporarily(id, 7, "Khóa tài khoản bởi ban điều hành/quản trị viên"); // Gọi lockUserTemporarily() 7 ngày
+            return lockUserTemporarily(id, 7, "Khóa tài khoản bởi ban điều hành/quản trị viên"); // Gọi lockUserTemporarily() 7 ngày → UserService.lockUserTemporarily() dòng 855
         }
     }
 
@@ -1112,10 +1115,10 @@ public class UserService {
                     u.setPhone(phone.trim().isEmpty() ? null : phone.trim()); // Lưu cột phone; trống -> null
                 }
                 if (currentLevel != null) { // nếu currentLevel có giá trị
-                    u.setCurrentLevel(parseLevelToShort(currentLevel, (short) 1)); // Hàm phụ parseLevelToShort(): "TOPIK_3" -> 3 (mặc định 1)
+                    u.setCurrentLevel(parseLevelToShort(currentLevel, (short) 1)); // Hàm phụ parseLevelToShort(): "TOPIK_3" -> 3 (mặc định 1) → UserService.parseLevelToShort() dòng 1189
                 }
                 if (targetLevel != null) { // nếu targetLevel có giá trị
-                    u.setTargetLevel(parseLevelToShort(targetLevel, (short) 2)); // Cấp mục tiêu (mặc định 2)
+                    u.setTargetLevel(parseLevelToShort(targetLevel, (short) 2)); // Cấp mục tiêu (mặc định 2) → UserService.parseLevelToShort() dòng 1189
                 }
                 if (dailyGoalMinutes != null && dailyGoalMinutes > 0) { // nếu dailyGoalMinutes có giá trị và dailyGoalMinutes > 0
                     u.setDailyGoalMinutes(dailyGoalMinutes.shortValue()); // Mục tiêu phút/ngày
@@ -1155,8 +1158,8 @@ public class UserService {
     @Transactional
     public boolean saveRoadmapSettings(Long userId, String currentLevelStr, String targetLevelStr, Integer dailyMinutes, String levelSource) { // hàm saveRoadmapSettings: lưu lộ trình Settings (trả boolean)
         if (userId == null) return false; // Id null
-        Short currentLevel = parseLevelToShort(currentLevelStr, (short) 1); // Cấp hiện tại (mặc định 1)
-        Short targetLevel = parseLevelToShort(targetLevelStr, (short) (currentLevel + 1 <= 6 ? currentLevel + 1 : 6)); // Cấp mục tiêu (mặc định = hiện tại + 1, tối đa 6)
+        Short currentLevel = parseLevelToShort(currentLevelStr, (short) 1); // Cấp hiện tại (mặc định 1) → UserService.parseLevelToShort() dòng 1189
+        Short targetLevel = parseLevelToShort(targetLevelStr, (short) (currentLevel + 1 <= 6 ? currentLevel + 1 : 6)); // Cấp mục tiêu (mặc định = hiện tại + 1, tối đa 6) → UserService.parseLevelToShort() dòng 1189
         Short minutes = (dailyMinutes != null && dailyMinutes > 0) ? dailyMinutes.shortValue() : (short) 20; // Phút/ngày (mặc định 20)
 
         try { // bắt lỗi cho khối lệnh bên dưới
@@ -1182,6 +1185,7 @@ public class UserService {
     }
 
     // Hàm phụ parseLevelToShort(): chuẩn hóa chuỗi cấp độ TOPIK (ví dụ: TOPIK_1, Cấp 2, BEGINNER) sang giá trị số Short (0..6).
+    // [Luồng] Gọi từ: UserService.updateLearnerProfile() dòng 1118, 1121, UserService.saveRoadmapSettings() dòng 1161, 1162
     private Short parseLevelToShort(String lvl, Short defaultVal) {
         if (lvl == null) return defaultVal; // Null -> mặc định
         String clean = lvl.toUpperCase() // Viết hoa rồi bỏ các tiền tố
@@ -1210,7 +1214,7 @@ public class UserService {
 
         // 1. Thử tìm trong DB
         try {
-            Optional<User> existingOpt = userRepository.findByEmail(cleanEmail); // Tìm trong DB
+            Optional<User> existingOpt = userRepository.findByEmail(cleanEmail); // Tìm trong DB → UserRepository.findByEmail() dòng 20
             if (existingOpt.isPresent()) { // Đã có
                 User existing = existingOpt.get(); // Entity
                 // Cập nhật avatar Google nếu chưa có
@@ -1225,7 +1229,7 @@ public class UserService {
                 existing.setLastLoginAt(LocalDateTime.now()); // Thời điểm đăng nhập
                 userRepository.save(existing); // Lưu DB
 
-                UserDTO dto = mapToDTO(existing); // Chuyển DTO
+                UserDTO dto = mapToDTO(existing); // Chuyển DTO → UserService.mapToDTO() dòng 705
                 users.put(existing.getId(), dto); // Cập nhật RAM
                 return dto; // Trả DTO cho controller
             } else { // trường hợp còn lại
@@ -1259,7 +1263,7 @@ public class UserService {
                         .build(); // tạo đối tượng
                 userSettingRepository.save(setting); // Lưu DB
 
-                UserDTO dto = mapToDTO(saved); // Chuyển DTO
+                UserDTO dto = mapToDTO(saved); // Chuyển DTO → UserService.mapToDTO() dòng 705
                 users.put(saved.getId(), dto); // Cập nhật RAM
                 log.info(">>> [HOT TOPIK] Tạo tài khoản mới qua Google Sign-In: {}", cleanEmail); // Ghi log
                 return dto; // Trả DTO

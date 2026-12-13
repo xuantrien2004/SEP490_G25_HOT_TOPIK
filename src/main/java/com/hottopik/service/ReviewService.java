@@ -44,6 +44,7 @@ public class ReviewService { // khai báo class ReviewService
     // đã có thì cập nhật số sao + nội dung của chính đánh giá đó.
     // Cập nhật giữ nguyên trạng thái hiển thị: đánh giá đã bị Operation Manager ẩn vẫn ẩn,
     // để không lách kiểm duyệt bằng cách sửa nội dung.
+    // [Luồng] Gọi từ: FeedbackController.submitFeedback() dòng 89
     @Transactional
     public SaveResult saveReview(Long userId, ReviewDTO reviewDTO) { // hàm saveReview: lưu đánh giá (trả SaveResult)
         // Không có dữ liệu -> lỗi
@@ -57,7 +58,7 @@ public class ReviewService { // khai báo class ReviewService
         if (content.length() > 1000) throw new IllegalArgumentException("Nội dung đánh giá tối đa 1000 ký tự."); // nếu content.length() > 1000 -> báo lỗi
 
         // Đánh giá mới nhất của học viên (nếu có)
-        Review existing = reviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc(userId).orElse(null);
+        Review existing = reviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc(userId).orElse(null); // → ReviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc() dòng 55
         // Đã có -> cập nhật số sao + nội dung
         if (existing != null) {
             existing.setRating((short) rating); // gọi existing.setRating()
@@ -81,18 +82,20 @@ public class ReviewService { // khai báo class ReviewService
 
     // ===== ĐÁNH GIÁ HIỆN CÓ CỦA HỌC VIÊN =====
     // Để điền sẵn vào form sửa; rỗng nếu chưa đánh giá
+    // [Luồng] Gọi từ: FeedbackController.myFeedback() dòng 115
     @Transactional(readOnly = true)
     public java.util.Optional<Review> getMyReview(Long userId) { // hàm getMyReview: lấy My đánh giá (trả java.util.Optional<Review>)
         if (userId == null) return java.util.Optional.empty(); // nếu userId chưa có -> dừng, trả kết quả
-        return reviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc(userId); // trả kết quả của reviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc()
+        return reviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc(userId); // trả kết quả của reviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc() → ReviewRepository.findFirstByUser_IdOrderByCreatedAtDescIdDesc() dòng 55
     }
 
     // ===== DANH SÁCH ĐÁNH GIÁ ĐANG HIỂN THỊ =====
     // Lấy danh sách các đánh giá đã được duyệt (APPROVED) kèm JOIN FETCH để tránh LazyInitializationException
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<ReviewDTO> getApprovedReviews() { // hàm getApprovedReviews: lấy đã duyệt đánh giá (trả List<ReviewDTO>)
         // Gọi ReviewRepository.findByStatusWithUser("APPROVED")
-        List<Review> approvedReviews = reviewRepository.findByStatusWithUser("APPROVED");
+        List<Review> approvedReviews = reviewRepository.findByStatusWithUser("APPROVED"); // → ReviewRepository.findByStatusWithUser() dòng 28
 
         // Đổi từng đánh giá thành ReviewDTO
         return approvedReviews.stream().map(review -> {
@@ -117,12 +120,13 @@ public class ReviewService { // khai báo class ReviewService
     // Tính trên TẤT CẢ review, kể cả review bị Operation Manager ẩn: ẩn chỉ để giấu nội dung bình luận,
     // không được dùng để "làm đẹp" điểm trung bình. Cũng không phụ thuộc bộ lọc số sao đang chọn.
     // Chưa có review nào thì hiển thị mặc định 5.0 như trước.
+    // [Luồng] Gọi từ: HomeController.addRatingSummary() dòng 62
     @Transactional(readOnly = true)
     public RatingSummary getRatingSummary() { // hàm getRatingSummary: lấy Rating tóm tắt (trả RatingSummary)
         // Tổng số đánh giá
         long total = reviewRepository.count();
         // Trung bình số sao (ReviewRepository.averageRatingAll)
-        Double avg = reviewRepository.averageRatingAll();
+        Double avg = reviewRepository.averageRatingAll(); // → ReviewRepository.averageRatingAll() dòng 51
         // Chưa có -> 5.0, 0
         if (total == 0 || avg == null) return new RatingSummary(5.0, 0);
         // Làm tròn 1 chữ số thập phân

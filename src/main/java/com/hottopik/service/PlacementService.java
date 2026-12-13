@@ -75,6 +75,7 @@ public class PlacementService { // khai báo class PlacementService
     private final QuestionRepository questions;
 
     // Constructor: Spring truyền repository vào
+    // [Luồng] Constructor: Spring tự tạo bean PlacementService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public PlacementService(PlacementLineRepository lines, PlacementAttemptRepository attempts, QuestionRepository questions) {
         this.lines = lines; // gán lines do Spring truyền vào
         this.attempts = attempts; // gán attempts do Spring truyền vào
@@ -83,6 +84,7 @@ public class PlacementService { // khai báo class PlacementService
 
     // ===== MÀN CẤU HÌNH (CONTENT MANAGER) =====
     // Đọc số câu đã lưu cho từng dạng + số câu sẵn có trong ngân hàng, dựng EditorPaper
+    // [Luồng] Gọi từ: PlacementService.paper() dòng 109, ContentPlacementController.editor() dòng 80
     @Transactional(readOnly = true)
     public List<EditorPaper> editor() { // hàm editor: editor (trả List<EditorPaper>)
         // "PAPER:TYPE" -> số câu đã lưu
@@ -92,35 +94,36 @@ public class PlacementService { // khai báo class PlacementService
         }
         // Mã dạng -> số câu đang dùng được trong ngân hàng
         Map<String, Integer> bank = new HashMap<>();
-        for (Object[] row : questions.countActivePlacementPoolByType()) { // duyệt từng row trong questions.countActivePlacementPoolByTyp…
+        for (Object[] row : questions.countActivePlacementPoolByType()) { // duyệt từng row trong questions.countActivePlacementPoolByTyp… → QuestionRepository.countActivePlacementPoolByType() dòng 89
             bank.put(String.valueOf(row[0]), ((Number) row[1]).intValue()); // gọi bank.put()
         }
         // Chỉ có 1 bài cho học viên (sheet bên dưới)
-        return List.of(sheet(PlacementRules.learnerPaper(), saved, bank));
+        return List.of(sheet(PlacementRules.learnerPaper(), saved, bank)); // → PlacementService.sheet() dòng 320 → PlacementRules.learnerPaper() dòng 63
     }
 
     // ===== MÀN CẤU HÌNH CỦA 1 BÀI =====
+    // [Luồng] Gọi từ: PlacementController.intro() dòng 131
     @Transactional(readOnly = true)
     public EditorPaper paper(String paperCode) { // hàm paper: đề (trả EditorPaper)
-        Paper wanted = Paper.fromCode(paperCode); // wanted = Paper.fromCode(paperCode)
-        return editor().stream().filter(item -> item.paper() == wanted).findFirst().orElseThrow(); // trả kết quả của item.paper()
+        Paper wanted = Paper.fromCode(paperCode); // wanted = Paper.fromCode(paperCode) → PlacementRules.Paper.fromCode() dòng 51
+        return editor().stream().filter(item -> item.paper() == wanted).findFirst().orElseThrow(); // trả kết quả của item.paper() → PlacementService.editor() dòng 89
     }
 
     // ===== LƯU CẤU HÌNH SỐ CÂU =====
     // Gọi từ ContentPlacementController; kiểm tra (PlacementRules.check), xóa dòng cũ, lưu dòng mới (bỏ dạng 0 câu)
     @Transactional
     public void save(String paperCode, Map<String, Integer> counts) { // hàm save: lưu
-        Paper paper = Paper.fromCode(paperCode); // paper = Paper.fromCode(paperCode)
+        Paper paper = Paper.fromCode(paperCode); // paper = Paper.fromCode(paperCode) → PlacementRules.Paper.fromCode() dòng 51
         // Kiểm tra tổng số câu mỗi kỹ năng đúng quy định
-        PlacementRules.check(paper, counts);
+        PlacementRules.check(paper, counts); // → PlacementRules.check() dòng 127
         // Chuẩn hóa số câu
-        Map<String, Integer> chosen = PlacementRules.normalize(paper, counts);
+        Map<String, Integer> chosen = PlacementRules.normalize(paper, counts); // → PlacementRules.normalize() dòng 146
         // Xóa cấu hình cũ
-        lines.deleteByPaperCode(paper.name());
+        lines.deleteByPaperCode(paper.name()); // → PlacementLineRepository.deleteByPaperCode() dòng 15
         lines.flush(); // gọi lines.flush()
         // Thứ tự dòng
         int order = 0;
-        for (QuestionTypeDef type : PlacementRules.allowed(paper)) { // duyệt từng type trong PlacementRules.allowed(paper
+        for (QuestionTypeDef type : PlacementRules.allowed(paper)) { // duyệt từng type trong PlacementRules.allowed(paper → PlacementRules.allowed() dòng 79
             Integer count = chosen.get(type.code()); // count = kết quả chosen.get()
             if (count == null || count == 0) continue; // nếu count chưa có hoặc count == 0 -> bỏ qua
             // INSERT 1 dòng
@@ -135,19 +138,20 @@ public class PlacementService { // khai báo class PlacementService
 
     // ===== BẮT ĐẦU 1 LƯỢT KIỂM TRA =====
     // Mỗi dạng lấy ngẫu nhiên đúng số câu đã cấu hình từ ngân hàng; lưu lượt làm với danh sách id câu
+    // [Luồng] Gọi từ: PlacementController.start() dòng 162
     @Transactional
     public PlacementAttempt start(Long userId, String email, String paperCode) { // hàm start: bắt đầu (trả PlacementAttempt)
-        Paper paper = Paper.fromCode(paperCode); // paper = Paper.fromCode(paperCode)
+        Paper paper = Paper.fromCode(paperCode); // paper = Paper.fromCode(paperCode) → PlacementRules.Paper.fromCode() dòng 51
         // Chỉ có 1 bài cho học viên
-        if (paper != PlacementRules.learnerPaper()) {
+        if (paper != PlacementRules.learnerPaper()) { // → PlacementRules.learnerPaper() dòng 63
             throw new ExamDomainException("Chỉ có một bài kiểm tra trình độ."); // báo lỗi: Chỉ có một bài kiểm tra trình độ.
         }
         // Cấu hình hiện tại
-        List<PlacementLine> plan = lines.findByPaperCodeOrderBySortOrderAsc(paper.name());
+        List<PlacementLine> plan = lines.findByPaperCodeOrderBySortOrderAsc(paper.name()); // → PlacementLineRepository.findByPaperCodeOrderBySortOrderAsc() dòng 12
         Map<String, Integer> counts = new LinkedHashMap<>(); // counts = tạo mới LinkedHashMap<>
         for (PlacementLine line : plan) counts.put(line.getTypeCode(), line.getQuestionCount()); // duyệt từng line trong plan
         // Cấu hình phải hợp lệ
-        PlacementRules.check(paper, counts);
+        PlacementRules.check(paper, counts); // → PlacementRules.check() dòng 127
 
         // Các câu được chọn, số câu Nghe / Đọc
         List<Question> selected = new ArrayList<>();
@@ -155,10 +159,10 @@ public class PlacementService { // khai báo class PlacementService
         int read = 0; // read = 0
         for (PlacementLine line : plan) { // duyệt từng line trong plan
             // Dạng câu
-            QuestionTypeDef type = QuestionTypeCatalog.byCode(line.getTypeCode())
+            QuestionTypeDef type = QuestionTypeCatalog.byCode(line.getTypeCode()) // → QuestionTypeCatalog.byCode() dòng 180
                     .orElseThrow(() -> new ExamDomainException("Dạng câu không còn trong danh mục.")); // không có thì báo lỗi
             // Kho câu của dạng
-            List<Question> pool = new ArrayList<>(questions.findPlacementPool(type.code()));
+            List<Question> pool = new ArrayList<>(questions.findPlacementPool(type.code())); // → QuestionRepository.findPlacementPool() dòng 96
             // Không đủ câu -> lỗi
             if (pool.size() < line.getQuestionCount()) {
                 throw new ExamDomainException("Dạng " + type.name() + " cần " + line.getQuestionCount() // báo lỗi: Dạng
@@ -201,12 +205,12 @@ public class PlacementService { // khai báo class PlacementService
         // Các mã dạng cần đọc (kỹ năng, mã dạng) từ 8 ô
         Set<Map.Entry<Skill, String>> types = new LinkedHashSet<>();
         for (Map.Entry<Skill, Integer> slot : TRIAL_SLOTS) { // duyệt từng slot trong TRIAL_SLOTS
-            QuestionTypeCatalog.resolve(Track.TOPIK_I, slot.getKey(), slot.getValue()) // tiếp câu lệnh của dòng trên
+            QuestionTypeCatalog.resolve(Track.TOPIK_I, slot.getKey(), slot.getValue()) // tiếp câu lệnh của dòng trên → QuestionTypeCatalog.resolve() dòng 205
                     .ifPresent(t -> types.add(Map.entry(slot.getKey(), t.code()))); // có thì xử lý
         }
         // Đọc các câu ACTIVE của từng dạng, xếp vào ô theo số câu gốc và nguồn đề ACTIVE
         for (Map.Entry<Skill, String> type : types) {
-            for (Question q : questions.findByTrackAndSkillAndTypeCodeAndStatus(Track.TOPIK_I, type.getKey(), type.getValue(), QuestionStatus.ACTIVE)) { // duyệt từng q trong questions.findByTrackAndSkillAndTypeCod…
+            for (Question q : questions.findByTrackAndSkillAndTypeCodeAndStatus(Track.TOPIK_I, type.getKey(), type.getValue(), QuestionStatus.ACTIVE)) { // duyệt từng q trong questions.findByTrackAndSkillAndTypeCod… → QuestionRepository.findByTrackAndSkillAndTypeCodeAndStatus() dòng 30
                 Map.Entry<Skill, Integer> slot = Map.entry(q.getSkill(), q.getOriginalNo()); // slot = kết quả q.getSkill()
                 if (!TRIAL_SLOTS.contains(slot) || q.getSource() == null // nếu !TRIAL_SLOTS.contains(slot) hoặc q.getSource() chưa có
                         || q.getSource().getStatus() != SourceStatus.ACTIVE) continue; // tiếp biểu thức của dòng trên
@@ -217,7 +221,7 @@ public class PlacementService { // khai báo class PlacementService
         for (Map<Map.Entry<Skill, Integer>, Question> set : bySource.values()) {
             if (set.size() == TRIAL_SLOTS.size()) { // nếu set.size() == TRIAL_SLOTS.size()
                 List<QuestionView> out = new ArrayList<>(); // out = tạo mới ArrayList<>
-                for (Map.Entry<Skill, Integer> slot : TRIAL_SLOTS) out.add(view(set.get(slot), slot.getValue())); // duyệt từng slot trong TRIAL_SLOTS
+                for (Map.Entry<Skill, Integer> slot : TRIAL_SLOTS) out.add(view(set.get(slot), slot.getValue())); // duyệt từng slot trong TRIAL_SLOTS → PlacementService.view() dòng 342
                 return out; // trả out
             }
         }
@@ -226,36 +230,38 @@ public class PlacementService { // khai báo class PlacementService
     }
 
     // ===== CÁC CÂU CỦA 1 LƯỢT (ĐÚNG THỨ TỰ ĐÃ CHỌN) =====
+    // [Luồng] Gọi từ: PlacementService.review() dòng 305, PlacementController.play() dòng 199
     @Transactional(readOnly = true)
     public List<QuestionView> questions(PlacementAttempt attempt) { // hàm questions: câu hỏi (trả List<QuestionView>)
         // Đọc câu (kèm media) theo id
-        Map<Long, Question> byId = load(attempt.getQuestionIds()).stream()
+        Map<Long, Question> byId = load(attempt.getQuestionIds()).stream() // → PlacementService.load() dòng 380
                 .collect(Collectors.toMap(Question::getId, q -> q)); // gom kết quả
         List<QuestionView> views = new ArrayList<>(); // views = tạo mới ArrayList<>
         int no = 1; // no = 1
-        for (Long id : parseIds(attempt.getQuestionIds())) { // duyệt từng id trong parseIds(attempt.getQuestionIds(
+        for (Long id : parseIds(attempt.getQuestionIds())) { // duyệt từng id trong parseIds(attempt.getQuestionIds( → PlacementService.parseIds() dòng 388
             Question question = byId.get(id); // question = kết quả byId.get()
             if (question == null) continue; // nếu question chưa có -> bỏ qua
-            views.add(view(question, no++)); // gọi views.add()
+            views.add(view(question, no++)); // gọi views.add() → PlacementService.view() dòng 342
         }
         return views; // trả views
     }
 
     // ===== NỘP BÀI VÀ CHẤM =====
     // submitted: id câu -> đáp án "1".."4"; đếm đúng tổng / Nghe / Đọc, quy điểm (PlacementRules.points)
+    // [Luồng] Gọi từ: PlacementController.submit() dòng 237
     @Transactional
     public PlacementAttempt submit(PlacementAttempt attempt, Map<String, String> submitted) { // hàm submit: gửi (trả PlacementAttempt)
         // Đã nộp -> trả nguyên
         if (attempt.getCompletedAt() != null) return attempt;
-        Map<Long, Question> byId = load(attempt.getQuestionIds()).stream() // byId = kết quả attempt.getQuestionIds()
+        Map<Long, Question> byId = load(attempt.getQuestionIds()).stream() // byId = kết quả attempt.getQuestionIds() → PlacementService.load() dòng 380
                 .collect(Collectors.toMap(Question::getId, q -> q)); // gom kết quả
         // Đáp án đã chọn để lưu JSON
         Map<String, Integer> answers = new LinkedHashMap<>();
         int correct = 0; // correct = 0
         int listenCorrect = 0; // listenCorrect = 0
         int readCorrect = 0; // readCorrect = 0
-        for (Long id : parseIds(attempt.getQuestionIds())) { // duyệt từng id trong parseIds(attempt.getQuestionIds(
-            Integer selected = parseAnswer(submitted.get(String.valueOf(id))); // selected = kết quả submitted.get()
+        for (Long id : parseIds(attempt.getQuestionIds())) { // duyệt từng id trong parseIds(attempt.getQuestionIds( → PlacementService.parseIds() dòng 388
+            Integer selected = parseAnswer(submitted.get(String.valueOf(id))); // selected = kết quả submitted.get() → PlacementService.parseAnswer() dòng 368
             if (selected != null) answers.put(id.toString(), selected); // nếu selected có giá trị
             Question question = byId.get(id); // question = kết quả byId.get()
             // Sai / bỏ trống -> bỏ qua
@@ -265,36 +271,38 @@ public class PlacementService { // khai báo class PlacementService
             else if (question.getSkill() == Skill.READING) readCorrect++; // ngược lại, nếu question.getSkill() == Skill.READING
         }
         // Lưu kết quả
-        attempt.setAnswersJson(writeJson(answers));
+        attempt.setAnswersJson(writeJson(answers)); // → PlacementService.writeJson() dòng 411
         attempt.setCorrectCount(correct); // gọi attempt.setCorrectCount()
         attempt.setListenCorrect(listenCorrect); // gọi attempt.setListenCorrect()
         attempt.setReadCorrect(readCorrect); // gọi attempt.setReadCorrect()
-        attempt.setPoints(PlacementRules.points(correct)); // gọi attempt.setPoints()
+        attempt.setPoints(PlacementRules.points(correct)); // gọi attempt.setPoints() → PlacementRules.points() dòng 162
         attempt.setCompletedAt(LocalDateTime.now()); // gọi attempt.setCompletedAt()
         return attempts.save(attempt); // trả kết quả của attempts.save()
     }
 
     // ===== KẾT QUẢ (CẤP GỢI Ý + LỜI KHUYÊN) =====
+    // [Luồng] Gọi từ: PlacementController.result() dòng 259, PlacementController.goal() dòng 367
     @Transactional(readOnly = true)
     public ResultView result(PlacementAttempt attempt) { // hàm result: kết quả (trả ResultView)
-        Paper paper = Paper.fromCode(attempt.getPaperCode()); // paper = kết quả attempt.getPaperCode()
+        Paper paper = Paper.fromCode(attempt.getPaperCode()); // paper = kết quả attempt.getPaperCode() → PlacementRules.Paper.fromCode() dòng 51
         // Cấp gợi ý theo điểm
-        int level = PlacementRules.suggestedLevel(paper, attempt.getPoints());
+        int level = PlacementRules.suggestedLevel(paper, attempt.getPoints()); // → PlacementRules.suggestedLevel() dòng 174
         // Lời khuyên theo điểm
-        String message = PlacementRules.advice(attempt.getPoints());
+        String message = PlacementRules.advice(attempt.getPoints()); // → PlacementRules.advice() dòng 188
         return new ResultView(attempt, paper, // trả new ResultView(attempt, paper,
-                PlacementRules.scoreLine(attempt.getCorrectCount(), attempt.getTotal(), attempt.getPoints()), // gọi attempt.getCorrectCount()
-                PlacementRules.percent(attempt.getPoints()), // gọi attempt.getPoints()
-                level, PlacementRules.levelLabel(level), message); // tiếp câu lệnh của dòng trên
+                PlacementRules.scoreLine(attempt.getCorrectCount(), attempt.getTotal(), attempt.getPoints()), // gọi attempt.getCorrectCount() → PlacementRules.scoreLine() dòng 304
+                PlacementRules.percent(attempt.getPoints()), // gọi attempt.getPoints() → PlacementRules.percent() dòng 168
+                level, PlacementRules.levelLabel(level), message); // tiếp câu lệnh của dòng trên → PlacementRules.levelLabel() dòng 298
     }
 
     // ===== XEM LẠI TỪNG CÂU =====
+    // [Luồng] Gọi từ: PlacementController.review() dòng 295
     @Transactional(readOnly = true)
     public List<ReviewItem> review(PlacementAttempt attempt) { // hàm review: xem xét (trả List<ReviewItem>)
         // Đáp án đã chọn
-        Map<String, Integer> picked = readAnswers(attempt.getAnswersJson());
+        Map<String, Integer> picked = readAnswers(attempt.getAnswersJson()); // → PlacementService.readAnswers() dòng 395
         List<ReviewItem> rows = new ArrayList<>(); // rows = tạo mới ArrayList<>
-        for (QuestionView question : questions(attempt)) { // duyệt từng question trong questions(attempt
+        for (QuestionView question : questions(attempt)) { // duyệt từng question trong questions(attempt → PlacementService.questions() dòng 235
             Integer selected = picked.get(String.valueOf(question.id())); // selected = kết quả picked.get()
             rows.add(new ReviewItem(question, selected, selected != null && selected == question.answer())); // gọi rows.add()
         }
@@ -302,17 +310,19 @@ public class PlacementService { // khai báo class PlacementService
     }
 
     // ===== ĐỌC 1 LƯỢT THEO ID (KHÔNG CÓ -> LỖI) =====
+    // [Luồng] Gọi từ: PlacementController.owned() dòng 631
     public PlacementAttempt require(Long id) {
         return attempts.findById(id).orElseThrow(() -> new ExamDomainException("Không tìm thấy bài kiểm tra.")); // trả kết quả của attempts.findById()
     }
 
     // Hàm phụ: dựng EditorPaper: mỗi dạng được phép -> dòng (số đã chọn, số sẵn có); đủ khi Nghe = Đọc = SKILL_QUOTA
+    // [Luồng] Gọi từ: PlacementService.editor() dòng 101
     private static EditorPaper sheet(Paper paper, Map<String, Integer> saved, Map<String, Integer> bank) {
         List<EditorRow> listening = new ArrayList<>(); // listening = tạo mới ArrayList<>
         List<EditorRow> reading = new ArrayList<>(); // reading = tạo mới ArrayList<>
         int listen = 0; // listen = 0
         int read = 0; // read = 0
-        for (QuestionTypeDef type : PlacementRules.allowed(paper)) { // duyệt từng type trong PlacementRules.allowed(paper
+        for (QuestionTypeDef type : PlacementRules.allowed(paper)) { // duyệt từng type trong PlacementRules.allowed(paper → PlacementRules.allowed() dòng 79
             int count = saved.getOrDefault(paper.name() + ":" + type.code(), 0); // count = kết quả saved.getOrDefault()
             EditorRow row = new EditorRow(type, count, bank.getOrDefault(type.code(), 0)); // row = tạo mới EditorRow
             if (type.skill() == Skill.LISTENING) { // nếu type.skill() == Skill.LISTENING
@@ -328,11 +338,12 @@ public class PlacementService { // khai báo class PlacementService
     }
 
     // Hàm phụ: câu hỏi -> QuestionView; audio/ảnh dùng link /placement/media/{id nguồn đề}/{tên file}
+    // [Luồng] Gọi từ: PlacementService.trialQuestions() dòng 224, PlacementService.questions() dòng 244
     private static QuestionView view(Question question, int no) {
         // Nhóm câu (chứa đoạn văn, audio, ảnh, script)
         QuestionGroup group = question.getGroup();
         // Dạng câu
-        QuestionTypeDef type = QuestionTypeCatalog.byCode(question.getTypeCode()).orElse(null);
+        QuestionTypeDef type = QuestionTypeCatalog.byCode(question.getTypeCode()).orElse(null); // → QuestionTypeCatalog.byCode() dòng 180
         String audio = group == null ? null : group.getAudioFile(); // audio = kết quả group.getAudioFile()
         String image = group == null ? null : group.getImageFile(); // image = kết quả group.getImageFile()
         // Gốc link media
@@ -342,7 +353,7 @@ public class PlacementService { // khai báo class PlacementService
                 question.getSkill().getLabel(), // gọi question.getSkill()
                 type == null ? "" : type.instructionKo(), // cập nhật type
                 question.getPromptKo(), // gọi question.getPromptKo()
-                question.options(), // gọi question.options()
+                question.options(), // gọi question.options() → Question.options() dòng 126
                 group == null ? null : group.getPassageKo(), // cập nhật group
                 audio == null || mediaBase == null ? null : mediaBase + audio, // cập nhật audio
                 image == null || mediaBase == null ? null : mediaBase + image, // cập nhật image
@@ -353,6 +364,7 @@ public class PlacementService { // khai báo class PlacementService
     }
 
     // Hàm phụ: "1".."4" -> số; khác -> null
+    // [Luồng] Gọi từ: PlacementService.submit() dòng 264
     private static Integer parseAnswer(String raw) {
         if (raw == null || raw.isBlank()) return null; // nếu raw chưa có hoặc raw trống -> dừng, trả kết quả
         try { // bắt lỗi cho khối lệnh bên dưới
@@ -364,19 +376,22 @@ public class PlacementService { // khai báo class PlacementService
     }
 
     // Hàm phụ: đọc các câu (kèm media) theo chuỗi id
+    // [Luồng] Gọi từ: PlacementService.questions() dòng 237, PlacementService.submit() dòng 256
     private List<Question> load(String raw) {
-        List<Long> ids = parseIds(raw); // ids = parseIds(raw)
+        List<Long> ids = parseIds(raw); // ids = parseIds(raw) → PlacementService.parseIds() dòng 388
         if (ids.isEmpty()) return List.of(); // nếu ids rỗng -> dừng, trả kết quả
-        return questions.findWithMediaByIdIn(ids); // trả kết quả của questions.findWithMediaByIdIn()
+        return questions.findWithMediaByIdIn(ids); // trả kết quả của questions.findWithMediaByIdIn() → QuestionRepository.findWithMediaByIdIn() dòng 101
     }
 
     // Hàm phụ: "1,2,3" -> [1, 2, 3]
+    // [Luồng] Gọi từ: PlacementService.questions() dòng 241, PlacementService.submit() dòng 263, PlacementService.load() dòng 381
     private static List<Long> parseIds(String raw) {
         if (raw == null || raw.isBlank()) return List.of(); // nếu raw chưa có hoặc raw trống -> dừng, trả kết quả
         return Arrays.stream(raw.split(",")).map(Long::parseLong).toList(); // trả kết quả của raw.split()
     }
 
     // Hàm phụ: JSON {"id": số} -> Map; lỗi -> rỗng
+    // [Luồng] Gọi từ: PlacementService.review() dòng 303
     private static Map<String, Integer> readAnswers(String raw) {
         if (raw == null || raw.isBlank()) return Map.of(); // nếu raw chưa có hoặc raw trống -> dừng, trả kết quả
         try { // bắt lỗi cho khối lệnh bên dưới
@@ -392,6 +407,7 @@ public class PlacementService { // khai báo class PlacementService
     }
 
     // Hàm phụ: đối tượng -> JSON (lỗi -> "{}")
+    // [Luồng] Gọi từ: PlacementService.submit() dòng 274
     private static String writeJson(Object value) {
         try { // bắt lỗi cho khối lệnh bên dưới
             return JSON.writeValueAsString(value); // trả JSON.writeValueAsString(value)

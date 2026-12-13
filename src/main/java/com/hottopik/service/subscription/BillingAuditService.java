@@ -14,12 +14,14 @@ public class BillingAuditService { // khai báo class
 
     private final AdminSystemService adminSystemService; // service audit log
 
+    // [Luồng] Constructor: Spring tự tạo bean BillingAuditService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public BillingAuditService(AdminSystemService adminSystemService) { // Spring truyền AdminSystemService
         this.adminSystemService = adminSystemService; // gán
     }
 
     // ===== GHI 1 DÒNG AUDIT LOG =====
     // Ghi một dòng Audit Log (người thực hiện, hành động, đối tượng, giá trị cũ / mới, mô tả).
+    // [Luồng] Gọi từ: PaymentService.confirmFromSignedReturn() dòng 225, PaymentService.reconcile() dòng 292, PaymentService.applyResult() dòng 337, 354, 366 …, PaymentService.markAmountMismatch() dòng 402, PaymentService.doCancel() dòng 548, PaymentService.expireOrder() dòng 602 … (+9 nơi khác)
     public void log(BillingActor actor, String action, String targetType, Object targetId, // actor = người làm, action = mã hành động, targetType/targetId = đối tượng
                     String oldValue, String newValue, String description) { // giá trị cũ / mới, mô tả
         StringBuilder details = new StringBuilder(); // chuỗi chi tiết
@@ -30,7 +32,7 @@ public class BillingAuditService { // khai báo class
         if (newValue != null) details.append(", new=").append(newValue); // giá trị mới
         details.append(']'); // đóng ngoặc
         try { // thử ghi
-            adminSystemService.logAction(actor.name(), actor.role(), action, targetType, details.toString(), "server"); // ghi qua AdminSystemService.logAction()
+            adminSystemService.logAction(actor.name(), actor.role(), action, targetType, details.toString(), "server"); // ghi qua AdminSystemService.logAction() dòng 157
         } catch (Exception e) { // lỗi ghi log
             // Audit log không được làm hỏng nghiệp vụ chính.
             log.warn("Không ghi được audit log {}: {}", action, e.getMessage()); // chỉ cảnh báo

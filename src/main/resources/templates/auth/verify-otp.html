@@ -1,5 +1,14 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/auth/verify-otp.html =====
+  Trang này được render khi trình duyệt gọi: AuthController.verifyOtpPage() dòng 286 [GET /verify-otp]; AuthController.handleVerifyOtp() dòng 300 [POST /verify-otp] → controller trả về view "auth/verify-otp" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← AuthController.verifyOtpPage() dòng 288 gán = "Nhập mã OTP kích hoạt tài khoản · HOT TOPIK" (Tiêu đề tab)
+  - email ← AuthController.verifyOtpPage() dòng 286 (Email để gửi kèm form xác thực)
+  - errorMessage ← AuthController.handleVerifyOtp() dòng 317 gán = "Mã OTP không chính xác hoặc đã hết hạn (quá 5 phút). Vui lòng thử lại!" (Sai hoặc hết hạn OTP -> giữ lại trang nhập OTP và báo lỗi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Xác thực mã OTP · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); display: flex;">
@@ -7,10 +16,12 @@
     <!-- Left Brand Column -->
     <div style="width: 580px; padding: 64px 72px; background: var(--ssak-primary-light); color: var(--ssak-primary-dark); display: flex; flex-direction: column; justify-content: space-between;">
         <div style="display: flex; flex-direction: column; gap: 20px;">
+            <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
             <a th:href="@{/}" style="color: var(--ssak-primary-dark); text-decoration: none; font-family: var(--font-heading); font-size: 26px; font-weight: 800;">
                 HOT TOPIK
             </a>
             <div style="margin-top: 40px; display: flex; justify-content: center;">
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('cheer', 'young', 220, 'Bé Ssak mầm cây vẫy tay')}"></div>
             </div>
         </div>
@@ -36,24 +47,31 @@
                 </h2>
                 <p style="font-size: 14.5px; color: var(--ssak-text-muted); line-height: 1.5; margin: 0;">
                     Mã xác thực 6 số đã được gửi đến email: <br>
+                    <!--/* [Luồng] th:text hiển thị: email ← Model "email" do AuthController.verifyOtpPage() dòng 286 (Email để gửi kèm form xác thực) */-->
                     <strong style="color: var(--ssak-primary-dark); font-size: 16px;" th:text="${email}">ban@example.com</strong>
                 </p>
             </div>
 
             <!-- Error Banner -->
+            <!--/* [Luồng] th:if chỉ hiện khi: errorMessage ← Model "errorMessage" do AuthController.handleVerifyOtp() dòng 317 gán = "Mã OTP không chính xác hoặc đã hết hạn (quá 5 phút). Vui lòng thử lại!" (Sai hoặc hết hạn OTP -> giữ lại trang nhập OTP và báo lỗi) */-->
             <div th:if="${errorMessage != null}" style="padding: 14px 18px; border-radius: 14px; background: #FFF1F0; border: 1.5px solid #FFA39E; color: #CF1322; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
                 <span>⚠️</span>
+                <!--/* [Luồng] th:text hiển thị: errorMessage ← Model "errorMessage" (xem đầu file) */-->
                 <span th:text="${errorMessage}">Mã OTP không chính xác</span>
             </div>
 
             <!-- Success Banner -->
+            <!--/* [Luồng] th:if chỉ hiện khi: successMessage ← flash attribute (thông báo sau redirect) do AuthController.resendResetOtp() dòng 422, AuthController.resendVerifyOtp() dòng 330 đặt */-->
             <div th:if="${successMessage != null}" style="padding: 14px 18px; border-radius: 14px; background: #F6FFED; border: 1.5px solid #B7EB8F; color: #389E0D; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
                 <span>✅</span>
+                <!--/* [Luồng] th:text hiển thị: successMessage ← flash attribute (thông báo sau redirect) do AuthController.resendResetOtp() dòng 422, AuthController.resendVerifyOtp() dòng 330 đặt */-->
                 <span th:text="${successMessage}">Đã gửi lại mã OTP</span>
             </div>
 
             <!-- Form Verify OTP -->
+            <!--/* [Luồng] gửi form: POST /verify-otp → AuthController.handleVerifyOtp() dòng 300 */-->
             <form th:action="@{/verify-otp}" method="post" style="display: flex; flex-direction: column; gap: 20px;">
+                <!--/* [Luồng] th:value giá trị: email ← Model "email" (xem đầu file) */-->
                 <input type="hidden" name="email" th:value="${email}">
 
                 <div>
@@ -67,6 +85,8 @@
                 <!-- Countdown Timer -->
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; color: var(--ssak-text-muted);">
                     <span>Mã hết hạn sau: <strong id="countdownTimer" style="color: #CF1322;">05:00</strong></span>
+                    <!--/* [Luồng] liên kết: GET /resend-verify-otp → AuthController.resendVerifyOtp() dòng 330 */-->
+                    <!--/* [Luồng] th:href href: email ← Model "email" (xem đầu file) */-->
                     <a th:href="@{/resend-verify-otp(email=${email})}" class="btn-ssak-link" style="font-weight: 700;">
                         Gửi lại mã OTP
                     </a>
@@ -78,6 +98,7 @@
             </form>
 
             <div style="text-align: center; margin-top: 8px;">
+                <!--/* [Luồng] liên kết: GET /login → AuthController.login() dòng 75 */-->
                 <a th:href="@{/login}" class="btn-ssak-link" style="font-size: 14px; font-weight: 700;">
                     ← Quay lại màn hình Đăng nhập
                 </a>

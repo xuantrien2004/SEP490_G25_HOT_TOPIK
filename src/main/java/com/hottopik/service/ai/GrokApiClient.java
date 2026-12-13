@@ -39,6 +39,7 @@ public class GrokApiClient { // khai báo class
     private final HttpClient httpClient; // HTTP client dùng lại cho mọi request
 
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean GrokApiClient và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public GrokApiClient(ObjectMapper json) { // Spring truyền ObjectMapper
         this.json = json; // gán ObjectMapper
         this.httpClient = HttpClient.newBuilder() // tạo HttpClient
@@ -56,7 +57,7 @@ public class GrokApiClient { // khai báo class
     // Gọi từ AiGradingService: systemPrompt = hướng dẫn chấm, userMessage = đề + bài viết
     // Gửi yêu cầu Chat Completion tới Grok API và trả về chuỗi nội dung văn bản phản hồi.
     public Optional<String> chatCompletion(String systemPrompt, String userMessage) { // trả Optional rỗng nếu lỗi
-        if (!isConfigured()) { // chưa cấu hình khoá
+        if (!isConfigured()) { // chưa cấu hình khoá → GrokApiClient.isConfigured() dòng 52
             log.warn("Grok API key chưa được cấu hình hợp lệ."); // ghi cảnh báo
             return Optional.empty(); // không gọi API
         }

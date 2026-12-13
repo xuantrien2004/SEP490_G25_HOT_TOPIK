@@ -67,13 +67,13 @@ public class PlanPriceHistory { // khai báo entity
 
     @PrePersist // JPA tự gọi trước khi INSERT
     void onCreate() { // gán giá trị mặc định trước khi INSERT
-        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ → PaymentDateTimeUtil.now() dòng 23
     }
 
     // ---- Hiển thị (không ánh xạ cột)
     public String getOldPriceText() { return com.hottopik.util.PaymentAmountUtil.format(oldPrice); } // giá cũ dạng chữ
     public String getNewPriceText() { return com.hottopik.util.PaymentAmountUtil.format(newPrice); } // giá mới dạng chữ
-    public String getRequestedAtText() { return PaymentDateTimeUtil.display(requestedAt); } // lúc yêu cầu dạng chữ
-    public String getApprovedAtText() { return PaymentDateTimeUtil.display(approvedAt); } // lúc duyệt dạng chữ
-    public String getEffectiveAtText() { return PaymentDateTimeUtil.display(effectiveAt); } // lúc hiệu lực dạng chữ
+    public String getRequestedAtText() { return PaymentDateTimeUtil.display(requestedAt); } // lúc yêu cầu dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getApprovedAtText() { return PaymentDateTimeUtil.display(approvedAt); } // lúc duyệt dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getEffectiveAtText() { return PaymentDateTimeUtil.display(effectiveAt); } // lúc hiệu lực dạng chữ → PaymentDateTimeUtil.display() dòng 49
 }

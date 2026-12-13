@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper; // Jackson
 import com.hottopik.dto.WritingSubmissionDTO; // DTO bài viết gửi chấm (điểm, nhận xét, bài mẫu...)
 import com.hottopik.dto.WritingSubmissionDTO.CriterionScore; // điểm từng tiêu chí
 import com.hottopik.dto.WritingSubmissionDTO.CorrectionAnnotation; // 1 lỗi được đánh dấu trong bài
+import com.hottopik.entity.exam.WritingCriterion; // entity tiêu chí chấm Viết (bảng writing_criteria)
 import com.hottopik.entity.exam.WritingPrompt; // entity đề Viết (đề, đáp án ㉠/㉡, bài mẫu, biểu đồ)
 import org.slf4j.Logger; // ghi log
 import org.slf4j.LoggerFactory; // tạo logger
@@ -28,7 +29,13 @@ public class AiGradingService { // khai báo class
     private final GrokApiClient grokClient; // client gọi API Grok
     private final ObjectMapper json; // Jackson đọc JSON trả về
 
+    // Tiêm service tiêu chí chấm Viết (không bắt buộc: test tự khởi tạo AiGradingService thì không có)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    // Service đọc bảng writing_criteria để dựng barem trong prompt
+    private com.hottopik.service.exam.WritingCriterionService criteriaService;
+
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean AiGradingService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public AiGradingService(GrokApiClient grokClient, ObjectMapper json) { // Spring truyền GrokApiClient và ObjectMapper
         this.grokClient = grokClient; // gán client
         this.json = json; // gán ObjectMapper
@@ -50,7 +57,7 @@ public class AiGradingService { // khai báo class
             sub.setAiScore(0); // điểm AI = 0
             sub.setTotalScore(0); // tổng điểm = 0
             sub.setOverallFeedback("Bài chưa có nội dung làm bài."); // nhận xét
-            sub.setCriteriaScores(createEmptyCriteria(questionNo, maxScore)); // tiêu chí đều 0 (createEmptyCriteria)
+            sub.setCriteriaScores(createEmptyCriteria(questionNo, maxScore)); // tiêu chí đều 0 (createEmptyCriteria) → AiGradingService.createEmptyCriteria() dòng 481
             return; // dừng
         }
 
@@ -59,7 +66,7 @@ public class AiGradingService { // khai báo class
             sub.setAiScore(0); // điểm AI = 0
             sub.setTotalScore(0); // tổng = 0
             sub.setOverallFeedback("⚠️ Nội dung bài làm không hợp lệ (không chứa tiếng Hàn). Hệ thống chấm 0 điểm."); // nhận xét bài không hợp lệ
-            sub.setCriteriaScores(createEmptyCriteria(questionNo, maxScore)); // tiêu chí đều 0
+            sub.setCriteriaScores(createEmptyCriteria(questionNo, maxScore)); // tiêu chí đều 0 → AiGradingService.createEmptyCriteria() dòng 481
             sub.setAnnotations(Collections.emptyList()); // không có lỗi đánh dấu
             if (prompt != null && prompt.getModelAnswer() != null && !prompt.getModelAnswer().isBlank()) { // đề có bài mẫu
                 sub.setModelAnswer(prompt.getModelAnswer()); // hiện bài mẫu cho học viên
@@ -68,14 +75,14 @@ public class AiGradingService { // khai báo class
         }
 
         boolean aiSuccess = false; // cờ AI chấm thành công
-        if (grokClient.isConfigured()) { // đã cấu hình khoá API
+        if (grokClient.isConfigured()) { // đã cấu hình khoá API → GrokApiClient.isConfigured() dòng 52
             try { // bắt lỗi
-                String systemPrompt = buildSystemPrompt(questionNo, prompt); // dựng hướng dẫn chấm theo câu (buildSystemPrompt)
-                String userMessage = buildUserMessage(questionNo, prompt, studentAnswer); // dựng nội dung đề + bài làm (buildUserMessage)
+                String systemPrompt = buildSystemPrompt(questionNo, prompt); // dựng hướng dẫn chấm theo câu (buildSystemPrompt) → AiGradingService.buildSystemPrompt() dòng 100
+                String userMessage = buildUserMessage(questionNo, prompt, studentAnswer); // dựng nội dung đề + bài làm (buildUserMessage) → AiGradingService.buildUserMessage() dòng 187
 
-                Optional<String> responseOpt = grokClient.chatCompletion(systemPrompt, userMessage); // gọi GrokApiClient.chatCompletion()
+                Optional<String> responseOpt = grokClient.chatCompletion(systemPrompt, userMessage); // gọi GrokApiClient.chatCompletion() dòng 59
                 if (responseOpt.isPresent()) { // có trả lời
-                    aiSuccess = parseAiResponse(responseOpt.get(), sub, questionNo, maxScore); // đọc JSON và ghi vào sub (parseAiResponse)
+                    aiSuccess = parseAiResponse(responseOpt.get(), sub, questionNo, maxScore); // đọc JSON và ghi vào sub (parseAiResponse) → AiGradingService.parseAiResponse() dòng 209
                 }
             } catch (Exception ex) { // lỗi khi gọi AI
                 log.error("Lỗi AI chấm điểm câu {}: {}", questionNo, ex.getMessage(), ex); // ghi log
@@ -84,7 +91,7 @@ public class AiGradingService { // khai báo class
 
         if (!aiSuccess) { // AI không chấm được
             log.info("Sử dụng bộ chấm Fallback theo chuẩn tiêu chí TOPIK cho câu {}", questionNo); // ghi log
-            applyFallbackGrading(sub, prompt, questionNo, maxScore, studentAnswer); // chấm theo luật (applyFallbackGrading)
+            applyFallbackGrading(sub, prompt, questionNo, maxScore, studentAnswer); // chấm theo luật (applyFallbackGrading) → AiGradingService.applyFallbackGrading() dòng 329
         }
     }
 
@@ -101,31 +108,16 @@ public class AiGradingService { // khai báo class
         sb.append("### CHỐT CHẶN KIỂM DUYỆT ĐẦU VÀO (BẮT BUỘC KIỂM TRA TRƯỚC KHI CHẤM):\n"); // chốt chặn đầu vào
         sb.append("- Nếu bài làm KHÔNG phải tiếng Hàn hợp lệ (ví dụ: tiếng Việt, tiếng Anh, từ vô nghĩa như 'haha', 'hihi', ký tự spam 'ㅁㄴㅇㄹ', hoặc sao chép nguyên văn đề bài mà không trả lời): BẮT BUỘC chấm 0 điểm cho tất cả tiêu chí, giải thích thẳng thắn rằng nội dung không hợp lệ/vô nghĩa, và vẫn cung cấp đáp án tham khảo chuẩn để người học rút kinh nghiệm.\n\n"); // bài không phải tiếng Hàn -> 0 điểm
 
-        if (questionNo == 51) { // câu 51
-            sb.append("### BAREM CHẤM CÂU 51 (Tổng 10 điểm - Điền từ văn bản đời sống/thông báo):\n"); // barem câu 51
-            sb.append("- Chỗ trống ㉠ (tối đa 5 điểm) và Chỗ trống ㉡ (tối đa 5 điểm).\n"); // 2 chỗ trống, mỗi chỗ 5 điểm
-            sb.append("- Cách đánh giá từng chỗ trống:\n"); // cách đánh giá
-            sb.append("  + Chấp nhận MỌI phương án diễn đạt miễn là: (1) Đúng logic liên kết với câu trước và câu sau, (2) Đúng ngữ pháp, (3) Đúng sắc thái trang trọng lịch sự (-습니다/ㅂ니다, -습니까, -십시오, -(으)시기 바랍니다).\n"); // điều kiện chấp nhận
-            sb.append("  + Thang điểm mỗi ý: 5đ (Hoàn hảo, tự nhiên) | 4đ (Đúng ý nhưng hơi gượng hoặc lỗi tiểu từ nhẹ) | 2-3đ (Đúng ý nhưng sai thể văn sang -다/-아요, hoặc sai ngữ pháp trung cấp) | 1đ (Có từ vựng liên quan nhưng câu què cụt/sai nghĩa) | 0đ (Sai hoàn toàn hoặc vô nghĩa).\n"); // thang điểm mỗi ý
-            sb.append("  + Lưu ý dấu câu: Nếu chỗ trống đứng cuối câu (trước dấu chấm có sẵn trong đề), thí sinh không cần lặp lại dấu chấm nhưng BẮT BUỘC chia đúng đuôi kết thúc câu.\n"); // lưu ý dấu câu
-        } else if (questionNo == 52) { // câu 52
-            sb.append("### BAREM CHẤM CÂU 52 (Tổng 10 điểm - Điền từ văn bản giải thích/khoa học):\n"); // barem câu 52
-            sb.append("- Chỗ trống ㉠ (tối đa 5 điểm) và Chỗ trống ㉡ (tối đa 5 điểm).\n"); // 2 chỗ trống
-            sb.append("- Cách đánh giá từng chỗ trống:\n"); // cách đánh giá
-            sb.append("  + Chấp nhận MỌI phương án diễn đạt miễn là: (1) Đảm bảo tính logic nhân-quả/đối lập/giải thích của đoạn văn, (2) BẮT BUỘC dùng thể văn viết khách quan (-ㄴ/는다, -다, -(으)ㅁ).\n"); // điều kiện chấp nhận
-            sb.append("  + Trừ ngay 2 điểm/ý nếu dùng đuôi kính ngữ giao tiếp (-습니다/아요/어요).\n"); // trừ điểm khi dùng kính ngữ
-            sb.append("  + Thang điểm mỗi ý: 5đ (Chính xác, tự nhiên) | 3-4đ (Đúng ý, lỗi ngữ pháp/từ vựng nhỏ) | 1-2đ (Hiểu sai một phần logic đoạn văn hoặc sai thể văn) | 0đ (Sai hoàn toàn/vô nghĩa).\n"); // thang điểm mỗi ý
-        } else if (questionNo == 53) { // câu 53
-            sb.append("### BAREM CHẤM CÂU 53 (Tổng 30 điểm - Viết đoạn văn mô tả biểu đồ/số liệu 200~300 chữ):\n"); // barem câu 53
-            sb.append("- Nội dung & Thực hiện nhiệm vụ (7đ): Nêu đủ chủ đề, số liệu tiêu biểu, xu hướng tăng/giảm, nguyên nhân/so sánh từ đề; không suy diễn ngoài dữ liệu.\n"); // tiêu chí nội dung
-            sb.append("- Triển khai & Cấu trúc (7đ): Mạch lạc, sử dụng từ nối logic (한편, 반면에, 이에 따라, 그 결과...), đảm bảo dung lượng 200~300 chữ.\n"); // tiêu chí cấu trúc
-            sb.append("- Sử dụng ngôn ngữ x2 (16đ): Dùng đúng cấu trúc mô tả biểu đồ (-에 따르면, -(으)로 나타났다, -을/를 차지했다...), bắt buộc thể văn viết (-다/-는다), chuẩn chính tả và cách dòng (띄어쓰기).\n"); // tiêu chí ngôn ngữ (x2)
-        } else { // câu 54
-            sb.append("### BAREM CHẤM CÂU 54 (Tổng 50 điểm - Bài văn nghị luận 600~700 chữ):\n"); // barem câu 54
-            sb.append("- Nội dung & Luận điểm (12đ): Trả lời trọn vẹn tất cả câu hỏi gợi ý của đề, lập luận sâu sắc, ví dụ thuyết phục.\n"); // tiêu chí nội dung
-            sb.append("- Triển khai & Cấu trúc (12đ): Bố cục 3 phần (Mở - Thân - Kết) rõ ràng, chuyển đoạn mượt mà, đạt dung lượng 600~700 chữ.\n"); // tiêu chí cấu trúc
-            sb.append("- Sử dụng ngôn ngữ x2 (26đ): Từ vựng/ngữ pháp trình độ cao cấp (TOPIK 5-6), đa dạng cấu trúc, nhất quán thể văn viết (-다/-는다), không lặp từ đơn điệu.\n"); // tiêu chí ngôn ngữ (x2)
+        // Barem chấm lấy từ bảng writing_criteria (Content Manager quản lý tại /content/writing-criteria), không viết cứng trong code
+        String criteriaText = criteriaService != null ? criteriaService.promptSection(questionNo) : ""; // đoạn barem của câu (kèm quy tắc chung 53–54) → WritingCriterionService.promptSection() dòng 96
+        if (criteriaText.isBlank()) { // chưa có tiêu chí nào trong DB
+            sb.append("### TIÊU CHÍ CHẤM CÂU ").append(questionNo).append(" (Tổng ").append(maxScoreOf(questionNo)).append(" điểm):\n"); // tiêu đề → AiGradingService.maxScoreOf() dòng 181
+            sb.append("- Chấm theo chuẩn tiêu chí chấm thi TOPIK II của NIIED cho câu này.\n"); // chỉ dẫn chung khi thiếu dữ liệu
+        } else { // có tiêu chí
+            sb.append(criteriaText); // barem từ DB
+            sb.append("- Các dòng bắt đầu bằng \"Ví dụ (đề mẫu ...)\" chỉ minh họa cho đề mẫu trong tài liệu: áp dụng tinh thần tiêu chí cho đề đang chấm, không bắt buộc bài làm trùng nội dung ví dụ.\n"); // lưu ý về ví dụ
         }
+        sb.append("- totalScore phải bằng tổng điểm các tiêu chí trong criteriaScores và không vượt quá ").append(maxScoreOf(questionNo)).append(" điểm.\n"); // ràng buộc tổng điểm → AiGradingService.maxScoreOf() dòng 181
 
         sb.append("\n### ĐỊNH DẠNG ĐẦU RA BẮT BUỘC:\n"); // định dạng đầu ra
         sb.append("Trả về DUY NHẤT 1 object JSON hợp lệ (không bọc markdown ```json, không thêm lời dẫn bên ngoài), tuân thủ schema sau:\n"); // chỉ trả 1 object JSON
@@ -133,21 +125,11 @@ public class AiGradingService { // khai báo class
         sb.append("  \"totalScore\": <tổng điểm số nguyên>,\n"); // trường totalScore
 
         if (questionNo <= 52) { // câu 51–52
-            sb.append("  \"criteriaScores\": [\n"); // mảng tiêu chí
-            sb.append("    {\"name\": \"Chỗ trống ㉠\", \"score\": <0~5>, \"max\": 5},\n"); // tiêu chí ㉠
-            sb.append("    {\"name\": \"Chỗ trống ㉡\", \"score\": <0~5>, \"max\": 5}\n"); // tiêu chí ㉡
-            sb.append("  ],\n"); // đóng mảng
+            appendCriteriaSchema(sb, questionNo); // mảng criteriaScores theo tiêu chí tính điểm trong DB (appendCriteriaSchema) → AiGradingService.appendCriteriaSchema() dòng 155
             sb.append("  \"overallFeedback\": \"📖 1. TÓM TẮT NGỮ CẢNH ĐỀ:\\n<Dịch toàn bộ ý đoạn văn tiếng Hàn sang tiếng Việt để người học nắm ngữ cảnh>\\n\\n🔍 2. NHẬN XÉT CHI TIẾT BÀI LÀM:\\n- Chỗ trống ㉠ (<điểm>/5đ): <Phân tích rõ bài làm của học viên về nghĩa, ngữ pháp và đuôi câu đúng/sai ở đâu>\\n- Chỗ trống ㉡ (<điểm>/5đ): <Phân tích rõ bài làm của học viên về nghĩa, ngữ pháp và đuôi câu đúng/sai ở đâu>\\n\\n💡 3. ĐÁP ÁN THAM KHẢO CHUẨN:\\n- ㉠: <Đáp án chuẩn 1> (hoặc: <Đáp án chuẩn 2>) — <Giải thích ngắn cấu trúc ngữ pháp được dùng>\\n- ㉡: <Đáp án chuẩn 1> (hoặc: <Đáp án chuẩn 2>) — <Giải thích ngắn cấu trúc ngữ pháp được dùng>\\n\\n🎯 4. GỢI Ý CẢI THIỆN:\\n<1-2 lời khuyên cụ thể giúp tránh lỗi vừa mắc phải>\",\n"); // mẫu nhận xét 4 phần
             sb.append("  \"suggestedModelSentence\": \"㉠ <Đáp án chuẩn nhất cho ㉠> / ㉡ <Đáp án chuẩn nhất cho ㉡>\",\n"); // đáp án mẫu
         } else { // câu 53–54
-            int maxC1 = (questionNo == 54) ? 12 : 7; // tối đa tiêu chí 1
-            int maxC2 = (questionNo == 54) ? 12 : 7; // tối đa tiêu chí 2
-            int maxC3 = (questionNo == 54) ? 26 : 16; // tối đa tiêu chí 3
-            sb.append("  \"criteriaScores\": [\n"); // mảng tiêu chí
-            sb.append("    {\"name\": \"Nội dung / Thực hiện yêu cầu\", \"score\": <0~").append(maxC1).append(">, \"max\": ").append(maxC1).append("},\n"); // tiêu chí nội dung
-            sb.append("    {\"name\": \"Triển khai bài viết / Cấu trúc\", \"score\": <0~").append(maxC2).append(">, \"max\": ").append(maxC2).append("},\n"); // tiêu chí cấu trúc
-            sb.append("    {\"name\": \"Sử dụng ngôn ngữ (x2)\", \"score\": <0~").append(maxC3).append(">, \"max\": ").append(maxC3).append("}\n"); // tiêu chí ngôn ngữ
-            sb.append("  ],\n"); // đóng mảng
+            appendCriteriaSchema(sb, questionNo); // mảng criteriaScores theo tiêu chí tính điểm trong DB (appendCriteriaSchema) → AiGradingService.appendCriteriaSchema() dòng 155
             sb.append("  \"overallFeedback\": \"📋 1. ĐÁNH GIÁ TỔNG QUAN:\\n<Nhận xét tổng thể về mức độ đáp ứng yêu cầu đề, bố cục và dung lượng chữ>\\n\\n✅ 2. ĐIỂM MẠNH:\\n<Chỉ ra điểm tốt về ý tưởng, cấu trúc câu hay, từ vựng hoặc người học đã đạt được>\\n\\n🔍 3. CÁC LỖI CẦN KHẮC PHỤC:\\n<Liệt kê rõ các lỗi về ngữ pháp, từ vựng, văn phong, thiếu từ nối, sai thể văn (-다/-습니다) kèm cách sửa diễn đạt tự nhiên>\\n\\n🎯 4. HƯỚNG DẪN NÂNG ĐIỂM:\\n<Gợi ý cấu trúc ngữ pháp/từ vựng cao cấp phù hợp với chủ đề đề này để nâng điểm>\",\n"); // mẫu nhận xét 4 phần
             sb.append("  \"suggestedModelSentence\": \"<Một đoạn mẫu hoàn chỉnh chuẩn NIIED bằng tiếng Hàn đúng thể văn và số chữ quy định của câu ").append(questionNo).append(">\",\n"); // đoạn văn mẫu
         }
@@ -165,6 +147,39 @@ public class AiGradingService { // khai báo class
         sb.append("}\n"); // đóng JSON
 
         return sb.toString(); // trả chuỗi hướng dẫn
+    }
+
+    // ===== Hàm phụ: KHUNG MẢNG criteriaScores TRONG PROMPT =====
+    // Tên và điểm tối đa lấy từ tiêu chí tính điểm trong DB; câu chưa có tiêu chí thì dùng khung mặc định (createEmptyCriteria)
+    // [Luồng] Gọi từ: AiGradingService.buildSystemPrompt() dòng 128, 132
+    private void appendCriteriaSchema(StringBuilder sb, int questionNo) {
+        List<CriterionScore> schema = criteriaSchema(questionNo); // danh sách tên + điểm tối đa → AiGradingService.criteriaSchema() dòng 169
+        sb.append("  \"criteriaScores\": [\n"); // mở mảng tiêu chí
+        for (int i = 0; i < schema.size(); i++) { // từng tiêu chí
+            CriterionScore c = schema.get(i); // tiêu chí thứ i
+            String name = c.getName().replace("\"", "'"); // tên, đổi dấu " để JSON mẫu hợp lệ
+            sb.append("    {\"name\": \"").append(name).append("\", \"score\": <0~").append(c.getMax()) // tên + khoảng điểm
+              .append(">, \"max\": ").append(c.getMax()).append("}").append(i < schema.size() - 1 ? "," : "").append("\n"); // điểm tối đa
+        }
+        sb.append("  ],\n"); // đóng mảng
+    }
+
+    // Hàm phụ: tiêu chí tính điểm của câu từ DB (điểm 0), không có thì khung mặc định theo chuẩn TOPIK
+    // [Luồng] Gọi từ: AiGradingService.appendCriteriaSchema() dòng 156
+    private List<CriterionScore> criteriaSchema(int questionNo) {
+        List<CriterionScore> list = new ArrayList<>(); // kết quả
+        if (criteriaService != null) { // có service tiêu chí
+            for (WritingCriterion c : criteriaService.scoredCriteria(questionNo)) { // tiêu chí tính điểm → WritingCriterionService.scoredCriteria() dòng 118
+                list.add(new CriterionScore(c.getTitle(), 0, c.getMaxScore())); // tên + điểm tối đa
+            }
+        }
+        return list.isEmpty() ? createEmptyCriteria(questionNo, maxScoreOf(questionNo)) : list; // rỗng -> mặc định → AiGradingService.createEmptyCriteria() dòng 481 → AiGradingService.maxScoreOf() dòng 181
+    }
+
+    // Hàm phụ: điểm tối đa của câu theo chuẩn TOPIK II (54 = 50, 53 = 30, 51/52 = 10)
+    // [Luồng] Gọi từ: AiGradingService.buildSystemPrompt() dòng 114, 120, AiGradingService.criteriaSchema() dòng 176
+    private static int maxScoreOf(int questionNo) {
+        return (questionNo == 54) ? 50 : (questionNo == 53 ? 30 : 10); // theo câu
     }
 
     // ===== Hàm phụ: DỰNG NỘI DUNG GỬI AI (ĐỀ + BÀI LÀM) =====
@@ -193,7 +208,7 @@ public class AiGradingService { // khai báo class
     // Gọi từ gradeSubmission(); trả true nếu đọc được điểm
     private boolean parseAiResponse(String rawResponse, WritingSubmissionDTO sub, int questionNo, int maxScore) {
         try { // bắt lỗi JSON
-            String jsonStr = extractJsonString(rawResponse); // cắt phần JSON (extractJsonString)
+            String jsonStr = extractJsonString(rawResponse); // cắt phần JSON (extractJsonString) → AiGradingService.extractJsonString() dòng 297
             JsonNode root = json.readTree(jsonStr); // đọc JSON
 
             int totalScore = root.path("totalScore").asInt(-1); // tổng điểm
@@ -223,7 +238,7 @@ public class AiGradingService { // khai báo class
                     criteria.add(new CriterionScore(name, Math.max(0, Math.min(max, score)), max)); // thêm (kẹp điểm 0..max)
                 }
             } else { // trường hợp còn lại
-                criteria = createEmptyCriteria(questionNo, maxScore); // AI không trả tiêu chí: tạo tiêu chí 0
+                criteria = createEmptyCriteria(questionNo, maxScore); // AI không trả tiêu chí: tạo tiêu chí 0 → AiGradingService.createEmptyCriteria() dòng 481
             }
             sub.setCriteriaScores(criteria); // lưu tiêu chí
 
@@ -263,7 +278,7 @@ public class AiGradingService { // khai báo class
                         sub.setOverallFeedback(fb); // nhận xét chung
                         sub.setAiFeedback(fb); // nhận xét AI
                     }
-                    List<CriterionScore> crit = createEmptyCriteria(questionNo, maxScore); // tiêu chí 0
+                    List<CriterionScore> crit = createEmptyCriteria(questionNo, maxScore); // tiêu chí 0 → AiGradingService.createEmptyCriteria() dòng 481
                     if (questionNo <= 52 && crit.size() == 2) { // câu 51–52
                         crit.get(0).setScore(total >= 5 ? 5 : total); // chia điểm cho ㉠
                         crit.get(1).setScore(total >= 10 ? 5 : Math.max(0, total - crit.get(0).getScore())); // phần còn lại cho ㉡
@@ -278,6 +293,7 @@ public class AiGradingService { // khai báo class
     }
 
     // Hàm phụ: cắt phần JSON ra khỏi câu trả lời AI (bỏ ```json, lời dẫn)
+    // [Luồng] Gọi từ: AiGradingService.parseAiResponse() dòng 211
     private String extractJsonString(String raw) {
         if (raw == null) return "{}"; // null -> {}
         String trimmed = raw.trim(); // trim
@@ -316,7 +332,7 @@ public class AiGradingService { // khai báo class
             sub.setAiScore(0); // điểm 0
             sub.setTotalScore(0); // tổng 0
             sub.setOverallFeedback("⚠️ Nội dung bài làm không hợp lệ (không chứa tiếng Hàn). Hệ thống chấm 0 điểm."); // nhận xét
-            sub.setCriteriaScores(createEmptyCriteria(questionNo, maxScore)); // tiêu chí 0
+            sub.setCriteriaScores(createEmptyCriteria(questionNo, maxScore)); // tiêu chí 0 → AiGradingService.createEmptyCriteria() dòng 481
             sub.setAnnotations(Collections.emptyList()); // không có lỗi
             return; // dừng
         }
@@ -344,8 +360,8 @@ public class AiGradingService { // khai báo class
             boolean valid1 = ans1.matches("(?s).*[가-힣]+.*"); // ㉠ có chữ Hàn
             boolean valid2 = ans2.matches("(?s).*[가-힣]+.*"); // ㉡ có chữ Hàn
 
-            int s1 = !valid1 ? 0 : (isMatchingKey(ans1, k1, model) ? 5 : 3); // điểm ㉠: khớp đáp án 5, không khớp 3, không hợp lệ 0
-            int s2 = !valid2 ? 0 : (isMatchingKey(ans2, k2, model) ? 5 : 3); // điểm ㉡
+            int s1 = !valid1 ? 0 : (isMatchingKey(ans1, k1, model) ? 5 : 3); // điểm ㉠: khớp đáp án 5, không khớp 3, không hợp lệ 0 → AiGradingService.isMatchingKey() dòng 460
+            int s2 = !valid2 ? 0 : (isMatchingKey(ans2, k2, model) ? 5 : 3); // điểm ㉡ → AiGradingService.isMatchingKey() dòng 460
             int total = s1 + s2; // tổng
 
             sub.setAiScore(total); // điểm AI
@@ -461,6 +477,7 @@ public class AiGradingService { // khai báo class
     }
 
     // Hàm phụ: danh sách tiêu chí với điểm 0 theo câu
+    // [Luồng] Gọi từ: AiGradingService.gradeSubmission() dòng 60, 69, AiGradingService.criteriaSchema() dòng 176, AiGradingService.parseAiResponse() dòng 241, 281, AiGradingService.applyFallbackGrading() dòng 335
     private List<CriterionScore> createEmptyCriteria(int questionNo, int maxScore) {
         List<CriterionScore> list = new ArrayList<>(); // kết quả
         if (questionNo <= 52) { // câu 51–52

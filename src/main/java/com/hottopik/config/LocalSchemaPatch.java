@@ -25,12 +25,14 @@ import java.util.ArrayList; // ArrayList
 @Configuration // class cấu hình
 public class LocalSchemaPatch { // khai báo class
 
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Bean // bean
     HibernatePropertiesCustomizer patchLocalSchemaBeforeHibernate(DataSource dataSource) { // Spring truyền DataSource; chạy trước khi Hibernate đọc schema
-        return properties -> apply(dataSource); // gọi apply()
+        return properties -> apply(dataSource); // gọi apply() → LocalSchemaPatch.apply() dòng 36
     }
 
     // ===== ÁP DỤNG BẢN VÁ =====
+    // [Luồng] Gọi từ: LocalSchemaPatch.patchLocalSchemaBeforeHibernate() dòng 31
     static void apply(DataSource dataSource) { // dataSource = kết nối DB
         try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) { // mở kết nối + statement
             DatabaseMetaData meta = connection.getMetaData(); // thông tin DB
@@ -88,8 +90,8 @@ public class LocalSchemaPatch { // khai báo class
                         // Bỏ qua nếu bảng chưa tồn tại hoặc cột đã được sửa
                     }
                 }
-                upgradeReportUnicodeColumns(meta, statement); // đổi cột báo lỗi / thông báo sang Unicode
-                upgradeVocabularyUnicodeColumns(meta, statement); // đổi cột từ vựng / chủ đề sang Unicode
+                upgradeReportUnicodeColumns(meta, statement); // đổi cột báo lỗi / thông báo sang Unicode → LocalSchemaPatch.upgradeReportUnicodeColumns() dòng 132
+                upgradeVocabularyUnicodeColumns(meta, statement); // đổi cột từ vựng / chủ đề sang Unicode → LocalSchemaPatch.upgradeVocabularyUnicodeColumns() dòng 170
             } else { // H2 (test / dự phòng)
                 String[] h2Statements = { // danh sách lệnh H2
                         "ALTER TABLE dbo.import_jobs ADD COLUMN IF NOT EXISTS draft_json CLOB", // cột draft_json cho import đề
@@ -126,6 +128,7 @@ public class LocalSchemaPatch { // khai báo class
     }
 
     // ===== Hàm phụ: ĐỔI CỘT VARCHAR CŨ SANG NVARCHAR (BÁO LỖI, THÔNG BÁO) =====
+    // [Luồng] Gọi từ: LocalSchemaPatch.apply() dòng 93
     private static void upgradeReportUnicodeColumns(DatabaseMetaData meta, Statement statement) { // meta = thông tin DB, statement = câu lệnh
         // Hibernate does not reliably change existing VARCHAR columns when @Nationalized is added.
         // The SQL Server driver rejects getNString() against those legacy columns.
@@ -163,16 +166,18 @@ public class LocalSchemaPatch { // khai báo class
     // entity now correctly reads Korean/Vietnamese text as nationalized strings.
     // SQL Server's driver rejects getNString() for those legacy VARCHAR columns,
     // so upgrade only the affected existing columns before Hibernate reads them.
+    // [Luồng] Gọi từ: LocalSchemaPatch.apply() dòng 94
     private static void upgradeVocabularyUnicodeColumns(DatabaseMetaData meta, Statement statement) { // meta, statement
-        upgradeUnicodeColumns(meta, statement, "vocabularies", Set.of( // cột của vocabularies
+        upgradeUnicodeColumns(meta, statement, "vocabularies", Set.of( // cột của vocabularies → LocalSchemaPatch.upgradeUnicodeColumns() dòng 181
                 "word", "romanization", "pos", "meaning_vi", "definition_ko", // tiếp
                 "hanja", "sino_vi", "topic", "example_kr", "example_vi")); // tiếp
         // Topic.name/description là @Nationalized; cột VARCHAR cũ làm getNString() lỗi khi ẩn/hiện chủ đề,
         // khiến transaction bị đánh dấu rollback-only.
-        upgradeUnicodeColumns(meta, statement, "topics", Set.of("name", "description")); // cột của topics
+        upgradeUnicodeColumns(meta, statement, "topics", Set.of("name", "description")); // cột của topics → LocalSchemaPatch.upgradeUnicodeColumns() dòng 181
     }
 
     // Hàm phụ: đổi các cột VARCHAR của 1 bảng sang NVARCHAR
+    // [Luồng] Gọi từ: LocalSchemaPatch.upgradeVocabularyUnicodeColumns() dòng 171, 176
     private static void upgradeUnicodeColumns(DatabaseMetaData meta, Statement statement, // meta, statement
                                               String table, Set<String> columns) { // table = bảng, columns = các cột cần đổi
         try (ResultSet fields = meta.getColumns(null, "dbo", table, null)) { // đọc cột

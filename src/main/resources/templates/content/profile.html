@@ -1,5 +1,14 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/profile.html =====
+  Trang này được render khi trình duyệt gọi: ContentPortalController.profilePage() dòng 887 [GET /content/profile] → controller trả về view "content/profile" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← ContentPortalController.profilePage() dòng 898 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - pageTitle ← ContentPortalController.profilePage() dòng 900 gán = "Hồ sơ cá nhân · Content Manager · HOT TOPIK" (Tiêu đề tab)
+  - recentLogs ← ContentPortalController.profilePage() dòng 902 gán = AdminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER") (5 dòng nhật ký mới nhất của ROLE_CONTENT_MANAGER)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div style="min-height: 100vh; background: #F4F3EF; font-family: var(--font-body); color: var(--ssak-text-main); display: flex;">
@@ -9,6 +18,7 @@
         
         <!-- Sidebar Brand / Logo -->
         <div style="padding: 24px 24px 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content}" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF;">
                 <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 21V11" stroke="#6CC49F" stroke-width="2.5" stroke-linecap="round"/>
@@ -25,11 +35,17 @@
         </div>
 
         <!-- User Profile Card (Active style) -->
+        <!--/* [Luồng] liên kết: GET /content/profile → ContentPortalController.profilePage() dòng 887 */-->
         <a th:href="@{/content/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(46, 125, 103, 0.4); border-radius: 16px; border: 1.5px solid #6CC49F; display: flex; align-items: center; gap: 12px; text-decoration: none;">
             <div style="width: 42px; height: 42px; border-radius: 21px; background: #2E7D67; color: #FFFFFF; font-family: var(--font-heading); font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                <!--/* [Luồng] th:src src: currentUser.avatar ← Model "currentUser" do ContentPortalController.profilePage() dòng 898 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 | currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 */-->
+                <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 */-->
+                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở ContentPortalController.updateProfile() dòng 952 */-->
+                <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 */-->
                 <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">H</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
+                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở ContentPortalController.updateProfile() dòng 952 */-->
                 <span style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${currentUser.fullName}">Lê Thu Hà</span>
                 <span style="font-size: 11px; color: #A9D9C0; font-weight: 700;">Hồ sơ cá nhân (Đang mở)</span>
             </div>
@@ -42,6 +58,7 @@
             </div>
 
             <!-- Tổng quan -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content}" class="sidebar-item">
                 <span style="font-size: 17px;">🏠</span>
                 <span style="flex-grow: 1;">Tổng quan</span>
@@ -49,18 +66,22 @@
 
             <!-- Quản lý Lý thuyết -->
             <div style="display: flex; flex-direction: column;">
+                <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
                 <a th:href="@{/content}" class="sidebar-item">
                     <span style="font-size: 17px;">📖</span>
                     <span style="flex-grow: 1;">Quản lý Lý thuyết</span>
                 </a>
+                <!--/* [Luồng] liên kết: GET /content/vocabulary → ContentVocabularyController.viewVocabularyHierarchy() dòng 78 */-->
                 <a th:href="@{/content/vocabulary}" class="sidebar-sub-item">
                     <span style="font-size: 14px;">↳</span>
                     <span style="flex-grow: 1;">Kho Từ vựng TOPIK 1-6</span>
                 </a>
+                <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
                 <a th:href="@{/content/grammar}" class="sidebar-sub-item">
                     <span style="font-size: 14px;">↳</span>
                     <span style="flex-grow: 1;">Kho Ngữ pháp TOPIK 1-6</span>
                 </a>
+                <!--/* [Luồng] liên kết: GET /content/hanja → ContentHanjaController.viewHanjaManagement() dòng 86 */-->
                 <a th:href="@{/content/hanja}" class="sidebar-sub-item">
                     <span style="font-size: 14px;">↳</span>
                     <span style="flex-grow: 1;">Kho từ Hán Việt</span>
@@ -68,49 +89,64 @@
             </div>
 
             <!-- Thư viện đề -->
+            <!--/* [Luồng] liên kết: GET /content/exams → ContentExamController.library() dòng 1397 */-->
             <a th:href="@{/content/exams}" class="sidebar-item">
                 <span style="font-size: 17px;">📚</span>
                 <span style="flex-grow: 1;">Thư viện đề</span>
             </a>
 
             <!-- Nhập đề mới -->
+            <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
             <a th:href="@{/content/sources}" class="sidebar-item">
                 <span style="font-size: 17px;">📥</span>
                 <span style="flex-grow: 1;">Nhập đề mới</span>
             </a>
 
             <!-- Ngân hàng câu hỏi -->
+            <!--/* [Luồng] liên kết: GET /content/questions → ContentExamController.questions() dòng 1696 */-->
             <a th:href="@{/content/questions}" class="sidebar-item">
                 <span style="font-size: 17px;">📝</span>
                 <span style="flex-grow: 1;">Ngân hàng câu hỏi</span>
             </a>
 
             <!-- Dạng câu -->
+            <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
             <a th:href="@{/content/templates}" class="sidebar-item">
                 <span style="font-size: 17px;">🧩</span>
                 <span style="flex-grow: 1;">Dạng câu</span>
             </a>
+            <!--/* [Luồng] liên kết: GET /content/question-types → ContentExamController.questionTypes() dòng 170 */-->
             <a th:href="@{/content/question-types}" class="sidebar-item">
                 <span style="font-size: 17px;">🗂</span>
                 <span style="flex-grow: 1;">Vị trí trong đề chuẩn</span>
             </a>
+            <!-- Tiêu chí chấm kỹ năng Viết -->
+            <!--/* [Luồng] liên kết: GET /content/writing-criteria → ContentWritingCriteriaController.page() dòng 45 */-->
+            <a th:href="@{/content/writing-criteria}" class="sidebar-item">
+                <span style="font-size: 17px;">✍️</span>
+                <span style="flex-grow: 1;">Tiêu chí chấm Viết</span>
+            </a>
+            <!--/* [Luồng] liên kết: GET /content/roadmap → ContentRoadmapController.list() dòng 70 */-->
             <a th:href="@{/content/roadmap}" class="sidebar-item">
                 <span style="font-size: 17px;">🗺</span>
                 <span style="flex-grow: 1;">Lộ trình học</span>
             </a>
             <div style="font-size: 11px; font-weight: 800; color: #8ECDB0; padding: 12px 12px 4px 12px; text-transform: uppercase; letter-spacing: 0.8px;">Đầu vào</div>
+            <!--/* [Luồng] liên kết: GET /content/placement → ContentPlacementController.editor() dòng 68 */-->
             <a th:href="@{/content/placement}" class="sidebar-item">
                 <span style="font-size: 17px;">🎯</span>
                 <span style="flex-grow: 1;">Đề kiểm tra trình độ</span>
             </a>
 
             <!-- Xử lý Báo lỗi -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content(tab='reports')}" class="sidebar-item">
                 <span style="font-size: 17px;">⚠️</span>
                 <span style="flex-grow: 1;">Xử lý Báo lỗi</span>
             </a>
 
             <!-- Nhật ký Thao tác -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content(tab='audit')}" class="sidebar-item">
                 <span style="font-size: 17px;">📜</span>
                 <span style="flex-grow: 1;">Nhật ký Thao tác</span>
@@ -119,6 +155,7 @@
 
         <!-- Sidebar Bottom Footer -->
         <div style="padding: 16px 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
             <a th:href="@{/logout}" class="sidebar-bottom-link logout">
                 <span>🚪</span>
                 <span>Đăng xuất hệ thống</span>
@@ -144,6 +181,7 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 12px;">
+                <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
                 <a th:href="@{/content}" class="btn-ssak-light" style="height: 38px; padding: 0 16px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
                     ← Về Trang Tổng quan
                 </a>
@@ -158,12 +196,18 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                     <div style="display: flex; align-items: center; gap: 20px;">
                         <div style="width: 80px; height: 80px; border-radius: 40px; background: #2E7D67; color: #FFFFFF; font-family: var(--font-heading); font-size: 34px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(46, 125, 103, 0.3);">
+                            <!--/* [Luồng] th:src src: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 */-->
+                            <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 */-->
+                            <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở ContentPortalController.updateProfile() dòng 952 */-->
+                            <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở ContentPortalController.updateProfile() dòng 958, ContentPortalController.clearField() dòng 1034 */-->
                             <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">H</span>
                         </div>
                         <div>
                             <div style="display: flex; align-items: center; gap: 10px;">
+                                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở ContentPortalController.updateProfile() dòng 952 */-->
                                 <h3 style="margin: 0; font-family: var(--font-heading); font-size: 22px; font-weight: 800; color: #24363D;" th:text="${currentUser.fullName}">Lê Thu Hà</h3>
                             </div>
+                            <!--/* [Luồng] th:text hiển thị: currentUser.email ← Model "currentUser" (xem đầu file) — email được gán ở UserService.createStaffUser() dòng 441 */-->
                             <div style="font-size: 14px; color: var(--ssak-text-muted); margin-top: 4px;" th:text="${currentUser.email}">content@hottopik.com</div>
                             <div style="display: flex; gap: 8px; margin-top: 8px;">
                                 <span class="ssak-badge badge-sky" style="font-size: 11px;">Vai trò: Quản lý Nội dung</span>
@@ -180,10 +224,12 @@
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding-top: 16px; border-top: 1px solid var(--ssak-border);">
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Mã tài khoản</div>
+                        <!--/* [Luồng] th:text hiển thị: currentUser.id ← Model "currentUser" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <div style="font-size: 15px; font-weight: 800; color: #24363D; margin-top: 4px;" th:text="${'#UID-' + currentUser.id}">#UID-2</div>
                     </div>
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Số điện thoại</div>
+                        <!--/* [Luồng] th:text hiển thị: currentUser.phone ← Model "currentUser" (xem đầu file) — phone được gán ở ContentPortalController.updateProfile() dòng 956, ContentPortalController.clearField() dòng 1019 | currentUser.phone.isEmpty ← Model "currentUser" (xem đầu file) — phone được gán ở ContentPortalController.updateProfile() dòng 956, ContentPortalController.clearField() dòng 1019 */-->
                         <div id="contentDisplayPhone" style="font-size: 15px; font-weight: 800; color: #2E7D67; margin-top: 4px;" th:text="${currentUser.phone != null && !currentUser.phone.isEmpty() ? currentUser.phone : 'Chưa thiết lập'}">0923456789</div>
                     </div>
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
@@ -238,16 +284,22 @@
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <!--/* [Luồng] th:each lặp qua: recentLogs ← Model "recentLogs" do ContentPortalController.profilePage() dòng 902 gán = AdminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER") (5 dòng nhật ký mới nhất của ROLE_CONTENT_MANAGER) */-->
+                        <!--/* [Luồng] th:data-url dữ liệu: log.targetUrl ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) */-->
                         <div th:each="log : ${recentLogs}"
                              th:data-url="${log.targetUrl != null ? log.targetUrl : '/content?tab=audit'}"
                              onclick="location.href=this.getAttribute('data-url')"
                              style="padding: 12px 14px; background: #F8FAFC; border-radius: 12px; border: 1px solid var(--ssak-border); display: flex; flex-direction: column; gap: 4px; cursor: pointer;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <!--/* [Luồng] th:text hiển thị: log.action ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) */-->
                                 <span class="ssak-badge badge-mint" style="font-size: 11px;" th:text="${log.action}">CREATE</span>
+                                <!--/* [Luồng] th:text hiển thị: log.timestamp ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) */-->
                                 <span style="font-size: 11px; color: var(--ssak-text-muted);" th:text="${log.timestamp}">2026-10-15 14:00</span>
                             </div>
+                            <!--/* [Luồng] th:text hiển thị: log.details ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) — details được gán ở QuestionReportService.createReport() dòng 90 */-->
                             <div style="font-size: 13px; font-weight: 700; color: #24363D;" th:text="${log.details}">Thao tác gần đây</div>
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: recentLogs ← Model "recentLogs" (xem đầu file) */-->
                         <div th:if="${#lists.isEmpty(recentLogs)}" style="padding: 24px; text-align: center; color: var(--ssak-text-muted); font-size: 13px;">
                             Chưa có thao tác nào trong phiên gần đây
                         </div>
@@ -274,6 +326,7 @@
                 <div class="modal-body" style="padding: 20px; display: flex; flex-direction: column; gap: 14px;">
                     <div>
                         <label class="form-label" style="font-size: 13px; font-weight: 700;">Họ và tên <span style="color:red">*</span></label>
+                        <!--/* [Luồng] th:value giá trị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở ContentPortalController.updateProfile() dòng 952 */-->
                         <input type="text" id="editFullName" class="form-control ssak-input" th:value="${currentUser.fullName}" required minlength="2" maxlength="40" />
                     </div>
                     <div>
@@ -281,14 +334,17 @@
                             <label class="form-label" style="font-size: 13px; font-weight: 700; margin: 0;">Số điện thoại</label>
                             <button type="button" class="btn-link" style="border: 0; background: transparent; color: #CF1322; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0;" onclick="clearPhone()">Xóa số điện thoại</button>
                         </div>
+                        <!--/* [Luồng] th:value giá trị: currentUser.phone ← Model "currentUser" (xem đầu file) — phone được gán ở ContentPortalController.updateProfile() dòng 956, ContentPortalController.clearField() dòng 1019 */-->
                         <input type="text" id="editPhone" class="form-control ssak-input" th:value="${currentUser.phone}" placeholder="VD: 0923456789" />
                     </div>
                     <div>
                         <label class="form-label" style="font-size: 13px; font-weight: 700;">Chuyên môn phụ trách</label>
+                        <!--/* [Luồng] th:value giá trị: currentUser.specialty ← Model "currentUser" (xem đầu file) — specialty được gán ở ContentPortalController.updateProfile() dòng 962 */-->
                         <input type="text" id="editSpecialty" class="form-control ssak-input" th:value="${currentUser.specialty}" placeholder="VD: Lý thuyết Ngữ pháp, Từ vựng & Thẩm định đề thi" />
                     </div>
                     <div>
                         <label class="form-label" style="font-size: 13px; font-weight: 700;">Tiểu sử / Ghi chú</label>
+                        <!--/* [Luồng] th:text hiển thị: currentUser.bio ← Model "currentUser" (xem đầu file) — bio được gán ở ContentPortalController.updateProfile() dòng 960 */-->
                         <textarea id="editBio" class="form-control ssak-input" rows="2" style="resize: vertical;" th:text="${currentUser.bio}" placeholder="Ghi chú về kinh nghiệm ngôn ngữ"></textarea>
                     </div>
                     <!-- Ảnh đại diện: upload file qua /api/user/avatar (dùng chung với Người học) -->
@@ -388,6 +444,7 @@
         const specialty = document.getElementById('editSpecialty').value.trim();
         const bio = document.getElementById('editBio').value.trim();
 
+        // [Luồng] gọi AJAX POST /content/profile/update → ContentPortalController.updateProfile() dòng 913
         fetch('/content/profile/update', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -407,6 +464,7 @@
 
     function clearPhone() {
         if (!confirm('Bạn có chắc muốn xóa số điện thoại khỏi hồ sơ?')) return;
+        // [Luồng] gọi AJAX POST /content/profile/clear-field → ContentPortalController.clearField() dòng 1001
         fetch('/content/profile/clear-field?field=phone', { method: 'POST' })
         .then(r => r.json())
         .then(res => {
@@ -436,6 +494,7 @@
         if (file.size > 2 * 1024 * 1024) { input.value = ''; notify('Ảnh vượt quá 2 MB. Vui lòng chọn lại.', false); return; }
         const formData = new FormData();
         formData.append('file', file);
+        // [Luồng] gọi AJAX POST /api/user/avatar → LearnerController.handleUploadAvatar() dòng 343
         fetch('/api/user/avatar', { method: 'POST', body: formData })
         .then(r => r.json())
         .then(res => { input.value = ''; if (res.success) showStaffAvatar(res.avatar); notify(res.message, res.success); })
@@ -444,6 +503,7 @@
 
     function resetAvatar() {
         if (!confirm('Bạn có muốn khôi phục ảnh đại diện mặc định?')) return;
+        // [Luồng] gọi AJAX POST /content/profile/clear-field → ContentPortalController.clearField() dòng 1001
         fetch('/content/profile/clear-field?field=avatar', { method: 'POST' })
         .then(r => r.json())
         .then(res => {
@@ -465,6 +525,7 @@
             alert('Mật khẩu mới và xác nhận mật khẩu không khớp!');
             return;
         }
+        // [Luồng] gọi AJAX POST /content/profile/change-password → ContentPortalController.changePassword() dòng 1057
         fetch('/content/profile/change-password', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

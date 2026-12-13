@@ -50,6 +50,7 @@ class PlacementFlowTest {
     @Autowired QuestionRepository questions;
     @Autowired QuestionGroupRepository groups;
     @Autowired ExamSourceRepository sources;
+    @Autowired ExamImportService imports;
 
     @Test
     void threeEntryCardsDoNotAskForALevel() throws Exception {
@@ -260,6 +261,10 @@ class PlacementFlowTest {
     }
 
     private void bank(Paper paper) {
+        if (questions.findPlacementDonors().stream().noneMatch(q -> q.getTrack() == paper.track())) { // ngân hàng trống (schema H2 mới): tự nạp 1 đề mẫu
+            try { SampleExamFactory.importAndActivate(imports, paper.track(), 6000 + paper.ordinal()); }
+            catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        }
         ExamSource source = new ExamSource();
         source.setName("Ngân hàng đánh giá · " + paper.title());
         source.setTrack(paper.track());

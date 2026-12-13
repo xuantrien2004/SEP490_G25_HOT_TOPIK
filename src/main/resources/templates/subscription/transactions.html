@@ -1,15 +1,30 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/transactions.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.transactions() dòng 407 [GET /subscription/transactions] → controller trả về view "subscription/transactions" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← SubscriptionController.transactions() dòng 418 gán = "Lịch sử giao dịch" (Tiêu đề tab trình duyệt)
+  - orders ← SubscriptionController.transactions() dòng 420 gán = SubscriptionOrderService.getUserOrders(user.getId(), filter, page, 10) (Gọi SubscriptionOrderService.getUserOrders() dòng 133: đơn của người học theo bộ lọc, trang page, 10 đơn/trang)
+  - statusFilter ← SubscriptionController.transactions() dòng 422 gán = filter == null ? "" : filter.name() (Giữ lại trạng thái đang lọc)
+  - orderStatuses ← SubscriptionController.transactions() dòng 424 gán = OrderStatus.values() (Tất cả trạng thái cho ô lọc)
+  - errorMessage ← SubscriptionController.transactions() dòng 462 gán = "Chỉ tài khoản học viên mới mua và sử dụng gói học." (Thông báo lỗi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container">
+        <!--/* [Luồng] liên kết: GET /subscription/my-plan → SubscriptionController.myPlan() dòng 162 */-->
         <div class="bl-crumb"><a th:href="@{/subscription/my-plan}">Gói của tôi</a> › Lịch sử giao dịch</div>
         <h1 class="bl-title">Lịch sử giao dịch</h1>
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
+        <!--/* [Luồng] chèn fragment "sandboxNotice" từ templates/fragments/billing.html dòng 12 */-->
         <div th:replace="~{fragments/billing :: sandboxNotice}"></div>
 
         <form method="get" class="bl-filter">
@@ -17,36 +32,55 @@
                 <label for="status">Trạng thái</label>
                 <select id="status" name="status" class="bl-input" onchange="this.form.submit()">
                     <option value="">Tất cả</option>
+                    <!--/* [Luồng] th:each lặp qua: orderStatuses ← Model "orderStatuses" do SubscriptionController.transactions() dòng 424 gán = OrderStatus.values() (Tất cả trạng thái cho ô lọc) */-->
+                    <!--/* [Luồng] th:value giá trị: s.name ← phần tử của ${orderStatuses} (th:each) (orderStatuses ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                    <!--/* [Luồng] th:text hiển thị: s.label ← phần tử của ${orderStatuses} (th:each) (orderStatuses ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:selected chọn khi: s.name ← phần tử của ${orderStatuses} (th:each) (orderStatuses ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … | statusFilter ← Model "statusFilter" do SubscriptionController.transactions() dòng 422 gán = filter == null ? "" : filter.name() (Giữ lại trạng thái đang lọc) */-->
                     <option th:each="s : ${orderStatuses}" th:value="${s.name()}" th:text="${s.label}" th:selected="${s.name() == statusFilter}"></option>
                 </select>
             </div>
         </form>
 
         <div class="bl-card bl-table-wrap" style="padding:0;">
+            <!--/* [Luồng] th:if chỉ hiện khi: orders.empty ← Model "orders" do SubscriptionController.transactions() dòng 420 gán = SubscriptionOrderService.getUserOrders(user.getId(), filter, page, 10) (Gọi SubscriptionOrderService.getUserOrders() dòng 133: đơn của người học theo bộ lọc, trang page, 10 đơn/trang) */-->
             <div th:if="${orders.empty}" class="bl-empty"><span class="icon">🧾</span>Chưa có giao dịch nào.
+                <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
                 <div style="margin-top:10px;"><a th:href="@{/subscription/plans}" class="bl-btn primary">Xem bảng giá</a></div>
             </div>
+            <!--/* [Luồng] th:unless ẩn khi: orders.empty ← Model "orders" (xem đầu file) */-->
             <table class="bl-table" th:unless="${orders.empty}">
                 <thead>
                 <tr><th>Mã đơn hàng</th><th>Gói học</th><th>Số tiền</th><th>Phương thức</th><th>Môi trường</th><th>Ngày giao dịch</th><th>Trạng thái</th><th></th></tr>
                 </thead>
                 <tbody>
+                <!--/* [Luồng] th:each lặp qua: orders.content ← Model "orders" (xem đầu file) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                 <tr th:each="o : ${orders.content}">
+                    <!--/* [Luồng] th:text hiển thị: o.orderCode ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                     <td th:text="${o.orderCode}">HT</td>
+                    <!--/* [Luồng] th:text hiển thị: o.planNameSnapshot ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) — planNameSnapshot được gán ở SubscriptionOrderService.createOrder() dòng 94 */-->
                     <td th:text="${o.planNameSnapshot}">Premium</td>
+                    <!--/* [Luồng] th:text hiển thị: o.totalAmountText ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) */-->
                     <td th:text="${o.totalAmountText}">99.000đ</td>
                     <td>VNPay</td>
+                    <!--/* [Luồng] th:text hiển thị: o.paymentEnvironment ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) — paymentEnvironment được gán ở SubscriptionOrderService.createOrder() dòng 99 */-->
                     <td><span class="bl-sandbox-tag" th:text="${o.paymentEnvironment}">SANDBOX</span></td>
+                    <!--/* [Luồng] th:text hiển thị: o.createdAtText ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) */-->
                     <td th:text="${o.createdAtText}">--</td>
+                    <!--/* [Luồng] th:classappend thêm class theo: o.status.name ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
+                    <!--/* [Luồng] th:text hiển thị: o.status.label ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) — status được gán ở SubscriptionOrderService.createOrder() dòng 75 */-->
                     <td><span class="bl-status" th:classappend="'st-' + ${o.status.name()}" th:text="${o.status.label}">--</span></td>
+                    <!--/* [Luồng] liên kết: GET /subscription/transactions/{c} → SubscriptionController.orderDetail() dòng 291 */-->
+                    <!--/* [Luồng] th:href href: o.orderCode ← phần tử của ${orders.content} (th:each) (orders ← Model, xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
                     <td><a th:href="@{/subscription/transactions/{c}(c=${o.orderCode})}" class="bl-btn sm">Chi tiết</a></td>
                 </tr>
                 </tbody>
             </table>
         </div>
+        <!--/* [Luồng] chèn fragment "pager" từ templates/fragments/billing.html dòng 123 */-->
         <div th:replace="~{fragments/billing :: pager(${orders})}"></div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 </body>

@@ -35,6 +35,7 @@ public class SubscriptionOrderService { // khai báo class
     private final BillingAuditService audit; // audit log thanh toán
 
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean SubscriptionOrderService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public SubscriptionOrderService(SubscriptionOrderRepository orders, SubscriptionPlanRepository plans, // repo đơn, gói
                                     SubscriptionPlanVersionRepository versions, PaymentTransactionRepository transactions, // repo phiên bản, giao dịch
                                     PaymentProperties props, BillingAuditService audit) { // cấu hình, audit
@@ -51,8 +52,8 @@ public class SubscriptionOrderService { // khai báo class
     // Đơn chờ thanh toán còn hiệu lực của học viên cho gói này (để trang checkout gợi ý tiếp tục thanh toán).
     @Transactional(readOnly = true) // chỉ đọc
     public Optional<SubscriptionOrder> findReusablePendingOrder(Long userId, Long planId) { // userId, planId
-        return orders.findFirstByUserIdAndPlan_IdAndStatusAndExpiresAtAfterOrderByCreatedAtDesc( // đơn mới nhất PENDING_PAYMENT chưa hết hạn
-                userId, planId, OrderStatus.PENDING_PAYMENT, PaymentDateTimeUtil.now()); // tham số
+        return orders.findFirstByUserIdAndPlan_IdAndStatusAndExpiresAtAfterOrderByCreatedAtDesc( // đơn mới nhất PENDING_PAYMENT chưa hết hạn → SubscriptionOrderRepository.findFirstByUserIdAndPlan_IdAndStatusAndExpiresAtAfterOrderByCreatedAtDesc() dòng 38
+                userId, planId, OrderStatus.PENDING_PAYMENT, PaymentDateTimeUtil.now()); // tham số → PaymentDateTimeUtil.now() dòng 23
     }
 
     // ===== TẠO ĐƠN MUA GÓI =====
@@ -64,15 +65,15 @@ public class SubscriptionOrderService { // khai báo class
         if (userId == null) throw new SecurityException("Vui lòng đăng nhập để mua gói học."); // chưa đăng nhập
         SubscriptionPlan plan = plans.findById(planId).filter(SubscriptionPlan::isPurchasable) // gói phải còn bán
                 .orElseThrow(() -> new IllegalArgumentException("Gói học không tồn tại hoặc đã ngừng bán.")); // không có -> lỗi
-        LocalDateTime now = PaymentDateTimeUtil.now(); // thời điểm hiện tại
+        LocalDateTime now = PaymentDateTimeUtil.now(); // thời điểm hiện tại → PaymentDateTimeUtil.now() dòng 23
 
-        for (SubscriptionOrder o : orders.findByUserIdAndPlan_IdAndStatus(userId, planId, OrderStatus.PENDING_PAYMENT)) { // duyệt đơn chờ thanh toán cùng gói
+        for (SubscriptionOrder o : orders.findByUserIdAndPlan_IdAndStatus(userId, planId, OrderStatus.PENDING_PAYMENT)) { // duyệt đơn chờ thanh toán cùng gói → SubscriptionOrderRepository.findByUserIdAndPlan_IdAndStatus() dòng 41
             if (!o.isExpiredAt(now)) { // còn hiệu lực
                 return o; // đơn còn hiệu lực: dùng lại với giá đã chốt
             }
             // Đơn quá hạn: chuyển EXPIRED. Nếu sau đó VNPay báo đã thanh toán, giao dịch sẽ vào REQUIRES_REVIEW để đối soát.
             o.setStatus(OrderStatus.EXPIRED); // hết hạn -> EXPIRED
-            for (PaymentTransaction t : transactions.findByOrder_IdAndStatus(o.getId(), PaymentStatus.PENDING)) { // giao dịch PENDING của đơn
+            for (PaymentTransaction t : transactions.findByOrder_IdAndStatus(o.getId(), PaymentStatus.PENDING)) { // giao dịch PENDING của đơn → PaymentTransactionRepository.findByOrder_IdAndStatus() dòng 42
                 t.setStatus(PaymentStatus.EXPIRED); // -> EXPIRED
                 t.setFailureReason("Hết thời gian thanh toán."); // lý do
             }
@@ -82,11 +83,11 @@ public class SubscriptionOrderService { // khai báo class
         if (expectedPrice == null || !expectedPrice.equals(plan.getPrice())) { // giá đã đổi so với giá học viên thấy
             throw new PriceChangedException(plan.getPrice()); // ném PriceChangedException kèm giá mới
         }
-        SubscriptionPlanVersion version = versions.findByPlan_IdAndVersionNumber(plan.getId(), plan.getCurrentVersionNo()) // phiên bản gói hiện tại
+        SubscriptionPlanVersion version = versions.findByPlan_IdAndVersionNumber(plan.getId(), plan.getCurrentVersionNo()) // phiên bản gói hiện tại → SubscriptionPlanVersionRepository.findByPlan_IdAndVersionNumber() dòng 22
                 .orElseThrow(() -> new IllegalStateException("Gói học chưa có phiên bản được phê duyệt.")); // chưa có -> lỗi
 
         SubscriptionOrder order = new SubscriptionOrder(); // đơn mới
-        order.setOrderCode(newUniqueCode()); // mã đơn duy nhất (newUniqueCode)
+        order.setOrderCode(newUniqueCode()); // mã đơn duy nhất (newUniqueCode) → SubscriptionOrderService.newUniqueCode() dòng 111
         order.setUserId(userId); // học viên
         order.setPlan(plan); // gói
         order.setPlanVersion(version); // phiên bản gói
@@ -97,19 +98,20 @@ public class SubscriptionOrderService { // khai báo class
         order.setCurrency(PaymentProperties.CURRENCY); // tiền tệ VND
         order.setPaymentEnvironment(PaymentProperties.ENVIRONMENT); // môi trường SANDBOX
         order.setStatus(OrderStatus.PENDING_PAYMENT); // chờ thanh toán
-        order.setExpiresAt(now.plusMinutes(props.getExpirationMinutes())); // hạn thanh toán = now + số phút cấu hình
+        order.setExpiresAt(now.plusMinutes(props.getExpirationMinutes())); // hạn thanh toán = now + số phút cấu hình → PaymentProperties.getExpirationMinutes() dòng 118
         order = orders.saveAndFlush(order); // INSERT đơn
-        audit.log(actor, "CREATE_PAYMENT_ORDER", "SUBSCRIPTION_ORDER", order.getId(), null, // ghi audit log
-                PaymentAmountUtil.format(order.getTotalAmount()), // số tiền
+        audit.log(actor, "CREATE_PAYMENT_ORDER", "SUBSCRIPTION_ORDER", order.getId(), null, // ghi audit log → BillingAuditService.log() dòng 25
+                PaymentAmountUtil.format(order.getTotalAmount()), // số tiền → PaymentAmountUtil.format() dòng 36
                 "Tạo đơn " + order.getOrderCode() + " – " + order.getPlanNameSnapshot() + " (Sandbox)"); // mô tả
         return order; // trả đơn, controller chuyển sang PaymentService tạo URL VNPay
     }
 
     // Hàm phụ: sinh mã đơn không trùng (thử 5 lần)
+    // [Luồng] Gọi từ: SubscriptionOrderService.createOrder() dòng 90
     private String newUniqueCode() {
         for (int i = 0; i < 5; i++) { // thử tối đa 5 lần
-            String code = OrderCodeGenerator.newOrderCode(); // sinh mã qua OrderCodeGenerator
-            if (orders.findByOrderCode(code).isEmpty()) return code; // chưa có trong DB thì dùng
+            String code = OrderCodeGenerator.newOrderCode(); // sinh mã qua OrderCodeGenerator → OrderCodeGenerator.newOrderCode() dòng 20
+            if (orders.findByOrderCode(code).isEmpty()) return code; // chưa có trong DB thì dùng → SubscriptionOrderRepository.findByOrderCode() dòng 24
         }
         throw new IllegalStateException("Không tạo được mã đơn hàng, vui lòng thử lại."); // không sinh được
     }
@@ -119,7 +121,7 @@ public class SubscriptionOrderService { // khai báo class
     // Chống IDOR: học viên chỉ xem được đơn của mình; đơn của người khác được báo như không tồn tại.
     @Transactional(readOnly = true) // chỉ đọc
     public SubscriptionOrder getOrderForUser(String orderCode, Long userId) { // orderCode = mã đơn
-        return orders.findByOrderCode(orderCode) // tìm đơn
+        return orders.findByOrderCode(orderCode) // tìm đơn → SubscriptionOrderRepository.findByOrderCode() dòng 24
                 .filter(o -> userId != null && userId.equals(o.getUserId())) // phải là đơn của user này
                 .orElseThrow(() -> new NoSuchElementException("Không tìm thấy đơn hàng.")); // không có -> lỗi
     }
@@ -129,13 +131,14 @@ public class SubscriptionOrderService { // khai báo class
     // Đơn hàng của học viên (lọc trạng thái, mới nhất trước).
     @Transactional(readOnly = true) // chỉ đọc
     public Page<SubscriptionOrder> getUserOrders(Long userId, OrderStatus status, int page, int size) { // status = lọc trạng thái (null = tất cả), page / size = phân trang
-        return orders.findByUser(userId, status, PageRequest.of(Math.max(page, 0), size, Sort.by(Sort.Direction.DESC, "createdAt"))); // query phân trang, mới nhất trước
+        return orders.findByUser(userId, status, PageRequest.of(Math.max(page, 0), size, Sort.by(Sort.Direction.DESC, "createdAt"))); // query phân trang, mới nhất trước → SubscriptionOrderRepository.findByUser() dòng 35
     }
 
     // ===== CÁC LẦN THANH TOÁN CỦA ĐƠN =====
     // Các lần thanh toán của một đơn, mới nhất trước.
+    // [Luồng] Gọi từ: PaymentService.getPaymentStatus() dòng 414, 426, PaymentService.cancelOrder() dòng 519, SubscriptionController.orderDetail() dòng 300
     @Transactional(readOnly = true) // chỉ đọc
     public List<PaymentTransaction> getAttempts(Long orderId) { // orderId
-        return transactions.findByOrder_IdOrderByCreatedAtDesc(orderId); // SELECT giao dịch theo đơn
+        return transactions.findByOrder_IdOrderByCreatedAtDesc(orderId); // SELECT giao dịch theo đơn → PaymentTransactionRepository.findByOrder_IdOrderByCreatedAtDesc() dòng 40
     }
 }

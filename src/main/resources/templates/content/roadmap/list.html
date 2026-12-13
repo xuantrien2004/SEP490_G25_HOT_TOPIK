@@ -1,13 +1,31 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/roadmap/list.html =====
+  Trang này được render khi trình duyệt gọi: ContentRoadmapController.list() dòng 70 [GET /content/roadmap] → controller trả về view "content/roadmap/list" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - versions ← ContentRoadmapController.list() dòng 78 gán = ProgramRoadmapService.list() dòng 37 (Gọi ProgramRoadmapService.list() dòng 37: mọi phiên bản lộ trình)
+  - published ← ContentRoadmapController.list() dòng 80 gán = ProgramRoadmapService.published() dòng 43 (Gọi ProgramRoadmapService.published() dòng 43: phiên bản đang phát hành (học viên đang học theo))
+  - openCopy ← ContentRoadmapController.list() dòng 82 gán = ProgramRoadmapService.openCopy() dòng 49 (Gọi ProgramRoadmapService.openCopy() dòng 49: bản nháp đang mở (nếu có) để nhắc sửa tiếp thay vì tạo mới)
+  - itemCounts ← ContentRoadmapController.list() dòng 84 gán = ProgramRoadmapService.itemCounts() dòng 56 (Gọi ProgramRoadmapService.itemCounts() dòng 56: số dạng câu trong mỗi phiên bản)
+  - currentUser ← ContentRoadmapController.list() dòng 313 gán = user (Người dùng hiện tại cho thanh bên cổng Content)
+  - canEdit ← ContentRoadmapController.list() dòng 315 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ Content Manager được sửa)
+  - pageTitle ← ContentRoadmapController.list() dòng 317 gán = title (Tiêu đề tab trình duyệt)
+  - writingSkill ← ContentRoadmapController.list() dòng 319 gán = Skill.WRITING (Hằng kỹ năng Viết để template so sánh (đánh dấu dạng Viết))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('roadmap')}"></aside>
     <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
         <header th:replace="~{fragments/content-shell :: header('Lộ trình học', 'Thứ tự dạng Nghe và Đọc mà học viên sẽ gặp. Viết không nằm trong lịch theo ngày.')}"></header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
             <section class="cm-card">
@@ -15,40 +33,61 @@
                 <p class="cm-muted" style="margin: 8px 0 0;">Sau bài xếp cấp, hệ thống lấy bản này để xếp lịch. Mỗi dạng học 4 lần: lần đầu là bài mới, các lần sau ôn đúng ngày +2, +7 và +14. Nghe và Đọc xếp xen kẽ. Năm ngày cuối là bốn mini test rồi một full test. Số ngày học chia ba chặng Làm quen, Tăng tốc và Nước rút. Bốn dạng Viết luyện ở mục riêng, không chen vào lịch này.</p>
             </section>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" do ContentRoadmapController.list() dòng 315 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(user.getRole()) (Chỉ Content Manager được sửa) */-->
             <div class="cm-toolbar" th:if="${canEdit}">
+                <!--/* [Luồng] th:if chỉ hiện khi: openCopy ← Model "openCopy" do ContentRoadmapController.list() dòng 82 gán = ProgramRoadmapService.openCopy() dòng 49 (Gọi ProgramRoadmapService.openCopy() dòng 49: bản nháp đang mở (nếu có) để nhắc sửa tiếp thay vì tạo mới) | published ← Model "published" do ContentRoadmapController.list() dòng 80 gán = ProgramRoadmapService.published() dòng 43 (Gọi ProgramRoadmapService.published() dòng 43: phiên bản đang phát hành (học viên đang học theo)) */-->
+                <!--/* [Luồng] gửi form: POST /content/roadmap → ContentRoadmapController.createDraft() dòng 92 */-->
                 <form th:if="${openCopy == null and published != null}" th:action="@{/content/roadmap}" method="post">
                     <button class="btn btn-ssak-primary btn-sm" type="submit">Tạo bản nháp từ bản đang phát hành</button>
                 </form>
+                <!--/* [Luồng] th:if chỉ hiện khi: openCopy ← Model "openCopy" (xem đầu file) */-->
+                <!--/* [Luồng] liên kết: GET /content/roadmap/{id} → ContentRoadmapController.editor() dòng 109 */-->
+                <!--/* [Luồng] th:href href: openCopy.id ← Model "openCopy" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                <!--/* [Luồng] th:text hiển thị: openCopy.status.name ← Model "openCopy" (xem đầu file) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
                 <a th:if="${openCopy != null}" class="btn btn-ssak-primary btn-sm" th:href="@{/content/roadmap/{id}(id=${openCopy.id})}"
                    th:text="${openCopy.status.name() == 'PENDING_APPROVAL'} ? 'Xem bản đang chờ duyệt' : 'Sửa bản nháp'">Sửa bản nháp</a>
             </div>
 
             <div class="cm-table-wrap">
+                <!--/* [Luồng] th:if chỉ hiện khi: versions ← Model "versions" do ContentRoadmapController.list() dòng 78 gán = ProgramRoadmapService.list() dòng 37 (Gọi ProgramRoadmapService.list() dòng 37: mọi phiên bản lộ trình) */-->
                 <div th:if="${#lists.isEmpty(versions)}" class="cm-empty">
                     <div class="icon">🗺</div>
                     <h3>Chưa có bản lộ trình</h3>
                     <p>Khởi động lại ứng dụng để tạo bản v1 từ các dạng Nghe và Đọc.</p>
                 </div>
+                <!--/* [Luồng] th:unless ẩn khi: versions ← Model "versions" (xem đầu file) */-->
                 <table th:unless="${#lists.isEmpty(versions)}" class="cm-table">
                     <thead>
                     <tr><th>Mã</th><th>Quy tắc</th><th>Số dạng</th><th>Trạng thái</th><th>Người tạo</th></tr>
                     </thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: versions ← Model "versions" (xem đầu file) */-->
                     <tr th:each="v : ${versions}">
                         <td>
+                            <!--/* [Luồng] liên kết: GET /content/roadmap/{id} → ContentRoadmapController.editor() dòng 109 */-->
+                            <!--/* [Luồng] th:href href: v.id ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:text hiển thị: v.versionCode ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — versionCode được gán ở ProgramRoadmapService.copyOf() dòng 269 */-->
                             <a class="code" th:href="@{/content/roadmap/{id}(id=${v.id})}" th:text="${v.versionCode}">v1</a>
+                            <!--/* [Luồng] th:if chỉ hiện khi: v.note ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — note được gán ở ProgramRoadmapService.saveSettings() dòng 164, ProgramRoadmapService.copyOf() dòng 270 */-->
+                            <!--/* [Luồng] th:text hiển thị: v.note ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — note được gán ở ProgramRoadmapService.saveSettings() dòng 164, ProgramRoadmapService.copyOf() dòng 270 */-->
                             <div class="cm-muted" th:if="${v.note != null}" th:text="${v.note}">Ghi chú</div>
                         </td>
                         <td>
+                            <!--/* [Luồng] th:text hiển thị: v.sessionsPerType ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — sessionsPerType được gán ở ProgramRoadmapService.saveSettings() dòng 167, ProgramRoadmapService.copyOf() dòng 275 | v.questionsPerSession ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — questionsPerSession được gán ở ProgramRoadmapService.saveSettings() dòng 168, ProgramRoadmapService.copyOf() dòng 276 */-->
                             <div th:text="${v.sessionsPerType + ' lần/dạng · ' + v.questionsPerSession + ' câu/bài'}">4 lần</div>
+                            <!--/* [Luồng] th:text hiển thị: v.reviewOffsets ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — reviewOffsets được gán ở ProgramRoadmapService.saveSettings() dòng 165, ProgramRoadmapService.copyOf() dòng 272 | v.phaseSplit ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — phaseSplit được gán ở ProgramRoadmapService.saveSettings() dòng 166, ProgramRoadmapService.copyOf() dòng 274 */-->
                             <div class="cm-muted" th:text="${'Ôn sau ' + v.reviewOffsets + ' ngày · chặng ' + v.phaseSplit}">mốc</div>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: itemCounts ← Model "itemCounts" do ContentRoadmapController.list() dòng 84 gán = ProgramRoadmapService.itemCounts() dòng 56 (Gọi ProgramRoadmapService.itemCounts() dòng 56: số dạng câu trong mỗi phiên bản) | v.id ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | itemCounts ← Model "itemCounts" (xem đầu file) */-->
                         <td th:text="${itemCounts[v.id] != null ? itemCounts[v.id] : 0}">0</td>
                         <td>
+                            <!--/* [Luồng] th:classappend thêm class theo: v.status.name ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
+                            <!--/* [Luồng] th:text hiển thị: v.status.label ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — status được gán ở ProgramRoadmapService.activateDirectly() dòng 255, ProgramRoadmapService.copyOf() dòng 271 … */-->
                             <span class="pill"
                                   th:classappend="${v.status.name() == 'PUBLISHED'} ? 'pill-mint' : (${v.status.name() == 'PENDING_APPROVAL'} ? 'pill-honey' : (${v.status.name() == 'ARCHIVED'} ? 'pill-gray' : 'pill-sky'))"
                                   th:text="${v.status.label}">Đã phát hành</span>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: v.createdBy ← phần tử của ${versions} (th:each) (versions ← Model, xem đầu file) — createdBy được gán ở ProgramRoadmapService.copyOf() dòng 277 */-->
                         <td class="cm-muted" th:text="${v.createdBy}">Hệ thống</td>
                     </tr>
                     </tbody>

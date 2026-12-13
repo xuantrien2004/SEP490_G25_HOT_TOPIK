@@ -1,15 +1,25 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/unlearned.html =====
+  Trang này được render khi trình duyệt gọi: TheoryController.unlearnedWords() dòng 332 [GET /tu-chua-thuoc, GET /theory/review] → controller trả về view "theory/unlearned" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← TheoryController.unlearnedWords() dòng 336 gán = "Sổ từ chưa thuộc · HOT TOPIK" (Tiêu đề tab)
+  - activePage ← TheoryController.unlearnedWords() dòng 338 gán = "theory" (Mục navbar đang sáng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Sổ Từ chưa thuộc · HOT TOPIK')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh;">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
 <main class="container my-4" style="max-width: 1140px;">
     <!-- Tiêu đề & Các nút ôn tập riêng -->
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
         <div>
+            <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
             <a th:href="@{/ly-thuyet}" class="text-decoration-none fw-bold small text-muted">
                 ‹ Sổ tay Lý thuyết
             </a>
@@ -45,6 +55,7 @@
             <button type="button" class="btn btn-sm btn-ssak-light rounded-pill px-3 fw-bold" onclick="openManualAddModal()">
                 ➕ Thêm từ vào sổ
             </button>
+            <!--/* [Luồng] liên kết: GET /ly-thuyet/tu-vung → TheoryController.vocabulary() dòng 189 */-->
             <a th:href="@{/ly-thuyet/tu-vung}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-bold">
                 📖 Chọn từ từ Danh mục
             </a>
@@ -53,10 +64,12 @@
 
     <!-- Trạng thái trống (Chưa có từ chưa thuộc nào) -->
     <div id="unlearnedEmptyState" class="p-5 rounded-4 bg-white border shadow-sm text-center" style="display: none;">
+        <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
         <div th:replace="~{fragments/ssak :: mascot('happy', 'bloom', 130, 'Bé Ssak nở hoa')}"></div>
         <h4 class="fw-bold text-muted mt-3">Tuyệt vời! Sổ từ chưa thuộc đang trống</h4>
         <p class="text-muted small">Bạn đã thuộc hết các từ vựng đã lưu hoặc chưa thêm từ nào. Hãy vào sổ từ vựng để chọn các từ cần ôn nhé.</p>
         <div class="d-flex justify-content-center gap-2 mt-3">
+            <!--/* [Luồng] liên kết: GET /ly-thuyet/tu-vung → TheoryController.vocabulary() dòng 189 */-->
             <a th:href="@{/ly-thuyet/tu-vung}" class="btn-ssak-primary rounded-pill px-4 py-2 text-decoration-none fw-bold">
                 → Mở Danh sách Từ vựng để chọn từ
             </a>
@@ -210,6 +223,7 @@
         }
         // Lưu danh sách ôn tập riêng và chuyển hướng sang trang Flashcard với mode=unlearned
         localStorage.setItem('hottopik_review_session', JSON.stringify(list));
+        // [Luồng] chuyển trang: GET /ly-thuyet/the → TheoryController.flashcard() dòng 239
         window.location.href = '/ly-thuyet/the?mode=unlearned';
     }
 
@@ -220,6 +234,7 @@
             return;
         }
         localStorage.setItem('hottopik_review_session', JSON.stringify(list));
+        // [Luồng] chuyển trang: GET /ly-thuyet/quiz → TheoryController.quiz() dòng 285
         window.location.href = '/ly-thuyet/quiz?mode=unlearned';
     }
 
@@ -244,6 +259,7 @@
             resultsEl.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-success"></div> Đang tìm kiếm...</div>';
 
             const promises = [1, 2, 3, 4, 5, 6].map(lvl =>
+                // [Luồng] gọi AJAX GET /api/theory/vocabularies → TheoryController.getVocabulariesApi() dòng 523
                 fetch('/api/theory/vocabularies?level=' + lvl).then(r => r.json()).catch(() => [])
             );
 
@@ -365,6 +381,7 @@
     window.addEventListener('hottopik:unlearned-changed', renderUnlearnedTable);
 </script>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

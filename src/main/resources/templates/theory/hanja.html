@@ -1,22 +1,37 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/hanja.html =====
+  Trang này được render khi trình duyệt gọi: TheoryController.hanja() dòng 347 [GET /ly-thuyet/han-viet, GET /theory/hanja] → controller trả về view "theory/hanja" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← TheoryController.hanja() dòng 349 gán = "Cầu nối Hán Việt · 32 gốc từ" (Tiêu đề tab trình duyệt)
+  - activePage ← TheoryController.hanja() dòng 351 gán = "theory" (Mục navbar đang sáng)
+  - currentTab ← TheoryController.hanja() dòng 353 gán = tab != null ? tab : "learn" (Tab đang mở; mặc định "learn")
+  - hanjaRoots ← TheoryController.hanja() dòng 356 gán = HanjaService.getActiveHanjaRoots(null) (Gọi HanjaService.getActiveHanjaRoots(null): mọi gốc Hán đang hiển thị kèm từ liên quan (dbo.hanja_roots))
+  - hanjaStats ← TheoryController.hanja() dòng 358 gán = HanjaService.getLearnerStats() dòng 113 (Gọi HanjaService.getLearnerStats() dòng 113: số liệu thống kê hiển thị đầu trang)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Cầu nối Hán Việt · HOT TOPIK')}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0; padding: 0;">
 
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
 <main style="max-width: 1380px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box;">
 
     <!-- 3 TOP TABS -->
     <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px;">
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
         <a th:href="@{/ly-thuyet}" class="theory-tab-link">
             <div class="theory-tab-icon" style="background: #E8F5E9; color: #2E7D67;">가</div>
             <div><span class="theory-tab-title">Từ vựng</span><span class="theory-tab-sub">Theo chủ đề · flashcard · quiz</span></div>
         </a>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
         <a th:href="@{/ly-thuyet(tab='grammar')}" class="theory-tab-link">
             <div class="theory-tab-icon" style="background: #EBF3F8; color: #2B6CB0;">문</div>
             <div><span class="theory-tab-title">Ngữ pháp</span><span class="theory-tab-sub">Theo nhóm chức năng</span></div>
         </a>
+        <!--/* [Luồng] liên kết: GET /ly-thuyet/han-viet → TheoryController.hanja() dòng 347 */-->
         <a th:href="@{/ly-thuyet/han-viet}" class="theory-tab-link active">
             <div class="theory-tab-icon" style="background: #FDF2EB; color: #C05621;">學</div>
             <div><span class="theory-tab-title">Cầu nối Hán Việt</span><span class="theory-tab-sub">Gốc chữ Hán</span></div>
@@ -29,16 +44,19 @@
             <h1 style="margin: 0; font-family: var(--font-heading); font-size: 28px; font-weight: 800; color: #24363D;">Cầu nối Hán Việt</h1>
             <p style="margin: 6px 0 0; font-size: 14px; color: #53646C; line-height: 1.6;">
                 Khoảng 60% từ vựng tiếng Hàn có gốc chữ Hán, và người Việt đã quen âm Hán Việt.
+                <!--/* [Luồng] th:text hiển thị: hanjaStats ← Model "hanjaStats" do TheoryController.hanja() dòng 358 gán = HanjaService.getLearnerStats() dòng 113 (Gọi HanjaService.getLearnerStats() dòng 113: số liệu thống kê hiển thị đầu trang) | hanjaStats ← Model "hanjaStats" (xem đầu file) */-->
                 Học một gốc, đoán được cả họ từ. Đã học <b id="learnedCount">0</b>/<b id="totalRootsCount" th:text="${hanjaStats != null ? hanjaStats['activeRoots'] : '32'}">32</b> gốc.
             </p>
         </div>
         <!-- Stats chips -->
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
             <div class="stat-chip" style="background: #FDF2EB; color: #C05621; border: 1px solid #FAD7B2;">
+                <!--/* [Luồng] th:text hiển thị: hanjaStats ← Model "hanjaStats" (xem đầu file) */-->
                 <span style="font-size: 18px; font-weight: 900;" id="chipTotalRoots" th:text="${hanjaStats != null ? hanjaStats['activeRoots'] : '?'}">32</span>
                 <span style="font-size: 12px;">gốc Hán</span>
             </div>
             <div class="stat-chip" style="background: #E8F5E9; color: #2E7D67; border: 1px solid #A8D8BC;">
+                <!--/* [Luồng] th:text hiển thị: hanjaStats ← Model "hanjaStats" (xem đầu file) */-->
                 <span style="font-size: 18px; font-weight: 900;" id="chipTotalWords" th:text="${hanjaStats != null ? hanjaStats['totalWords'] : '?'}">—</span>
                 <span style="font-size: 12px;">từ liên quan</span>
             </div>
@@ -351,6 +369,7 @@
 
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <!-- Floating Toast Notification -->
@@ -359,8 +378,11 @@
 <!-- Server-provided initial data as JSON -->
 <script th:inline="javascript">
 /*<![CDATA[*/
+// [Luồng] dữ liệu server đưa vào JS: hanjaRoots ← Model "hanjaRoots" do TheoryController.hanja() dòng 356 gán = HanjaService.getActiveHanjaRoots(null) (Gọi HanjaService.getActiveHanjaRoots(null): mọi gốc Hán đang hiển thị kèm từ liên quan (dbo.hanja_roots))
 const serverRoots = /*[[${hanjaRoots}]]*/ [];
+// [Luồng] dữ liệu server đưa vào JS: hanjaStats ← Model "hanjaStats" (xem đầu file)
 const serverStats = /*[[${hanjaStats}]]*/ {};
+// [Luồng] dữ liệu server đưa vào JS: currentTab ← Model "currentTab" do TheoryController.hanja() dòng 353 gán = tab != null ? tab : "learn" (Tab đang mở; mặc định "learn")
 const initialTab = /*[[${currentTab}]]*/ 'learn';
 /*]]>*/
 </script>
@@ -1247,6 +1269,7 @@ async function startNewQuiz(count) {
     updateQuizProgress();
 
     try {
+        // [Luồng] gọi AJAX GET /api/learner/hanja/quiz → LearnerHanjaController.getQuizQuestions() dòng 83
         const res = await fetch('/api/learner/hanja/quiz?count=' + count);
         quizQuestions = await res.json();
 

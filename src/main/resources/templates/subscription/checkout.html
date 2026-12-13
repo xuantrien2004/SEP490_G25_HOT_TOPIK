@@ -1,22 +1,45 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/checkout.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.checkout() dòng 185 [GET /subscription/checkout/{planId}] → controller trả về view "subscription/checkout" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - errorMessage ← SubscriptionController.checkout() dòng 199 gán = e.getMessage() (Gói không tồn tại -> thông báo lỗi)
+  - infoMessage ← SubscriptionController.checkout() dòng 206 gán = "Gói Free không cần thanh toán – bạn đang được dùng các quyền lợi Free." (Thông báo thông tin)
+  - pageTitle ← SubscriptionController.checkout() dòng 211 gán = "Xác nhận đơn hàng" (Tiêu đề tab trình duyệt)
+  - plan ← SubscriptionController.checkout() dòng 213 gán = SubscriptionPlanService.getPlanDetail(planId) (Gói cần mua (tên, giá, thời hạn))
+  - buyer ← SubscriptionController.checkout() dòng 215 gán = AuthHelper.getLoggedInUser(session) (Thông tin người mua hiển thị trên đơn)
+  - currentSub ← SubscriptionController.checkout() dòng 217 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng (để báo sẽ gia hạn nối tiếp))
+  - pendingOrder ← SubscriptionController.checkout() dòng 219 gán = SubscriptionOrderService.findReusablePendingOrder(user.getId(), planId).orElse(null) (Gọi SubscriptionOrderService.findReusablePendingOrder() dòng 54: đơn chờ thanh toán của cùng gói còn dùng lại được (nếu có))
+  - gatewayReady ← SubscriptionController.checkout() dòng 221 gán = PaymentGateway.isConfigured() dòng 15 (Gọi PaymentGateway.isConfigured() dòng 15: VNPay đã cấu hình chưa (chưa thì template khóa nút thanh toán))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container narrow">
+        <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
         <div class="bl-crumb"><a th:href="@{/subscription/plans}">Gói học</a> › Xác nhận đơn hàng</div>
         <h1 class="bl-title">Xác nhận đơn hàng</h1>
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
+        <!--/* [Luồng] chèn fragment "sandboxNotice" từ templates/fragments/billing.html dòng 12 */-->
         <div th:replace="~{fragments/billing :: sandboxNotice}"></div>
 
         <!-- Đơn đang chờ thanh toán của cùng gói (giá đã chốt) -->
+        <!--/* [Luồng] th:if chỉ hiện khi: pendingOrder ← Model "pendingOrder" do SubscriptionController.checkout() dòng 219 gán = SubscriptionOrderService.findReusablePendingOrder(user.getId(), planId).orElse(null) (Gọi SubscriptionOrderService.findReusablePendingOrder() dòng 54: đơn chờ thanh toán của cùng gói còn dùng lại được (nếu có)) */-->
         <div th:if="${pendingOrder != null}" class="bl-alert info">
+            <!--/* [Luồng] th:text hiển thị: pendingOrder.orderCode ← Model "pendingOrder" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
             Bạn đang có đơn <strong th:text="${pendingOrder.orderCode}">HT...</strong> chờ thanh toán cho gói này
+            <!--/* [Luồng] th:text hiển thị: pendingOrder.totalAmountText ← Model "pendingOrder" (xem đầu file) */-->
             (giá đã chốt <strong th:text="${pendingOrder.totalAmountText}">99.000đ</strong>).
             Xác nhận bên dưới sẽ tiếp tục thanh toán đơn đó.
+            <!--/* [Luồng] liên kết: GET /subscription/payment/{c} → SubscriptionController.orderDetail() dòng 291 */-->
+            <!--/* [Luồng] th:href href: pendingOrder.orderCode ← Model "pendingOrder" (xem đầu file) — orderCode được gán ở SubscriptionOrderService.createOrder() dòng 90 */-->
             <a th:href="@{/subscription/payment/{c}(c=${pendingOrder.orderCode})}">Xem đơn</a>
         </div>
 
@@ -24,17 +47,24 @@
             <div class="bl-card">
                 <h2 style="font-family:var(--font-heading);font-size:18px;font-weight:800;margin:0 0 6px;">Thông tin gói học</h2>
                 <dl class="bl-detail-list" style="grid-template-columns:130px 1fr;">
+                    <!--/* [Luồng] th:text hiển thị: plan.name ← Model "plan" do SubscriptionController.checkout() dòng 213 gán = SubscriptionPlanService.getPlanDetail(planId) (Gói cần mua (tên, giá, thời hạn)) — name được gán ở SubscriptionPlanService.createDraft() dòng 142, SubscriptionPlanService.updatePlan() dòng 167 */-->
                     <dt>Gói học</dt><dd th:text="${plan.name}">Premium</dd>
+                    <!--/* [Luồng] th:text hiển thị: plan.durationText ← Model "plan" (xem đầu file) */-->
                     <dt>Thời hạn</dt><dd th:text="${plan.durationText}">30 ngày</dd>
+                    <!--/* [Luồng] th:text hiển thị: plan.priceText ← Model "plan" (xem đầu file) */-->
                     <dt>Giá gói</dt><dd th:text="${plan.priceText}">99.000đ</dd>
                 </dl>
+                <!--/* [Luồng] th:if chỉ hiện khi: currentSub ← Model "currentSub" do SubscriptionController.checkout() dòng 217 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gói đang dùng (để báo sẽ gia hạn nối tiếp)) | currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                 <div th:if="${currentSub != null and currentSub.premium}" class="bl-alert info" style="margin:0;">
+                    <!--/* [Luồng] th:text hiển thị: currentSub.endsAtText ← Model "currentSub" (xem đầu file) */-->
                     Bạn đang có Premium đến <strong th:text="${currentSub.endsAtText}">--</strong>.
                     Thời hạn mới sẽ được <strong>cộng thêm</strong> vào ngày hết hạn hiện tại sau khi thanh toán được xác nhận.
                 </div>
                 <h3 style="font-size:15px;font-weight:800;margin:16px 0 8px;">Thông tin người mua</h3>
                 <dl class="bl-detail-list" style="grid-template-columns:130px 1fr;margin:0;">
+                    <!--/* [Luồng] th:text hiển thị: buyer.displayName ← Model "buyer" do SubscriptionController.checkout() dòng 215 gán = AuthHelper.getLoggedInUser(session) (Thông tin người mua hiển thị trên đơn) — displayName được gán ở AdminController.updateAdminProfile() dòng 342, ContentPortalController.updateProfile() dòng 954 … */-->
                     <dt>Họ tên</dt><dd th:text="${buyer.displayName}">Học viên</dd>
+                    <!--/* [Luồng] th:text hiển thị: buyer.email ← Model "buyer" (xem đầu file) — email được gán ở UserService.createStaffUser() dòng 441 */-->
                     <dt>Email</dt><dd th:text="${buyer.email}">email</dd>
                 </dl>
             </div>
@@ -42,7 +72,9 @@
             <div class="bl-card">
                 <h2 style="font-family:var(--font-heading);font-size:18px;font-weight:800;margin:0 0 6px;">Tóm tắt đơn hàng</h2>
                 <dl class="bl-detail-list" style="grid-template-columns:130px 1fr;">
+                    <!--/* [Luồng] th:text hiển thị: plan.priceText ← Model "plan" (xem đầu file) */-->
                     <dt>Tạm tính</dt><dd th:text="${plan.priceText}">99.000đ</dd>
+                    <!--/* [Luồng] th:text hiển thị: plan.priceText ← Model "plan" (xem đầu file) */-->
                     <dt>Tổng thanh toán</dt><dd style="font-size:22px;color:var(--ssak-primary-dark);" th:text="${plan.priceText}">99.000đ</dd>
                     <dt>Phương thức</dt><dd>VNPay Sandbox <span class="bl-sandbox-tag">🧪 SANDBOX</span></dd>
                 </dl>
@@ -50,24 +82,33 @@
                     Bạn sẽ được chuyển đến trang thanh toán thử nghiệm chính thức của VNPay Sandbox. HOT TOPIK không thu thập số thẻ, OTP
                     hay mật khẩu ngân hàng. Hãy dùng thông tin thẻ thử nghiệm do VNPay Sandbox cung cấp, không dùng thẻ thật.
                 </p>
+                <!--/* [Luồng] th:unless ẩn khi: gatewayReady ← Model "gatewayReady" do SubscriptionController.checkout() dòng 221 gán = PaymentGateway.isConfigured() dòng 15 (Gọi PaymentGateway.isConfigured() dòng 15: VNPay đã cấu hình chưa (chưa thì template khóa nút thanh toán)) */-->
                 <div th:unless="${gatewayReady}" class="bl-alert error">
                     Hệ thống chưa được cấu hình VNPay Sandbox nên chưa thể thanh toán. Vui lòng liên hệ quản trị viên.
                 </div>
+                <!--/* [Luồng] gửi form: POST /subscription/checkout → SubscriptionController.confirmCheckout() dòng 230 */-->
                 <form method="post" th:action="@{/subscription/checkout}" class="js-once">
+                    <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input type="hidden" name="_csrf" th:value="${csrfToken}">
+                    <!--/* [Luồng] th:value giá trị: plan.id ← Model "plan" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <input type="hidden" name="planId" th:value="${plan.id}">
                     <!-- Giá học viên đang nhìn thấy: backend chỉ dùng để phát hiện giá vừa thay đổi, số tiền luôn lấy từ database -->
+                    <!--/* [Luồng] th:value giá trị: plan.price ← Model "plan" (xem đầu file) — price được gán ở SubscriptionPlanService.createDraft() dòng 144, SubscriptionPlanService.updatePlan() dòng 169 … */-->
                     <input type="hidden" name="expectedPrice" th:value="${plan.price}">
+                    <!--/* [Luồng] th:disabled khoá khi: gatewayReady ← Model "gatewayReady" (xem đầu file) */-->
                     <button type="submit" class="bl-btn primary" style="width:100%;justify-content:center;height:46px;font-size:15px;"
                             th:disabled="${!gatewayReady}">Xác nhận và thanh toán qua VNPay Sandbox</button>
                 </form>
+                <!--/* [Luồng] liên kết: GET /subscription/plans → SubscriptionController.plans() dòng 97 */-->
                 <a th:href="@{/subscription/plans}" class="bl-btn" style="width:100%;justify-content:center;margin-top:8px;">Chọn gói khác</a>
             </div>
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
+<!--/* [Luồng] chèn fragment "confirmScript" từ templates/fragments/billing.html dòng 161 */-->
 <script th:replace="~{fragments/billing :: confirmScript}"></script>
 </body>
 </html>

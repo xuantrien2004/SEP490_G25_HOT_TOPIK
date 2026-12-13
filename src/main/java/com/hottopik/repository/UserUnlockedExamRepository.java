@@ -13,11 +13,14 @@ import java.util.Set; // kiểu Set
 // ===== UserUnlockedExamRepository: ĐỀ THI ĐÃ MỞ KHOÁ BẰNG XU =====
 // Dùng ở CoinService, LearnerExamService, LearnerQuotaService
 public interface UserUnlockedExamRepository extends JpaRepository<UserUnlockedExam, Long> { // kế thừa CRUD sẵn
+    // [Luồng] Gọi từ: CoinService.redeemFullMockExam() dòng 296, LearnerExamService.start() dòng 207, LearnerQuotaService.isExamAllowed() dòng 338
     boolean existsByUserIdAndExamId(Long userId, Long examId); // học viên đã mở khoá đề này chưa
 
+    // [Luồng] Spring Data JPA tự sinh câu truy vấn; chưa thấy service nào gọi hàm này
     List<UserUnlockedExam> findByUserIdOrderByUnlockedAtDesc(Long userId); // đề đã mở khoá, mới nhất trước
 
     // Id các đề học viên đã mở khoá
+    // [Luồng] Gọi từ: CoinService.getUnlockedExamIds() dòng 388, LearnerExamService.library() dòng 126
     @Query("SELECT u.examId FROM UserUnlockedExam u WHERE u.userId = :userId") // câu JPQL tự viết
     Set<Long> findExamIdsByUserId(@Param("userId") Long userId); // userId
 }

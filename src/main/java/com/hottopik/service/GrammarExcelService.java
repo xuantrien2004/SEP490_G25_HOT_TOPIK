@@ -45,12 +45,14 @@ public class GrammarExcelService {
     private final GrammarGroupService groupService; // Gọi GrammarGroupService.saveGroup() để tạo nhóm mới (có thể null trong test)
 
     // ===== CONSTRUCTOR PHỤ (dùng trong test, không có GrammarGroupService) =====
+    // [Luồng] Constructor: Spring tự tạo bean GrammarExcelService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public GrammarExcelService(GrammarRepository grammarRepository, GrammarGroupRepository groupRepository,
                                GrammarService grammarService) { // grammarService = service ngữ pháp
         this(grammarRepository, groupRepository, grammarService, null); // Gọi constructor chính với groupService = null
     }
 
     // ===== CONSTRUCTOR CHÍNH (Spring dùng) =====
+    // [Luồng] Constructor: Spring tự tạo bean GrammarExcelService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired // Spring tiêm phụ thuộc qua constructor này
     public GrammarExcelService(GrammarRepository grammarRepository, GrammarGroupRepository groupRepository,
                                GrammarService grammarService, GrammarGroupService groupService) { // grammarService = service ngữ pháp; groupService = service nhóm
@@ -102,7 +104,7 @@ public class GrammarExcelService {
     // Gọi từ ContentPortalController (nút "Tải file mẫu"), trả mảng byte để controller gửi file .xlsx về trình duyệt.
     @Transactional(readOnly = true) // Chỉ đọc DB
     public byte[] buildTemplate(Integer groupId) {
-        GrammarGroup group = requireGroup(groupId); // Hàm phụ requireGroup(): lấy nhóm theo id, không có -> lỗi
+        GrammarGroup group = requireGroup(groupId); // Hàm phụ requireGroup(): lấy nhóm theo id, không có -> lỗi → GrammarExcelService.requireGroup() dòng 730
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) { // Tạo workbook mới và bộ đệm ra; try-with-resources tự đóng
             Font bold = wb.createFont(); // Font đậm cho dòng tiêu đề
             bold.setBold(true); // In đậm
@@ -172,7 +174,7 @@ public class GrammarExcelService {
     // Gọi từ ContentPortalController khi Content Manager upload file; kết quả JSON hiển thị bảng xem trước.
     @Transactional(readOnly = true)
     public PreviewResult preview(MultipartFile file, Integer groupId) { // hàm preview: xem trước (trả PreviewResult)
-        GrammarGroup group = requireGroup(groupId); // Lấy nhóm đích, không có -> lỗi
+        GrammarGroup group = requireGroup(groupId); // Lấy nhóm đích, không có -> lỗi → GrammarExcelService.requireGroup() dòng 730
         if (file == null || file.isEmpty()) throw new IllegalArgumentException("Vui lòng chọn file Excel."); // Chưa chọn file
         String name = Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT); // Tên file viết thường
         if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) // Chỉ nhận .xlsx/.xls
@@ -180,15 +182,15 @@ public class GrammarExcelService {
         if (file.getSize() > MAX_FILE_BYTES) throw new IllegalArgumentException("File quá lớn (tối đa 5MB)."); // Quá 5MB -> lỗi
 
         Set<String> existing = new HashSet<>(); // Tập mẫu đã có trong nhóm (đã chuẩn hóa) để kiểm tra trùng
-        for (Grammar g : grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(groupId)) // Lấy toàn bộ mẫu của nhóm từ DB
-            existing.add(key(g.getPattern())); // Hàm phụ key(): chuẩn hóa mẫu (bỏ khoảng trắng thừa, viết thường)
+        for (Grammar g : grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(groupId)) // Lấy toàn bộ mẫu của nhóm từ DB → GrammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() dòng 18
+            existing.add(key(g.getPattern())); // Hàm phụ key(): chuẩn hóa mẫu (bỏ khoảng trắng thừa, viết thường) → GrammarExcelService.key() dòng 738
 
         List<ImportRow> rows = new ArrayList<>(); // Danh sách dòng kết quả
         Set<String> seenInFile = new HashSet<>(); // Tập mẫu đã gặp trong file (phát hiện trùng trong file)
         DataFormatter fmt = new DataFormatter(); // DataFormatter: đọc giá trị ô thành chuỗi đúng như hiển thị
         try (InputStream is = file.getInputStream(); Workbook wb = WorkbookFactory.create(is)) { // Mở file upload thành Workbook (tự nhận .xls/.xlsx)
             Sheet sheet = wb.getSheetAt(0); // Sheet đầu tiên
-            checkHeader(sheet.getRow(0), fmt); // Hàm phụ checkHeader(): kiểm tra dòng tiêu đề đúng file mẫu
+            checkHeader(sheet.getRow(0), fmt); // Hàm phụ checkHeader(): kiểm tra dòng tiêu đề đúng file mẫu → GrammarExcelService.checkHeader() dòng 220
             for (int r = 1; r <= sheet.getLastRowNum(); r++) { // Duyệt từ dòng 2 (index 1) đến hết
                 Row row = sheet.getRow(r); // Dòng hiện tại (có thể null nếu trống hoàn toàn)
                 String[] v = new String[HEADERS.length]; // Mảng giá trị 8 cột
@@ -200,7 +202,7 @@ public class GrammarExcelService {
                 if (blank) continue; // Bỏ qua dòng trống
                 if (rows.size() >= MAX_ROWS) // Vượt quá 500 dòng
                     throw new IllegalArgumentException("File có quá " + MAX_ROWS + " dòng dữ liệu. Vui lòng chia nhỏ file.");
-                rows.add(validateRow(r + 1, v, existing, seenInFile)); // Hàm phụ validateRow(): kiểm tra và tạo ImportRow (rowNo = r + 1 theo số dòng Excel)
+                rows.add(validateRow(r + 1, v, existing, seenInFile)); // Hàm phụ validateRow(): kiểm tra và tạo ImportRow (rowNo = r + 1 theo số dòng Excel) → GrammarExcelService.validateRow() dòng 230
             }
         } catch (IllegalArgumentException e) { // Lỗi nghiệp vụ -> ném lại nguyên văn
             throw e; // báo lỗi
@@ -214,6 +216,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: kiểm tra 2 ô tiêu đề đầu là "Mẫu ngữ pháp" và "Bản dịch"
+    // [Luồng] Gọi từ: GrammarExcelService.preview() dòng 193
     private void checkHeader(Row header, DataFormatter fmt) {
         String first = header == null ? "" : fmt.formatCellValue(header.getCell(0)).trim().toLowerCase(Locale.ROOT); // Ô A1 viết thường
         String second = header == null ? "" : fmt.formatCellValue(header.getCell(1)).trim().toLowerCase(Locale.ROOT); // Ô B1 viết thường
@@ -223,6 +226,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: kiểm tra 1 dòng của file import theo nhóm, trả ImportRow kèm thông báo
+    // [Luồng] Gọi từ: GrammarExcelService.preview() dòng 205
     private ImportRow validateRow(int rowNo, String[] v, Set<String> existing, Set<String> seenInFile) {
         String pattern = v[0], translation = v[1], meaning = v[2], explanation = v[3], notes = v[4]; // Lấy giá trị theo vị trí cột
         String exKo = v[6], exVi = v[7]; // Ví dụ tiếng Hàn (cột 7) và bản dịch (cột 8)
@@ -234,12 +238,12 @@ public class GrammarExcelService {
         if (meaning.length() > 1000) errors.add("Ý nghĩa quá 1000 ký tự"); // Ý nghĩa tối đa 1000
         if (explanation.length() > 4000) errors.add("Giải thích quá 4000 ký tự"); // Giải thích tối đa 4000
         if (notes.length() > 4000) errors.add("Ghi chú quá 4000 ký tự"); // Ghi chú tối đa 4000
-        Boolean frequent = parseYesNo(v[5]); // Hàm phụ parseYesNo(): "Có"/"Không" -> true/false, sai -> null
+        Boolean frequent = parseYesNo(v[5]); // Hàm phụ parseYesNo(): "Có"/"Không" -> true/false, sai -> null → GrammarExcelService.parseYesNo() dòng 744
         if (frequent == null) errors.add("Cột Quan trọng chỉ nhận Có hoặc Không"); // Sai giá trị cột Thường gặp
         if (exKo.isEmpty() != exVi.isEmpty()) errors.add("Ví dụ phải có đủ câu tiếng Hàn và câu dịch"); // Ví dụ phải có đủ 2 câu hoặc bỏ trống cả 2
         if (exKo.length() > 500 || exVi.length() > 500) errors.add("Câu ví dụ quá 500 ký tự"); // Câu ví dụ tối đa 500
         if (!pattern.isEmpty()) { // Kiểm tra trùng
-            String k = key(pattern); // Khóa chuẩn hóa
+            String k = key(pattern); // Khóa chuẩn hóa → GrammarExcelService.key() dòng 738
             if (existing.contains(k)) errors.add("Đã có trong nhóm này"); // Đã có trong DB
             else if (!seenInFile.add(k)) errors.add("Trùng với dòng phía trên trong file"); // Trùng trong file (add trả false khi đã có)
         }
@@ -254,15 +258,15 @@ public class GrammarExcelService {
     // ép nhóm/cấp theo groupId và trạng thái DRAFT; mỗi dòng lưu qua GrammarService.saveGrammar (validate đầy đủ).
     // Gọi từ ContentPortalController khi Content Manager bấm "Xác nhận nhập".
     public ConfirmResult confirmImport(Integer groupId, List<ImportRow> rows) {
-        GrammarGroup group = requireGroup(groupId); // Lấy nhóm đích
+        GrammarGroup group = requireGroup(groupId); // Lấy nhóm đích → GrammarExcelService.requireGroup() dòng 730
         if (rows == null || rows.isEmpty()) throw new IllegalArgumentException("Không có dòng hợp lệ nào để lưu."); // Không có dòng
         if (rows.size() > MAX_ROWS) throw new IllegalArgumentException("Tối đa " + MAX_ROWS + " dòng mỗi lần nhập."); // Quá 500 dòng
 
-        List<Grammar> current = grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(groupId); // Mẫu hiện có của nhóm
+        List<Grammar> current = grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(groupId); // Mẫu hiện có của nhóm → GrammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() dòng 18
         Set<String> existing = new HashSet<>(); // Tập khóa mẫu đã có
         int nextOrder = 0; // Thứ tự lớn nhất hiện tại
         for (Grammar g : current) { // Duyệt mẫu hiện có
-            existing.add(key(g.getPattern())); // Ghi khóa
+            existing.add(key(g.getPattern())); // Ghi khóa → GrammarExcelService.key() dòng 738
             if (g.getSortOrder() != null) nextOrder = Math.max(nextOrder, g.getSortOrder()); // Cập nhật sortOrder lớn nhất
         }
 
@@ -270,15 +274,15 @@ public class GrammarExcelService {
         List<String> errors = new ArrayList<>(); // Danh sách lỗi
         for (ImportRow row : rows) { // Duyệt từng dòng client gửi
             String pattern = Objects.toString(row.pattern(), "").trim(); // Chuẩn hóa mẫu
-            if (!existing.add(key(pattern))) { // Đã có (trong DB hoặc dòng trước) -> bỏ qua
+            if (!existing.add(key(pattern))) { // Đã có (trong DB hoặc dòng trước) -> bỏ qua → GrammarExcelService.key() dòng 738
                 errors.add("Dòng " + row.rowNo() + ": \"" + pattern + "\" đã có trong nhóm, bỏ qua."); // Ghi lỗi bỏ qua
                 continue;
             }
-            GrammarForm form = buildGrammarForm(group.getId(), group.getLevel(), pattern, row.translation(), // Hàm phụ buildGrammarForm(): tạo GrammarForm trạng thái DRAFT với 1 ví dụ
+            GrammarForm form = buildGrammarForm(group.getId(), group.getLevel(), pattern, row.translation(), // Hàm phụ buildGrammarForm(): tạo GrammarForm trạng thái DRAFT với 1 ví dụ → GrammarExcelService.buildGrammarForm() dòng 635
                     row.meaning(), row.explanation(), row.notes(), row.frequent(), row.exampleKo(), row.exampleVi(),
                     (short) Math.min(Short.MAX_VALUE, ++nextOrder)); // Thứ tự tiếp theo (không vượt Short.MAX_VALUE)
             try { // bắt lỗi cho khối lệnh bên dưới
-                grammarService.saveGrammar(form); // Gọi GrammarService.saveGrammar(): validate và lưu mẫu + ví dụ
+                grammarService.saveGrammar(form); // Gọi GrammarService.saveGrammar() dòng 173: validate và lưu mẫu + ví dụ
                 created++; // Tăng số mẫu đã tạo
             } catch (Exception e) { // Lỗi lưu dòng này
                 errors.add("Dòng " + row.rowNo() + ": " + e.getMessage()); // Ghi lỗi, tiếp tục dòng khác
@@ -363,12 +367,12 @@ public class GrammarExcelService {
     // Gọi từ ContentPortalController; defaultLevel là cấp đang chọn trên màn hình (dùng khi ô Cấp để trống).
     @Transactional(readOnly = true) // Chỉ đọc
     public GlobalPreviewResult previewGlobal(MultipartFile file, Integer defaultLevel) {
-        validateUploadedExcelFile(file); // Hàm phụ: kiểm tra file (có file, đúng đuôi, <= 5MB)
+        validateUploadedExcelFile(file); // Hàm phụ: kiểm tra file (có file, đúng đuôi, <= 5MB) → GrammarExcelService.validateUploadedExcelFile() dòng 663
 
         Map<String, GrammarGroup> existingGroupsByKey = new HashMap<>(); // Map khóa (cấp::tên nhóm) -> nhóm đã có trong DB
-        for (GrammarGroup g : groupRepository.findAllByOrderByLevelAscGroupNoAsc()) { // Lấy tất cả nhóm theo cấp và số thứ tự
+        for (GrammarGroup g : groupRepository.findAllByOrderByLevelAscGroupNoAsc()) { // Lấy tất cả nhóm theo cấp và số thứ tự → GrammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc() dòng 26
             if (g.getLevel() != null && g.getNameVi() != null) { // nếu g.getLevel() có giá trị và g.getNameVi() có giá trị
-                existingGroupsByKey.putIfAbsent(groupKey(g.getLevel(), g.getNameVi()), g); // Hàm phụ groupKey(): khóa chuẩn hóa cấp + tên nhóm
+                existingGroupsByKey.putIfAbsent(groupKey(g.getLevel(), g.getNameVi()), g); // Hàm phụ groupKey(): khóa chuẩn hóa cấp + tên nhóm → GrammarExcelService.groupKey() dòng 722
             }
         }
         Map<Integer, Set<String>> existingPatternsCache = new HashMap<>(); // Cache: id nhóm -> tập mẫu đã có (tránh truy vấn lặp)
@@ -386,7 +390,7 @@ public class GrammarExcelService {
         DataFormatter fmt = new DataFormatter(); // Đọc giá trị ô thành chuỗi
         try (InputStream is = file.getInputStream(); Workbook wb = WorkbookFactory.create(is)) { // Mở workbook từ file upload
             Sheet sheet = wb.getSheetAt(0); // Sheet đầu
-            checkGlobalHeader(sheet.getRow(0), fmt); // Hàm phụ checkGlobalHeader(): kiểm tra 4 tiêu đề đầu
+            checkGlobalHeader(sheet.getRow(0), fmt); // Hàm phụ checkGlobalHeader(): kiểm tra 4 tiêu đề đầu → GrammarExcelService.checkGlobalHeader() dòng 676
             for (int r = 1; r <= sheet.getLastRowNum(); r++) { // Duyệt từ dòng 2
                 Row row = sheet.getRow(r); // row = kết quả sheet.getRow()
                 String[] v = new String[GLOBAL_HEADERS.length]; // 10 cột
@@ -401,7 +405,7 @@ public class GrammarExcelService {
                 }
 
                 int rowNo = r + 1; // Số dòng Excel
-                int level = parseTopikLevel(v[0], defaultLevel); // Hàm phụ parseTopikLevel(): đọc số cấp 1-6 (trống -> defaultLevel, sai -> 0)
+                int level = parseTopikLevel(v[0], defaultLevel); // Hàm phụ parseTopikLevel(): đọc số cấp 1-6 (trống -> defaultLevel, sai -> 0) → GrammarExcelService.parseTopikLevel() dòng 705
                 String rawGroup = v[1]; // Tên nhóm thô
                 String pattern = v[2], translation = v[3], meaning = v[4], explanation = v[5], notes = v[6]; // Các cột mẫu ngữ pháp
                 String exKo = v[8], exVi = v[9]; // Ví dụ Hàn / Việt
@@ -413,22 +417,22 @@ public class GrammarExcelService {
                 else if (rawGroup.length() > 100) errors.add("Tên Dạng/Nhóm tối đa 100 ký tự"); // Tên nhóm quá dài
 
                 GrammarGroup matchedGroup = (level >= 1 && level <= 6 && !rawGroup.isEmpty()) // Tìm nhóm đã có theo (cấp, tên)
-                        ? existingGroupsByKey.get(groupKey(level, rawGroup)) : null;
+                        ? existingGroupsByKey.get(groupKey(level, rawGroup)) : null; // → GrammarExcelService.groupKey() dòng 722
                 boolean groupExists = matchedGroup != null; // Nhóm đã tồn tại?
                 String canonicalGroup = matchedGroup != null ? matchedGroup.getNameVi().trim() : rawGroup; // Dùng tên chuẩn trong DB nếu có
 
-                validateGrammarFields(pattern, translation, meaning, explanation, notes, v[7], exKo, exVi, errors); // Hàm phụ validateGrammarFields(): kiểm tra các cột mẫu, thêm lỗi vào errors
-                Boolean frequent = parseYesNo(v[7]); // Đọc cột Thường gặp
+                validateGrammarFields(pattern, translation, meaning, explanation, notes, v[7], exKo, exVi, errors); // Hàm phụ validateGrammarFields(): kiểm tra các cột mẫu, thêm lỗi vào errors → GrammarExcelService.validateGrammarFields() dòng 689
+                Boolean frequent = parseYesNo(v[7]); // Đọc cột Thường gặp → GrammarExcelService.parseYesNo() dòng 744
 
                 if (level >= 1 && level <= 6 && !canonicalGroup.isEmpty() && !pattern.isEmpty()) { // Đủ thông tin để kiểm tra trùng
-                    String gKey = groupKey(level, canonicalGroup); // Khóa nhóm
-                    String pKey = key(pattern); // Khóa mẫu
+                    String gKey = groupKey(level, canonicalGroup); // Khóa nhóm → GrammarExcelService.groupKey() dòng 722
+                    String pKey = key(pattern); // Khóa mẫu → GrammarExcelService.key() dòng 738
                     if (matchedGroup != null) { // Nhóm đã có -> kiểm tra mẫu đã có trong DB
                         Set<String> inDb = existingPatternsCache.computeIfAbsent(matchedGroup.getId(), gid -> { // Lấy (hoặc nạp vào cache) tập mẫu của nhóm
-                            List<Grammar> list = grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(gid); // Truy vấn mẫu của nhóm
+                            List<Grammar> list = grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(gid); // Truy vấn mẫu của nhóm → GrammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() dòng 18
                             existingCountsCache.put(gid, list.size()); // Ghi số mẫu hiện có
                             Set<String> s = new HashSet<>(); // s = tạo mới HashSet<>
-                            for (Grammar g : list) s.add(key(g.getPattern())); // duyệt từng g trong list
+                            for (Grammar g : list) s.add(key(g.getPattern())); // duyệt từng g trong list → GrammarExcelService.key() dòng 738
                             return s; // trả s
                         });
                         if (inDb.contains(pKey)) { // Mẫu đã có trong nhóm
@@ -448,7 +452,7 @@ public class GrammarExcelService {
                         : String.join("; ", errors); // tiếp biểu thức của dòng trên
 
                 if (level >= 1 && level <= 6 && !canonicalGroup.isEmpty()) { // Cộng thống kê theo nhóm
-                    String gKey = groupKey(level, canonicalGroup); // gKey = groupKey(level, canonicalGroup)
+                    String gKey = groupKey(level, canonicalGroup); // gKey = groupKey(level, canonicalGroup) → GrammarExcelService.groupKey() dòng 722
                     int[] counts = groupCounters.computeIfAbsent(gKey, k -> new int[3]); // Bộ đếm của nhóm
                     groupEntityRef.putIfAbsent(gKey, matchedGroup); // Ghi nhớ entity nhóm
                     groupLevelRef.putIfAbsent(gKey, level); // Ghi nhớ cấp
@@ -482,7 +486,7 @@ public class GrammarExcelService {
             int existingCount = 0; // Số mẫu hiện có trong nhóm
             if (g != null) { // nếu g có giá trị
                 existingCount = existingCountsCache.computeIfAbsent(g.getId(), // Lấy từ cache hoặc truy vấn
-                        gid -> grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(gid).size());
+                        gid -> grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(gid).size()); // → GrammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() dòng 18
             }
             groups.add(new GroupSummary(groupLevelRef.get(gKey), groupNameRef.get(gKey), g != null, // Tạo GroupSummary
                     g != null ? g.getId() : null, existingCount, c[0], c[1], c[2],
@@ -511,9 +515,9 @@ public class GrammarExcelService {
         }
 
         Map<String, GrammarGroup> existingByKey = new HashMap<>(); // Map khóa nhóm -> nhóm đã có
-        for (GrammarGroup g : groupRepository.findAllByOrderByLevelAscGroupNoAsc()) { // duyệt từng g trong groupRepository.findAllByOrderByLevelAs…
+        for (GrammarGroup g : groupRepository.findAllByOrderByLevelAscGroupNoAsc()) { // duyệt từng g trong groupRepository.findAllByOrderByLevelAs… → GrammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc() dòng 26
             if (g.getLevel() != null && g.getNameVi() != null) { // nếu g.getLevel() có giá trị và g.getNameVi() có giá trị
-                existingByKey.putIfAbsent(groupKey(g.getLevel(), g.getNameVi()), g); // gọi existingByKey.putIfAbsent()
+                existingByKey.putIfAbsent(groupKey(g.getLevel(), g.getNameVi()), g); // gọi existingByKey.putIfAbsent() → GrammarExcelService.groupKey() dòng 722
             }
         }
 
@@ -522,7 +526,7 @@ public class GrammarExcelService {
             if (row.level() < 1 || row.level() > 6 || row.groupName() == null || row.groupName().isBlank()) { // Cấp hoặc tên nhóm sai -> dừng
                 throw new IllegalArgumentException("Dòng " + row.rowNo() + ": Cấp TOPIK hoặc Dạng/Nhóm không hợp lệ."); // báo lỗi: Dòng
             }
-            GrammarGroup found = existingByKey.get(groupKey(row.level(), row.groupName())); // Tìm nhóm đã có
+            GrammarGroup found = existingByKey.get(groupKey(row.level(), row.groupName())); // Tìm nhóm đã có → GrammarExcelService.groupKey() dòng 722
             if (found != null) { // nếu found có giá trị
                 String label = "TOPIK " + row.level() + " · " + found.getNameVi(); // Nhãn "TOPIK x · tên"
                 if (!existingLabels.contains(label)) existingLabels.add(label); // Không lặp nhãn
@@ -545,7 +549,7 @@ public class GrammarExcelService {
 
         for (GlobalImportRow row : req.rows()) { // Duyệt từng dòng để lưu
             String cleanGroup = row.groupName().trim(); // Tên nhóm sạch
-            String gKey = groupKey(row.level(), cleanGroup); // Khóa nhóm
+            String gKey = groupKey(row.level(), cleanGroup); // Khóa nhóm → GrammarExcelService.groupKey() dòng 722
             GrammarGroup target = existingByKey.get(gKey); // Nhóm đích (null nếu chưa có)
             boolean existedBefore = (target != null) && !createdGroupNames.contains("TOPIK " + row.level() + " · " + target.getNameVi()); // Nhóm có từ trước lần import này (không phải vừa tạo)
 
@@ -558,7 +562,7 @@ public class GrammarExcelService {
                 GrammarGroupForm gForm = new GrammarGroupForm(); // Form nhóm
                 gForm.setLevel((short) row.level()); // Cấp
                 gForm.setNameVi(cleanGroup); // Tên
-                target = createGroupInternal(gForm); // Hàm phụ createGroupInternal(): tạo nhóm (qua GrammarGroupService nếu có)
+                target = createGroupInternal(gForm); // Hàm phụ createGroupInternal(): tạo nhóm (qua GrammarGroupService nếu có) → GrammarExcelService.createGroupInternal() dòng 611
                 existingByKey.put(gKey, target); // Ghi vào map để các dòng sau dùng lại
                 createdGroupNames.add("TOPIK " + row.level() + " · " + target.getNameVi()); // Ghi nhận nhóm mới
             } else if (existedBefore) { // Nhóm đã có -> gộp
@@ -569,8 +573,8 @@ public class GrammarExcelService {
             Set<String> existingPatterns = patternsInGroup.computeIfAbsent(gid, id -> { // Lấy (hoặc nạp) tập mẫu đã có của nhóm
                 Set<String> s = new HashSet<>(); // s = tạo mới HashSet<>
                 int maxOrd = 0; // maxOrd = 0
-                for (Grammar g : grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(id)) { // Truy vấn mẫu của nhóm
-                    s.add(key(g.getPattern())); // gọi s.add()
+                for (Grammar g : grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(id)) { // Truy vấn mẫu của nhóm → GrammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() dòng 18
+                    s.add(key(g.getPattern())); // gọi s.add() → GrammarExcelService.key() dòng 738
                     if (g.getSortOrder() != null) maxOrd = Math.max(maxOrd, g.getSortOrder()); // Cập nhật thứ tự lớn nhất
                 }
                 maxOrderInGroup.put(id, maxOrd); // Lưu thứ tự lớn nhất
@@ -578,7 +582,7 @@ public class GrammarExcelService {
             });
 
             String pattern = Objects.toString(row.pattern(), "").trim(); // Chuẩn hóa mẫu
-            if (!existingPatterns.add(key(pattern))) { // Đã có -> bỏ qua
+            if (!existingPatterns.add(key(pattern))) { // Đã có -> bỏ qua → GrammarExcelService.key() dòng 738
                 skippedItems.add(pattern + " (TOPIK " + row.level() + " · " + target.getNameVi() + " — Đã có trong nhóm)"); // gọi skippedItems.add()
                 continue; // bỏ qua, xét phần tử tiếp theo
             }
@@ -586,11 +590,11 @@ public class GrammarExcelService {
             int nextOrd = maxOrderInGroup.getOrDefault(gid, 0) + 1; // Thứ tự tiếp theo
             maxOrderInGroup.put(gid, nextOrd); // Cập nhật
 
-            GrammarForm form = buildGrammarForm(gid, target.getLevel(), pattern, row.translation(), // Tạo GrammarForm DRAFT
+            GrammarForm form = buildGrammarForm(gid, target.getLevel(), pattern, row.translation(), // Tạo GrammarForm DRAFT → GrammarExcelService.buildGrammarForm() dòng 635
                     row.meaning(), row.explanation(), row.notes(), row.frequent(), row.exampleKo(), row.exampleVi(),
                     (short) Math.min(Short.MAX_VALUE, nextOrd)); // tiếp câu lệnh của dòng trên
             try { // bắt lỗi cho khối lệnh bên dưới
-                grammarService.saveGrammar(form); // Gọi GrammarService.saveGrammar()
+                grammarService.saveGrammar(form); // Gọi GrammarService.saveGrammar() dòng 173
                 createdGrammars++; // Tăng đếm
             } catch (Exception e) { // nếu gặp lỗi Exception
                 errors.add("Dòng " + row.rowNo() + ": " + e.getMessage()); // Ghi lỗi
@@ -603,11 +607,12 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: tạo Dạng/Nhóm mới. Ưu tiên GrammarGroupService.saveGroup() (có validate); nếu null (test) thì tự tìm số nhóm trống 1-14 và lưu
+    // [Luồng] Gọi từ: GrammarExcelService.confirmGlobalImport() dòng 565
     private GrammarGroup createGroupInternal(GrammarGroupForm gForm) {
         if (groupService != null) { // nếu groupService có giá trị
-            return groupService.saveGroup(gForm); // Gọi GrammarGroupService.saveGroup()
+            return groupService.saveGroup(gForm); // Gọi GrammarGroupService.saveGroup() dòng 89
         }
-        List<GrammarGroup> sameLevel = groupRepository.findByLevelOrderByGroupNoAsc(gForm.getLevel()); // Các nhóm cùng cấp
+        List<GrammarGroup> sameLevel = groupRepository.findByLevelOrderByGroupNoAsc(gForm.getLevel()); // Các nhóm cùng cấp → GrammarGroupRepository.findByLevelOrderByGroupNoAsc() dòng 19
         Set<Short> used = new HashSet<>(); // Số nhóm đã dùng
         sameLevel.forEach(g -> used.add(g.getGroupNo())); // Ghi các số đã dùng
         short freeNo = 0; // Số nhóm trống
@@ -626,6 +631,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: tạo GrammarForm (trạng thái DRAFT) kèm tối đa 1 ví dụ từ dữ liệu dòng Excel
+    // [Luồng] Gọi từ: GrammarExcelService.confirmImport() dòng 281, GrammarExcelService.confirmGlobalImport() dòng 593
     private static GrammarForm buildGrammarForm(Integer groupId, Short level, String pattern, String translation,
                                                 String meaning, String explanation, String notes, boolean frequent, // meaning = nghĩa; explanation = giải thích; notes = notes; frequent = thường gặp
                                                 String exampleKo, String exampleVi, short sortOrder) { // exampleKo = tiếng Hàn ví dụ; exampleVi = tiếng Việt ví dụ; sortOrder = đơn thứ tự
@@ -653,6 +659,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: kiểm tra file upload (có file, đuôi .xlsx/.xls, tối đa 5MB)
+    // [Luồng] Gọi từ: GrammarExcelService.previewGlobal() dòng 370
     private void validateUploadedExcelFile(MultipartFile file) {
         if (file == null || file.isEmpty()) throw new IllegalArgumentException("Vui lòng chọn file Excel."); // nếu file chưa có hoặc file rỗng -> báo lỗi
         String name = Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT); // name = kết quả file.getOriginalFilename()
@@ -665,6 +672,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: kiểm tra 4 tiêu đề đầu của file import tổng hợp (Cấp, Dạng/Nhóm, Mẫu ngữ pháp, Bản dịch)
+    // [Luồng] Gọi từ: GrammarExcelService.previewGlobal() dòng 393
     private void checkGlobalHeader(Row header, DataFormatter fmt) {
         String c0 = header == null ? "" : fmt.formatCellValue(header.getCell(0)).trim().toLowerCase(Locale.ROOT); // c0 = kết quả fmt.formatCellValue()
         String c1 = header == null ? "" : fmt.formatCellValue(header.getCell(1)).trim().toLowerCase(Locale.ROOT); // c1 = kết quả fmt.formatCellValue()
@@ -677,6 +685,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: kiểm tra các cột mẫu ngữ pháp, thêm thông báo lỗi vào danh sách errors truyền vào
+    // [Luồng] Gọi từ: GrammarExcelService.previewGlobal() dòng 424
     private static void validateGrammarFields(String pattern, String translation, String meaning, String explanation,
                                               String notes, String frequentRaw, String exKo, String exVi, List<String> errors) { // notes = notes; frequentRaw = frequent Raw; exKo = ex Ko; exVi = ex Vi; errors = errors
         if (pattern.isEmpty()) errors.add("Thiếu mẫu ngữ pháp"); // nếu pattern rỗng
@@ -686,12 +695,13 @@ public class GrammarExcelService {
         if (meaning.length() > 1000) errors.add("Ý nghĩa quá 1000 ký tự"); // nếu meaning.length() > 1000
         if (explanation.length() > 4000) errors.add("Giải thích quá 4000 ký tự"); // nếu explanation.length() > 4000
         if (notes.length() > 4000) errors.add("Ghi chú quá 4000 ký tự"); // nếu notes.length() > 4000
-        if (parseYesNo(frequentRaw) == null) errors.add("Cột Quan trọng chỉ nhận Có hoặc Không"); // nếu parseYesNo(frequentRaw) == null
+        if (parseYesNo(frequentRaw) == null) errors.add("Cột Quan trọng chỉ nhận Có hoặc Không"); // nếu parseYesNo(frequentRaw) == null → GrammarExcelService.parseYesNo() dòng 744
         if (exKo.isEmpty() != exVi.isEmpty()) errors.add("Ví dụ phải có đủ câu tiếng Hàn và câu dịch"); // nếu exKo rỗng != exVi rỗng
         if (exKo.length() > 500 || exVi.length() > 500) errors.add("Câu ví dụ quá 500 ký tự"); // nếu exKo.length() > 500 hoặc exVi.length() > 500
     }
 
     // Hàm phụ: đọc cấp TOPIK từ ô Excel ("3", "TOPIK 3"...) -> 1..6, trống dùng defaultLevel, sai trả 0
+    // [Luồng] Gọi từ: GrammarExcelService.previewGlobal() dòng 408
     private static int parseTopikLevel(String raw, Integer defaultLevel) {
         String s = raw == null ? "" : raw.trim(); // s = kết quả raw.trim()
         if (s.isEmpty()) { // nếu s rỗng
@@ -708,6 +718,7 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: khóa nhóm = "cấp::tên nhóm chuẩn hóa" (bỏ khoảng trắng thừa, viết thường)
+    // [Luồng] Gọi từ: GrammarExcelService.previewGlobal() dòng 375, 420, 428 …, GrammarExcelService.confirmGlobalImport() dòng 520, 529, 552
     private static String groupKey(int level, String groupName) {
         return level + "::" + (groupName == null ? "" : groupName.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT)); // trả kết quả của groupName.trim()
     }
@@ -715,6 +726,7 @@ public class GrammarExcelService {
     // ======================= TIỆN ÍCH =======================
 
     // Hàm phụ: lấy nhóm theo id, thiếu/không có -> IllegalArgumentException
+    // [Luồng] Gọi từ: GrammarExcelService.buildTemplate() dòng 107, GrammarExcelService.preview() dòng 177, GrammarExcelService.confirmImport() dòng 261
     private GrammarGroup requireGroup(Integer groupId) {
         if (groupId == null) throw new IllegalArgumentException("Thiếu nhóm ngữ pháp cần nhập."); // nếu groupId chưa có -> báo lỗi
         return groupRepository.findById(groupId) // trả kết quả của groupRepository.findById()
@@ -722,11 +734,13 @@ public class GrammarExcelService {
     }
 
     // Hàm phụ: chuẩn hóa mẫu ngữ pháp để so trùng
+    // [Luồng] Gọi từ: GrammarExcelService.preview() dòng 186, GrammarExcelService.validateRow() dòng 246, GrammarExcelService.confirmImport() dòng 269, 277, GrammarExcelService.previewGlobal() dòng 429, 435, GrammarExcelService.confirmGlobalImport() dòng 577, 585
     private static String key(String pattern) {
         return pattern == null ? "" : pattern.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT); // trả kết quả của pattern.trim()
     }
 
     // Hàm phụ: "Có/co/x/yes/true/1/quan trọng" -> true; trống/"Không/no/false/0" -> false; khác -> null (lỗi)
+    // [Luồng] Gọi từ: GrammarExcelService.validateRow() dòng 241, GrammarExcelService.previewGlobal() dòng 425, GrammarExcelService.validateGrammarFields() dòng 698
     private static Boolean parseYesNo(String raw) {
         String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT); // v = kết quả raw.trim()
         if (v.isEmpty() || v.equals("không") || v.equals("khong") || v.equals("no") || v.equals("false") || v.equals("0")) // nếu v rỗng hoặc v.equals("không") hoặc v.equals("khong") hoặc v.equals("n…

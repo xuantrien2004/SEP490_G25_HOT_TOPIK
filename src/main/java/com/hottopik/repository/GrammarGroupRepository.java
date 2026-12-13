@@ -15,11 +15,14 @@ public interface GrammarGroupRepository // khai báo interface
         extends JpaRepository<GrammarGroup, Integer> { // kế thừa CRUD sẵn (khoá Integer)
 
     // Lấy danh sách nhóm theo cấp TOPIK
+    // [Luồng] Gọi từ: GrammarExcelService.createGroupInternal() dòng 615, GrammarGroupService.saveGroup() dòng 98
     List<GrammarGroup> findByLevelOrderByGroupNoAsc(Short level); // SELECT theo level, sắp groupNo tăng
 
+    // [Luồng] Gọi từ: GrammarGroupService.getActiveGroupsByLevel() dòng 74
     List<GrammarGroup> findByLevelAndStatusOrderByGroupNoAsc(Short level, String status); // nhóm theo cấp và trạng thái (học viên chỉ thấy ACTIVE)
 
     // Lấy toàn bộ nhóm, sắp xếp theo cấp TOPIK và số thứ tự
+    // [Luồng] Gọi từ: GrammarExcelService.previewGlobal() dòng 373, GrammarExcelService.confirmGlobalImport() dòng 518, GrammarGroupService.getActiveGroups() dòng 81
     List<GrammarGroup> findAllByOrderByLevelAscGroupNoAsc(); // SELECT tất cả, sắp level tăng, groupNo tăng
 
     // Tìm nhóm theo cấp TOPIK và số thứ tự nhóm

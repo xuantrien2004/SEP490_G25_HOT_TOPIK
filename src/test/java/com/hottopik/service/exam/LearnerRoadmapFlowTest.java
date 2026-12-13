@@ -46,6 +46,14 @@ class LearnerRoadmapFlowTest {
     @Autowired LearnerRoadmapService roadmaps;
     @Autowired PracticeService practice;
     @Autowired StudyPlanRepository plans;
+    @Autowired ExamImportService imports;
+    @Autowired com.hottopik.repository.exam.QuestionRepository questions;
+
+    /** Mỗi context test tạo lại schema H2: tự nạp 1 đề mẫu TOPIK II nếu ngân hàng chưa có câu TOPIK II. */
+    @org.junit.jupiter.api.BeforeEach
+    void ensureBank() throws Exception {
+        if (questions.findAll().stream().noneMatch(q -> q.getTrack() == Track.TOPIK_II)) SampleExamFactory.importAndActivate(imports, Track.TOPIK_II, 8001);
+    }
 
     @Test
     void learnerBuildsScheduleFromPublishedProgram() throws Exception {
@@ -69,14 +77,14 @@ class LearnerRoadmapFlowTest {
                 .andExpect(content().string(containsString("Bài hôm nay")))
                 .andExpect(content().string(containsString("Chào")))
                 .andExpect(content().string(containsString("Minh Anh")))
-                .andExpect(content().string(containsString("Nghe và chọn tranh hoặc biểu đồ")))
+                .andExpect(content().string(containsString("Chọn tranh hoặc biểu đồ đúng"))) // tên khuôn TPL2-LIS-01
                 .andExpect(content().string(not(containsString("Nghe 1–"))))
                 .andExpect(content().string(containsString("Bắt đầu")));
 
         mvc.perform(get("/lo-trinh/tao").param("track", "TOPIK_II").param("days", "90")
                         .sessionAttr(AuthHelper.SESSION_KEY, learner))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Nghe và chọn tranh hoặc biểu đồ")))
+                .andExpect(content().string(containsString("Chọn tranh hoặc biểu đồ đúng"))) // tên khuôn TPL2-LIS-01
                 .andExpect(content().string(not(containsString("TPL2-WRI-01"))));
 
         mvc.perform(post("/lo-trinh").param("track", "TOPIK_II").param("days", "90").param("minutes", "20")

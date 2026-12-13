@@ -104,13 +104,13 @@ public class PaymentTransaction { // khai báo entity
 
     @PrePersist // JPA tự gọi trước khi INSERT
     void onCreate() { // gán giá trị mặc định trước khi INSERT
-        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ → PaymentDateTimeUtil.now() dòng 23
         updatedAt = createdAt; // thời điểm sửa = thời điểm tạo
     }
 
     @PreUpdate // JPA tự gọi trước khi UPDATE
     void onUpdate() { // cập nhật thời điểm sửa trước khi UPDATE
-        updatedAt = PaymentDateTimeUtil.now(); // thời điểm sửa = bây giờ
+        updatedAt = PaymentDateTimeUtil.now(); // thời điểm sửa = bây giờ → PaymentDateTimeUtil.now() dòng 23
     }
 
     // ===== ĐANG CHỜ KẾT QUẢ? =====
@@ -131,6 +131,6 @@ public class PaymentTransaction { // khai báo entity
 
     // ---- Hiển thị (không ánh xạ cột)
     public String getExpectedAmountText() { return com.hottopik.util.PaymentAmountUtil.format(expectedAmount); } // tổng tiền dạng "99.000đ"
-    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng dd/MM/yyyy HH:mm
-    public String getPaidAtText() { return PaymentDateTimeUtil.display(paidAt); } // ngày trả dạng dd/MM/yyyy HH:mm
+    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng dd/MM/yyyy HH:mm → PaymentDateTimeUtil.display() dòng 49
+    public String getPaidAtText() { return PaymentDateTimeUtil.display(paidAt); } // ngày trả dạng dd/MM/yyyy HH:mm → PaymentDateTimeUtil.display() dòng 49
 }

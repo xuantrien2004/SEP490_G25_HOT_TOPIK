@@ -38,6 +38,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
     private VocabularySyncService syncService; // service đồng bộ
 
     // Constructor: Spring truyền repository vào
+    // [Luồng] Constructor: Spring tự tạo bean GrammarGroupService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public GrammarGroupService(
             GrammarGroupRepository grammarGroupRepository) { // grammarGroupRepository = repo ngữ pháp nhóm
         this.grammarGroupRepository = grammarGroupRepository; // gán grammarGroupRepository do Spring truyền vào
@@ -45,6 +46,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
 
     // ===== MỌI NHÓM =====
     // Lấy tất cả nhóm, sắp xếp theo cấp TOPIK và số nhóm
+    // [Luồng] Gọi từ: ContentManagementService.getTotalGrammarTypeCount() dòng 68, ContentPortalController.grammarPage() dòng 360, 408
     @Transactional(readOnly = true)
     public List<GrammarGroup> getAllGroups() { // hàm getAllGroups: lấy tất cả nhóm (trả List<GrammarGroup>)
         return grammarGroupRepository // trả grammarGroupRepository
@@ -53,10 +55,11 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
 
     // ===== NHÓM THEO CẤP =====
     // Lấy danh sách nhóm theo cấp TOPIK
+    // [Luồng] Gọi từ: ContentManagementService.getGrammarLevelSummaries() dòng 90, ContentManagementService.getGrammarTypesForLevel() dòng 106, ContentPortalController.grammarPage() dòng 377, ContentPortalController.checkDeleteGrammarType() dòng 859
     @Transactional(readOnly = true)
     public List<GrammarGroup> getGroupsByLevel(Short level) { // hàm getGroupsByLevel: lấy nhóm theo cấp (trả List<GrammarGroup>)
         // Cấp phải 1..6
-        validateLevel(level);
+        validateLevel(level); // → GrammarGroupService.validateLevel() dòng 233
 
         return grammarGroupRepository // trả grammarGroupRepository
                 .findByLevelOrderByGroupNoAsc(level); // gọi tiếp findByLevelOrderByGroupNoAsc()
@@ -64,16 +67,18 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
 
     // ===== NHÓM ĐANG HIỂN THỊ CỦA 1 CẤP =====
     // Các nhóm đang hiển thị (ACTIVE) của một cấp TOPIK, theo số thứ tự nhóm.
+    // [Luồng] Gọi từ: TheoryController.theory() dòng 170
     @Transactional(readOnly = true)
     public List<GrammarGroup> getActiveGroupsByLevel(Short level) { // hàm getActiveGroupsByLevel: lấy đang hoạt động nhóm theo cấp (trả List<GrammarGroup>)
-        validateLevel(level); // gọi hàm validateLevel()
-        return grammarGroupRepository.findByLevelAndStatusOrderByGroupNoAsc(level, "ACTIVE"); // trả kết quả của grammarGroupRepository.findByLevelAndStatusOrderByGroupNoAsc()
+        validateLevel(level); // gọi hàm validateLevel() → GrammarGroupService.validateLevel() dòng 233
+        return grammarGroupRepository.findByLevelAndStatusOrderByGroupNoAsc(level, "ACTIVE"); // trả kết quả của grammarGroupRepository.findByLevelAndStatusOrderByGroupNoAsc() → GrammarGroupRepository.findByLevelAndStatusOrderByGroupNoAsc() dòng 22
     }
 
     // ===== MỌI NHÓM ĐANG HIỂN THỊ =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<GrammarGroup> getActiveGroups() { // hàm getActiveGroups: lấy đang hoạt động nhóm (trả List<GrammarGroup>)
-        return grammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc().stream() // trả kết quả của grammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc()
+        return grammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc().stream() // trả kết quả của grammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc() → GrammarGroupRepository.findAllByOrderByLevelAscGroupNoAsc() dòng 26
                 .filter(g -> "ACTIVE".equalsIgnoreCase(g.getStatus())) // lọc phần tử
                 .toList(); // ra danh sách
     }
@@ -83,14 +88,14 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
     @Transactional
     public GrammarGroup saveGroup(GrammarGroupForm form) { // hàm saveGroup: lưu nhóm (trả GrammarGroup)
         // Kiểm tra form (validateForm bên dưới)
-        validateForm(form);
+        validateForm(form); // → GrammarGroupService.validateForm() dòng 194
 
         // Cấp
         Short level = form.getLevel();
         // Tên (cắt khoảng trắng)
         String name = form.getNameVi().trim();
         // Các nhóm cùng cấp
-        List<GrammarGroup> sameLevel = grammarGroupRepository.findByLevelOrderByGroupNoAsc(level);
+        List<GrammarGroup> sameLevel = grammarGroupRepository.findByLevelOrderByGroupNoAsc(level); // → GrammarGroupRepository.findByLevelOrderByGroupNoAsc() dòng 19
 
         // Chỉ chống trùng tên trong cùng cấp TOPIK; cấp khác được phép trùng tên.
         boolean duplicateName = sameLevel.stream().anyMatch(g ->
@@ -109,7 +114,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
             // Tạo mới: gán cấp và số nhóm nhỏ nhất còn trống (nextFreeGroupNo bên dưới)
             group = new GrammarGroup();
             group.setLevel(level); // gọi group.setLevel()
-            group.setGroupNo(nextFreeGroupNo(sameLevel)); // gọi group.setGroupNo()
+            group.setGroupNo(nextFreeGroupNo(sameLevel)); // gọi group.setGroupNo() → GrammarGroupService.nextFreeGroupNo() dòng 215
         } else { // trường hợp còn lại
             // Sửa: đọc nhóm cũ
             group = grammarGroupRepository.findById(form.getId())
@@ -132,7 +137,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
         GrammarGroup saved = grammarGroupRepository.save(group);
         grammarGroupRepository.flush(); // gọi grammarGroupRepository.flush()
         // Báo SSE "GRAMMAR_GROUP_CHANGED" cho các tab khác
-        broadcast("GRAMMAR_GROUP_CHANGED", Map.of(
+        broadcast("GRAMMAR_GROUP_CHANGED", Map.of( // → GrammarGroupService.broadcast() dòng 166
                 "actionType", form.getId() == null ? "CREATE" : "UPDATE", // tiếp chuỗi của dòng trên
                 "id", saved.getId(), "level", saved.getLevel(), "groupNo", saved.getGroupNo(), // tiếp chuỗi của dòng trên
                 "name", saved.getNameVi(), "active", "ACTIVE".equalsIgnoreCase(saved.getStatus()))); // tiếp chuỗi của dòng trên
@@ -144,21 +149,22 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
     @Transactional
     public GrammarGroup toggleStatus(Integer id, boolean active) { // hàm toggleStatus: bật/tắt trạng thái (trả GrammarGroup)
         // Đọc nhóm (getGroupById bên dưới)
-        GrammarGroup group = getGroupById(id);
+        GrammarGroup group = getGroupById(id); // → GrammarGroupService.getGroupById() dòng 244
         // Đặt trạng thái mới
         group.setStatus(active ? "ACTIVE" : "HIDDEN");
         GrammarGroup saved = grammarGroupRepository.save(group); // saved = kết quả grammarGroupRepository.save()
         grammarGroupRepository.flush(); // gọi grammarGroupRepository.flush()
         // Báo SSE
-        broadcast("GRAMMAR_GROUP_CHANGED", Map.of(
+        broadcast("GRAMMAR_GROUP_CHANGED", Map.of( // → GrammarGroupService.broadcast() dòng 166
                 "actionType", "TOGGLE", "id", saved.getId(), "level", saved.getLevel(), // tiếp chuỗi của dòng trên
                 "name", saved.getNameVi(), "active", active)); // tiếp chuỗi của dòng trên
         return saved; // trả saved
     }
 
     // Hàm phụ: gửi sự kiện qua VocabularySyncService.broadcast() nếu có
+    // [Luồng] Gọi từ: GrammarGroupService.saveGroup() dòng 140, GrammarGroupService.toggleStatus() dòng 158
     private void broadcast(String action, Map<String, Object> payload) {
-        if (syncService != null) syncService.broadcast(action, payload); // nếu syncService có giá trị
+        if (syncService != null) syncService.broadcast(action, payload); // nếu syncService có giá trị → VocabularySyncService.broadcast() dòng 80
     }
 
     // ===== XÓA NHÓM =====
@@ -184,6 +190,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
     }
 
     // Hàm phụ: kiểm tra form (bắt buộc, cấp 1..6, tên ≤ 100 ký tự)
+    // [Luồng] Gọi từ: GrammarGroupService.saveGroup() dòng 91
     private void validateForm(GrammarGroupForm form) {
         if (form == null) { // nếu form chưa có
             throw new IllegalArgumentException( // báo lỗi
@@ -191,7 +198,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
             );
         }
 
-        validateLevel(form.getLevel()); // gọi form.getLevel()
+        validateLevel(form.getLevel()); // gọi form.getLevel() → GrammarGroupService.validateLevel() dòng 233
 
         if (form.getNameVi() == null // nếu form.getNameVi() chưa có
                 || form.getNameVi().isBlank() // tiếp biểu thức của dòng trên
@@ -204,6 +211,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
 
     // Số nhóm không còn nhập tay: lấy số nhỏ nhất còn trống. DB giới hạn 1..14 (CK_grammar_groups_no)
     // và duy nhất theo (level, group_no) (UQ_grammar_groups).
+    // [Luồng] Gọi từ: GrammarGroupService.saveGroup() dòng 117
     private static short nextFreeGroupNo(List<GrammarGroup> sameLevel) {
         // Các số đã dùng
         java.util.Set<Short> used = new java.util.HashSet<>();
@@ -221,6 +229,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
     private static final short MAX_GROUP_NO = 14;
 
     // Hàm phụ: cấp phải trong 1..6
+    // [Luồng] Gọi từ: GrammarGroupService.getGroupsByLevel() dòng 62, GrammarGroupService.getActiveGroupsByLevel() dòng 73, GrammarGroupService.validateForm() dòng 201
     private void validateLevel(Short level) {
         if (level == null || level < 1 || level > 6) { // nếu level chưa có hoặc level < 1 hoặc level > 6
             throw new IllegalArgumentException( // báo lỗi
@@ -230,6 +239,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
     }
     // ===== CHI TIẾT NHÓM THEO ID =====
     // Lấy chi tiết nhóm ngữ pháp theo ID (id không hợp lệ / không có -> IllegalArgumentException)
+    // [Luồng] Gọi từ: GrammarGroupService.toggleStatus() dòng 152, ContentPortalController.deleteGrammarType() dòng 573, ContentPortalController.confirmGrammarImport() dòng 705, ContentPortalController.checkDeleteGrammarType() dòng 857, TheoryController.grammarListByGroup() dòng 436
     @Transactional(readOnly = true)
     public GrammarGroup getGroupById(Integer id) { // hàm getGroupById: lấy nhóm theo id (trả GrammarGroup)
         if (id == null || id <= 0) { // nếu id chưa có hoặc id <= 0

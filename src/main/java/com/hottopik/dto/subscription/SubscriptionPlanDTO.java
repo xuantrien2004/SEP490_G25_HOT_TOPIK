@@ -42,7 +42,7 @@ public record SubscriptionPlanDTO( // record bất biến
 
 
     public String getPriceText() { // getter priceText
-        return price != null && price == 0 ? "0đ" : PaymentAmountUtil.format(price); // Free -> "0đ", còn lại định dạng tiền
+        return price != null && price == 0 ? "0đ" : PaymentAmountUtil.format(price); // Free -> "0đ", còn lại định dạng tiền → PaymentAmountUtil.format() dòng 36
     }
 
     public String getDurationText() { // getter durationText
@@ -52,10 +52,10 @@ public record SubscriptionPlanDTO( // record bất biến
     // Giá quy đổi theo tháng (30 ngày) để học viên dễ so sánh.
     public String getMonthlyPriceText() { // getter monthlyPriceText
         if (price == null || durationDays == null || durationDays <= 0 || price == 0) return null; // thiếu dữ liệu -> null
-        return PaymentAmountUtil.format(Math.round(price * 30.0 / durationDays)) + "/tháng"; // giá / số ngày x 30
+        return PaymentAmountUtil.format(Math.round(price * 30.0 / durationDays)) + "/tháng"; // giá / số ngày x 30 → PaymentAmountUtil.format() dòng 36
     }
 
     public String getUpdatedAtText() { // getter updatedAtText
-        return PaymentDateTimeUtil.display(updatedAt); // định dạng ngày sửa
+        return PaymentDateTimeUtil.display(updatedAt); // định dạng ngày sửa → PaymentDateTimeUtil.display() dòng 49
     }
 }

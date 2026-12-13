@@ -1,16 +1,31 @@
+<!--/* ===== [Luồng] templates/fragments/goal-span.html =====
+  File fragment (mảnh giao diện dùng chung): fields. Được chèn vào: placement/declare, placement/goal, roadmap/adjust, roadmap/create. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
+<!--/* [Luồng] định nghĩa fragment "fields" */-->
+<!--/* [Luồng] được chèn ở: placement/declare, placement/goal, roadmap/adjust, roadmap/create */-->
 <div th:fragment="fields">
+    <!--/* [Luồng] th:data-start dữ liệu: spanStart ← Model của trang chèn fragment này */-->
+    <!--/* [Luồng] th:data-live dữ liệu: liveSpan ← Model của trang chèn fragment này */-->
     <div id="goalSpan" th:data-start="${spanStart}" th:data-live="${liveSpan}">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <span class="fw-bold">Học trong bao lâu</span>
+            <!--/* [Luồng] th:text hiển thị: goalDays ← Model của trang chèn fragment này */-->
             <span class="badge text-bg-light border" id="goalSpanNote" th:text="${goalDays} + ' ngày'">90 ngày</span>
         </div>
         <div class="row g-2 mb-3" id="dayMarks">
+            <!--/* [Luồng] th:each lặp qua: dayMarks ← Model của trang chèn fragment này */-->
             <div class="col-6 col-md-3" th:each="mark : ${dayMarks}">
+                <!--/* [Luồng] th:classappend thêm class theo: mark.days ← phần tử của ${dayMarks} (th:each) | goalDays ← Model của trang chèn fragment này */-->
+                <!--/* [Luồng] th:data-days dữ liệu: mark.days ← phần tử của ${dayMarks} (th:each) */-->
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: mark.days ← phần tử của ${dayMarks} (th:each) */-->
                 <button type="button" class="span-choice"
                         th:classappend="${mark.days == goalDays} ? 'is-on'"
                         th:data-days="${mark.days}"
                         th:attr="onclick=|setGoalDays(${mark.days})|">
+                    <!--/* [Luồng] th:text hiển thị: mark.label ← phần tử của ${dayMarks} (th:each) */-->
                     <span th:text="${mark.label}">3 tháng</span>
+                    <!--/* [Luồng] th:text hiển thị: mark.days ← phần tử của ${dayMarks} (th:each) */-->
                     <small th:text="${mark.days} + ' ngày'">90 ngày</small>
                 </button>
             </div>
@@ -18,6 +33,8 @@
         <div class="row g-3">
             <div class="col-sm-4">
                 <label class="fw-bold" for="goalDays">Số ngày
+                    <!--/* [Luồng] th:attr gắn thuộc tính theo: minDays ← Model của trang chèn fragment này | maxDays ← Model của trang chèn fragment này */-->
+                    <!--/* [Luồng] th:value giá trị: goalDays ← Model của trang chèn fragment này */-->
                     <input id="goalDays" class="form-control mt-1" type="text" inputmode="numeric"
                            name="days" required autocomplete="off" pattern="[0-9]*"
                            th:attr="data-min=${minDays},data-max=${maxDays}" th:value="${goalDays}">
@@ -25,11 +42,15 @@
             </div>
             <div class="col-sm-8">
                 <label class="fw-bold" for="goalDate">Ngày muốn đạt
+                    <!--/* [Luồng] th:min min: earliest ← Model của trang chèn fragment này */-->
+                    <!--/* [Luồng] th:max max: latest ← Model của trang chèn fragment này */-->
+                    <!--/* [Luồng] th:value giá trị: goalDate ← Model của trang chèn fragment này */-->
                     <input id="goalDate" class="form-control mt-1" type="date" name="date" required
                            th:min="${earliest}" th:max="${latest}" th:value="${goalDate}">
                 </label>
             </div>
         </div>
+        <!--/* [Luồng] th:unless ẩn khi: hideSpanHint ← Model của trang chèn fragment này */-->
         <p class="text-muted small mt-2 mb-0" th:unless="${hideSpanHint}">Từ 31 đến 200 ngày. Xóa rồi gõ số mới, lịch đổi khi số nằm trong khoảng. Chọn lịch thì số ngày đổi theo.</p>
     </div>
     <style>

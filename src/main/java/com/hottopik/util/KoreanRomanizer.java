@@ -17,6 +17,7 @@ public class KoreanRomanizer { // class tiện ích
     };
 
     // ===== PHIÊN ÂM 1 CHUỖI =====
+    // [Luồng] Gọi từ: ContentVocabularyController.saveVocabulary() dòng 492, VocabularyService.addSampleInMemory() dòng 369, VocabularyService.saveOrUpdate() dòng 798, VocabularyService.bulkCreateEntities() dòng 1112, VocabularyService.importTopicsAndVocabularies() dòng 1479
     public static String romanize(String korean) { // korean = chữ Hàn
         if (korean == null || korean.isEmpty()) return ""; // trống -> ""
         StringBuilder sb = new StringBuilder(); // kết quả

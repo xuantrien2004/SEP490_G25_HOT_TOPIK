@@ -35,6 +35,7 @@ public class LearnerHanjaController { // khai báo class LearnerHanjaController
     private final HanjaService hanjaService;
 
     // Spring tiêm HanjaService vào constructor
+    // [Luồng] Constructor: Spring tự tạo bean LearnerHanjaController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired
     public LearnerHanjaController(HanjaService hanjaService) { // constructor LearnerHanjaController
         // Gán service Hán Việt
@@ -50,7 +51,7 @@ public class LearnerHanjaController { // khai báo class LearnerHanjaController
     public ResponseEntity<List<HanjaRootDTO>> getActiveRoots( // hàm getActiveRoots: lấy đang hoạt động Roots (trả ResponseEntity<List<HanjaRoot…)
             @RequestParam(value = "query", required = false) String query) { // query = tham số query / form (không bắt buộc)
         // Gọi HanjaService.getActiveHanjaRoots(): lấy các gốc trạng thái ACTIVE, lọc theo từ khóa nếu có
-        List<HanjaRootDTO> roots = hanjaService.getActiveHanjaRoots(query);
+        List<HanjaRootDTO> roots = hanjaService.getActiveHanjaRoots(query); // → HanjaServiceImpl.getActiveHanjaRoots() dòng 1131
         // Trả HTTP 200 kèm danh sách gốc dạng JSON
         return ResponseEntity.ok(roots);
     }
@@ -63,7 +64,7 @@ public class LearnerHanjaController { // khai báo class LearnerHanjaController
     @ResponseBody
     public ResponseEntity<?> getRootDetail(@PathVariable("id") Integer id) { // hàm getRootDetail: lấy gốc chi tiết (trả ResponseEntity<?>)
         // Gọi HanjaService.getHanjaRootById(): nạp gốc theo id kèm danh sách từ
-        HanjaRootDTO dto = hanjaService.getHanjaRootById(id);
+        HanjaRootDTO dto = hanjaService.getHanjaRootById(id); // → HanjaServiceImpl.getHanjaRootById() dòng 78
         // Không có gốc hoặc gốc chưa ACTIVE thì học viên không được xem
         if (dto == null || !"ACTIVE".equalsIgnoreCase(dto.getStatus())) {
             // Trả HTTP 404
@@ -76,7 +77,7 @@ public class LearnerHanjaController { // khai báo class LearnerHanjaController
     // ===== CÂU HỎI QUIZ "ĐOÁN NGHĨA TỪ MỚI" =====
     // URL: GET /api/learner/hanja/quiz?count=10
     // Gọi từ: chế độ "Đoán nghĩa từ mới" trong theory/hanja.html (fetch '/api/learner/hanja/quiz?count=')
-    @GetMapping("/quiz")
+    @GetMapping("/quiz") // ← gọi từ: templates/theory/hanja.html dòng 1273
     // Trả JSON
     @ResponseBody
     public ResponseEntity<List<HanjaQuizQuestionDTO>> getQuizQuestions( // hàm getQuizQuestions: lấy trắc nghiệm câu hỏi (trả ResponseEntity<List<HanjaQuiz…)
@@ -84,7 +85,7 @@ public class LearnerHanjaController { // khai báo class LearnerHanjaController
         // Ép số câu yêu cầu vào khoảng 5..30 để tránh request quá lớn hoặc quá nhỏ
         int safeCount = Math.max(5, Math.min(30, count));
         // Gọi HanjaService.getRandomQuizQuestions(): tạo ngẫu nhiên tối đa safeCount câu (có thể ít hơn nếu dữ liệu chưa đủ)
-        List<HanjaQuizQuestionDTO> questions = hanjaService.getRandomQuizQuestions(safeCount);
+        List<HanjaQuizQuestionDTO> questions = hanjaService.getRandomQuizQuestions(safeCount); // → HanjaServiceImpl.getRandomQuizQuestions() dòng 1146
         // Trả HTTP 200 kèm danh sách câu hỏi
         return ResponseEntity.ok(questions);
     }
@@ -96,6 +97,6 @@ public class LearnerHanjaController { // khai báo class LearnerHanjaController
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getStats() { // hàm getStats: lấy thống kê (trả ResponseEntity<Map<String, Ob…)
         // Gọi HanjaService.getLearnerStats(): số gốc, số từ... rồi trả HTTP 200
-        return ResponseEntity.ok(hanjaService.getLearnerStats());
+        return ResponseEntity.ok(hanjaService.getLearnerStats()); // → HanjaServiceImpl.getLearnerStats() dòng 1230
     }
 }

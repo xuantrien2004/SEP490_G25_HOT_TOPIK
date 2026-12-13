@@ -17,16 +17,18 @@ public class QuestionTemplateSeeder implements ApplicationRunner { // Spring g�
     private final QuestionTemplateRepository templates; // Repository khuôn
 
     // Constructor: Spring tiêm repository
+    // [Luồng] Constructor: Spring tự tạo bean QuestionTemplateSeeder và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public QuestionTemplateSeeder(QuestionTemplateRepository templates) {
         this.templates = templates; // Gán
     }
 
     // ===== CHẠY KHI KHỞI ĐỘNG =====
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Override
     @Transactional // chạy trong giao dịch DB
     public void run(ApplicationArguments args) { // 1 transaction
-        for (QuestionTemplateCatalog.Seed seed : QuestionTemplateCatalog.all()) { // Duyệt khuôn định nghĩa trong code
-            QuestionTemplate row = templates.findByCode(seed.code()).orElse(null); // Tìm khuôn đã có theo mã
+        for (QuestionTemplateCatalog.Seed seed : QuestionTemplateCatalog.all()) { // Duyệt khuôn định nghĩa trong code → QuestionTemplateCatalog.all() dòng 133
+            QuestionTemplate row = templates.findByCode(seed.code()).orElse(null); // Tìm khuôn đã có theo mã → QuestionTemplateRepository.findByCode() dòng 16
             if (row != null && row.isCustomized()) continue; // Đã bị sửa tay -> giữ nguyên
             if (row == null) { // Chưa có -> tạo mới
                 row = new QuestionTemplate(); // Entity mới
@@ -36,13 +38,14 @@ public class QuestionTemplateSeeder implements ApplicationRunner { // Spring g�
                 row.setCustomized(false); // Chưa sửa tay
                 row.setVersion(1); // Phiên bản 1
             }
-            apply(row, seed); // Hàm phụ apply(): chép cấu hình từ seed vào entity
+            apply(row, seed); // Hàm phụ apply(): chép cấu hình từ seed vào entity → QuestionTemplateSeeder.apply() dòng 49
             row.setUpdatedBy("Hệ thống"); // Người cập nhật
             templates.save(row); // Lưu DB
         }
     }
 
     // Hàm phụ: chép toàn bộ cấu hình khuôn (dạng hiển thị, tài nguyên, số lựa chọn, cách chấm...) từ seed vào entity
+    // [Luồng] Gọi từ: QuestionTemplateSeeder.run() dòng 41
     static void apply(QuestionTemplate row, QuestionTemplateCatalog.Seed seed) {
         row.setName(seed.name()); // Tên
         row.setDescription(seed.description()); // Mô tả

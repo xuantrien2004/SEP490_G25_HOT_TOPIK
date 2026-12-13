@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/writing-criteria.html =====
+  File fragment (mảnh giao diện dùng chung): box. Được chèn vào: exam/index, practice/prepare. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+<!--
+  Khung "Tiêu chí chấm kỹ năng Viết" cho học viên (dữ liệu bảng writing_criteria do Content Manager quản lý).
+  Dùng ở: practice/prepare.html (1 câu theo dạng II-V1..II-V4, bọc trong .wcl-compact: lưới thẻ gọn, mở 1 thẻ mỗi lần)
+  và exam/index.html (câu 51–54, có nút chọn câu).
+  groups: List<WritingCriterionService.Group> (nhóm questionNo = 0 là quy tắc chung, gắn vào câu 53/54)
+  title: tiêu đề khung; expanded: true = mở sẵn các tiêu chí tính điểm
+-->
+<!--/* [Luồng] định nghĩa fragment "box" */-->
+<!--/* [Luồng] được chèn ở: exam/index, practice/prepare */-->
+<!--/* [Luồng] th:with khai báo biến: groups ← tham số fragment (trang chèn truyền vào) | questionNo ← Model của trang chèn fragment này */-->
+<div th:fragment="box(groups, title, expanded)" class="wcl-box"
+     th:with="mains=${groups.?[questionNo() != 0]}, commons=${groups.?[questionNo() == 0]}">
+
+    <div class="wcl-head">
+        <!--/* [Luồng] th:text hiển thị: title ← tham số fragment (trang chèn truyền vào) */-->
+        <h3 th:text="${'📋 ' + title}">📋 Tiêu chí chấm kỹ năng Viết</h3>
+        <span class="wcl-sub">Barem AI dùng khi chấm bài. Bấm vào từng tiêu chí để xem chi tiết.</span>
+    </div>
+
+    <!-- Nút chọn câu (chỉ hiện khi có nhiều câu) -->
+    <!--/* [Luồng] th:if chỉ hiện khi: mains ← biến th:with = ${groups.?[questionNo() != 0]} */-->
+    <div class="wcl-pills" th:if="${#lists.size(mains) > 1}" role="tablist">
+        <!--/* [Luồng] th:each lặp qua: mains ← biến th:with = ${groups.?[questionNo() != 0]} */-->
+        <!--/* [Luồng] th:classappend thêm class theo: st.first ← trạng thái vòng lặp của g (index/count) */-->
+        <!--/* [Luồng] th:attr gắn thuộc tính theo: g.questionNo ← phần tử của ${mains} (th:each) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
+        <!--/* [Luồng] th:text hiển thị: g.questionNo ← phần tử của ${mains} (th:each) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
+        <button type="button" th:each="g, st : ${mains}" class="wcl-pill" th:classappend="${st.first} ? 'active'"
+                th:attr="data-q=${g.questionNo()}" onclick="wclSwitch(this)" th:text="${'Câu ' + g.questionNo()}">Câu 51</button>
+    </div>
+
+    <!-- Mỗi câu một khung -->
+    <!--/* [Luồng] th:each lặp qua: mains ← biến th:with = ${groups.?[questionNo() != 0]} */-->
+    <!--/* [Luồng] th:attr gắn thuộc tính theo: g.questionNo ← phần tử của ${mains} (th:each) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
+    <!--/* [Luồng] th:style style theo: st.first ← trạng thái vòng lặp của g (index/count) */-->
+    <div th:each="g, st : ${mains}" class="wcl-panel" th:attr="data-q=${g.questionNo()}" th:style="${st.first} ? '' : 'display: none;'">
+        <div class="wcl-total">
+            <!--/* [Luồng] th:text hiển thị: g.questionNo ← phần tử của ${mains} (th:each) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
+            <span th:text="${'Câu ' + g.questionNo()}">Câu 51</span>
+            <!--/* [Luồng] th:text hiển thị: g.maxScore ← phần tử của ${mains} (th:each) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+            <b th:text="${'Tổng ' + g.maxScore() + ' điểm'}">Tổng 10 điểm</b>
+        </div>
+
+        <!-- Thanh tỷ trọng điểm các tiêu chí -->
+        <!--/* [Luồng] th:if chỉ hiện khi: g.scoredTotal ← phần tử của ${mains} (th:each) */-->
+        <div class="wcl-bar" th:if="${g.scoredTotal() > 0}">
+            <!--/* [Luồng] th:each lặp qua: g.scored ← phần tử của ${mains} (th:each) */-->
+            <!--/* [Luồng] th:class class theo: cs.index ← trạng thái vòng lặp của c (index/count) */-->
+            <!--/* [Luồng] th:style style theo: c.maxScore ← phần tử của ${cg.notes()} (th:each) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … | g.scoredTotal ← phần tử của ${mains} (th:each) */-->
+            <!--/* [Luồng] th:title tooltip: c.title ← phần tử của ${cg.notes()} (th:each) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … | c.maxScore ← phần tử của ${cg.notes()} (th:each) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+            <span th:each="c, cs : ${g.scored()}" th:class="${'seg s' + (cs.index % 4)}"
+                  th:style="${'width: ' + (c.maxScore * 100.0 / g.scoredTotal()) + '%;'}"
+                  th:title="${c.title + ': ' + c.maxScore + ' điểm'}"></span>
+        </div>
+
+        <!--/* [Luồng] th:if chỉ hiện khi: g.isEmpty ← phần tử của ${mains} (th:each) */-->
+        <div th:if="${g.isEmpty()}" class="wcl-empty">Chưa có tiêu chí cho câu này.</div>
+
+        <!-- Tiêu chí tính điểm -->
+        <!--/* [Luồng] th:each lặp qua: g.scored ← phần tử của ${mains} (th:each) */-->
+        <!--/* [Luồng] th:open open: expanded ← tham số fragment (trang chèn truyền vào) */-->
+        <details th:each="c, cs : ${g.scored()}" class="wcl-item scored" th:open="${expanded}">
+            <summary>
+                <!--/* [Luồng] th:classappend thêm class theo: cs.index ← trạng thái vòng lặp của c (index/count) */-->
+                <span class="wcl-dot" th:classappend="${'s' + (cs.index % 4)}"></span>
+                <!--/* [Luồng] th:text hiển thị: c.title ← phần tử của ${cg.notes()} (th:each) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+                <span class="wcl-name" th:text="${c.title}">Chỗ trống ㉠</span>
+                <!--/* [Luồng] th:text hiển thị: c.maxScore ← phần tử của ${cg.notes()} (th:each) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+                <span class="wcl-score" th:text="${c.maxScore + 'đ'}">5đ</span>
+            </summary>
+            <!--/* [Luồng] th:text hiển thị: c.content ← phần tử của ${cg.notes()} (th:each) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
+            <div class="wcl-text" th:text="${c.content}">Nội dung</div>
+        </details>
+
+        <!-- Hướng dẫn / lưu ý -->
+        <!--/* [Luồng] th:each lặp qua: g.notes ← phần tử của ${mains} (th:each) — notes được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 234, GrammarExcelService.buildGrammarForm() dòng 645 … */-->
+        <details th:each="c : ${g.notes()}" class="wcl-item note">
+            <!--/* [Luồng] th:text hiển thị: c.title ← phần tử của ${cg.notes()} (th:each) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+            <summary><span class="wcl-icon">💡</span><span class="wcl-name" th:text="${c.title}">Cách chuẩn bị</span></summary>
+            <!--/* [Luồng] th:text hiển thị: c.content ← phần tử của ${cg.notes()} (th:each) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
+            <div class="wcl-text" th:text="${c.content}">Nội dung</div>
+        </details>
+
+        <!-- Quy tắc chung câu 53–54 -->
+        <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${mains} (th:each) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
+        <th:block th:if="${g.questionNo() >= 53}">
+            <!--/* [Luồng] th:each lặp qua: commons ← biến th:with = ${groups.?[questionNo() == 0]} */-->
+            <th:block th:each="cg : ${commons}">
+                <!--/* [Luồng] th:each lặp qua: cg.notes ← phần tử của ${commons} (th:each) — notes được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 234, GrammarExcelService.buildGrammarForm() dòng 645 … */-->
+                <details th:each="c : ${cg.notes()}" class="wcl-item rule">
+                    <!--/* [Luồng] th:text hiển thị: c.title ← phần tử của ${cg.notes()} (th:each) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+                    <summary><span class="wcl-icon">📐</span><span class="wcl-name" th:text="${c.title}">Quy tắc giấy kẻ ô</span></summary>
+                    <!--/* [Luồng] th:text hiển thị: c.content ← phần tử của ${cg.notes()} (th:each) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
+                    <div class="wcl-text" th:text="${c.content}">Nội dung</div>
+                </details>
+            </th:block>
+        </th:block>
+    </div>
+
+    <style>
+    .wcl-box { background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 20px; padding: 20px 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); display: flex; flex-direction: column; gap: 12px; }
+    .wcl-head h3 { margin: 0; font-family: var(--font-heading); font-size: 17px; font-weight: 800; color: #24363D; }
+    .wcl-sub { display: block; margin-top: 4px; font-size: 12px; color: #53646C; line-height: 1.5; }
+    .wcl-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #F1EEE6; padding: 4px; border-radius: 12px; }
+    .wcl-pill { border: 0; background: transparent; border-radius: 9px; padding: 7px 0; font-size: 13px; font-weight: 800; color: #53646C; cursor: pointer; }
+    .wcl-pill.active { background: #24363D; color: #FFFFFF; }
+    .wcl-panel { display: flex; flex-direction: column; gap: 8px; }
+    .wcl-total { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #53646C; font-weight: 700; }
+    .wcl-total b { color: #2E7D67; font-size: 14px; }
+    .wcl-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #F1EEE6; }
+    .wcl-bar .seg { height: 100%; }
+    .wcl-bar .s0, .wcl-dot.s0 { background: #2E7D67; } .wcl-bar .s1, .wcl-dot.s1 { background: #2F5F7D; }
+    .wcl-bar .s2, .wcl-dot.s2 { background: #F5A623; } .wcl-bar .s3, .wcl-dot.s3 { background: #9C4A2E; }
+    .wcl-item { border: 1.5px solid #EEE9DD; border-radius: 14px; background: #FCFBF8; }
+    .wcl-item[open] { background: #FFFFFF; border-color: #C1E4D2; }
+    .wcl-item.note[open] { border-color: #FDE68A; } .wcl-item.rule[open] { border-color: #BFD3E2; }
+    .wcl-item summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13.5px; font-weight: 800; color: #24363D; }
+    .wcl-item summary::-webkit-details-marker { display: none; }
+    .wcl-item summary::after { content: '▾'; margin-left: auto; color: #8C9BA2; font-size: 12px; transition: transform .15s ease; }
+    .wcl-item[open] summary::after { transform: rotate(180deg); }
+    .wcl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .wcl-name { flex: 1; min-width: 0; }
+    .wcl-score { background: #E6F4EA; color: #137333; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+    .wcl-text { padding: 0 14px 12px; font-size: 13px; line-height: 1.65; color: #3A4A50; white-space: pre-line; }
+    .wcl-empty { font-size: 13px; color: #8C9BA2; padding: 8px 0; }
+    /* Bản gọn (.wcl-compact, trang chuẩn bị luyện Viết): tiêu chí xếp lưới thẻ, thẻ đang mở trải hết hàng */
+    .wcl-compact .wcl-box { padding: 16px 18px; gap: 10px; }
+    .wcl-compact .wcl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .wcl-compact .wcl-sub { margin-top: 0; }
+    .wcl-compact .wcl-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-items: start; }
+    .wcl-compact .wcl-total, .wcl-compact .wcl-bar, .wcl-compact .wcl-empty { grid-column: 1 / -1; }
+    .wcl-compact .wcl-item summary { padding: 9px 11px; font-size: 13px; }
+    .wcl-compact .wcl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wcl-compact .wcl-item[open] { grid-column: 1 / -1; }
+    .wcl-compact .wcl-item[open] .wcl-name { white-space: normal; }
+    .wcl-compact .wcl-text { max-height: 240px; overflow-y: auto; }
+    </style>
+    <script>
+    // Chuyển câu trong khung tiêu chí (chỉ tác động trong khung chứa nút được bấm)
+    function wclSwitch(btn) {
+        const box = btn.closest('.wcl-box');
+        box.querySelectorAll('.wcl-pill').forEach(p => p.classList.toggle('active', p === btn));
+        box.querySelectorAll('.wcl-panel').forEach(p => p.style.display = p.dataset.q === btn.dataset.q ? '' : 'none');
+    }
+    // Bản gọn: mở 1 tiêu chí thì đóng các tiêu chí khác cùng khung (sự kiện toggle không nổi bọt nên bắt ở pha capture)
+    if (!window.wclAccordionReady) {
+        window.wclAccordionReady = true;
+        document.addEventListener('toggle', e => {
+            const d = e.target;
+            if (!(d instanceof HTMLDetailsElement) || !d.open || !d.closest('.wcl-compact')) return;
+            d.closest('.wcl-panel').querySelectorAll('details[open]').forEach(o => { if (o !== d) o.open = false; });
+        }, true);
+    }
+    </script>
+</div>
+</body>
+</html>

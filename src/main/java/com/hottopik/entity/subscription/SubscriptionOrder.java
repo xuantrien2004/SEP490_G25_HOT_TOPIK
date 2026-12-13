@@ -99,13 +99,13 @@ public class SubscriptionOrder { // khai báo entity
 
     @PrePersist // JPA tự gọi trước khi INSERT
     void onCreate() { // gán giá trị mặc định trước khi INSERT
-        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ
+        createdAt = PaymentDateTimeUtil.now(); // thời điểm tạo = bây giờ → PaymentDateTimeUtil.now() dòng 23
         updatedAt = createdAt; // thời điểm sửa = thời điểm tạo
     }
 
     @PreUpdate // JPA tự gọi trước khi UPDATE
     void onUpdate() { // cập nhật thời điểm sửa trước khi UPDATE
-        updatedAt = PaymentDateTimeUtil.now(); // thời điểm sửa = bây giờ
+        updatedAt = PaymentDateTimeUtil.now(); // thời điểm sửa = bây giờ → PaymentDateTimeUtil.now() dòng 23
     }
 
     // ===== ĐƠN ĐANG CHỜ THANH TOÁN? =====
@@ -120,8 +120,8 @@ public class SubscriptionOrder { // khai báo entity
 
     // ---- Hiển thị (không ánh xạ cột)
     public String getTotalAmountText() { return com.hottopik.util.PaymentAmountUtil.format(totalAmount); } // tổng tiền dạng chữ
-    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng chữ
-    public String getExpiresAtText() { return PaymentDateTimeUtil.display(expiresAt); } // hạn thanh toán dạng chữ
-    public String getPaidAtText() { return PaymentDateTimeUtil.display(paidAt); } // ngày trả dạng chữ
-    public String getRefundedAtText() { return PaymentDateTimeUtil.display(refundedAt); } // ngày hoàn tiền dạng chữ
+    public String getCreatedAtText() { return PaymentDateTimeUtil.display(createdAt); } // ngày tạo dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getExpiresAtText() { return PaymentDateTimeUtil.display(expiresAt); } // hạn thanh toán dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getPaidAtText() { return PaymentDateTimeUtil.display(paidAt); } // ngày trả dạng chữ → PaymentDateTimeUtil.display() dòng 49
+    public String getRefundedAtText() { return PaymentDateTimeUtil.display(refundedAt); } // ngày hoàn tiền dạng chữ → PaymentDateTimeUtil.display() dòng 49
 }

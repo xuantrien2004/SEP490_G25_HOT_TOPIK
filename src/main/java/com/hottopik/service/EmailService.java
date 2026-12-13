@@ -39,6 +39,7 @@ public class EmailService { // khai báo class EmailService
     private String fromEmail; // email từ
 
     // Constructor: mailSender có thể không có (required = false)
+    // [Luồng] Constructor: Spring tự tạo bean EmailService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired(required = false)
     public EmailService(JavaMailSender mailSender) { // constructor EmailService
         this.mailSender = mailSender; // gán mailSender do Spring truyền vào
@@ -46,12 +47,13 @@ public class EmailService { // khai báo class EmailService
 
     // ===== GỬI OTP ĐĂNG KÝ =====
     // Gửi Email OTP Đăng ký tài khoản (Chạy Async không làm đơ giao diện người dùng)
+    // [Luồng] Gọi từ: UserService.registerStudent() dòng 378, UserService.resendRegistrationOtp() dòng 549
     @Async
     public void sendRegistrationOtp(String toEmail, String displayName, String otpCode) { // hàm sendRegistrationOtp: gửi Registration Otp
         // Tiêu đề email kèm mã OTP
         String subject = "[HOT TOPIK] Mã OTP kích hoạt tài khoản học tập: " + otpCode;
         // Nội dung HTML (buildOtpHtml bên dưới)
-        String htmlContent = buildOtpHtml(
+        String htmlContent = buildOtpHtml( // → EmailService.buildOtpHtml() dòng 123
                 displayName, // tiếp câu lệnh của dòng trên
                 "Chào mừng bạn đến với HOT TOPIK & Bé Ssak!", // tiếp chuỗi của dòng trên
                 "Cảm ơn bạn đã đăng ký tài khoản học tiếng Hàn. Vui lòng sử dụng mã OTP 6 số dưới đây để kích hoạt tài khoản của bạn:", // tiếp chuỗi của dòng trên
@@ -60,16 +62,17 @@ public class EmailService { // khai báo class EmailService
         );
 
         // Gửi (sendHtmlEmail bên dưới)
-        sendHtmlEmail(toEmail, subject, htmlContent, otpCode, "ĐĂNG KÝ");
+        sendHtmlEmail(toEmail, subject, htmlContent, otpCode, "ĐĂNG KÝ"); // → EmailService.sendHtmlEmail() dòng 89
     }
 
     // ===== GỬI OTP QUÊN MẬT KHẨU =====
+    // [Luồng] Gọi từ: UserService.sendPasswordResetOtp() dòng 597
     @Async
     public void sendForgotPasswordOtp(String toEmail, String displayName, String otpCode) { // hàm sendForgotPasswordOtp: gửi Forgot mật khẩu Otp
         // Tiêu đề
         String subject = "[HOT TOPIK] Mã OTP đặt lại mật khẩu của bạn: " + otpCode;
         // Nội dung HTML (không có tên -> "Bạn")
-        String htmlContent = buildOtpHtml(
+        String htmlContent = buildOtpHtml( // → EmailService.buildOtpHtml() dòng 123
                 displayName != null ? displayName : "Bạn", // tiếp câu lệnh của dòng trên
                 "Yêu cầu đặt lại mật khẩu tài khoản", // tiếp chuỗi của dòng trên
                 "Chúng tôi nhận được yêu cầu khôi phục mật khẩu cho tài khoản HOT TOPIK của bạn. Sử dụng mã OTP dưới đây để hoàn tất:", // tiếp chuỗi của dòng trên
@@ -78,10 +81,11 @@ public class EmailService { // khai báo class EmailService
         );
 
         // Gửi
-        sendHtmlEmail(toEmail, subject, htmlContent, otpCode, "QUÊN MẬT KHẨU");
+        sendHtmlEmail(toEmail, subject, htmlContent, otpCode, "QUÊN MẬT KHẨU"); // → EmailService.sendHtmlEmail() dòng 89
     }
 
     // Hàm phụ: in mã OTP ra log console để kiểm thử nhanh và gửi email HTML qua JavaMailSender.
+    // [Luồng] Gọi từ: EmailService.sendRegistrationOtp() dòng 65, EmailService.sendForgotPasswordOtp() dòng 84
     private void sendHtmlEmail(String toEmail, String subject, String htmlContent, String otpCode, String purpose) {
         // Luôn in mã OTP to rõ ràng ra Terminal để dev/test tức thì
         log.info("========================================================================");
@@ -115,6 +119,7 @@ public class EmailService { // khai báo class EmailService
 
     // Hàm phụ: tạo mẫu Email HTML theo thương hiệu Bé Ssak (Mầm cây):
     // tiêu đề, lời chào theo tên, đoạn giới thiệu, ô mã OTP, ghi chú, chân trang
+    // [Luồng] Gọi từ: EmailService.sendRegistrationOtp() dòng 56, EmailService.sendForgotPasswordOtp() dòng 75
     private String buildOtpHtml(String recipientName, String title, String intro, String otpCode, String note) {
         return "<!DOCTYPE html>" + // trả "<!DOCTYPE html>" +
                 "<html>" + // tiếp chuỗi của dòng trên

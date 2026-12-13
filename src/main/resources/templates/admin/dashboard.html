@@ -1,5 +1,15 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/admin/dashboard.html =====
+  Trang này được render khi trình duyệt gọi: AdminController.adminDashboard() dòng 58 [GET /admin] → controller trả về view "admin/dashboard" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← AdminController.adminDashboard() dòng 81 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại (navbar, tên Admin))
+  - pageTitle ← AdminController.adminDashboard() dòng 83 gán = "Cổng Quản trị viên (Administrator) · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  - staffUsers ← AdminController.adminDashboard() dòng 85 gán = UserService.getStaffUsers() dòng 807 (Danh sách nhân sự nội bộ)
+  - auditLogs ← AdminController.adminDashboard() dòng 87 gán = AdminSystemService.getAuditLogs() dòng 111 (Nhật ký kiểm toán hệ thống)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
@@ -10,6 +20,7 @@
         
         <!-- Sidebar Brand / Logo -->
         <div style="padding: 24px 24px 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /admin → AdminController.adminDashboard() dòng 58 */-->
             <a th:href="@{/admin}" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF;">
                 <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 21V11" stroke="#6CC49F" stroke-width="2.5" stroke-linecap="round"/>
@@ -27,13 +38,19 @@
         </div>
 
         <!-- User Profile Card -->
+        <!--/* [Luồng] liên kết: GET /admin/profile → AdminController.adminProfile() dòng 267 */-->
         <a th:href="@{/admin/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(255,255,255,0.06); border-radius: 16px; border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 12px; text-decoration: none; transition: background 0.15s ease;">
             <div style="width: 44px; height: 44px; border-radius: 22px; background: #2E7D67; color: #FFFFFF; font-family: var(--font-heading); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
                 <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+                <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                <!--/* [Luồng] th:src src: session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                 <img th:if="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+                <!--/* [Luồng] th:unless ẩn khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" do AdminController.adminDashboard() dòng 81 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại (navbar, tên Admin)) — fullName được gán ở AdminController.updateAdminProfile() dòng 340 */-->
                 <span th:unless="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${#strings.substring(currentUser.fullName, 0, 1)}">A</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
+                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở AdminController.updateAdminProfile() dòng 340 */-->
                 <span style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${currentUser.fullName}">Vũ Minh Quân</span>
                 <span style="font-size: 11px; color: #A9D9C0;">Hồ sơ Quản trị viên →</span>
             </div>
@@ -49,6 +66,7 @@
             <a href="javascript:void(0)" onclick="switchAdminTab('staff')" id="side-nav-staff" class="sidebar-item active">
                 <span style="font-size: 18px;">👥</span>
                 <span style="flex-grow: 1;">Quản lý Nhân sự</span>
+                <!--/* [Luồng] th:text hiển thị: staffUsers ← Model "staffUsers" do AdminController.adminDashboard() dòng 85 gán = UserService.getStaffUsers() dòng 807 (Danh sách nhân sự nội bộ) */-->
                 <span class="ssak-badge badge-mint" style="font-size: 11px; padding: 2px 7px;" th:text="${#lists.size(staffUsers)}">3</span>
             </a>
 
@@ -56,6 +74,7 @@
             <a href="javascript:void(0)" onclick="switchAdminTab('audit')" id="side-nav-audit" class="sidebar-item">
                 <span style="font-size: 18px;">📋</span>
                 <span style="flex-grow: 1;">Nhật ký Kiểm toán</span>
+                <!--/* [Luồng] th:text hiển thị: auditLogs ← Model "auditLogs" do AdminController.adminDashboard() dòng 87 gán = AdminSystemService.getAuditLogs() dòng 111 (Nhật ký kiểm toán hệ thống) */-->
                 <span class="ssak-badge badge-honey" style="font-size: 11px; padding: 2px 7px;" th:text="${#lists.size(auditLogs)}">4</span>
             </a>
 
@@ -63,6 +82,7 @@
 
         <!-- Sidebar Bottom Footer -->
         <div style="padding: 16px 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
             <a th:href="@{/logout}" class="sidebar-bottom-link logout">
                 <span>🚪</span>
                 <span>Đăng xuất hệ thống</span>
@@ -108,6 +128,7 @@
                     </div>
                     <div>
                         <div style="font-size: 12.5px; font-weight: 700; color: var(--ssak-text-muted); text-transform: uppercase;">Tổng nhân sự nội bộ</div>
+                        <!--/* [Luồng] th:text hiển thị: staffUsers ← Model "staffUsers" (xem đầu file) */-->
                         <div style="font-family: var(--font-heading); font-size: 32px; font-weight: 800; color: #1F6B56; margin: 4px 0;" th:text="${#lists.size(staffUsers) + ' nhân sự'}">3 nhân sự</div>
                         <div style="font-size: 12px; color: var(--ssak-text-muted);">Admin, Content, Operation, Mentor</div>
                     </div>
@@ -193,6 +214,14 @@
                             </tr>
                         </thead>
                         <tbody>
+                            <!--/* [Luồng] th:each lặp qua: staffUsers ← Model "staffUsers" (xem đầu file) */-->
+                            <!--/* [Luồng] th:data-id dữ liệu: staff.id ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — id được gán ở UserService.createStaffUser() dòng 440, UserService.getAllUsers() dòng 796 */-->
+                            <!--/* [Luồng] th:data-name dữ liệu: staff.fullName ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — fullName được gán ở AdminController.updateAdminProfile() dòng 340, UserService.createStaffUser() dòng 432 … */-->
+                            <!--/* [Luồng] th:data-email dữ liệu: staff.email ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — email được gán ở UserService.createStaffUser() dòng 441 */-->
+                            <!--/* [Luồng] th:data-username dữ liệu: staff.username ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — username được gán ở UserService.createStaffUser() dòng 442 */-->
+                            <!--/* [Luồng] th:data-phone dữ liệu: staff.phone ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — phone được gán ở AdminController.updateAdminProfile() dòng 344, AdminController.clearAdminField() dòng 411 … */-->
+                            <!--/* [Luồng] th:data-role dữ liệu: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
+                            <!--/* [Luồng] th:data-status dữ liệu: staff.status ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — status được gán ở UserService.authenticate() dòng 234, UserService.createStaffUser() dòng 447 … */-->
                             <tr th:each="staff : ${staffUsers}" class="admin-staff-row"
                                 th:data-id="${staff.id}"
                                 th:data-name="${staff.fullName != null ? #strings.toLowerCase(staff.fullName) : ''}"
@@ -202,20 +231,32 @@
                                 th:data-role="${staff.role}"
                                 th:data-status="${staff.status}"
                                 style="border-bottom: 1px solid var(--ssak-border);">
+                                <!--/* [Luồng] th:text hiển thị: staff.id ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — id được gán ở UserService.createStaffUser() dòng 440, UserService.getAllUsers() dòng 796 */-->
                                 <td style="padding: 14px 10px; font-weight: 800;" th:text="${staff.id}">1</td>
+                                <!--/* [Luồng] th:text hiển thị: staff.fullName ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — fullName được gán ở AdminController.updateAdminProfile() dòng 340, UserService.createStaffUser() dòng 432 … */-->
                                 <td style="padding: 14px 10px; font-weight: 700; color: #24363D;" th:text="${staff.fullName}">Vũ Minh Quân</td>
                                 <td style="padding: 14px 10px;">
+                                    <!--/* [Luồng] th:text hiển thị: staff.email ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — email được gán ở UserService.createStaffUser() dòng 441 */-->
                                     <div th:text="${staff.email}">admin@hottopik.com</div>
+                                    <!--/* [Luồng] th:text hiển thị: staff.username ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — username được gán ở UserService.createStaffUser() dòng 442 */-->
                                     <div style="font-size: 12px; color: var(--ssak-text-muted);" th:text="${staff.username}">admin</div>
                                 </td>
                                 <td style="padding: 14px 10px;">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
                                     <span class="ssak-badge badge-honey" th:if="${staff.role == 'ROLE_ADMIN'}">🛡️ Administrator</span>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
                                     <span class="ssak-badge badge-mint" th:if="${staff.role == 'ROLE_CONTENT_MANAGER'}">📝 Content Manager</span>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
                                     <span class="ssak-badge badge-sky" th:if="${staff.role == 'ROLE_OPERATION_MANAGER'}">💼 Operation Manager</span>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
                                     <span class="ssak-badge badge-mint" th:if="${staff.role == 'ROLE_TEACHER'}">👨‍🏫 Giáo viên</span>
                                 </td>
+                                <!--/* [Luồng] th:text hiển thị: staff.phone ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — phone được gán ở AdminController.updateAdminProfile() dòng 344, AdminController.clearAdminField() dòng 411 … */-->
                                 <td style="padding: 14px 10px;" th:text="${staff.phone != null ? staff.phone : '0912345678'}">0912345678</td>
                                 <td style="padding: 14px 10px;">
+                                    <!--/* [Luồng] th:id id: staff.id ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — id được gán ở UserService.createStaffUser() dòng 440, UserService.getAllUsers() dòng 796 */-->
+                                    <!--/* [Luồng] th:classappend thêm class theo: staff.status ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — status được gán ở UserService.authenticate() dòng 234, UserService.createStaffUser() dòng 447 … */-->
+                                    <!--/* [Luồng] th:text hiển thị: staff.status ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — status được gán ở UserService.authenticate() dòng 234, UserService.createStaffUser() dòng 447 … */-->
                                     <span th:id="${'staff-status-' + staff.id}" class="ssak-badge"
                                           th:classappend="${staff.status == 'ACTIVE' ? 'badge-mint' : 'badge-terracotta'}"
                                           th:text="${staff.status == 'ACTIVE' ? 'Đang hoạt động' : 'Tạm khóa'}">
@@ -223,6 +264,13 @@
                                     </span>
                                 </td>
                                 <td style="padding: 14px 10px; text-align: right;">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
+                                    <!--/* [Luồng] th:id id: staff.id ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — id được gán ở UserService.createStaffUser() dòng 440, UserService.getAllUsers() dòng 796 */-->
+                                    <!--/* [Luồng] th:data-id dữ liệu: staff.id ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — id được gán ở UserService.createStaffUser() dòng 440, UserService.getAllUsers() dòng 796 */-->
+                                    <!--/* [Luồng] th:data-name dữ liệu: staff.fullName ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — fullName được gán ở AdminController.updateAdminProfile() dòng 340, UserService.createStaffUser() dòng 432 … */-->
+                                    <!--/* [Luồng] th:data-email dữ liệu: staff.email ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — email được gán ở UserService.createStaffUser() dòng 441 */-->
+                                    <!--/* [Luồng] th:data-role dữ liệu: staff.roleName ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) */-->
+                                    <!--/* [Luồng] th:data-status dữ liệu: staff.status ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — status được gán ở UserService.authenticate() dòng 234, UserService.createStaffUser() dòng 447 … */-->
                                     <button th:if="${staff.role != 'ROLE_ADMIN'}" type="button" class="btn-ssak-light" style="height: 34px; padding: 0 14px; font-size: 13px; font-weight: 800; border-radius: 10px; cursor: pointer; transition: all 0.15s ease;"
                                             th:id="${'btn-toggle-staff-' + staff.id}"
                                             th:data-id="${staff.id}"
@@ -231,9 +279,12 @@
                                             th:data-role="${staff.roleName}"
                                             th:data-status="${staff.status}"
                                             onclick="openStaffModal(this.getAttribute('data-id'), this.getAttribute('data-name'), this.getAttribute('data-email'), this.getAttribute('data-role'), this.getAttribute('data-status'))">
+                                        <!--/* [Luồng] th:if chỉ hiện khi: staff.status ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — status được gán ở UserService.authenticate() dòng 234, UserService.createStaffUser() dòng 447 … */-->
                                         <span th:if="${staff.status == 'LOCKED'}" style="color: #1F6B56;">🔓 Mở khóa</span>
+                                        <!--/* [Luồng] th:if chỉ hiện khi: staff.status ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — status được gán ở UserService.authenticate() dòng 234, UserService.createStaffUser() dòng 447 … */-->
                                         <span th:if="${staff.status != 'LOCKED'}" style="color: #9C4A2E;">🔒 Khóa tài khoản</span>
                                     </button>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: staff.role ← phần tử của ${staffUsers} (th:each) (staffUsers ← Model, xem đầu file) — role được gán ở UserService.createStaffUser() dòng 446 */-->
                                     <span th:if="${staff.role == 'ROLE_ADMIN'}" style="font-size: 12px; font-weight: 700; color: var(--ssak-text-muted);">
                                         🛡️ Tài khoản gốc (Root)
                                     </span>
@@ -255,6 +306,7 @@
                             Theo dõi mọi hành động thay đổi, cập nhật của Content Manager, Operation Manager và Admin trên hệ thống.
                         </p>
                     </div>
+                    <!--/* [Luồng] th:text hiển thị: auditLogs ← Model "auditLogs" (xem đầu file) */-->
                     <span class="ssak-badge badge-honey" style="font-size: 13px; padding: 6px 14px;" th:text="${#lists.size(auditLogs) + ' bản ghi'}">4 bản ghi</span>
                 </div>
 
@@ -298,6 +350,7 @@
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ssak-text-muted);">
                         <span>⚡ Bộ lọc tức thời — tự động cập nhật ngay khi chọn hoặc nhập</span>
+                        <!--/* [Luồng] th:text hiển thị: auditLogs ← Model "auditLogs" (xem đầu file) */-->
                         <span>Hiển thị: <strong id="auditLogCount" style="color: #1F6B56;" th:text="${#lists.size(auditLogs) + ' bản ghi'}"></strong></span>
                     </div>
                 </div>
@@ -317,6 +370,12 @@
                             </tr>
                         </thead>
                         <tbody>
+                            <!--/* [Luồng] th:each lặp qua: auditLogs ← Model "auditLogs" (xem đầu file) */-->
+                            <!--/* [Luồng] th:data-actor dữ liệu: log.actorName ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorName được gán ở OperationService.compensateVip() dòng 295 */-->
+                            <!--/* [Luồng] th:data-role dữ liệu: log.actorRole ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorRole được gán ở OperationService.compensateVip() dòng 296 */-->
+                            <!--/* [Luồng] th:data-action dữ liệu: log.action ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:data-entity dữ liệu: log.targetEntity ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:data-details dữ liệu: log.details ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — details được gán ở QuestionReportService.createReport() dòng 90 */-->
                             <tr th:each="log : ${auditLogs}" class="audit-log-row"
                                 th:data-actor="${log.actorName != null ? #strings.toLowerCase(log.actorName) : ''}"
                                 th:data-role="${log.actorRole}"
@@ -324,27 +383,39 @@
                                 th:data-entity="${log.targetEntity}"
                                 th:data-details="${log.details != null ? #strings.toLowerCase(log.details) : ''}"
                                 style="border-bottom: 1px solid var(--ssak-border); transition: background 0.15s;" onmouseover="this.style.background='#F8FAFC'" onmouseout="this.style.background='transparent'">
+                                <!--/* [Luồng] th:text hiển thị: log.id ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <td style="padding: 12px 10px; font-weight: 800; color: var(--ssak-text-muted); font-size: 12px;" th:text="${'#' + log.id}">#1</td>
+                                <!--/* [Luồng] th:text hiển thị: log.timestamp ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) */-->
                                 <td style="padding: 12px 10px; font-size: 12.5px; color: #475569; white-space: nowrap;" th:text="${log.timestamp}">2026-10-06 08:30</td>
                                 <td style="padding: 12px 10px; font-weight: 700; color: #24363D;">
                                     <div style="display: flex; align-items: center; gap: 8px;">
+                                        <!--/* [Luồng] th:text hiển thị: log.actorName ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorName được gán ở OperationService.compensateVip() dòng 295 | log.actorName.isEmpty ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorName được gán ở OperationService.compensateVip() dòng 295 */-->
                                         <span style="width: 30px; height: 30px; border-radius: 50%; background: #E8F5E9; color: #1F6B56; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; flex-shrink: 0;" th:text="${log.actorName != null && !log.actorName.isEmpty() ? #strings.substring(log.actorName, 0, 1) : 'S'}">V</span>
+                                        <!--/* [Luồng] th:text hiển thị: log.actorName ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorName được gán ở OperationService.compensateVip() dòng 295 */-->
                                         <span th:text="${log.actorName}">Vũ Minh Quân</span>
                                     </div>
                                 </td>
                                 <td style="padding: 12px 10px;">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: log.actorRole ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorRole được gán ở OperationService.compensateVip() dòng 296 */-->
                                     <span th:if="${log.actorRole == 'ROLE_ADMIN'}" class="ssak-badge badge-honey" style="font-size: 11px;">🛡️ Admin</span>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: log.actorRole ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorRole được gán ở OperationService.compensateVip() dòng 296 */-->
                                     <span th:if="${log.actorRole == 'ROLE_CONTENT_MANAGER'}" class="ssak-badge badge-mint" style="font-size: 11px;">📝 Content</span>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: log.actorRole ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorRole được gán ở OperationService.compensateVip() dòng 296 */-->
                                     <span th:if="${log.actorRole == 'ROLE_OPERATION_MANAGER'}" class="ssak-badge badge-sky" style="font-size: 11px;">💼 Operation</span>
+                                    <!--/* [Luồng] th:if chỉ hiện khi: log.actorRole ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorRole được gán ở OperationService.compensateVip() dòng 296 */-->
+                                    <!--/* [Luồng] th:text hiển thị: log.actorRole ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — actorRole được gán ở OperationService.compensateVip() dòng 296 */-->
                                     <span th:if="${log.actorRole != 'ROLE_ADMIN' && log.actorRole != 'ROLE_CONTENT_MANAGER' && log.actorRole != 'ROLE_OPERATION_MANAGER'}" class="ssak-badge" style="font-size: 11px; background: #F1F5F9; color: #64748B;" th:text="${log.actorRole}">ROLE</span>
                                 </td>
                                 <td style="padding: 12px 10px;">
+                                    <!--/* [Luồng] th:text hiển thị: log.action ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) */-->
                                     <span style="display: inline-block; padding: 3px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: #F0F9FF; color: #0369A1; border: 1px solid #BAE6FD;" th:text="${log.action}">LOGIN</span>
                                 </td>
                                 <td style="padding: 12px 10px;">
+                                    <!--/* [Luồng] th:text hiển thị: log.targetEntity ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) */-->
                                     <span style="display: inline-block; padding: 3px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700; background: #F8FAFC; color: #475569; border: 1px solid #E2E8F0;" th:text="${log.targetEntity}">AUTH</span>
                                 </td>
                                 <td style="padding: 12px 10px; max-width: 320px; font-size: 12.5px; color: #475569; line-height: 1.4;">
+                                    <!--/* [Luồng] th:text hiển thị: log.details ← phần tử của ${auditLogs} (th:each) (auditLogs ← Model, xem đầu file) — details được gán ở QuestionReportService.createReport() dòng 90 */-->
                                     <div style="overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;" th:text="${log.details}">Chi tiết hành động</div>
                                 </td>
                             </tr>
@@ -356,6 +427,7 @@
                 <div id="adminAuditPaginationBar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 2px 0;"></div>
 
                 <!-- Empty State -->
+                <!--/* [Luồng] th:if chỉ hiện khi: auditLogs ← Model "auditLogs" (xem đầu file) */-->
                 <div th:if="${#lists.isEmpty(auditLogs)}" style="text-align: center; padding: 48px 20px; color: var(--ssak-text-muted);">
                     <div style="font-size: 48px; margin-bottom: 12px;">📋</div>
                     <div style="font-size: 16px; font-weight: 700;">Chưa có nhật ký kiểm toán nào</div>
@@ -674,6 +746,7 @@
         formData.append('password', password);
         formData.append('role', role);
 
+        // [Luồng] gọi AJAX POST /admin/staff/create → AdminController.createStaff() dòng 171
         fetch('/admin/staff/create', {
             method: 'POST',
             body: formData
@@ -744,6 +817,7 @@
         const formData = new FormData();
         formData.append('userId', currentTargetStaffId);
 
+        // [Luồng] gọi AJAX POST /admin/staff/toggle-lock → AdminController.toggleStaffLock() dòng 99
         fetch('/admin/staff/toggle-lock', {
             method: 'POST',
             body: formData

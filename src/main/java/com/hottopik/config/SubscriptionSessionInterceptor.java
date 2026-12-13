@@ -27,6 +27,7 @@ public class SubscriptionSessionInterceptor implements HandlerInterceptor { // c
     private final UserService userService; // service user
 
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean SubscriptionSessionInterceptor và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public SubscriptionSessionInterceptor(SubscriptionAccessService access, UserService userService) { // Spring truyền 2 service
         this.access = access; // gán
         this.userService = userService; // gán
@@ -37,19 +38,20 @@ public class SubscriptionSessionInterceptor implements HandlerInterceptor { // c
 
     // ===== CHẠY TRƯỚC MỖI REQUEST =====
     // Trước mỗi request của học viên: cập nhật cờ Premium trong session theo database.
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Override // ghi đè
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) { // request, response, handler
         HttpSession session = request.getSession(false); // session hiện có
-        UserDTO user = AuthHelper.getLoggedInUser(session); // user đăng nhập
+        UserDTO user = AuthHelper.getLoggedInUser(session); // user đăng nhập → AuthHelper.getLoggedInUser() dòng 16
         if (user == null || user.getId() == null || !user.isStudent()) return true; // không phải học viên -> bỏ qua
         try { // thử
-            Optional<SubscriptionAccessService.PremiumSnapshot> premium = access.premiumSnapshot(user.getId()); // Premium hợp lệ (SubscriptionAccessService.premiumSnapshot)
+            Optional<SubscriptionAccessService.PremiumSnapshot> premium = access.premiumSnapshot(user.getId()); // Premium hợp lệ (SubscriptionAccessService.premiumSnapshot) → SubscriptionAccessService.premiumSnapshot() dòng 57
             if (premium.isPresent()) { // có Premium
                 user.setVip(true); // bật VIP
                 user.setVipPackage(premium.get().planName()); // tên gói
                 user.setVipExpireAt(premium.get().endsAt()); // ngày hết hạn
                 session.setAttribute(SYNCED_KEY, Boolean.TRUE); // đánh dấu do module này bật
-            } else if (Boolean.TRUE.equals(session.getAttribute(SYNCED_KEY)) && !userService.hasLegacyVipGrant(user.getId())) { // không còn Premium, cờ do module này bật, không có VIP cũ
+            } else if (Boolean.TRUE.equals(session.getAttribute(SYNCED_KEY)) && !userService.hasLegacyVipGrant(user.getId())) { // không còn Premium, cờ do module này bật, không có VIP cũ → UserService.hasLegacyVipGrant() dòng 998
                 // Premium đã hết hạn / không còn hợp lệ: hạ về Free ngay, không chờ đăng nhập lại.
                 // Chỉ hạ cờ do chính module này bật, không động tới cờ VIP do chức năng khác đặt.
                 user.setVip(false); // tắt VIP

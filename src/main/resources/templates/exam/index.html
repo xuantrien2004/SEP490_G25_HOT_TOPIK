@@ -1,9 +1,22 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/exam/index.html =====
+  Trang này được render khi trình duyệt gọi: LearnerExamController.library() dòng 79 [GET /de-thi, GET /exam] → controller trả về view "exam/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - examData ← LearnerExamController.library() dòng 85 gán = LearnerExamService.library(user == null ? null : user.getId(), isVip) (Gọi LearnerExamService.library() dòng 105: đề đang phát hành, kèm tiến độ lượt làm của người dùng (khách thì userId = null))
+  - currentUser ← LearnerExamController.library() dòng 87 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - isVip ← LearnerExamController.library() dòng 89 gán = user != null && user.isVip() (Cờ VIP cho template)
+  - pageTitle ← LearnerExamController.library() dòng 91 gán = "Đề thi TOPIK · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  - activePage ← LearnerExamController.library() dòng 93 gán = "exam" (Mục navbar đang sáng)
+  - writingCriteriaGroups ← LearnerExamController.library() dòng 95 gán = WritingCriterionService.allGroups() dòng 62 (Tiêu chí chấm Viết câu 51–54 (+ quy tắc chung 53–54) cho khung ở cột phải)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Đề thi TOPIK · HOT TOPIK')}"></head>
 <body style="background: #F8F6EF; color: #24363D; font-family: var(--font-body); margin: 0; padding: 0;">
 
 <!-- Navbar 7 mục -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('exam')}"></div>
 
 <main style="max-width: 1380px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box;">
@@ -84,7 +97,11 @@
         </div>
     </div>
 
+    <!--/* [Luồng] th:if chỉ hiện khi: examError ← flash attribute (thông báo sau redirect) do LearnerExamController.domainError() dòng 424, LearnerExamController.start() dòng 104 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: examError ← flash attribute (thông báo sau redirect) do LearnerExamController.domainError() dòng 424, LearnerExamController.start() dòng 104 đặt */-->
     <div th:if="${examError}" class="alert alert-warning" role="alert" th:text="${examError}"></div>
+    <!--/* [Luồng] th:if chỉ hiện khi: examMessage ← flash attribute (thông báo sau redirect) do LearnerExamController.finish() dòng 183 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: examMessage ← flash attribute (thông báo sau redirect) do LearnerExamController.finish() dòng 183 đặt */-->
     <div th:if="${examMessage}" class="alert alert-info" role="alert" th:text="${examMessage}"></div>
     <!-- MAIN TWO-COLUMN LAYOUT -->
     <div style="display: flex; gap: 24px; align-items: flex-start;">
@@ -131,7 +148,14 @@
                 </table>
             </div>
 
-            <!-- Box 2: Trạng thái đề -->
+            <!-- Box 2: Tiêu chí chấm kỹ năng Viết câu 51–54 (bảng writing_criteria, Content Manager quản lý) -->
+            <!--/* [Luồng] th:if chỉ hiện khi: writingCriteriaGroups ← Model "writingCriteriaGroups" do LearnerExamController.library() dòng 95 gán = WritingCriterionService.allGroups() dòng 62 (Tiêu chí chấm Viết câu 51–54 (+ quy tắc chung 53–54) cho khung ở cột phải) */-->
+            <th:block th:if="${writingCriteriaGroups != null}">
+                <!--/* [Luồng] chèn fragment "box" từ templates/fragments/writing-criteria.html dòng 18 */-->
+                <div th:replace="~{fragments/writing-criteria :: box(${writingCriteriaGroups}, 'Tiêu chí chấm kỹ năng Viết', false)}"></div>
+            </th:block>
+
+            <!-- Box 3: Trạng thái đề -->
             <div style="background: #FFFFFF; border: 1.5px solid #E8E5DC; border-radius: 20px; padding: 22px; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
                 <h3 style="margin: 0 0 16px; font-family: var(--font-heading); font-size: 17px; font-weight: 800; color: #24363D;">
                     Trạng thái đề
@@ -167,6 +191,7 @@
 </main>
 
 <!-- Footer -->
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 
 <style>
@@ -276,14 +301,49 @@
 .btn-exam-primary:hover {
     background: #235F4F;
 }
+
+/* Phân trang danh sách đề (10 đề / trang) */
+.exam-pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 6px 4px 0;
+}
+.exam-page-info {
+    font-size: 13px;
+    font-weight: 700;
+    color: #53646C;
+}
+.exam-page-btns {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.exam-page-btn {
+    height: 36px;
+    min-width: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+.exam-page-gap {
+    color: #8C9BA2;
+    font-size: 13px;
+}
 </style>
 
 <script th:inline="javascript">
 // Dữ liệu Card do server xác định trạng thái/URL, Thymeleaf serialize sang JSON; không tự đoán trạng thái từ full mock cha.
+// [Luồng] dữ liệu server đưa vào JS: examData ← Model "examData" do LearnerExamController.library() dòng 85 gán = LearnerExamService.library(user == null ? null : user.getId(), isVip) (Gọi LearnerExamService.library() dòng 105: đề đang phát hành, kèm tiến độ lượt làm của người dùng (khách thì userId = null))
 const examsData = /*[[${examData}]]*/ {};
 const params = new URLSearchParams(window.location.search);
 let currentTopTab = ['full', 'listening', 'reading', 'writing'].includes(params.get('kind')) ? params.get('kind') : 'full';
 let currentTrack = params.get('track') === 'I' ? 'I' : 'II';
+// Phân trang danh sách đề: 10 đề mỗi trang, đề thứ 11 sang trang 2 (về trang 1 khi đổi TOPIK I/II hoặc loại đề)
+const EXAM_PAGE_SIZE = 10;
+let examPage = 1;
 function escapeHtml(value) {
     const element = document.createElement('span');
     element.textContent = value == null ? '' : String(value);
@@ -297,11 +357,37 @@ function selectTopikTrack(track) {
         ? 'TOPIK I: cấp 1–2 · Nghe và Đọc' : 'TOPIK II: cấp 3–6 · Nghe, Viết và Đọc';
     document.getElementById('tab-writing').style.display = track === 'I' ? 'none' : 'flex';
     if (track === 'I' && currentTopTab === 'writing') currentTopTab = 'full';
+    examPage = 1;
     renderExams();
 }
 function switchExamTab(tabName) {
     currentTopTab = tabName;
+    examPage = 1;
     renderExams();
+}
+// Bấm số trang / Trước / Sau: vẽ lại danh sách và cuộn lên đầu danh sách
+function goExamPage(page) {
+    examPage = page;
+    renderExams();
+    const top = document.getElementById('examListContainer').getBoundingClientRect().top + window.scrollY - 90;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+// Thanh phân trang dưới danh sách đề (ẩn khi chỉ có 1 trang)
+function renderExamPager(container, total) {
+    const totalPages = Math.ceil(total / EXAM_PAGE_SIZE);
+    if (totalPages <= 1) return;
+    const btn = (label, page, active) => `<button type="button" class="${active ? 'btn-exam-primary' : 'btn-exam-outline'} exam-page-btn" onclick="goExamPage(${page})">${label}</button>`;
+    let html = `<span class="exam-page-info">Trang ${examPage}/${totalPages} · ${total} đề</span><div class="exam-page-btns">`;
+    if (examPage > 1) html += btn('‹ Trước', examPage - 1, false);
+    for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - examPage) <= 2) html += btn(p, p, p === examPage);
+        else if (Math.abs(p - examPage) === 3) html += '<span class="exam-page-gap">…</span>';
+    }
+    if (examPage < totalPages) html += btn('Sau ›', examPage + 1, false);
+    const bar = document.createElement('div');
+    bar.className = 'exam-pager';
+    bar.innerHTML = html + '</div>';
+    container.appendChild(bar);
 }
 function actionButton(label, url, primary, post) {
     const css = primary ? 'btn-exam-primary' : 'btn-exam-outline';
@@ -323,8 +409,12 @@ function renderExams() {
         message.textContent = `Hiện chưa có đề ${names[currentTopTab]} TOPIK ${currentTrack} được phát hành. Bạn có thể chọn mục khác hoặc quay lại sau.`;
         container.appendChild(message);
     }
-    list.forEach(item => {
-        if (item.inProgress) pending++; else if (item.isDone) done++; else fresh++;
+    // Bộ đếm trạng thái tính trên toàn bộ đề của mục, không chỉ trang đang xem
+    list.forEach(item => { if (item.inProgress) pending++; else if (item.isDone) done++; else fresh++; });
+    const totalPages = Math.max(1, Math.ceil(list.length / EXAM_PAGE_SIZE));
+    if (examPage > totalPages) examPage = totalPages;
+    const start = (examPage - 1) * EXAM_PAGE_SIZE;
+    list.slice(start, start + EXAM_PAGE_SIZE).forEach(item => {
         const card = document.createElement('div');
         card.className = 'exam-card' + (item.isDone ? ' done-card' : '');
         const color = item.inProgress ? '#F5A623' : item.isDone ? '#2E7D67' : '#ECEAE4';
@@ -349,6 +439,7 @@ function renderExams() {
             <div style="display:flex;gap:10px;align-items:center">${buttons}</div>`;
         container.appendChild(card);
     });
+    renderExamPager(container, list.length);
     document.getElementById('pillInProgress').textContent = `Đang làm dở: ${pending}`;
     document.getElementById('pillDone').textContent = `Đã làm: ${done}`;
     document.getElementById('pillNotDone').textContent = `Chưa làm: ${fresh}`;

@@ -51,6 +51,7 @@ public class UserSeeder implements ApplicationRunner { // khai báo class UserSe
 
     // Danh sách tài khoản mẫu (1 học viên thường, 1 học viên VIP, Admin, Content, Operation, 2 Giáo viên)
     private static final List<SeedUser> ACCOUNTS = List.of(
+            // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
             new SeedUser("learner@hottopik.com", "123456", "Phạm Minh Anh", "STUDENT", (short) 1, (short) 2, false), // tạo mới SeedUser
             new SeedUser("viplearner@hottopik.com", "123456", "Nguyễn Hoàng Nam", "STUDENT", (short) 3, (short) 5, true), // tạo mới SeedUser
             new SeedUser("admin@hottopik.com", "123456", "Vũ Minh Quân", "ADMIN", (short) 6, (short) 6, false), // tạo mới SeedUser
@@ -68,6 +69,7 @@ public class UserSeeder implements ApplicationRunner { // khai báo class UserSe
 
     // ===== CHẠY KHI ỨNG DỤNG KHỞI ĐỘNG =====
     // Tự động khởi tạo và đồng bộ các tài khoản mẫu vào DB.
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Override
     @Transactional // chạy trong giao dịch DB
     public void run(ApplicationArguments args) { // hàm run: run
@@ -75,7 +77,7 @@ public class UserSeeder implements ApplicationRunner { // khai báo class UserSe
         for (SeedUser seed : ACCOUNTS) {
             try { // bắt lỗi cho khối lệnh bên dưới
                 // Tìm tài khoản theo email
-                Optional<User> existingUserOpt = userRepository.findByEmail(seed.email());
+                Optional<User> existingUserOpt = userRepository.findByEmail(seed.email()); // → UserRepository.findByEmail() dòng 20
                 User user; // khai báo biến user
                 if (existingUserOpt.isPresent()) { // nếu existingUserOpt.isPresent()
                     // Đã có -> đặt lại mật khẩu, trạng thái, tên, vai trò, mở khóa

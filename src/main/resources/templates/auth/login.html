@@ -1,5 +1,19 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/auth/login.html =====
+  Trang này được render khi trình duyệt gọi: AuthController.login() dòng 75 [GET /login]; AuthController.handleLogin() dòng 127 [POST /login]; AuthController.register() dòng 223 [GET /register] → controller trả về view "auth/login" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← AuthController.login() dòng 85 gán = "Đăng nhập · Đăng ký · HOT TOPIK" (Tiêu đề trang)
+  - activeTab ← AuthController.login() dòng 87 gán = tab (Tab đang chọn (login hoặc register))
+  - errorMessage ← AuthController.login() dòng 92 gán = "Tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại." (đưa "errorMessage" sang view)
+  - successMessage ← AuthController.login() dòng 98 gán = "Bạn đã đăng xuất thành công khỏi hệ thống." (đưa "successMessage" sang view)
+  - currentUser ← AuthController.login() dòng 114 gán = (UserDTO) session.getAttribute("LOGGED_IN_USER") (đưa "currentUser" sang view)
+  - email ← AuthController.login() dòng 75 (Email)
+  - resetSuccess ← AuthController.login() dòng 75 gán = "1" (Báo thành công ở trang login)
+  - inputEmail ← AuthController.handleLogin() dòng 151 gán = email (Giữ email đã nhập)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Đăng nhập · Đăng ký · HOT TOPIK')}"></head>
 <body>
 <style>
@@ -15,10 +29,12 @@
     <!-- Left Brand Column -->
     <div id="authLeftCol" style="width: 580px; padding: 64px 72px; background: var(--ssak-primary-light); color: var(--ssak-primary-dark); display: flex; flex-direction: column; justify-content: space-between; transition: all 0.3s ease;">
         <div style="display: flex; flex-direction: column; gap: 20px;">
+            <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
             <a th:href="@{/}" style="color: var(--ssak-primary-dark); text-decoration: none; font-family: var(--font-heading); font-size: 26px; font-weight: 800;">
                 HOT TOPIK
             </a>
             <div style="margin-top: 30px; display: flex; justify-content: center;">
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('happy', 'sprout', 220, 'Bé Ssak mầm non')}"></div>
             </div>
         </div>
@@ -39,14 +55,18 @@
         <div style="width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 20px;">
             
             <!-- Error / Alert Banner -->
+            <!--/* [Luồng] th:if chỉ hiện khi: errorMessage ← Model "errorMessage" do AuthController.login() dòng 92 gán = "Tài khoản hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại." (đưa "errorMessage" sang view) */-->
             <div th:if="${errorMessage != null}" style="padding: 14px 18px; border-radius: 14px; background: #FFF1F0; border: 1.5px solid #FFA39E; color: #CF1322; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
                 <span>⚠️</span>
+                <!--/* [Luồng] th:text hiển thị: errorMessage ← Model "errorMessage" (xem đầu file) */-->
                 <span th:text="${errorMessage}">Thông báo lỗi</span>
             </div>
 
             <!-- Success Banner -->
+            <!--/* [Luồng] th:if chỉ hiện khi: successMessage ← Model "successMessage" do AuthController.login() dòng 98 gán = "Bạn đã đăng xuất thành công khỏi hệ thống." (đưa "successMessage" sang view) */-->
             <div th:if="${successMessage != null}" style="padding: 14px 18px; border-radius: 14px; background: #F6FFED; border: 1.5px solid #B7EB8F; color: #389E0D; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
                 <span>✅</span>
+                <!--/* [Luồng] th:text hiển thị: successMessage ← Model "successMessage" (xem đầu file) */-->
                 <span th:text="${successMessage}">Thao tác thành công</span>
             </div>
 
@@ -61,9 +81,11 @@
             </div>
 
             <!-- LOGIN FORM -->
+            <!--/* [Luồng] gửi form: POST /login → AuthController.handleLogin() dòng 127 */-->
             <form id="formLogin" th:action="@{/login}" method="post" style="display: flex; flex-direction: column; gap: 16px;">
                 <div>
                     <label style="font-size: 13px; font-weight: 800; color: var(--ssak-text-muted); text-transform: uppercase;">Email hoặc Tên đăng nhập</label>
+                    <!--/* [Luồng] th:value giá trị: inputEmail ← Model "inputEmail" do AuthController.handleLogin() dòng 151 gán = email (Giữ email đã nhập) */-->
                     <input type="text" id="loginEmail" name="email" autocomplete="username" class="ssak-input" th:value="${inputEmail}" placeholder="admin@hottopik.com hoặc username" required style="margin-top: 6px;">
                 </div>
                 <div>
@@ -81,6 +103,7 @@
             </form>
 
             <!-- REGISTER FORM -->
+            <!--/* [Luồng] gửi form: POST /register → AuthController.handleRegister() dòng 239 */-->
             <form id="formRegister" th:action="@{/register}" method="post" style="display: none; flex-direction: column; gap: 16px;">
                 <div>
                     <label style="font-size: 14px; font-weight: 700; color: #24363D; display: block; margin-bottom: 6px;">Tên hiển thị</label>
@@ -100,6 +123,7 @@
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; margin-top: 2px;">
                     <input type="checkbox" id="termsCheck" style="width: 18px; height: 18px; accent-color: var(--ssak-primary); cursor: pointer;" required checked>
+                    <!--/* [Luồng] liên kết: GET /terms → HomeController.terms() dòng 176 */-->
                     <label for="termsCheck" style="font-size: 14px; font-weight: 600; color: #24363D; cursor: pointer;">Tôi đồng ý với <a th:href="@{/terms}" style="color: #24363D; text-decoration: underline;">Điều khoản sử dụng</a></label>
                 </div>
                 <button type="submit" class="btn-ssak-primary" style="width: 100%; height: 52px; border-radius: 14px; font-size: 16px; font-weight: 800; margin-top: 6px; box-shadow: none;">Tạo tài khoản</button>
@@ -144,6 +168,7 @@
         <p style="margin: 0; font-size: 14px; color: var(--ssak-text-muted);">
             Nhập email đã đăng ký của bạn. Hệ thống sẽ tạo liên kết đặt lại mật khẩu có hiệu lực trong 30 phút.
         </p>
+        <!--/* [Luồng] gửi form: POST /forgot-password → AuthController.handleForgotPassword() dòng 344 */-->
         <form th:action="@{/forgot-password}" method="post" style="display: flex; flex-direction: column; gap: 14px; margin-top: 8px;">
             <input type="email" name="email" class="ssak-input" placeholder="ban@example.com" required>
             <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px;">
@@ -158,6 +183,7 @@
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
 <script th:inline="javascript">
+    // [Luồng] dữ liệu server đưa vào JS: activeTab ← Model "activeTab" do AuthController.login() dòng 87 gán = tab (Tab đang chọn (login hoặc register))
     const initialTab = /*[[${activeTab}]]*/ 'login';
     if (initialTab === 'register') {
         switchAuthTab('register');
@@ -211,6 +237,7 @@
     // Lấy Google Client ID từ backend khi trang load
     (async function initGoogleSignIn() {
         try {
+            // [Luồng] gọi AJAX GET /auth/google-client-id → AuthController.getGoogleClientId() dòng 467
             const resp = await fetch('/auth/google-client-id');
             const data = await resp.json();
             if (data.configured === 'true' && data.clientId) {
@@ -297,6 +324,7 @@
         btnText.textContent = 'Đang xác thực...';
 
         try {
+            // [Luồng] gọi AJAX POST /auth/google → AuthController.handleGoogleSignIn() dòng 483
             const resp = await fetch('/auth/google', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

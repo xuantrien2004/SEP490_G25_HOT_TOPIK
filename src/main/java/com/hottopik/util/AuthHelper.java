@@ -12,6 +12,7 @@ public class AuthHelper { // class tiện ích tĩnh
 
     // ===== LẤY USER ĐĂNG NHẬP =====
     // Lấy thông tin người dùng đang đăng nhập từ HttpSession.
+    // [Luồng] Gọi từ: AuthHelper.hasRole() dòng 29, AdminController.adminDashboard() dòng 60, AdminController.toggleStaffLock() dòng 103, AdminController.createStaff() dòng 178, AdminController.adminProfile() dòng 269, AdminController.updateAdminProfile() dòng 298 … (+171 nơi khác)
     public static UserDTO getLoggedInUser(HttpSession session) { // session = phiên hiện tại; trả UserDTO hoặc null
         if (session == null) return null; // Chưa có session thì trả về null
         Object obj = session.getAttribute(SESSION_KEY); // Lấy attribute LOGGED_IN_USER từ session
@@ -23,14 +24,15 @@ public class AuthHelper { // class tiện ích tĩnh
 
     // ===== KIỂM TRA VAI TRÒ =====
     // Kiểm tra người dùng trong session có thuộc một trong các vai trò được phép hay không.
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public static boolean hasRole(HttpSession session, String... allowedRoles) { // allowedRoles = danh sách vai trò được phép
-        UserDTO user = getLoggedInUser(session); // Lấy user hiện tại
+        UserDTO user = getLoggedInUser(session); // Lấy user hiện tại → AuthHelper.getLoggedInUser() dòng 16
         if (user == null || user.getRole() == null) { // chưa đăng nhập / không có vai trò
             return false; // Chưa đăng nhập hoặc chưa có role
         }
-        String uRole = normalizeRole(user.getRole()); // Chuẩn hóa role của user
+        String uRole = normalizeRole(user.getRole()); // Chuẩn hóa role của user → AuthHelper.normalizeRole() dòng 44
         for (String r : allowedRoles) { // duyệt vai trò được phép
-            if (uRole.equalsIgnoreCase(normalizeRole(r))) { // so sánh sau khi chuẩn hoá
+            if (uRole.equalsIgnoreCase(normalizeRole(r))) { // so sánh sau khi chuẩn hoá → AuthHelper.normalizeRole() dòng 44
                 return true; // Khớp với ít nhất 1 role được phép
             }
         }

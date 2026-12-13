@@ -1,14 +1,44 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/roadmap/create.html =====
+  Trang này được render khi trình duyệt gọi: RoadmapController.createForm() dòng 143 [GET /lo-trinh/tao, GET /roadmap/create] → controller trả về view "roadmap/create" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← RoadmapController.createForm() dòng 153 gán = "Tạo lộ trình học cá nhân" (Tiêu đề tab)
+  - activePage ← RoadmapController.createForm() dòng 155 gán = "roadmap" (Mục navbar đang sáng)
+  - minutes ← RoadmapController.createForm() dòng 143 (Số phút học mỗi ngày đang chọn)
+  - error ← RoadmapController.createForm() dòng 143 (Thông báo lỗi (khi create() thất bại và chuyển về đây))
+  - track ← RoadmapController.createForm() dòng 172 gán = Track.TOPIK_II (Cấp thi cho form)
+  - current ← RoadmapController.createForm() dòng 178 gán = current.getTrack().getLabel() + " · " + current.getTotalDays() (Vd "TOPIK II · 90 ngày · bản v3")
+  - missing ← RoadmapController.createForm() dòng 186 gán = true (Cờ báo thiếu bản chương trình)
+  - version ← RoadmapController.createForm() dòng 191 gán = published.getVersionCode() (Mã bản chương trình)
+  - preview ← RoadmapController.createForm() dòng 403 gán = LearnerRoadmapService.preview(track, previewDays) (Bản xem trước cho template)
+  - shortfalls ← RoadmapController.createForm() dòng 405 gán = RoadmapSketch.incomplete(preview, published.getSessionsPerType()) (Gọi RoadmapSketch.incomplete() dòng 107: các dạng bài không đủ số buổi theo bản chương trình (cảnh báo))
+  - lessonCount ← RoadmapController.createForm() dòng 407 gán = preview.newCount() + preview.reviewCount() (Tổng số bài = bài mới + bài ôn + mini test + full test)
+  - minDays ← RoadmapController.createForm() dòng 369 gán = PlacementRules.MIN_DAYS (Số ngày tối thiểu (31))
+  - maxDays ← RoadmapController.createForm() dòng 371 gán = PlacementRules.MAX_DAYS (Số ngày tối đa (200))
+  - goalDays ← RoadmapController.createForm() dòng 373 gán = PlacementRules.defaultSpan() dòng 292 (Số ngày đang chọn)
+  - goalDate ← RoadmapController.createForm() dòng 375 gán = start.plusDays((long) shown - 1) (Ngày đích = ngày bắt đầu + (số ngày - 1))
+  - earliest ← RoadmapController.createForm() dòng 377 gán = start.plusDays(PlacementRules.MIN_DAYS - 1L) (Ngày đích sớm nhất có thể chọn)
+  - latest ← RoadmapController.createForm() dòng 379 gán = start.plusDays(PlacementRules.MAX_DAYS - 1L) (Ngày đích muộn nhất có thể chọn)
+  - dayMarks ← RoadmapController.createForm() dòng 381 gán = PlacementRules.dayMarks() dòng 282 (Các mốc tháng trên thanh trượt)
+  - spanStart ← RoadmapController.createForm() dòng 383 gán = start.toString() (Ngày bắt đầu dạng chuỗi ISO (JS tính ngày đích khi kéo thanh trượt))
+  - liveSpan ← RoadmapController.createForm() dòng 385 gán = true (Bật cập nhật ngày đích ngay khi kéo)
+  - endDate ← RoadmapController.createForm() dòng 387 gán = start.plusDays((long) shown - 1).format(END_LABEL) (Ngày kết thúc dạng dd/MM/yyyy)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh;">
 
 <header class="py-3 px-4 bg-white border-bottom shadow-sm">
     <div class="d-flex justify-content-between align-items-center" style="max-width: 1080px; margin: 0 auto; width: 100%;">
+        <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
         <a th:href="@{/}" class="d-flex align-items-center gap-2 text-decoration-none">
+            <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
             <div th:replace="~{fragments/ssak :: mascot('happy', 'sprout', 36, 'Bé Ssak')}"></div>
             <span style="font-family: var(--font-heading); font-size: 24px; font-weight: 800; color: var(--ssak-primary);">HOT TOPIK</span>
         </a>
+        <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
         <a th:href="@{/lo-trinh}" class="badge rounded-pill bg-light text-muted border px-3 py-2 text-decoration-none">Về lộ trình</a>
     </div>
 </header>
@@ -19,29 +49,40 @@
         <p class="text-muted mt-2 mb-0">Chọn TOPIK I hoặc TOPIK II, rồi chọn số ngày. Viết luyện ở mục riêng.</p>
     </div>
 
+    <!--/* [Luồng] th:if chỉ hiện khi: missing ← Model "missing" do RoadmapController.createForm() dòng 186 gán = true (Cờ báo thiếu bản chương trình) */-->
     <div th:if="${missing}" class="p-4 p-md-5 rounded-4 bg-white border shadow-sm">
         <h2 style="font-family: var(--font-heading); font-weight: 800;">Chưa có lộ trình để học</h2>
         <p class="mb-0">Content Manager chưa phát hành bản nào. Khi bản được duyệt, bạn quay lại đây để tạo lịch.</p>
     </div>
 
+    <!--/* [Luồng] th:unless ẩn khi: missing ← Model "missing" (xem đầu file) */-->
+    <!--/* [Luồng] gửi form: GET /lo-trinh/tao → RoadmapController.createForm() dòng 143 */-->
     <form th:unless="${missing}" method="get" th:action="@{/lo-trinh/tao}" class="p-4 p-md-5 rounded-4 bg-white border shadow-sm d-flex flex-column gap-4">
+        <!--/* [Luồng] th:if chỉ hiện khi: current ← Model "current" do RoadmapController.createForm() dòng 178 gán = current.getTrack().getLabel() + " · " + current.getTotalDays() (Vd "TOPIK II · 90 ngày · bản v3") */-->
         <p th:if="${current != null}" class="alert alert-warning mb-0">
+            <!--/* [Luồng] th:text hiển thị: current ← Model "current" (xem đầu file) */-->
             Bạn đang có lộ trình <strong th:text="${current}">TOPIK II · 90 ngày</strong>.
             Tạo mới sẽ thay lịch này.
         </p>
+        <!--/* [Luồng] th:if chỉ hiện khi: error ← Model "error" do RoadmapController.createForm() dòng 143 (Thông báo lỗi (khi create() thất bại và chuyển về đây)) */-->
+        <!--/* [Luồng] th:text hiển thị: error ← Model "error" (xem đầu file) */-->
         <p th:if="${error != null}" class="alert alert-warning mb-0" th:text="${error}">Lỗi</p>
 
         <div>
             <div class="fw-bold mb-2">Lộ trình</div>
             <div class="row g-2">
                 <div class="col-sm-6">
+                    <!--/* [Luồng] th:style style theo: track.name ← Model "track" do RoadmapController.createForm() dòng 172 gán = Track.TOPIK_II (Cấp thi cho form) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                     <label class="p-3 rounded-4 border w-100 d-flex align-items-center gap-2" th:style="${track.name() == 'TOPIK_I'} ? 'background: #E3F2EA; border-color: #1F6B56 !important;' : ''">
+                        <!--/* [Luồng] th:checked tích khi: track.name ← Model "track" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <input type="radio" name="track" value="TOPIK_I" th:checked="${track.name() == 'TOPIK_I'}" class="form-check-input mt-0">
                         <span><strong>TOPIK I</strong><br><small class="text-muted">Mục tiêu cấp 1–2</small></span>
                     </label>
                 </div>
                 <div class="col-sm-6">
+                    <!--/* [Luồng] th:style style theo: track.name ← Model "track" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                     <label class="p-3 rounded-4 border w-100 d-flex align-items-center gap-2" th:style="${track.name() == 'TOPIK_II'} ? 'background: #E3F2EA; border-color: #1F6B56 !important;' : ''">
+                        <!--/* [Luồng] th:checked tích khi: track.name ← Model "track" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <input type="radio" name="track" value="TOPIK_II" th:checked="${track.name() == 'TOPIK_II'}" class="form-check-input mt-0">
                         <span><strong>TOPIK II</strong><br><small class="text-muted">Mục tiêu cấp 3–6</small></span>
                     </label>
@@ -49,38 +90,61 @@
             </div>
         </div>
 
+        <!--/* [Luồng] chèn fragment "fields" từ templates/fragments/goal-span.html dòng 7 */-->
         <div th:replace="~{fragments/goal-span :: fields}"></div>
 
         <div>
             <label class="fw-bold" for="minutes">Phút học mỗi ngày</label>
             <select id="minutes" class="form-select mt-1" name="minutes" style="max-width: 220px;">
+                <!--/* [Luồng] th:selected chọn khi: minutes ← Model "minutes" do RoadmapController.createForm() dòng 143 (Số phút học mỗi ngày đang chọn) */-->
                 <option value="10" th:selected="${minutes == 10}">10 phút</option>
+                <!--/* [Luồng] th:selected chọn khi: minutes ← Model "minutes" (xem đầu file) */-->
                 <option value="15" th:selected="${minutes == 15}">15 phút</option>
+                <!--/* [Luồng] th:selected chọn khi: minutes ← Model "minutes" (xem đầu file) */-->
                 <option value="20" th:selected="${minutes == 20}">20 phút</option>
+                <!--/* [Luồng] th:selected chọn khi: minutes ← Model "minutes" (xem đầu file) */-->
                 <option value="30" th:selected="${minutes == 30}">30 phút</option>
+                <!--/* [Luồng] th:selected chọn khi: minutes ← Model "minutes" (xem đầu file) */-->
                 <option value="45" th:selected="${minutes == 45}">45 phút</option>
+                <!--/* [Luồng] th:selected chọn khi: minutes ← Model "minutes" (xem đầu file) */-->
                 <option value="60" th:selected="${minutes == 60}">60 phút</option>
             </select>
         </div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: preview ← Model "preview" do RoadmapController.createForm() dòng 403 gán = LearnerRoadmapService.preview(track, previewDays) (Bản xem trước cho template) */-->
         <div class="p-3 rounded-4" style="background: #F8F6EF;" th:if="${preview != null}">
+            <!--/* [Luồng] th:text hiển thị: version ← Model "version" do RoadmapController.createForm() dòng 191 gán = published.getVersionCode() (Mã bản chương trình) */-->
             <div class="fw-bold mb-2">Xem trước bản <span th:text="${version}">v1</span></div>
+            <!--/* [Luồng] th:text hiển thị: endDate ← Model "endDate" do RoadmapController.createForm() dòng 387 gán = start.plusDays((long) shown - 1).format(END_LABEL) (Ngày kết thúc dạng dd/MM/yyyy) */-->
+            <!--/* [Luồng] th:text hiển thị: lessonCount ← Model "lessonCount" do RoadmapController.createForm() dòng 407 gán = preview.newCount() + preview.reviewCount() (Tổng số bài = bài mới + bài ôn + mini test + full test) */-->
             <div>Đến ngày <strong th:text="${endDate}">28/01/2027</strong> · <span th:text="${lessonCount}">0</span> bài</div>
             <div class="mt-1">
+                <!--/* [Luồng] th:text hiển thị: preview.newCount ← Model "preview" (xem đầu file) */-->
                 <span th:text="${preview.newCount}">0</span> bài mới ·
+                <!--/* [Luồng] th:text hiển thị: preview.reviewCount ← Model "preview" (xem đầu file) */-->
                 <span th:text="${preview.reviewCount}">0</span> bài ôn ·
+                <!--/* [Luồng] th:text hiển thị: preview.miniCount ← Model "preview" (xem đầu file) */-->
                 <span th:text="${preview.miniCount}">0</span> mini test ·
+                <!--/* [Luồng] th:text hiển thị: preview.fullCount ← Model "preview" (xem đầu file) */-->
                 <span th:text="${preview.fullCount}">0</span> full test
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: preview.days ← Model "preview" (xem đầu file) */-->
             <div class="mt-1" th:if="${!#lists.isEmpty(preview.days[0].slots)}">
+                <!--/* [Luồng] th:text hiển thị: preview.days ← Model "preview" (xem đầu file) */-->
                 Ngày 1 bắt đầu bằng <strong th:text="${preview.days[0].slots[0].name}">dạng đầu</strong>.
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: preview.heavyNewDays ← Model "preview" (xem đầu file) */-->
             <div class="mt-1" th:if="${preview.heavyNewDays > 0}">
+                <!--/* [Luồng] th:text hiển thị: preview.baseQuota ← Model "preview" (xem đầu file) */-->
                 Ngày học mới đầu có <strong th:text="${preview.baseQuota}">2</strong> bài.
+                <!--/* [Luồng] th:text hiển thị: preview.heavyNewDays ← Model "preview" (xem đầu file) */-->
+                <!--/* [Luồng] th:text hiển thị: preview.baseQuota ← Model "preview" (xem đầu file) */-->
                 <strong th:text="${preview.heavyNewDays}">5</strong> ngày học mới cuối có <strong th:text="${preview.baseQuota + 1}">3</strong> bài.
                 Ngày trống là thời gian tự do. Năm ngày cuối là thi.
             </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: preview.heavyNewDays ← Model "preview" (xem đầu file) | preview.baseQuota ← Model "preview" (xem đầu file) */-->
             <div class="mt-1" th:if="${preview.heavyNewDays == 0 and preview.baseQuota > 1}">
+                <!--/* [Luồng] th:text hiển thị: preview.baseQuota ← Model "preview" (xem đầu file) */-->
                 Mỗi ngày học mới có <strong th:text="${preview.baseQuota}">2</strong> bài.
                 Ngày trống là thời gian tự do. Năm ngày cuối là thi.
             </div>
@@ -88,6 +152,7 @@
 
         <div class="d-flex flex-wrap gap-2">
             <button type="submit" class="btn btn-outline-secondary rounded-pill px-4">Xem trước</button>
+            <!--/* [Luồng] nút gửi form tới: POST /lo-trinh → RoadmapController.create() dòng 203 */-->
             <button type="submit" formmethod="post" th:formaction="@{/lo-trinh}" class="btn-ssak-primary rounded-pill px-4 py-2 fw-bold">
                 Tạo lộ trình
             </button>
@@ -95,6 +160,7 @@
     </form>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

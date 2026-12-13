@@ -1,57 +1,99 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/subscription/plans.html =====
+  Trang này được render khi trình duyệt gọi: SubscriptionController.plans() dòng 97 [GET /subscription/plans] → controller trả về view "subscription/plans" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← SubscriptionController.plans() dòng 108 gán = "Gói học Premium" (Tiêu đề tab trình duyệt)
+  - freePlan ← SubscriptionController.plans() dòng 110 gán = all.stream().filter(p -> !p.isPremium()).findFirst().orElse(null) (Gói Free = gói đầu tiên không phải Premium (null nếu không có))
+  - premiumPlans ← SubscriptionController.plans() dòng 112 gán = all.stream().filter(SubscriptionPlanDTO::isPremium).toList() (Các gói Premium để hiện thẻ giá)
+  - features ← SubscriptionController.plans() dòng 114 gán = SubscriptionPlanService.getActiveFeatures() dòng 75 (Gọi SubscriptionPlanService.getActiveFeatures() dòng 75: các dòng quyền lợi cho bảng so sánh Free / Premium)
+  - currentSub ← SubscriptionController.plans() dòng 118 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gọi UserSubscriptionService.getCurrentSubscription() dòng 252: gói đang dùng (để hiện nhãn "Gói hiện tại"))
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-page">
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <main class="bl-container">
+        <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
         <div class="bl-crumb"><a th:href="@{/}">Trang chủ</a> › Gói học</div>
         <h1 class="bl-title">Chọn gói học phù hợp với bạn</h1>
         <p class="bl-subtitle">Các gói Premium có cùng quyền lợi, chỉ khác giá và thời hạn sử dụng. Giá được cập nhật trực tiếp từ hệ thống.</p>
 
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
+        <!--/* [Luồng] chèn fragment "sandboxNotice" từ templates/fragments/billing.html dòng 12 */-->
         <div th:replace="~{fragments/billing :: sandboxNotice}"></div>
 
         <!-- Gói hiện tại -->
+        <!--/* [Luồng] th:if chỉ hiện khi: currentSub ← Model "currentSub" do SubscriptionController.plans() dòng 118 gán = UserSubscriptionService.getCurrentSubscription(user.getId()) (Gọi UserSubscriptionService.getCurrentSubscription() dòng 252: gói đang dùng (để hiện nhãn "Gói hiện tại")) */-->
         <div th:if="${currentSub != null}" class="bl-card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
             <div>
                 <div style="font-size:13px;color:var(--ssak-text-muted);font-weight:800;">GÓI HIỆN TẠI CỦA BẠN</div>
+                <!--/* [Luồng] th:text hiển thị: currentSub.planName ← Model "currentSub" (xem đầu file) — planName được gán ở SubscriptionPlanService.updatePlan() dòng 182, SubscriptionPlanService.requestPriceChange() dòng 236 */-->
                 <div style="font-family:var(--font-heading);font-size:22px;font-weight:800;" th:text="${currentSub.planName}">Free</div>
+                <!--/* [Luồng] th:if chỉ hiện khi: currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                 <div th:if="${currentSub.premium}" style="font-size:14px;">
+                    <!--/* [Luồng] th:text hiển thị: currentSub.endsAtText ← Model "currentSub" (xem đầu file) */-->
                     Hết hạn: <strong th:text="${currentSub.endsAtText}">--</strong>
+                    <!--/* [Luồng] th:if chỉ hiện khi: currentSub.remainingDays ← Model "currentSub" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: currentSub.remainingDays ← Model "currentSub" (xem đầu file) */-->
                     <span th:if="${currentSub.remainingDays >= 0}"> · còn <strong th:text="${currentSub.remainingDays}">0</strong> ngày</span>
                 </div>
+                <!--/* [Luồng] th:unless ẩn khi: currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                 <div th:unless="${currentSub.premium}" style="font-size:14px;color:var(--ssak-text-muted);">Bạn đang dùng các quyền lợi miễn phí.</div>
             </div>
+            <!--/* [Luồng] liên kết: GET /subscription/my-plan → SubscriptionController.myPlan() dòng 162 */-->
             <a th:href="@{/subscription/my-plan}" class="bl-btn">Xem gói của tôi →</a>
         </div>
 
         <!-- Pricing cards -->
         <div class="bl-section">
+            <!--/* [Luồng] th:if chỉ hiện khi: premiumPlans ← Model "premiumPlans" do SubscriptionController.plans() dòng 112 gán = all.stream().filter(SubscriptionPlanDTO::isPremium).toList() (Các gói Premium để hiện thẻ giá) */-->
             <div th:if="${#lists.isEmpty(premiumPlans)}" class="bl-card bl-empty">
                 <span class="icon">📦</span>Hiện chưa có gói Premium nào đang được bán. Vui lòng quay lại sau.
             </div>
+            <!--/* [Luồng] th:unless ẩn khi: premiumPlans ← Model "premiumPlans" (xem đầu file) */-->
             <div class="bl-grid cols-4" th:unless="${#lists.isEmpty(premiumPlans)}">
+                <!--/* [Luồng] th:each lặp qua: premiumPlans ← Model "premiumPlans" (xem đầu file) */-->
+                <!--/* [Luồng] th:classappend thêm class theo: p.featured ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) — featured được gán ở OperationSubscriptionController.editForm() dòng 186, SubscriptionDataSeeder.plan() dòng 93 … */-->
                 <div th:each="p : ${premiumPlans}" class="bl-card bl-plan" th:classappend="${p.featured} ? 'featured'">
+                    <!--/* [Luồng] th:if chỉ hiện khi: p.featured ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) — featured được gán ở OperationSubscriptionController.editForm() dòng 186, SubscriptionDataSeeder.plan() dòng 93 … */-->
                     <span th:if="${p.featured}" class="bl-ribbon">⭐ Đề xuất</span>
                     <div>
+                        <!--/* [Luồng] th:text hiển thị: p.durationText ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) */-->
                         <span class="bl-status st-ACTIVE" th:text="${p.durationText}">30 ngày</span>
+                        <!--/* [Luồng] th:text hiển thị: p.name ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                         <h3 class="bl-plan-name" style="margin-top:8px;" th:text="${p.name}">Premium</h3>
+                        <!--/* [Luồng] th:text hiển thị: p.description ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) — description được gán ở OperationSubscriptionController.editForm() dòng 180, VocabularyService.updateTopic() dòng 500 … */-->
                         <div style="font-size:13px;color:var(--ssak-text-muted);min-height:36px;" th:text="${p.description}"></div>
                     </div>
                     <div class="bl-price">
+                        <!--/* [Luồng] th:text hiển thị: p.priceText ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) */-->
                         <span th:text="${p.priceText}">99.000đ</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: p.monthlyPriceText ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: p.monthlyPriceText ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) */-->
                         <small th:if="${p.monthlyPriceText != null}" th:text="'≈ ' + ${p.monthlyPriceText}"></small>
                     </div>
                     <ul class="bl-features">
+                        <!--/* [Luồng] th:each lặp qua: p.features ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:if chỉ hiện khi: f.premiumOnly ← phần tử của ${features} (th:each) (features ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: f.name ← phần tử của ${features} (th:each) (features ← Model, xem đầu file) — name được gán ở SubscriptionPlanService.createDraft() dòng 142, SubscriptionPlanService.updatePlan() dòng 167 */-->
                         <li th:each="f : ${p.features}" th:if="${f.premiumOnly}" class="premium" th:text="${f.name}"></li>
                         <li>Toàn bộ quyền lợi gói Free</li>
                     </ul>
+                    <!--/* [Luồng] liên kết: GET /subscription/checkout/{id} → SubscriptionController.checkout() dòng 185 */-->
+                    <!--/* [Luồng] th:href href: p.id ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                    <!--/* [Luồng] th:text hiển thị: currentSub ← Model "currentSub" (xem đầu file) | currentSub.premium ← Model "currentSub" (xem đầu file) */-->
                     <a th:href="@{/subscription/checkout/{id}(id=${p.id})}" class="btn-ssak-primary text-center text-decoration-none"
                        style="padding:10px 0;border-radius:12px;font-weight:800;"
                        th:text="${currentSub != null and currentSub.premium} ? 'Gia hạn thêm' : 'Đăng ký ngay'">Đăng ký ngay</a>
+                    <!--/* [Luồng] liên kết: GET /subscription/plans/{id} → SubscriptionController.planDetail() dòng 128 */-->
+                    <!--/* [Luồng] th:href href: p.id ← phần tử của ${premiumPlans} (th:each) (premiumPlans ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <a th:href="@{/subscription/plans/{id}(id=${p.id})}" class="text-center" style="font-size:13px;font-weight:700;color:var(--ssak-primary);">Xem chi tiết</a>
                 </div>
             </div>
@@ -66,16 +108,21 @@
                     <tr><th>Quyền lợi</th><th style="text-align:center;">Free</th><th style="text-align:center;">Premium</th></tr>
                     </thead>
                     <tbody>
+                    <!--/* [Luồng] th:each lặp qua: features ← Model "features" do SubscriptionController.plans() dòng 114 gán = SubscriptionPlanService.getActiveFeatures() dòng 75 (Gọi SubscriptionPlanService.getActiveFeatures() dòng 75: các dòng quyền lợi cho bảng so sánh Free / Premium) */-->
                     <tr th:each="f : ${features}">
                         <td>
+                            <!--/* [Luồng] th:text hiển thị: f.name ← phần tử của ${features} (th:each) (features ← Model, xem đầu file) — name được gán ở SubscriptionPlanService.createDraft() dòng 142, SubscriptionPlanService.updatePlan() dòng 167 */-->
                             <strong th:text="${f.name}">Tên</strong>
+                            <!--/* [Luồng] th:text hiển thị: f.description ← phần tử của ${features} (th:each) (features ← Model, xem đầu file) — description được gán ở SubscriptionPlanService.createDraft() dòng 143, SubscriptionPlanService.updatePlan() dòng 168 */-->
                             <div style="font-size:12.5px;color:var(--ssak-text-muted);" th:text="${f.description}"></div>
                         </td>
+                        <!--/* [Luồng] th:text hiển thị: f.premiumOnly ← phần tử của ${features} (th:each) (features ← Model, xem đầu file) */-->
                         <td style="text-align:center;" th:text="${f.premiumOnly} ? '—' : '✓'">✓</td>
                         <td style="text-align:center;color:var(--ssak-primary);font-weight:800;">✓</td>
                     </tr>
                     <tr>
                         <td><strong>Giá</strong></td>
+                        <!--/* [Luồng] th:text hiển thị: freePlan ← Model "freePlan" do SubscriptionController.plans() dòng 110 gán = all.stream().filter(p -> !p.isPremium()).findFirst().orElse(null) (Gói Free = gói đầu tiên không phải Premium (null nếu không có)) | freePlan.priceText ← Model "freePlan" (xem đầu file) */-->
                         <td style="text-align:center;" th:text="${freePlan != null ? freePlan.priceText : '0đ'}">0đ</td>
                         <td style="text-align:center;">Theo gói (xem bảng giá phía trên)</td>
                     </tr>
@@ -89,6 +136,7 @@
         </div>
     </main>
 
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 </body>

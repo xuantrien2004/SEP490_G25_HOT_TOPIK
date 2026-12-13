@@ -23,12 +23,14 @@ public class SubscriptionNotifier { // khai báo class
 
     private final UserNotificationRepository notifications; // repo thông báo
 
+    // [Luồng] Constructor: Spring tự tạo bean SubscriptionNotifier và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public SubscriptionNotifier(UserNotificationRepository notifications) { // constructor SubscriptionNotifier
         this.notifications = notifications; // gán repo thông báo
     }
 
     // ===== CHẠY VIỆC SAU KHI COMMIT =====
     // Chạy sau khi transaction hiện tại commit (hoặc chạy ngay nếu không có transaction).
+    // [Luồng] Gọi từ: SubscriptionNotifier.afterCommit() dòng 45, PaymentService.applyResult() dòng 344, 385, UserSubscriptionService.activateOrRenew() dòng 114, UserSubscriptionService.refundOrder() dòng 187, UserSubscriptionService.expireSubscriptions() dòng 334
     public void afterCommit(Runnable task) { // task = việc gửi thông báo
         Runnable safe = () -> { // bọc an toàn
             try { // thử chạy
@@ -40,7 +42,7 @@ public class SubscriptionNotifier { // khai báo class
         if (TransactionSynchronizationManager.isSynchronizationActive()) { // đang có transaction
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() { // đăng ký callback
                 @Override // ghi đè
-                public void afterCommit() { // chạy sau commit
+                public void afterCommit() { // chạy sau commit → SubscriptionNotifier.afterCommit() dòng 34
                     safe.run(); // chạy việc
                 }
             });
@@ -51,28 +53,31 @@ public class SubscriptionNotifier { // khai báo class
 
     // ===== GỬI THÔNG BÁO CHO 1 USER =====
     // Lưu một thông báo in-app cho học viên (transaction riêng).
+    // [Luồng] Gọi từ: SubscriptionNotifier.notifyOnce() dòng 75, PaymentService.applyResult() dòng 344, 385, UserSubscriptionService.activateOrRenew() dòng 114, UserSubscriptionService.refundOrder() dòng 187
     @Transactional(propagation = Propagation.REQUIRES_NEW) // transaction riêng
     public void notifyUser(Long userId, String type, String title, String message, String link) { // userId, loại, tiêu đề, nội dung, link
         if (userId == null) return; // không có user
         UserNotification n = new UserNotification(); // thông báo mới
         n.setUserId(userId); // người nhận
         n.setType(type); // loại
-        n.setTitle(cut(title, 200)); // tiêu đề (tối đa 200)
-        n.setMessage(cut(message, 1000)); // nội dung (tối đa 1000)
+        n.setTitle(cut(title, 200)); // tiêu đề (tối đa 200) → SubscriptionNotifier.cut() dòng 81
+        n.setMessage(cut(message, 1000)); // nội dung (tối đa 1000) → SubscriptionNotifier.cut() dòng 81
         n.setLink(link); // link mở khi bấm
         notifications.save(n); // INSERT user_notifications
     }
 
     // ===== GỬI THÔNG BÁO 1 LẦN =====
     // Chống gửi trùng nhắc hạn: (user, type, link) đã có thì bỏ qua.
+    // [Luồng] Gọi từ: UserSubscriptionService.expireSubscriptions() dòng 334, UserSubscriptionService.remindExpiring() dòng 352
     @Transactional(propagation = Propagation.REQUIRES_NEW) // transaction riêng
     public void notifyOnce(Long userId, String type, String title, String message, String link) { // tham số như notifyUser()
-        if (userId == null || notifications.existsByUserIdAndTypeAndLink(userId, type, link)) return; // đã có thông báo giống hệt thì bỏ
-        notifyUser(userId, type, title, message, link); // gửi qua notifyUser()
+        if (userId == null || notifications.existsByUserIdAndTypeAndLink(userId, type, link)) return; // đã có thông báo giống hệt thì bỏ → UserNotificationRepository.existsByUserIdAndTypeAndLink() dòng 19
+        notifyUser(userId, type, title, message, link); // gửi qua notifyUser() → SubscriptionNotifier.notifyUser() dòng 58
     }
 
 
     // Hàm phụ: cắt chuỗi (null -> "")
+    // [Luồng] Gọi từ: SubscriptionNotifier.notifyUser() dòng 63, 64
     private static String cut(String s, int max) {
         return s == null ? "" : (s.length() <= max ? s : s.substring(0, max)); // cắt
     }

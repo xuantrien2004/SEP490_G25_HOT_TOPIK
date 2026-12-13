@@ -39,24 +39,25 @@ public class NotificationService { // khai báo class NotificationService
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     // Chạy 1 lần sau khi tạo bean: nạp các thông báo mẫu
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @PostConstruct
     public void init() { // hàm init: khởi tạo
         // Thông báo hệ thống ban đầu (ALL)
-        createBroadcastNotification(
+        createBroadcastNotification( // → NotificationService.createBroadcastNotification() dòng 189
                 "Cập nhật kho từ vựng TOPIK 1-6 chuẩn mới", // tiếp chuỗi của dòng trên
                 "Hệ thống vừa cập nhật 800+ từ vựng bám sát đề thi thật tháng 10/2026. Hãy mở phần Luyện tập để thử sức ngay!", // tiếp chuỗi của dòng trên
                 "ALL", "ANNOUNCEMENT", "📢", "/luyen-tap", "2026-10-06 09:00" // tiếp chuỗi của dòng trên
         );
 
         // Thông báo ưu đãi VIP (ALL)
-        createBroadcastNotification(
+        createBroadcastNotification( // → NotificationService.createBroadcastNotification() dòng 189
                 "Ưu đãi gói VIP Mùa thi - Giảm ngay 20%", // tiếp chuỗi của dòng trên
                 "Giảm ngay 20% khi nâng cấp gói VIP 3 tháng cho tất cả học viên trong tuần này.", // tiếp chuỗi của dòng trên
                 "ALL", "PROMO", "🎁", "/vip", "2026-10-07 08:30" // tiếp chuỗi của dòng trên
         );
 
         // Thông báo đặc quyền VIP (VIP)
-        createBroadcastNotification(
+        createBroadcastNotification( // → NotificationService.createBroadcastNotification() dòng 189
                 "Đặc quyền VIP: Lộ trình cá nhân hóa cùng AI Bé Ssak", // tiếp chuỗi của dòng trên
                 "Học viên VIP được mở khóa tính năng tự động tối ưu hóa lộ trình ôn thi theo điểm yếu từng kỹ năng.", // tiếp chuỗi của dòng trên
                 "VIP", "VIP", "👑", "/lo-trinh", "2026-10-07 14:00" // tiếp chuỗi của dòng trên
@@ -92,6 +93,7 @@ public class NotificationService { // khai báo class NotificationService
 
     // ===== THÔNG BÁO CỦA 1 NGƯỜI DÙNG =====
     // Gồm thông báo đích danh + thông báo chung khớp đối tượng; kèm trạng thái đã đọc riêng; mới nhất trước
+    // [Luồng] Gọi từ: NotificationService.getUnreadCount() dòng 162, NotificationService.markAllAsRead() dòng 179
     public List<NotificationDTO> getNotificationsForUser(UserDTO user) {
         // Chưa đăng nhập -> rỗng
         if (user == null) {
@@ -137,7 +139,7 @@ public class NotificationService { // khai báo class NotificationService
 
             if (match) { // nếu match
                 // Clone DTO và áp dụng trạng thái đã đọc cá nhân của user
-                NotificationDTO userNotif = cloneDto(n);
+                NotificationDTO userNotif = cloneDto(n); // → NotificationService.cloneDto() dòng 230
                 String receiptKey = uid + "_" + n.getId(); // receiptKey = kết quả n.getId()
                 if (readReceipts.contains(receiptKey) || n.isRead()) { // nếu readReceipts.contains(receiptKey) hoặc n.isRead()
                     userNotif.setRead(true); // gọi userNotif.setRead()
@@ -154,12 +156,14 @@ public class NotificationService { // khai báo class NotificationService
     }
 
     // ===== SỐ THÔNG BÁO CHƯA ĐỌC =====
+    // [Luồng] Gọi từ: LearnerController.markNotifAsRead() dòng 620, LearnerController.getUnreadNotificationCount() dòng 689
     public int getUnreadCount(UserDTO user) {
         if (user == null) return 0; // nếu user chưa có -> dừng, trả kết quả
-        return (int) getNotificationsForUser(user).stream().filter(n -> !n.isRead()).count(); // trả kết quả của n.isRead()
+        return (int) getNotificationsForUser(user).stream().filter(n -> !n.isRead()).count(); // trả kết quả của n.isRead() → NotificationService.getNotificationsForUser() dòng 97
     }
 
     // ===== ĐÁNH DẤU 1 THÔNG BÁO ĐÃ ĐỌC =====
+    // [Luồng] Gọi từ: LearnerController.markNotifAsRead() dòng 618
     public boolean markAsRead(Long notifId, Long userId) {
         if (notifId == null || userId == null) return false; // nếu notifId chưa có hoặc userId chưa có -> dừng, trả kết quả
         // Thêm khóa "userId_notifId"
@@ -168,10 +172,11 @@ public class NotificationService { // khai báo class NotificationService
     }
 
     // ===== ĐÁNH DẤU TẤT CẢ ĐÃ ĐỌC =====
+    // [Luồng] Gọi từ: LearnerController.markAllNotifsAsRead() dòng 657
     public boolean markAllAsRead(Long userId, UserDTO user) {
         if (userId == null) return false; // nếu userId chưa có -> dừng, trả kết quả
         // Mọi thông báo của người dùng
-        List<NotificationDTO> userNotifs = getNotificationsForUser(user);
+        List<NotificationDTO> userNotifs = getNotificationsForUser(user); // → NotificationService.getNotificationsForUser() dòng 97
         for (NotificationDTO n : userNotifs) { // duyệt từng n trong userNotifs
             readReceipts.add(userId + "_" + n.getId()); // gọi readReceipts.add()
         }
@@ -180,6 +185,7 @@ public class NotificationService { // khai báo class NotificationService
 
     // ===== TẠO THÔNG BÁO CHUNG =====
     // audience: ALL/VIP/FREE/TOPIK_I/TOPIK_II; giá trị null dùng mặc định
+    // [Luồng] Gọi từ: NotificationService.init() dòng 46, 53, 60, OperationService.sendAnnouncement() dòng 356
     public NotificationDTO createBroadcastNotification(String title, String content, String audience,
                                                        String category, String icon, String linkUrl, String sentAt) { // category = category; icon = biểu tượng; linkUrl = đường dẫn đường dẫn; sentAt = lúc gửi
         // Id mới
@@ -200,6 +206,7 @@ public class NotificationService { // khai báo class NotificationService
 
     // ===== TẠO THÔNG BÁO CÁ NHÂN =====
     // Gửi cho đúng 1 người dùng (đối tượng SPECIFIC)
+    // [Luồng] Gọi từ: OperationService.compensateVip() dòng 302, OperationService.sendAnnouncement() dòng 351
     public NotificationDTO createPersonalNotification(Long userId, String userEmail, String title,
                                                       String content, String category, String icon, String linkUrl) { // content = nội dung; category = category; icon = biểu tượng; linkUrl = đường dẫn đường dẫn
         // Id mới
@@ -219,6 +226,7 @@ public class NotificationService { // khai báo class NotificationService
     }
 
     // Hàm phụ: sao chép DTO (để đặt trạng thái đã đọc riêng mà không đổi bản gốc)
+    // [Luồng] Gọi từ: NotificationService.getNotificationsForUser() dòng 142
     private NotificationDTO cloneDto(NotificationDTO src) {
         return new NotificationDTO( // trả new NotificationDTO(
                 src.getId(), src.getUserId(), src.getUserEmail(), // gọi src.getId()

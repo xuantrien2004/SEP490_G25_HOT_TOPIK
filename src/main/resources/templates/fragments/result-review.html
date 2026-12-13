@@ -1,4 +1,8 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/result-review.html =====
+  File fragment (mảnh giao diện dùng chung): styles, toolbar, legend, pager, script. Được chèn vào: exam/result, practice/result. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
 <!--
     Khung xem lại kết quả dùng chung cho Luyện tập (practice/result) và Đề thi (exam/result).
@@ -9,6 +13,8 @@
 -->
 <body>
 
+<!--/* [Luồng] định nghĩa fragment "styles" */-->
+<!--/* [Luồng] được chèn ở: exam/result, practice/result */-->
 <th:block th:fragment="styles">
 <style>
 .rv-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--ssak-border,#E6E1D3);border-radius:16px;padding:12px 16px;margin-bottom:16px}
@@ -52,6 +58,8 @@
 </th:block>
 
 <!-- Thanh bộ lọc; số lượng do JS đếm từ data-state của thẻ câu -->
+<!--/* [Luồng] định nghĩa fragment "toolbar" */-->
+<!--/* [Luồng] được chèn ở: exam/result, practice/result */-->
 <div th:fragment="toolbar" class="rv-toolbar">
     <div class="rv-filters" role="group" aria-label="Lọc câu hỏi">
         <button type="button" class="rv-filter active" data-filter="ALL">Tất cả <span class="rv-count" data-count="ALL">0</span></button>
@@ -61,16 +69,23 @@
     <div class="rv-hint">Chọn số câu bên trái để xem đáp án và lời giải.</div>
 </div>
 
+<!--/* [Luồng] định nghĩa fragment "legend" */-->
+<!--/* [Luồng] được chèn ở: exam/result, practice/result */-->
+<!--/* [Luồng] th:if chỉ hiện khi: showMcq ← tham số fragment (trang chèn truyền vào) | showWriting ← tham số fragment (trang chèn truyền vào) */-->
 <div th:fragment="legend(showWriting, showMcq)" class="rv-legend" th:if="${(showMcq == null or showMcq) or showWriting}">
+    <!--/* [Luồng] th:if chỉ hiện khi: showMcq ← tham số fragment (trang chèn truyền vào) */-->
     <th:block th:if="${showMcq == null or showMcq}">
         <span><i style="background:#E3F2EA;border-color:#A7D7BE"></i>Đúng</span>
         <span><i style="background:#FFF1F0;border-color:#FFA39E"></i>Sai</span>
         <span><i style="background:#F1EEE6;border-color:#D8D1C2"></i>Bỏ qua</span>
     </th:block>
+    <!--/* [Luồng] th:if chỉ hiện khi: showWriting ← tham số fragment (trang chèn truyền vào) */-->
     <span th:if="${showWriting}"><i style="background:#E4EEF5;border-color:#BCD3E3"></i>Viết</span>
 </div>
 
 <!-- Điều hướng câu trước/sau và thông báo khi bộ lọc rỗng -->
+<!--/* [Luồng] định nghĩa fragment "pager" */-->
+<!--/* [Luồng] được chèn ở: exam/result, practice/result */-->
 <th:block th:fragment="pager">
     <div class="rv-empty">Không có câu nào trong bộ lọc này.</div>
     <div class="rv-pager">
@@ -80,6 +95,8 @@
     </div>
 </th:block>
 
+<!--/* [Luồng] định nghĩa fragment "script" */-->
+<!--/* [Luồng] được chèn ở: exam/result, practice/result */-->
 <th:block th:fragment="script">
 <script>
 (function () {

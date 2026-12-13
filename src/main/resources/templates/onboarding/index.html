@@ -1,15 +1,25 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/onboarding/index.html =====
+  Trang này được render khi trình duyệt gọi: OnboardingController.onboarding() dòng 20 [GET /onboarding] → controller trả về view "onboarding/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← OnboardingController.onboarding() dòng 22 gán = "Chọn cách bắt đầu" (Tiêu đề tab trình duyệt, được fragments/head.html đọc ra)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Xác định trình độ · HOT TOPIK')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body); min-height: 100vh; display: flex; flex-direction: column;">
 
 <!-- Header Onboarding -->
 <header class="py-3 px-4 bg-white border-bottom shadow-sm">
     <div class="d-flex justify-content-between align-items-center" style="max-width: 1200px; margin: 0 auto; width: 100%;">
+        <!--/* [Luồng] liên kết: GET / → HomeController.index() dòng 75 */-->
         <a th:href="@{/}" class="d-flex align-items-center gap-2 text-decoration-none">
+            <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
             <div th:replace="~{fragments/ssak :: mascot('happy', 'sprout', 36, 'Bé Ssak')}"></div>
             <span style="font-family: var(--font-heading); font-size: 24px; font-weight: 800; color: var(--ssak-primary);">HOT TOPIK</span>
         </a>
+        <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
         <a th:href="@{/hom-nay}" class="text-muted small text-decoration-none fw-bold">
             Để sau <i class="bi bi-chevron-right ms-1"></i>
         </a>
@@ -43,6 +53,7 @@
 
     <div class="row g-4 mb-5 justify-content-center">
         <div class="col-md-6">
+            <!--/* [Luồng] liên kết: GET /placement → PlacementController.intro() dòng 120 */-->
             <a th:href="@{/placement}" class="text-decoration-none d-block h-100" style="color: inherit;">
                 <div class="p-4 rounded-4 bg-white h-100 shadow-sm position-relative"
                      style="border: 2px solid var(--ssak-primary); background: var(--ssak-primary-light);">
@@ -55,6 +66,7 @@
             </a>
         </div>
         <div class="col-md-6">
+            <!--/* [Luồng] liên kết: GET /placement/khai → PlacementController.declare() dòng 328 */-->
             <a th:href="@{/placement/khai}" class="text-decoration-none d-block h-100" style="color: inherit;">
                 <div class="p-4 rounded-4 bg-white h-100 shadow-sm" style="border: 2px solid var(--ssak-border);">
                     <div class="fs-1 mb-3">📝</div>
@@ -66,10 +78,12 @@
     </div>
 
     <div class="d-flex justify-content-center">
+        <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
         <a th:href="@{/hom-nay}" class="btn btn-link text-muted text-decoration-none fw-bold">Để sau, vào HOT TOPIK</a>
     </div>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

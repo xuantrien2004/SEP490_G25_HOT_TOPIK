@@ -111,12 +111,13 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     ) {} // tiếp câu lệnh của dòng trên
 
     // ===== LẤY HOẶC TẠO DÒNG HẠN MỨC CỦA 1 NGÀY =====
+    // [Luồng] Gọi từ: LearnerQuotaService.consumePracticeQuota() dòng 174, LearnerQuotaService.consumeAiWritingQuota() dòng 228, LearnerQuotaService.grantBonusPractice() dòng 292, LearnerQuotaService.grantBonusAiWriting() dòng 304, LearnerQuotaService.grantBonusTeacherReview() dòng 316
     @Transactional
     public UserDailyQuota getOrCreateDailyQuota(Long userId, LocalDate date) { // hàm getOrCreateDailyQuota: lấy Or tạo hằng ngày hạn mức (trả UserDailyQuota)
         if (userId == null) return null; // nếu userId chưa có -> dừng, trả kết quả
         if (date == null) date = LocalDate.now(); // nếu date chưa có
         // Đã có dòng (user, ngày) -> trả về
-        Optional<UserDailyQuota> existing = dailyQuotaRepository.findByUserIdAndUsageDate(userId, date);
+        Optional<UserDailyQuota> existing = dailyQuotaRepository.findByUserIdAndUsageDate(userId, date); // → UserDailyQuotaRepository.findByUserIdAndUsageDate() dòng 17
         if (existing.isPresent()) { // nếu existing.isPresent()
             return existing.get(); // trả kết quả của existing.get()
         }
@@ -126,13 +127,14 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
             return dailyQuotaRepository.save(created); // trả kết quả của dailyQuotaRepository.save()
         } catch (Exception e) { // nếu gặp lỗi Exception
             // Concurrent insert protection
-            return dailyQuotaRepository.findByUserIdAndUsageDate(userId, date).orElse(created);
+            return dailyQuotaRepository.findByUserIdAndUsageDate(userId, date).orElse(created); // → UserDailyQuotaRepository.findByUserIdAndUsageDate() dòng 17
         }
     }
 
     // ===== HẠN MỨC LUYỆN TẬP =====
     // - Free: Tối đa 3 lần / ngày (tính chung Roadmap, Hôm nay, Luyện tập) + lượt thưởng.
     // - VIP: Không giới hạn.
+    // [Luồng] Gọi từ: LearnerController.today() dòng 134, LearnerController.coins() dòng 741, PracticeController.practiceIndex() dòng 166, PracticeController.preparePractice() dòng 243, PracticeController.startPractice() dòng 316
     @Transactional(readOnly = true)
     public PracticeQuotaInfo getPracticeQuota(UserDTO user) { // hàm getPracticeQuota: lấy luyện tập hạn mức (trả PracticeQuotaInfo)
         // Chưa đăng nhập -> trả mặc định (được làm)
@@ -146,7 +148,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
         }
         // Dòng hạn mức hôm nay
         LocalDate today = LocalDate.now();
-        Optional<UserDailyQuota> todayOpt = dailyQuotaRepository.findByUserIdAndUsageDate(user.getId(), today); // todayOpt = kết quả dailyQuotaRepository.findByUserIdAndUsageDate()
+        Optional<UserDailyQuota> todayOpt = dailyQuotaRepository.findByUserIdAndUsageDate(user.getId(), today); // todayOpt = kết quả dailyQuotaRepository.findByUserIdAndUsageDate() → UserDailyQuotaRepository.findByUserIdAndUsageDate() dòng 17
         // Đã dùng và lượt thưởng
         int used = todayOpt.map(UserDailyQuota::getPracticeCount).orElse(0);
         int bonus = todayOpt.map(UserDailyQuota::getBonusPracticeCount).orElse(0); // bonus = kết quả todayOpt.map()
@@ -169,7 +171,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
             return; // kết thúc hàm
         }
         LocalDate today = LocalDate.now(); // today = LocalDate.now()
-        UserDailyQuota quota = getOrCreateDailyQuota(user.getId(), today); // quota = kết quả user.getId()
+        UserDailyQuota quota = getOrCreateDailyQuota(user.getId(), today); // quota = kết quả user.getId() → LearnerQuotaService.getOrCreateDailyQuota() dòng 116
         if (quota != null) { // nếu quota có giá trị
             // practice_count + 1
             quota.setPracticeCount(quota.getPracticeCount() + 1);
@@ -180,6 +182,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     // ===== HẠN MỨC AI CHẤM VIẾT =====
     // - Free: 2 lượt / ngày (CHỈ áp dụng cho câu 51, 52; câu 53, 54 bị khóa yêu cầu VIP).
     // - VIP: 20 lượt / ngày (chấm tất cả câu 51, 52, 53, 54).
+    // [Luồng] Gọi từ: LearnerController.coins() dòng 743, WritingController.writing() dòng 104, WritingController.regradeAi() dòng 484, WritingSubmissionService.submitExamWithAi() dòng 166, WritingSubmissionService.submit() dòng 307
     @Transactional(readOnly = true)
     public AiWritingQuotaInfo getAiWritingQuota(UserDTO user, int questionNo) { // hàm getAiWritingQuota: lấy AI bài viết hạn mức (trả AiWritingQuotaInfo)
         boolean isVip = user != null && user.isVip(); // isVip = kết quả user.isVip()
@@ -195,7 +198,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
 
         // Dòng hạn mức hôm nay: đã dùng + lượt thưởng
         LocalDate today = LocalDate.now();
-        Optional<UserDailyQuota> todayOpt = dailyQuotaRepository.findByUserIdAndUsageDate(user.getId(), today); // todayOpt = kết quả dailyQuotaRepository.findByUserIdAndUsageDate()
+        Optional<UserDailyQuota> todayOpt = dailyQuotaRepository.findByUserIdAndUsageDate(user.getId(), today); // todayOpt = kết quả dailyQuotaRepository.findByUserIdAndUsageDate() → UserDailyQuotaRepository.findByUserIdAndUsageDate() dòng 17
         int used = todayOpt.map(UserDailyQuota::getAiWritingCount).orElse(0); // used = kết quả todayOpt.map()
         int bonus = todayOpt.map(UserDailyQuota::getBonusAiWritingCount).orElse(0); // bonus = kết quả todayOpt.map()
         int limit = baseLimit + Math.max(0, bonus); // limit = baseLimit + Math.max(0, bonus)
@@ -222,7 +225,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
             return; // kết thúc hàm
         }
         LocalDate today = LocalDate.now(); // today = LocalDate.now()
-        UserDailyQuota quota = getOrCreateDailyQuota(user.getId(), today); // quota = kết quả user.getId()
+        UserDailyQuota quota = getOrCreateDailyQuota(user.getId(), today); // quota = kết quả user.getId() → LearnerQuotaService.getOrCreateDailyQuota() dòng 116
         if (quota != null) { // nếu quota có giá trị
             // ai_writing_count + 1
             quota.setAiWritingCount(quota.getAiWritingCount() + 1);
@@ -233,6 +236,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     // ===== HẠN MỨC GỬI GIÁO VIÊN CHẤM =====
     // - Free: 0 bài (vô hiệu hóa nút gửi, yêu cầu nâng cấp VIP).
     // - VIP: 2 bài / tuần (tính từ Thứ 2 đến Chủ nhật) + lượt thưởng trong tuần.
+    // [Luồng] Gọi từ: LearnerController.coins() dòng 745, WritingController.writing() dòng 106, WritingController.submit() dòng 429, WritingController.sendTeacher() dòng 520, WritingSubmissionService.submitExam() dòng 115, WritingSubmissionService.submitExamToTeacherOrAi() dòng 144 … (+2 nơi khác)
     @Transactional(readOnly = true)
     public TeacherReviewQuotaInfo getTeacherReviewQuota(UserDTO user) { // hàm getTeacherReviewQuota: lấy giáo viên đánh giá hạn mức (trả TeacherReviewQuotaInfo)
         // Không phải VIP -> khóa
@@ -249,7 +253,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
         LocalDateTime endOfWeek = sunday.atTime(23, 59, 59); // endOfWeek = kết quả sunday.atTime()
 
         // Mọi bài Viết của học viên
-        List<WritingSubmission> list = writingSubmissionRepository.findByLearnerId(user.getId());
+        List<WritingSubmission> list = writingSubmissionRepository.findByLearnerId(user.getId()); // → WritingSubmissionRepository.findByLearnerId() dòng 16
         int usedThisWeek = 0; // usedThisWeek = 0
 
         for (WritingSubmission sub : list) { // duyệt từng sub trong list
@@ -258,7 +262,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
                 continue; // bỏ qua, xét phần tử tiếp theo
             }
             // Parse submittedAt from payload
-            LocalDateTime subTime = extractSubmittedAt(sub.getPayload());
+            LocalDateTime subTime = extractSubmittedAt(sub.getPayload()); // → LearnerQuotaService.extractSubmittedAt() dòng 351
             // Gửi trong tuần này -> đếm
             if (subTime != null && !subTime.isBefore(startOfWeek) && !subTime.isAfter(endOfWeek)) {
                 usedThisWeek++; // cập nhật usedThisWeek
@@ -266,7 +270,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
         }
 
         // Tổng lượt thưởng Giáo viên trong các ngày của tuần
-        int weeklyBonus = dailyQuotaRepository.findByUserIdAndUsageDateBetween(user.getId(), monday, sunday).stream()
+        int weeklyBonus = dailyQuotaRepository.findByUserIdAndUsageDateBetween(user.getId(), monday, sunday).stream() // → UserDailyQuotaRepository.findByUserIdAndUsageDateBetween() dòng 20
                 .mapToInt(q -> Math.max(0, q.getBonusTeacherReviewCount())) // lấy giá trị số
                 .sum(); // tính tổng
         // Giới hạn thực = 2 + thưởng
@@ -281,10 +285,11 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     }
 
     // ===== CẤP THÊM 1 LƯỢT LUYỆN TẬP HÔM NAY (đổi Xu, CoinService gọi) =====
+    // [Luồng] Gọi từ: CoinService.redeemPracticeSlot() dòng 235
     @Transactional
     public void grantBonusPractice(Long userId) { // hàm grantBonusPractice: luyện tập thưởng cấp
         if (userId == null) return; // nếu userId chưa có -> dừng, trả kết quả
-        UserDailyQuota quota = getOrCreateDailyQuota(userId, LocalDate.now()); // quota = getOrCreateDailyQuota(userId, LocalDate.now())
+        UserDailyQuota quota = getOrCreateDailyQuota(userId, LocalDate.now()); // quota = getOrCreateDailyQuota(userId, LocalDate.now()) → LearnerQuotaService.getOrCreateDailyQuota() dòng 116
         if (quota != null) { // nếu quota có giá trị
             quota.setBonusPracticeCount(quota.getBonusPracticeCount() + 1); // gọi quota.setBonusPracticeCount()
             dailyQuotaRepository.save(quota); // gọi dailyQuotaRepository.save()
@@ -292,10 +297,11 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     }
 
     // ===== CẤP THÊM 1 LƯỢT AI CHẤM HÔM NAY (đổi Xu) =====
+    // [Luồng] Gọi từ: CoinService.redeemAiWritingSlot() dòng 248
     @Transactional
     public void grantBonusAiWriting(Long userId) { // hàm grantBonusAiWriting: bài viết AI thưởng cấp
         if (userId == null) return; // nếu userId chưa có -> dừng, trả kết quả
-        UserDailyQuota quota = getOrCreateDailyQuota(userId, LocalDate.now()); // quota = getOrCreateDailyQuota(userId, LocalDate.now())
+        UserDailyQuota quota = getOrCreateDailyQuota(userId, LocalDate.now()); // quota = getOrCreateDailyQuota(userId, LocalDate.now()) → LearnerQuotaService.getOrCreateDailyQuota() dòng 116
         if (quota != null) { // nếu quota có giá trị
             quota.setBonusAiWritingCount(quota.getBonusAiWritingCount() + 1); // gọi quota.setBonusAiWritingCount()
             dailyQuotaRepository.save(quota); // gọi dailyQuotaRepository.save()
@@ -303,10 +309,11 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     }
 
     // ===== CẤP THÊM 1 LƯỢT GIÁO VIÊN CHẤM (ghi vào dòng hôm nay, tính cho cả tuần) =====
+    // [Luồng] Gọi từ: CoinService.redeemMentorReviewSlot() dòng 264
     @Transactional
     public void grantBonusTeacherReview(Long userId) { // hàm grantBonusTeacherReview: xem xét giáo viên thưởng cấp
         if (userId == null) return; // nếu userId chưa có -> dừng, trả kết quả
-        UserDailyQuota quota = getOrCreateDailyQuota(userId, LocalDate.now()); // quota = getOrCreateDailyQuota(userId, LocalDate.now())
+        UserDailyQuota quota = getOrCreateDailyQuota(userId, LocalDate.now()); // quota = getOrCreateDailyQuota(userId, LocalDate.now()) → LearnerQuotaService.getOrCreateDailyQuota() dòng 116
         if (quota != null) { // nếu quota có giá trị
             quota.setBonusTeacherReviewCount(quota.getBonusTeacherReviewCount() + 1); // gọi quota.setBonusTeacherReviewCount()
             dailyQuotaRepository.save(quota); // gọi dailyQuotaRepository.save()
@@ -316,6 +323,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     // ===== ĐỀ CÓ ĐƯỢC LÀM KHÔNG =====
     // - Free: Chỉ được làm 1 đề Full Mock TOPIK I và 1 đề Full Mock TOPIK II (đề đầu tiên của khung), hoặc đề đã mở bằng Xu.
     // - VIP: Được làm tất cả.
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public boolean isExamAllowed(UserDTO user, Exam exam, List<Exam> fullMockListForTrack) {
         // VIP -> được
         if (user != null && user.isVip()) {
@@ -327,7 +335,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
         }
         // Đã mở bằng Xu -> được
         if (user != null && user.getId() != null && unlockedExamRepository != null
-                && unlockedExamRepository.existsByUserIdAndExamId(user.getId(), exam.getId())) { // tiếp biểu thức của dòng trên
+                && unlockedExamRepository.existsByUserIdAndExamId(user.getId(), exam.getId())) { // tiếp biểu thức của dòng trên → UserUnlockedExamRepository.existsByUserIdAndExamId() dòng 17
             return true; // trả true
         }
         if (fullMockListForTrack == null || fullMockListForTrack.isEmpty()) { // nếu fullMockListForTrack chưa có hoặc fullMockListForTrack rỗng
@@ -339,6 +347,7 @@ public class LearnerQuotaService { // khai báo class LearnerQuotaService
     }
 
     // Hàm phụ: đọc "submittedAt" (dd/MM/yyyy HH:mm) trong JSON payload bài Viết; lỗi -> null
+    // [Luồng] Gọi từ: LearnerQuotaService.getTeacherReviewQuota() dòng 265
     private LocalDateTime extractSubmittedAt(String payload) {
         if (payload == null || payload.isBlank()) return null; // nếu payload chưa có hoặc payload trống -> dừng, trả kết quả
         try { // bắt lỗi cho khối lệnh bên dưới

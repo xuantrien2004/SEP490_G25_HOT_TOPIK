@@ -20,17 +20,18 @@ public class RoleSecurityInterceptor implements HandlerInterceptor { // cài đ�
     // ===== CHẠY TRƯỚC MỖI REQUEST =====
     // Trả false = chặn (đã redirect về /login?unauthorized=1), true = cho vào controller
     // Kiểm tra phiên đăng nhập và phân quyền theo tiền tố URL (/admin, /content, /operation, /teacher) trước khi vào Controller.
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Override // ghi đè
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception { // request, response, handler
         String uri = request.getRequestURI(); // Lấy đường dẫn URI hiện tại của request
         HttpSession session = request.getSession(false); // Lấy session hiện có (không tạo mới nếu chưa có)
-        UserDTO user = AuthHelper.getLoggedInUser(session); // Đọc thông tin người dùng đang đăng nhập từ session
+        UserDTO user = AuthHelper.getLoggedInUser(session); // Đọc thông tin người dùng đang đăng nhập từ session → AuthHelper.getLoggedInUser() dòng 16
 
         // 0. Trang học viên / API (ngoài các trang công khai đã loại trừ ở WebMvcConfig): bắt buộc đăng nhập
         boolean staffArea = uri.startsWith("/admin") || uri.startsWith("/content")
                 || uri.startsWith("/operation") || uri.startsWith("/teacher"); // các cổng quản lý xử lý riêng bên dưới
         if (user == null && !staffArea) { // khách chưa đăng nhập
-            if (uri.startsWith("/api/") || returnsJson(handler)) { // API / AJAX trả JSON -> 401 kèm JSON thay vì chuyển trang
+            if (uri.startsWith("/api/") || returnsJson(handler)) { // API / AJAX trả JSON -> 401 kèm JSON thay vì chuyển trang → RoleSecurityInterceptor.returnsJson() dòng 99
                 response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                 response.setContentType("application/json;charset=UTF-8");
                 response.getWriter().write("{\"success\":false,\"message\":\"Vui lòng đăng nhập.\"}");
@@ -94,6 +95,7 @@ public class RoleSecurityInterceptor implements HandlerInterceptor { // cài đ�
     }
 
     // Hàm phụ: handler trả dữ liệu JSON (@ResponseBody, @RestController hoặc ResponseEntity) thay vì trang HTML
+    // [Luồng] Gọi từ: RoleSecurityInterceptor.preHandle() dòng 34
     private static boolean returnsJson(Object handler) {
         if (!(handler instanceof HandlerMethod hm)) return false; // không phải method của controller
         return hm.hasMethodAnnotation(ResponseBody.class) // method có @ResponseBody

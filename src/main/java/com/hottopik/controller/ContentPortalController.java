@@ -96,6 +96,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
 
     // Constructor: Spring truyền các service/repository vào
+    // [Luồng] Constructor: Spring tự tạo bean ContentPortalController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired
     public ContentPortalController(ContentManagementService contentService, // constructor ContentPortalController
                                    VocabularyService vocabularyService, // vocabularyService = service từ vựng
@@ -132,23 +133,23 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // URL: GET /content (sau khi Content Manager đăng nhập); tab "Xử lý Báo lỗi" là /content?tab=reports
     // Nạp các bộ đếm (từ vựng, ngữ pháp, câu hỏi, đề, mẫu, nguồn đề, Hán Việt), danh sách báo lỗi và nhật ký
     // Trả về view content/dashboard.html (bảng báo lỗi + modal thao tác)
-    @GetMapping
+    @GetMapping // ← gọi từ: templates/admin/vocabulary.html dòng 48, templates/admin/vocabulary.html dòng 90, templates/admin/vocabulary.html dòng 180, templates/admin/vocabulary.html dòng 187 … (+28)
     public String dashboard(HttpSession session, Model model) { // hàm dashboard: bảng điều khiển (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
 
         // Chưa đăng nhập -> trang đăng nhập
         if (currentUser == null) {
-            return "redirect:/login"; // chuyển hướng về /login
+            return "redirect:/login"; // chuyển hướng về /login → AuthController.login() dòng 75
         }
         // Không phải Content Manager
         if (!currentUser.isContentManager()) {
             // Operation Manager -> cổng vận hành
             if (currentUser.isOperationManager()) {
-                return "redirect:/operation"; // chuyển hướng về /operation
+                return "redirect:/operation"; // chuyển hướng về /operation → OperationPortalController.dashboard() dòng 75
             }
             // Còn lại -> trang Hôm nay
-            return "redirect:/today";
+            return "redirect:/today"; // → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại
@@ -156,30 +157,30 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Cổng Content Manager · HOT TOPIK");
         // Tổng số từ vựng
-        model.addAttribute("totalVocabCount", vocabularyService.getTotalCount());
+        model.addAttribute("totalVocabCount", vocabularyService.getTotalCount()); // → VocabularyService.getTotalCount() dòng 1598
         // Tổng số chủ đề từ vựng
-        model.addAttribute("totalTopicCount", vocabularyService.getTotalTopicsCount());
+        model.addAttribute("totalTopicCount", vocabularyService.getTotalTopicsCount()); // → VocabularyService.getTotalTopicsCount() dòng 1613
         // Tổng số mẫu ngữ pháp
-        model.addAttribute("totalGrammarCount", grammarService.getAllGrammars().size());
+        model.addAttribute("totalGrammarCount", grammarService.getAllGrammars().size()); // → GrammarService.getAllGrammars() dòng 71
         // Tổng số câu hỏi: QuestionBankService.counts()["total"]; không có service thì dùng số đếm cũ
-        model.addAttribute("totalQuestionCount", questionBank != null ? questionBank.counts().getOrDefault("total", 0L) : (contentService != null ? (long) contentService.getTotalQuestionCount() : 0L));
+        model.addAttribute("totalQuestionCount", questionBank != null ? questionBank.counts().getOrDefault("total", 0L) : (contentService != null ? (long) contentService.getTotalQuestionCount() : 0L)); // → QuestionBankService.counts() dòng 366 → ContentManagementService.getTotalQuestionCount() dòng 136
         // Số báo lỗi đang chờ xử lý
-        model.addAttribute("pendingReportCount", questionReportService.getPendingCount());
+        model.addAttribute("pendingReportCount", questionReportService.getPendingCount()); // → QuestionReportService.getPendingCount() dòng 183
         // Tổng số đề = cộng các nhóm trong ExamComposerService.libraryCounts()
-        model.addAttribute("totalExamCount", examComposer.libraryCounts().values().stream().mapToLong(Long::longValue).sum());
+        model.addAttribute("totalExamCount", examComposer.libraryCounts().values().stream().mapToLong(Long::longValue).sum()); // → ExamComposerService.libraryCounts() dòng 124
         // Tổng số mẫu câu hỏi
-        model.addAttribute("totalTemplateCount", questionTemplates.list(null, null).size());
+        model.addAttribute("totalTemplateCount", questionTemplates.list(null, null).size()); // → QuestionTemplateService.list() dòng 25
         // Tổng số nguồn đề
         model.addAttribute("totalSourceCount", examSources.count());
         // Tổng số gốc Hán Việt
-        model.addAttribute("totalHanjaCount", hanjaService.getTotalRootsCount());
+        model.addAttribute("totalHanjaCount", hanjaService.getTotalRootsCount()); // → HanjaServiceImpl.getTotalRootsCount() dòng 427
         // Mọi báo lỗi (tab Xử lý Báo lỗi)
-        model.addAttribute("reports", questionReportService.getAllReports());
+        model.addAttribute("reports", questionReportService.getAllReports()); // → QuestionReportService.getAllReports() dòng 169
         // Nhật ký của vai trò Content Manager
-        model.addAttribute("auditLogs", adminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER"));
+        model.addAttribute("auditLogs", adminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER")); // → AdminSystemService.getAuditLogsForRole() dòng 130
 
         // Trả về template src/main/resources/templates/content/dashboard.html
-        return "content/dashboard";
+        return "content/dashboard"; // → templates/content/dashboard.html
     }
 
 
@@ -192,20 +193,20 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestParam("testId") Long testId, // testId = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập hoặc không phải Content Manager -> từ chối
-        if (!canEditContent(currentUser)) {
+        if (!canEditContent(currentUser)) { // → ContentPortalController.canEditContent() dòng 618
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền thực hiện thao tác này."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
         }
         // Gọi ContentManagementService.toggleMockTestStatus(): đảo trạng thái phát hành
-        boolean ok = contentService.toggleMockTestStatus(testId);
+        boolean ok = contentService.toggleMockTestStatus(testId); // → ContentManagementService.toggleMockTestStatus() dòng 124
         // Thành công -> ghi audit log
         if (ok) {
-            adminSystemService.logAction( // gọi adminSystemService.logAction()
+            adminSystemService.logAction( // gọi adminSystemService.logAction() → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "TOGGLE_EXAM_STATUS", // tiếp chuỗi của dòng trên
@@ -226,7 +227,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // ===== API: GIẢI QUYẾT BÁO LỖI (KHÔNG CẦN SỬA CÂU) =====
     // URL: POST /content/report/resolve (modal báo lỗi ở content/dashboard.html; FormData reportId, note)
     // QuestionReportService.resolveReport(): đóng báo lỗi, cộng +5 Xu cho học viên, gửi thông báo
-    @PostMapping("/report/resolve")
+    @PostMapping("/report/resolve") // ← gọi từ: templates/content/dashboard.html dòng 1110
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> resolveReport( // hàm resolveReport: xử lý xong báo lỗi (trả ResponseEntity<Map<String, Ob…)
@@ -234,7 +235,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestParam(value = "note", required = false) String note, // note = tham số query / form (không bắt buộc)
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -246,11 +247,11 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         }
 
         // Gọi QuestionReportService.resolveReport(): false nếu không có báo lỗi
-        boolean ok = questionReportService.resolveReport(reportId, note, currentUser.getFullName());
+        boolean ok = questionReportService.resolveReport(reportId, note, currentUser.getFullName()); // → QuestionReportService.resolveReport() dòng 193
         // Thành công
         if (ok) {
             // Ghi audit log "Giải quyết báo lỗi"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "RESOLVE_CONTENT_REPORT", // tiếp chuỗi của dòng trên
@@ -283,7 +284,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestParam(value = "questionCount", defaultValue = "50") int questionCount, // questionCount = tham số query / form (mặc định 50)
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
@@ -297,10 +298,10 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Tên file (có file) hoặc tên đề nhập tay
         String fileName = (file != null && !file.isEmpty()) ? file.getOriginalFilename() : examName;
         // Gọi ContentManagementService.importExamsMock(): tạo đề nháp mẫu, trả số câu
-        int count = contentService.importExamsMock(fileName, questionCount);
+        int count = contentService.importExamsMock(fileName, questionCount); // → ContentManagementService.importExamsMock() dòng 130
 
         // Ghi audit log "Nhập đề"
-        adminSystemService.logAction(
+        adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                 currentUser.getFullName(), // gọi currentUser.getFullName()
                 currentUser.getRole(), // gọi currentUser.getRole()
                 "IMPORT_EXAM", // tiếp chuỗi của dòng trên
@@ -328,7 +329,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // URL: GET /content/grammar?level=&groupId=&status=&keyword= (menu "Ngữ pháp" ở cổng Content)
     // Không có level -> thẻ TOPIK 1..6; có level -> các nhóm của cấp; có level + groupId -> các mẫu của nhóm
     // Trả về view content/grammar.html
-    @GetMapping("/grammar")
+    @GetMapping("/grammar") // ← gọi từ: templates/admin/vocabulary.html dòng 109, templates/content/dashboard.html dòng 93, templates/content/grammar.html dòng 142, templates/content/grammar.html dòng 198 … (+8)
     public String grammarPage( // hàm grammarPage: ngữ pháp trang (trả String)
             @RequestParam(value = "level", required = false) Integer level, // level = tham số query / form (không bắt buộc)
             @RequestParam(value = "groupId", required = false) Integer groupId, // groupId = tham số query / form (không bắt buộc)
@@ -337,12 +338,12 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             HttpSession session, // session = phiên đăng nhập (session)
             Model model) { // model = dữ liệu đưa sang view
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> trang đăng nhập
-        if (currentUser == null) return "redirect:/login";
+        if (currentUser == null) return "redirect:/login"; // → AuthController.login() dòng 75
         // Không phải Content Manager -> trang Hôm nay
         if (!currentUser.isContentManager()) {
-            return "redirect:/today"; // chuyển hướng về /today
+            return "redirect:/today"; // chuyển hướng về /today → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại
@@ -354,16 +355,16 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Email
         model.addAttribute("userEmail", currentUser.getEmail());
         // Tổng số mẫu ngữ pháp
-        model.addAttribute("totalCount", grammarService.getAllGrammars().size());
+        model.addAttribute("totalCount", grammarService.getAllGrammars().size()); // → GrammarService.getAllGrammars() dòng 71
         // Tổng số nhóm ngữ pháp
-        model.addAttribute("grammarTypeCount", grammarGroupService.getAllGroups().size());
+        model.addAttribute("grammarTypeCount", grammarGroupService.getAllGroups().size()); // → GrammarGroupService.getAllGroups() dòng 51
 
         // Xác định tầng hiển thị khớp giao diện
         if (level == null) {
             // Tầng 1: thẻ cấp
             model.addAttribute("viewMode", "LEVEL_LIST");
             // Gọi ContentManagementService.getGrammarLevelSummaries(): tóm tắt số nhóm/mẫu mỗi cấp
-            model.addAttribute("levels", contentService.getGrammarLevelSummaries());
+            model.addAttribute("levels", contentService.getGrammarLevelSummaries()); // → ContentManagementService.getGrammarLevelSummaries() dòng 78
         } else if (groupId == null) { // ngược lại, nếu groupId chưa có
             // Tầng 2: danh sách nhóm của cấp
             model.addAttribute("viewMode", "GRAMMAR_TYPE_LIST");
@@ -373,7 +374,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             model.addAttribute("currentLevelName", "TOPIK " + (level <= 2 ? "I · Cấp " + level : "II · Cấp " + level));
 
             // Đổi từng nhóm của cấp (GrammarGroupService.getGroupsByLevel) thành thẻ GrammarTypeDTO
-            List<GrammarTypeDTO> grammarTypes = grammarGroupService.getGroupsByLevel(level.shortValue()).stream().map(g ->
+            List<GrammarTypeDTO> grammarTypes = grammarGroupService.getGroupsByLevel(level.shortValue()).stream().map(g -> // → GrammarGroupService.getGroupsByLevel() dòng 60
                     new GrammarTypeDTO( // tạo mới GrammarTypeDTO
                             // Id nhóm
                             g.getId(),
@@ -384,7 +385,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
                             // Số thứ tự nhóm
                             (int) g.getGroupNo(),
                             // Số mẫu trong nhóm
-                            grammarService.getGrammarsByGroup(g.getId()).size(),
+                            grammarService.getGrammarsByGroup(g.getId()).size(), // → GrammarService.getGrammarsByGroup() dòng 153
                             // Mô tả
                             "Nhóm ngữ pháp số " + g.getGroupNo(),
                             // Đang bật (ACTIVE)
@@ -404,7 +405,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             model.addAttribute("selectedGroupId", groupId);
 
             // Tìm nhóm theo id trong mọi nhóm
-            GrammarGroup group = grammarGroupService.getAllGroups().stream()
+            GrammarGroup group = grammarGroupService.getAllGroups().stream() // → GrammarGroupService.getAllGroups() dòng 51
                     .filter(g -> g.getId().equals(groupId)) // lọc phần tử
                     .findFirst().orElse(null); // lấy phần tử đầu tiên
 
@@ -416,10 +417,10 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Gọi qua service để lấy danh sách kèm theo ví dụ (tránh lỗi Lazy Loading)
             if (status != null && !status.isEmpty()) {
                 // Có lọc trạng thái
-                model.addAttribute("grammars", grammarService.getGrammarsByGroupIdAndStatusWithExamples(groupId, status));
+                model.addAttribute("grammars", grammarService.getGrammarsByGroupIdAndStatusWithExamples(groupId, status)); // → GrammarService.getGrammarsByGroupIdAndStatusWithExamples() dòng 581
             } else { // trường hợp còn lại
                 // Không lọc
-                model.addAttribute("grammars", grammarService.getGrammarsByGroupIdWithExamples(groupId));
+                model.addAttribute("grammars", grammarService.getGrammarsByGroupIdWithExamples(groupId)); // → GrammarService.getGrammarsByGroupIdWithExamples() dòng 571
             }
         }
 
@@ -431,7 +432,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         model.addAttribute("statuses", GrammarStatus.values());
 
         // Trả về template src/main/resources/templates/content/grammar.html
-        return "content/grammar";
+        return "content/grammar"; // → templates/content/grammar.html
     }
 
     // ===== API: THÊM MẪU NGỮ PHÁP =====
@@ -443,18 +444,18 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestBody com.hottopik.dto.GrammarForm form, // form = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập hoặc không phải Content Manager -> từ chối
-        if (!canEditContent(currentUser)) {
+        if (!canEditContent(currentUser)) { // → ContentPortalController.canEditContent() dòng 618
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền thực hiện thao tác này."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarService.saveGrammar(): INSERT mẫu + ví dụ
-            Grammar savedGrammar = grammarService.saveGrammar(form);
+            Grammar savedGrammar = grammarService.saveGrammar(form); // → GrammarService.saveGrammar() dòng 173
             // Mẫu ngữ pháp cho nhật ký
             String patternInfo = form.getPattern() != null ? form.getPattern() : "Ngữ pháp mới";
             // Nghĩa (hoặc bản dịch)
@@ -466,7 +467,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
                         ? "/content/grammar?level=" + form.getLevel() + "&groupId=" + form.getGroupId() // tiếp biểu thức của dòng trên
                         : "/content/grammar"); // tiếp biểu thức của dòng trên
             // Ghi audit log "Thêm ngữ pháp"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "CREATE_GRAMMAR", // tiếp chuỗi của dòng trên
@@ -490,7 +491,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== API: ẨN / HIỆN 1 MẪU NGỮ PHÁP =====
     // URL: POST /content/grammar/toggle (body JSON {id}); ACTIVE <-> HIDDEN
-    @PostMapping("/grammar/toggle")
+    @PostMapping("/grammar/toggle") // ← gọi từ: templates/content/grammar.html dòng 1080
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleGrammar( // hàm toggleGrammar: bật/tắt ngữ pháp (trả ResponseEntity<Map<String, Ob…)
@@ -502,13 +503,13 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Id mẫu
             Long id = Long.valueOf(payload.get("id").toString());
             // Đọc mẫu
-            Grammar grammar = grammarService.getGrammarById(id);
+            Grammar grammar = grammarService.getGrammarById(id); // → GrammarService.getGrammarById() dòng 79
             // Trạng thái mới: đang ACTIVE -> HIDDEN, ngược lại -> ACTIVE
             String newStatus = "ACTIVE".equals(grammar.getStatus()) ? "HIDDEN" : "ACTIVE";
             // Gọi GrammarService.updateStatus(): lưu trạng thái mới
-            grammarService.updateStatus(id, newStatus);
+            grammarService.updateStatus(id, newStatus); // → GrammarService.updateStatus() dòng 312
             // Người thực hiện
-            UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+            UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện
             String actorName = currentUser != null ? currentUser.getFullName() : "Content Manager";
             // Vai trò
@@ -520,7 +521,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
                     ? "/content/grammar?level=" + grammar.getLevel() + "&groupId=" + grammar.getGrammarGroup().getId() // tiếp biểu thức của dòng trên
                     : "/content/grammar?level=" + grammar.getLevel(); // tiếp biểu thức của dòng trên
             // Ghi audit log "Đổi trạng thái ngữ pháp"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     actorName, // tiếp câu lệnh của dòng trên
                     actorRole, // tiếp câu lệnh của dòng trên
                     "TOGGLE_GRAMMAR", // tiếp chuỗi của dòng trên
@@ -548,7 +549,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // ===== API: XÓA 1 NHÓM (DẠNG) NGỮ PHÁP =====
     // URL: POST /content/grammar/delete-type (body JSON {id})
     // Không có nhóm -> 404; còn mẫu bên trong / lỗi ràng buộc -> 409
-    @PostMapping("/grammar/delete-type")
+    @PostMapping("/grammar/delete-type") // ← gọi từ: templates/content/grammar.html dòng 1170
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> deleteGrammarType( // hàm deleteGrammarType: xóa ngữ pháp dạng (trả ResponseEntity<Map<String, Ob…)
@@ -569,13 +570,13 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarGroupService.getGroupById(): ném IllegalArgumentException nếu không có
-            GrammarGroup group = grammarGroupService.getGroupById(id);
+            GrammarGroup group = grammarGroupService.getGroupById(id); // → GrammarGroupService.getGroupById() dòng 244
             // Tên nhóm cho nhật ký
             String groupName = group != null ? group.getNameVi() : ("ID #" + id);
             // Gọi GrammarGroupService.deleteGroup(): xóa nhóm
-            grammarGroupService.deleteGroup(id);
+            grammarGroupService.deleteGroup(id); // → GrammarGroupService.deleteGroup() dòng 173
             // Người thực hiện
-            UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+            UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện
             String actorName = currentUser != null ? currentUser.getFullName() : "Content Manager";
             // Vai trò
@@ -583,7 +584,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Link mở lại cấp
             String gUrl = group != null ? "/content/grammar?level=" + group.getLevel() : "/content/grammar";
             // Ghi audit log "Xóa nhóm ngữ pháp"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     actorName, // tiếp câu lệnh của dòng trên
                     actorRole, // tiếp câu lệnh của dòng trên
                     "DELETE_GRAMMAR_GROUP", // tiếp chuỗi của dòng trên
@@ -613,6 +614,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // ===== NHẬP EXCEL NGỮ PHÁP: tải file mẫu -> xem trước (kiểm tra từng dòng) -> xác nhận lưu Bản nháp =====
 
     // Hàm phụ: người dùng có quyền sửa nội dung không (là Content Manager)
+    // [Luồng] Gọi từ: ContentPortalController.toggleExamStatus() dòng 200, ContentPortalController.saveGrammar() dòng 451, ContentPortalController.downloadGrammarTemplate() dòng 628, ContentPortalController.previewGrammarImport() dòng 660, ContentPortalController.confirmGrammarImport() dòng 694, ContentPortalController.downloadGlobalGrammarTemplate() dòng 742 … (+6 nơi khác)
     private static boolean canEditContent(UserDTO user) {
         // Có người dùng và là Content Manager
         return user != null && user.isContentManager();
@@ -620,13 +622,13 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== TẢI FILE EXCEL MẪU CHO 1 NHÓM =====
     // URL: GET /content/grammar/template?groupId=...
-    @GetMapping("/grammar/template")
+    @GetMapping("/grammar/template") // ← gọi từ: templates/content/grammar.html dòng 1354
     public ResponseEntity<byte[]> downloadGrammarTemplate(@RequestParam("groupId") Integer groupId, HttpSession session) { // hàm downloadGrammarTemplate: tải về ngữ pháp file mẫu (trả ResponseEntity<byte[]>)
         // Không có quyền -> HTTP 403
-        if (!canEditContent(AuthHelper.getLoggedInUser(session))) return ResponseEntity.status(403).build();
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) return ResponseEntity.status(403).build(); // → ContentPortalController.canEditContent() dòng 618 → AuthHelper.getLoggedInUser() dòng 16
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarExcelService.buildTemplate(): tạo file .xlsx mẫu cho nhóm
-            byte[] bytes = grammarExcelService.buildTemplate(groupId);
+            byte[] bytes = grammarExcelService.buildTemplate(groupId); // → GrammarExcelService.buildTemplate() dòng 106
             // Header response
             org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
             // Kiểu file Excel .xlsx
@@ -645,7 +647,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== XEM TRƯỚC NHẬP EXCEL (1 NHÓM) =====
     // URL: POST /content/grammar/import/preview (groupId, file); kiểm tra từng dòng, CHƯA lưu
-    @PostMapping("/grammar/import/preview")
+    @PostMapping("/grammar/import/preview") // ← gọi từ: templates/content/grammar.html dòng 1480
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> previewGrammarImport( // hàm previewGrammarImport: xem trước ngữ pháp nhập (trả ResponseEntity<Map<String, Ob…)
@@ -655,7 +657,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không có quyền -> HTTP 403
-        if (!canEditContent(AuthHelper.getLoggedInUser(session))) {
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) { // → ContentPortalController.canEditContent() dòng 618 → AuthHelper.getLoggedInUser() dòng 16
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền nhập ngữ pháp."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
@@ -664,7 +666,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Thành công
             resp.put("success", true);
             // Gọi GrammarExcelService.preview(): đọc file và đánh dấu dòng hợp lệ/lỗi
-            resp.put("preview", grammarExcelService.preview(file, groupId));
+            resp.put("preview", grammarExcelService.preview(file, groupId)); // → GrammarExcelService.preview() dòng 176
             // HTTP 200
             return ResponseEntity.ok(resp);
         } catch (IllegalArgumentException e) { // nếu gặp lỗi IllegalArgumentException
@@ -677,7 +679,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== XÁC NHẬN NHẬP EXCEL (1 NHÓM) =====
     // URL: POST /content/grammar/import/confirm?groupId= (body JSON các dòng đã chọn); lưu ở trạng thái DRAFT + audit log
-    @PostMapping("/grammar/import/confirm")
+    @PostMapping("/grammar/import/confirm") // ← gọi từ: templates/content/grammar.html dòng 1716
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> confirmGrammarImport( // hàm confirmGrammarImport: xác nhận ngữ pháp nhập (trả ResponseEntity<Map<String, Ob…)
@@ -685,26 +687,26 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestBody List<GrammarExcelService.ImportRow> rows, // rows = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không có quyền -> HTTP 403
-        if (!canEditContent(currentUser)) {
+        if (!canEditContent(currentUser)) { // → ContentPortalController.canEditContent() dòng 618
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền nhập ngữ pháp."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarExcelService.confirmImport(): lưu các dòng hợp lệ, trả số đã tạo + danh sách lỗi
-            GrammarExcelService.ConfirmResult result = grammarExcelService.confirmImport(groupId, rows);
+            GrammarExcelService.ConfirmResult result = grammarExcelService.confirmImport(groupId, rows); // → GrammarExcelService.confirmImport() dòng 260
             // Có dòng được lưu -> ghi audit log
             if (result.created() > 0) {
                 // Nhóm để dựng link
-                GrammarGroup g = grammarGroupService.getGroupById(groupId);
+                GrammarGroup g = grammarGroupService.getGroupById(groupId); // → GrammarGroupService.getGroupById() dòng 244
                 // Link mở lại nhóm
                 String gUrl = g != null ? "/content/grammar?level=" + g.getLevel() + "&groupId=" + groupId : "/content/grammar";
                 // Ghi audit log "Nhập Excel ngữ pháp"
-                adminSystemService.logAction(currentUser.getFullName(), currentUser.getRole(),
+                adminSystemService.logAction(currentUser.getFullName(), currentUser.getRole(), // → AdminSystemService.logAction() dòng 157
                         "BULK_CREATE_GRAMMAR", "GRAMMAR", // tiếp chuỗi của dòng trên
                         "Nhập Excel " + result.created() + " mẫu ngữ pháp (Bản nháp) vào nhóm ID #" + groupId, // tiếp chuỗi của dòng trên
                         "127.0.0.1", gUrl); // tiếp chuỗi của dòng trên
@@ -732,14 +734,14 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== TẢI FILE EXCEL MẪU TỔNG (NHÓM + NGỮ PHÁP, TOPIK 1–6) =====
     // URL: GET /content/grammar/template-global?level=
-    @GetMapping("/grammar/template-global")
+    @GetMapping("/grammar/template-global") // ← gọi từ: templates/content/grammar.html dòng 1360
     public ResponseEntity<byte[]> downloadGlobalGrammarTemplate( // hàm downloadGlobalGrammarTemplate: tải về Global ngữ pháp file mẫu (trả ResponseEntity<byte[]>)
             @RequestParam(value = "level", required = false) Integer level, // level = tham số query / form (không bắt buộc)
             HttpSession session) { // session = phiên đăng nhập (session)
         // Không có quyền -> HTTP 403
-        if (!canEditContent(AuthHelper.getLoggedInUser(session))) return ResponseEntity.status(403).build();
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) return ResponseEntity.status(403).build(); // → ContentPortalController.canEditContent() dòng 618 → AuthHelper.getLoggedInUser() dòng 16
         // Gọi GrammarExcelService.buildGlobalTemplate(): file mẫu gồm cả cột Dạng/Nhóm
-        byte[] bytes = grammarExcelService.buildGlobalTemplate(level);
+        byte[] bytes = grammarExcelService.buildGlobalTemplate(level); // → GrammarExcelService.buildGlobalTemplate() dòng 299
         // Header response
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         // Kiểu file .xlsx
@@ -764,7 +766,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không có quyền -> HTTP 403
-        if (!canEditContent(AuthHelper.getLoggedInUser(session))) {
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) { // → ContentPortalController.canEditContent() dòng 618 → AuthHelper.getLoggedInUser() dòng 16
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền nhập ngữ pháp."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
@@ -773,7 +775,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Thành công
             resp.put("success", true);
             // Gọi GrammarExcelService.previewGlobal()
-            resp.put("preview", grammarExcelService.previewGlobal(file, level));
+            resp.put("preview", grammarExcelService.previewGlobal(file, level)); // → GrammarExcelService.previewGlobal() dòng 369
             // HTTP 200
             return ResponseEntity.ok(resp);
         } catch (IllegalArgumentException e) { // nếu gặp lỗi IllegalArgumentException
@@ -787,28 +789,28 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // ===== XÁC NHẬN NHẬP EXCEL TỔNG =====
     // URL: POST /content/grammar/import/confirm-global (body JSON GlobalConfirmRequest)
     // Tạo nhóm mới (hoặc gộp vào nhóm đã có khi đã xác nhận) và lưu mẫu ở trạng thái Bản nháp
-    @PostMapping("/grammar/import/confirm-global")
+    @PostMapping("/grammar/import/confirm-global") // ← gọi từ: templates/content/grammar.html dòng 1684
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> confirmGlobalGrammarImport( // hàm confirmGlobalGrammarImport: xác nhận Global ngữ pháp nhập (trả ResponseEntity<Map<String, Ob…)
             @RequestBody GrammarExcelService.GlobalConfirmRequest request, // request = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không có quyền -> HTTP 403
-        if (!canEditContent(currentUser)) {
+        if (!canEditContent(currentUser)) { // → ContentPortalController.canEditContent() dòng 618
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền nhập ngữ pháp."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarExcelService.confirmGlobalImport(): trả số mẫu/nhóm tạo mới, nhóm gộp, mẫu trùng bỏ qua
-            GrammarExcelService.GlobalConfirmResult r = grammarExcelService.confirmGlobalImport(request);
+            GrammarExcelService.GlobalConfirmResult r = grammarExcelService.confirmGlobalImport(request); // → GrammarExcelService.confirmGlobalImport() dòng 509
             // Có tạo gì mới -> ghi audit log
             if (r.createdGrammars() > 0 || r.createdGroups() > 0) {
-                adminSystemService.logAction(currentUser.getFullName(), currentUser.getRole(), // gọi adminSystemService.logAction()
+                adminSystemService.logAction(currentUser.getFullName(), currentUser.getRole(), // gọi adminSystemService.logAction() → AdminSystemService.logAction() dòng 157
                         "BULK_CREATE_GRAMMAR", "GRAMMAR", // tiếp chuỗi của dòng trên
                         "Import Excel Kho ngữ pháp: +" + r.createdGrammars() + " mẫu (Bản nháp), +" // tiếp chuỗi của dòng trên
                                 + r.createdGroups() + " Dạng/Nhóm mới, gộp " + r.mergedGroups() // tiếp biểu thức của dòng trên
@@ -844,7 +846,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestParam(required = false) String name, // name = tham số query / form (không bắt buộc)
             HttpSession session) { // session = phiên đăng nhập (session)
         Map<String, Object> resp = new HashMap<>(); // resp = tạo mới HashMap<>
-        if (!canEditContent(AuthHelper.getLoggedInUser(session))) { // nếu !canEditContent(AuthHelper.getLoggedInUser(session))
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) { // nếu !canEditContent(AuthHelper.getLoggedInUser(session)) → ContentPortalController.canEditContent() dòng 618 → AuthHelper.getLoggedInUser() dòng 16
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền thực hiện thao tác này."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
@@ -852,9 +854,9 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         GrammarGroup group = null; // group = null
         try { // bắt lỗi cho khối lệnh bên dưới
             if (id != null) { // nếu id có giá trị
-                group = grammarGroupService.getGroupById(id); // cập nhật group
+                group = grammarGroupService.getGroupById(id); // cập nhật group → GrammarGroupService.getGroupById() dòng 244
             } else if (level != null && name != null) { // ngược lại, nếu level có giá trị và name có giá trị
-                group = grammarGroupService.getGroupsByLevel(level.shortValue()).stream() // cập nhật group
+                group = grammarGroupService.getGroupsByLevel(level.shortValue()).stream() // cập nhật group → GrammarGroupService.getGroupsByLevel() dòng 60
                         .filter(g -> name.trim().equalsIgnoreCase(g.getNameVi() == null ? "" : g.getNameVi().trim())) // lọc phần tử
                         .findFirst().orElse(null); // lấy phần tử đầu tiên
             }
@@ -866,7 +868,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             resp.put("message", "Không tìm thấy dạng ngữ pháp."); // ghi khoá "message" vào resp
             return ResponseEntity.status(404).body(resp); // trả HTTP 404
         }
-        int grammarCount = grammarService.getGrammarsByGroup(group.getId()).size(); // grammarCount = kết quả grammarService.getGrammarsByGroup()
+        int grammarCount = grammarService.getGrammarsByGroup(group.getId()).size(); // grammarCount = kết quả grammarService.getGrammarsByGroup() → GrammarService.getGrammarsByGroup() dòng 153
         resp.put("success", true); // ghi khoá "success" vào resp
         resp.put("id", group.getId()); // ghi khoá "id" vào resp
         resp.put("typeName", group.getNameVi()); // ghi khoá "typeName" vào resp
@@ -881,15 +883,15 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== TRANG HỒ SƠ =====
     // URL: GET /content/profile; kèm 5 dòng nhật ký gần nhất của vai trò Content Manager
-    @GetMapping("/profile")
+    @GetMapping("/profile") // ← gọi từ: templates/admin/vocabulary.html dòng 65, templates/content/dashboard.html dòng 49, templates/content/dashboard.html dòng 904, templates/content/hanja-words.html dòng 44 … (+4)
     public String profilePage(HttpSession session, Model model) { // hàm profilePage: hồ sơ trang (trả String)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> trang đăng nhập
-        if (currentUser == null) return "redirect:/login";
+        if (currentUser == null) return "redirect:/login"; // → AuthController.login() dòng 75
         // Không phải Content Manager -> trang Hôm nay
         if (!currentUser.isContentManager()) {
-            return "redirect:/today"; // chuyển hướng về /today
+            return "redirect:/today"; // chuyển hướng về /today → LearnerController.today() dòng 119
         }
 
         // Người dùng hiện tại
@@ -897,22 +899,22 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Hồ sơ cá nhân · Content Manager · HOT TOPIK");
         // 5 dòng nhật ký mới nhất của ROLE_CONTENT_MANAGER
-        model.addAttribute("recentLogs", adminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER")
+        model.addAttribute("recentLogs", adminSystemService.getAuditLogsForRole("ROLE_CONTENT_MANAGER") // → AdminSystemService.getAuditLogsForRole() dòng 130
                 .stream().limit(5).collect(java.util.stream.Collectors.toList())); // tạo stream
         // Trả về template src/main/resources/templates/content/profile.html
-        return "content/profile";
+        return "content/profile"; // → templates/content/profile.html
     }
 
     // ===== CẬP NHẬT HỒ SƠ (AJAX, JSON) =====
     // URL: POST /content/profile/update (giống AdminController.updateAdminProfile)
-    @PostMapping("/profile/update")
+    @PostMapping("/profile/update") // ← gọi từ: templates/content/profile.html dòng 448
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> updateProfile( // hàm updateProfile: cập nhật hồ sơ (trả ResponseEntity<Map<String, Ob…)
             @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập -> HTTP 401
@@ -943,7 +945,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         }
 
         // Gọi UserService.updateUserProfile(): UPDATE dbo.users
-        boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone);
+        boolean ok = userService.updateUserProfile(currentUser.getId(), fullName, phone, avatar, bio, specialty, timezone); // → UserService.updateUserProfile() dòng 1052
         // Thành công
         if (ok) {
             // Cập nhật đối tượng session: họ tên
@@ -965,7 +967,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             session.setAttribute("LOGGED_IN_USER", currentUser);
 
             // Ghi audit log "Cập nhật hồ sơ"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UPDATE_PROFILE", // tiếp chuỗi của dòng trên
@@ -993,14 +995,14 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== XÓA SỐ ĐIỆN THOẠI / KHÔI PHỤC ẢNH ĐẠI DIỆN (AJAX) =====
     // URL: POST /content/profile/clear-field?field=phone|avatar
-    @PostMapping("/profile/clear-field")
+    @PostMapping("/profile/clear-field") // ← gọi từ: templates/content/profile.html dòng 468, templates/content/profile.html dòng 508
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> clearField( // hàm clearField: xóa trống trường (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("field") String field, // field = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập -> HTTP 401
@@ -1012,7 +1014,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Xóa số điện thoại
         if ("phone".equalsIgnoreCase(field)) {
             // phone = "" -> service xóa
-            userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null);
+            userService.updateUserProfile(currentUser.getId(), null, "", null, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Xóa trên session
             currentUser.setPhone(null);
             // Ghi lại session
@@ -1027,7 +1029,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Ảnh mặc định DiceBear theo email
             String defaultAvatar = "https://api.dicebear.com/7.x/bottts/svg?seed=" + currentUser.getEmail();
             // Lưu vào DB
-            userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null);
+            userService.updateUserProfile(currentUser.getId(), null, null, defaultAvatar, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Cập nhật session
             currentUser.setAvatar(defaultAvatar);
             // Ghi lại session
@@ -1049,7 +1051,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== ĐỔI MẬT KHẨU (AJAX, JSON) =====
     // URL: POST /content/profile/change-password (body JSON {oldPassword, newPassword})
-    @PostMapping("/profile/change-password")
+    @PostMapping("/profile/change-password") // ← gọi từ: templates/content/profile.html dòng 530
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> changePassword( // hàm changePassword: đổi mật khẩu (trả ResponseEntity<Map<String, Ob…)
@@ -1058,7 +1060,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> HTTP 401
         if (currentUser == null) {
             resp.put("success", false); // ghi khoá "success" vào resp
@@ -1078,7 +1080,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         }
 
         // Gọi UserService.changePassword(): so mật khẩu cũ, đúng thì lưu mật khẩu mới
-        boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass);
+        boolean ok = userService.changePassword(currentUser.getId(), oldPass, newPass); // → UserService.changePassword() dòng 1007
         // Thành công
         if (ok) {
             resp.put("success", true); // ghi khoá "success" vào resp
@@ -1100,14 +1102,14 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     // ===== API: TỪ CHỐI BÁO LỖI =====
     // URL: POST /content/report/reject (body JSON {reportId, reason}; modal ở tab Xử lý Báo lỗi)
     // QuestionReportService.rejectReport(): đóng báo lỗi (không thưởng Xu) và gửi thông báo giải thích cho học viên
-    @PostMapping("/report/reject")
+    @PostMapping("/report/reject") // ← gọi từ: templates/content/dashboard.html dòng 1141
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> rejectReport( // hàm rejectReport: từ chối báo lỗi (trả ResponseEntity<Map<String, Ob…)
             @RequestBody Map<String, Object> payload, // payload = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Không phải Content Manager -> HTTP 401
@@ -1123,11 +1125,11 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Có id
         if (reportId != null) {
             // Gọi QuestionReportService.rejectReport()
-            boolean ok = questionReportService.rejectReport(reportId, reason, currentUser.getFullName());
+            boolean ok = questionReportService.rejectReport(reportId, reason, currentUser.getFullName()); // → QuestionReportService.rejectReport() dòng 253
             // Thành công
             if (ok) {
                 // Ghi audit log "Từ chối báo lỗi"
-                adminSystemService.logAction(
+                adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                         currentUser.getFullName(), // gọi currentUser.getFullName()
                         currentUser.getRole(), // gọi currentUser.getRole()
                         "REJECT_CONTENT_REPORT", // tiếp chuỗi của dòng trên
@@ -1150,27 +1152,27 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
     }
     // ===== API: TẠO / SỬA NHÓM NGỮ PHÁP =====
     // URL: POST /content/grammar/group/save (body JSON GrammarGroupForm; id rỗng = tạo mới)
-    @PostMapping("/grammar/group/save")
+    @PostMapping("/grammar/group/save") // ← gọi từ: templates/content/grammar.html dòng 1200, templates/content/grammar.html dòng 1244
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> saveGrammarGroup( // hàm saveGrammarGroup: lưu ngữ pháp nhóm (trả ResponseEntity<Map<String, Ob…)
             @RequestBody com.hottopik.dto.GrammarGroupForm form, // form = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập hoặc không phải Content Manager -> từ chối
-        if (!canEditContent(currentUser)) {
+        if (!canEditContent(currentUser)) { // → ContentPortalController.canEditContent() dòng 618
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền thực hiện thao tác này."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarGroupService.saveGroup(): INSERT hoặc UPDATE nhóm
-            GrammarGroup saved = grammarGroupService.saveGroup(form);
+            GrammarGroup saved = grammarGroupService.saveGroup(form); // → GrammarGroupService.saveGroup() dòng 89
             // Ghi audit log "Tạo/Cập nhật nhóm ngữ pháp"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     form.getId() == null ? "CREATE_GRAMMAR_GROUP" : "UPDATE_GRAMMAR_GROUP", // vòng lặp theo chỉ số
@@ -1197,7 +1199,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
     // ===== API: ẨN / HIỆN 1 NHÓM NGỮ PHÁP =====
     // URL: POST /content/grammar/group/toggle (body JSON {id, active})
-    @PostMapping("/grammar/group/toggle")
+    @PostMapping("/grammar/group/toggle") // ← gọi từ: templates/content/grammar.html dòng 1260
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> toggleGrammarGroup( // hàm toggleGrammarGroup: bật/tắt ngữ pháp nhóm (trả ResponseEntity<Map<String, Ob…)
@@ -1205,7 +1207,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập hoặc không phải Content Manager -> từ chối
-        if (!canEditContent(AuthHelper.getLoggedInUser(session))) {
+        if (!canEditContent(AuthHelper.getLoggedInUser(session))) { // → ContentPortalController.canEditContent() dòng 618 → AuthHelper.getLoggedInUser() dòng 16
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền thực hiện thao tác này."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
@@ -1216,12 +1218,12 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             // Trạng thái mong muốn
             boolean active = Boolean.parseBoolean(payload.get("active").toString());
             // Gọi GrammarGroupService.toggleStatus(): lưu trạng thái mới
-            GrammarGroup saved = grammarGroupService.toggleStatus(id, active);
+            GrammarGroup saved = grammarGroupService.toggleStatus(id, active); // → GrammarGroupService.toggleStatus() dòng 150
             // Người thực hiện
-            UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+            UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Có người dùng -> ghi audit log
             if (currentUser != null) {
-                adminSystemService.logAction( // gọi adminSystemService.logAction()
+                adminSystemService.logAction( // gọi adminSystemService.logAction() → AdminSystemService.logAction() dòng 157
                         currentUser.getFullName(), // gọi currentUser.getFullName()
                         currentUser.getRole(), // gọi currentUser.getRole()
                         "TOGGLE_GRAMMAR_GROUP", // tiếp chuỗi của dòng trên
@@ -1257,12 +1259,12 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             @RequestBody com.hottopik.dto.GrammarForm form, // form = JSON gửi lên trong body
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO currentUser = AuthHelper.getLoggedInUser(session);
+        UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
 
         // Chưa đăng nhập hoặc không phải Content Manager -> từ chối
-        if (!canEditContent(currentUser)) {
+        if (!canEditContent(currentUser)) { // → ContentPortalController.canEditContent() dòng 618
             resp.put("success", false); // ghi khoá "success" vào resp
             resp.put("message", "Bạn không có quyền thực hiện thao tác này."); // ghi khoá "message" vào resp
             return ResponseEntity.status(403).body(resp); // trả HTTP 403
@@ -1270,7 +1272,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
 
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarService.updateGrammar(): UPDATE mẫu + ví dụ
-            grammarService.updateGrammar(form);
+            grammarService.updateGrammar(form); // → GrammarService.updateGrammar() dòng 513
             // Mẫu ngữ pháp cho nhật ký
             String patternInfo = form.getPattern() != null ? form.getPattern() : ("ID #" + form.getId());
             // Link mở lại nhóm
@@ -1278,7 +1280,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
                     ? "/content/grammar?level=" + form.getLevel() + "&groupId=" + form.getGroupId() // tiếp biểu thức của dòng trên
                     : "/content/grammar"; // tiếp biểu thức của dòng trên
             // Ghi audit log "Cập nhật ngữ pháp"
-            adminSystemService.logAction(
+            adminSystemService.logAction( // → AdminSystemService.logAction() dòng 157
                     currentUser.getFullName(), // gọi currentUser.getFullName()
                     currentUser.getRole(), // gọi currentUser.getRole()
                     "UPDATE_GRAMMAR", // tiếp chuỗi của dòng trên

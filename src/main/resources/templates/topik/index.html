@@ -1,9 +1,21 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/topik/index.html =====
+  Trang này được render khi trình duyệt gọi: HomeController.aboutTopik() dòng 128 [GET /ve-topik, GET /about-topik] → controller trả về view "topik/index" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - approvedReviews ← HomeController.aboutTopik() dòng 133 gán = ReviewRepository.findByStatusWithUser("APPROVED") (Danh sách đánh giá cho template)
+  - pageTitle ← HomeController.aboutTopik() dòng 138 gán = "Về kỳ thi TOPIK · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  - activePage ← HomeController.aboutTopik() dòng 140 gán = "ve-topik" (Mục navbar đang sáng)
+  - avgRating ← HomeController.aboutTopik() dòng 64 gán = summary.average() (Điểm trung bình hiển thị ở khối đánh giá)
+  - totalReviews ← HomeController.aboutTopik() dòng 66 gán = summary.total() (Tổng số đánh giá)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Về TOPIK · Cẩm nang kỳ thi tiếng Hàn toàn diện')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('topik')}"></div>
 
 <main class="container my-4" style="max-width: 1200px;">
@@ -23,11 +35,14 @@
                 <!-- HIỂN THỊ SỐ SAO TRUNG BÌNH & SỐ LƯỢT VOTE LẤY TỪ DATABASE -->
                 <div class="d-flex align-items-center gap-2 mt-3" onclick="scrollToReviews()" style="display: inline-flex; background: rgba(255,255,255,0.85); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.08); cursor: pointer; transition: all 0.2s;">
                     <div class="text-warning fs-6">⭐⭐⭐⭐⭐</div>
+                    <!--/* [Luồng] th:text hiển thị: avgRating ← Model "avgRating" do HomeController.aboutTopik() dòng 64 gán = summary.average() (Điểm trung bình hiển thị ở khối đánh giá) */-->
                     <span class="fw-bold" style="color: var(--ssak-text-main);" th:text="${avgRating} + ' / 5.0'">4.9 / 5.0</span>
+                    <!--/* [Luồng] th:text hiển thị: totalReviews ← Model "totalReviews" do HomeController.aboutTopik() dòng 66 gán = summary.total() (Tổng số đánh giá) */-->
                     <span class="text-muted small">(<span th:text="${totalReviews}">1,248</span> học viên đã đánh giá)</span>
                 </div>
             </div>
             <div class="col-md-4 text-center mt-3 mt-md-0">
+                <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                 <div th:replace="~{fragments/ssak :: mascot('think', 'young', 180, 'Bé Ssak nghiên cứu')}"></div>
             </div>
         </div>
@@ -211,13 +226,16 @@
                     </nav>
 
                     <div class="p-3 rounded-4 mb-3 text-center" style="background: var(--ssak-primary-light);">
+                        <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                         <div th:replace="~{fragments/ssak :: mascot('cheer', 'sprout', 90, 'Bé Ssak')}"></div>
                         <div class="fw-bold mt-2" style="color: var(--ssak-primary-dark); font-size: 14px;">Chưa rõ mình đang ở cấp mấy?</div>
+                        <!--/* [Luồng] liên kết: GET /placement → PlacementController.intro() dòng 120 */-->
                         <a th:href="@{/placement}" class="btn-ssak-primary btn-sm rounded-pill mt-2 px-3 text-decoration-none d-inline-block">
                             Kiểm tra trình độ 15p
                         </a>
                     </div>
 
+                    <!--/* [Luồng] liên kết: GET /de-thi → LearnerExamController.library() dòng 79 */-->
                     <a th:href="@{/de-thi}" class="btn-ssak-outline w-100 text-center rounded-pill py-2 text-decoration-none small fw-bold">
                         <i class="bi bi-file-earmark-check me-1"></i>Xem ngân hàng đề thi thử
                     </a>
@@ -324,8 +342,10 @@
 
         <div class="row g-4 align-items-center p-4 rounded-4 mb-4" style="background: var(--ssak-bg);">
             <div class="col-md-4 text-center border-end-md">
+                <!--/* [Luồng] th:text hiển thị: avgRating ← Model "avgRating" (xem đầu file) */-->
                 <div style="font-size: 48px; font-weight: 800; color: var(--ssak-text-main);" th:text="${avgRating}">4.9</div>
                 <div class="text-warning fs-5 my-1">⭐⭐⭐⭐⭐</div>
+                <!--/* [Luồng] th:text hiển thị: totalReviews ← Model "totalReviews" (xem đầu file) */-->
                 <div class="text-muted small">Dựa trên <strong th:text="${totalReviews}">1,248</strong> đánh giá xác thực</div>
             </div>
             <div class="col-md-8">
@@ -344,6 +364,7 @@
 
         <!-- DANH SÁCH BÌNH LUẬN (Được JS tự động phân trang) -->
         <div class="row g-3" id="reviewContainer">
+            <!--/* [Luồng] th:if chỉ hiện khi: approvedReviews ← Model "approvedReviews" do HomeController.aboutTopik() dòng 133 gán = ReviewRepository.findByStatusWithUser("APPROVED") (Danh sách đánh giá cho template) */-->
             <div class="col-md-12" th:if="${#lists.isEmpty(approvedReviews)}">
                 <p class="text-muted small fst-italic text-center py-4">Chưa có đánh giá công khai nào. Hãy là người đầu tiên chia sẻ cảm nhận!</p>
             </div>
@@ -351,19 +372,29 @@
                 <p class="text-muted small fst-italic text-center py-4">Chưa có đánh giá nào cho mức lọc này.</p>
             </div>
             <!-- Mỗi review có class review-item để JS nhận diện; data-rating dùng cho bộ lọc theo sao -->
+            <!--/* [Luồng] th:each lặp qua: approvedReviews ← Model "approvedReviews" (xem đầu file) */-->
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: rev.rating ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — rating được gán ở OperationService.getReviews() dòng 189, ReviewService.saveReview() dòng 64 … */-->
             <div class="col-md-6 review-item" th:each="rev : ${approvedReviews}" th:attr="data-rating=${rev.rating}">
                 <div class="p-3 border rounded-4 bg-white shadow-sm h-100">
                     <div class="d-flex justify-content-between align-items-center mb-2">
+                        <!--/* [Luồng] th:text hiển thị: rev.user ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) | rev.user.displayName ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) */-->
                         <div class="fw-bold" th:text="${rev.user != null ? rev.user.displayName : 'Học viên HOT TOPIK'}">Tên học viên</div>
+                        <!--/* [Luồng] th:text hiển thị: rev.createdAt ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — createdAt được gán ở OperationService.getReviews() dòng 193, UserService.mapToDTO() dòng 757 … */-->
                         <small class="text-muted" th:text="${#temporals.format(rev.createdAt, 'yyyy-MM-dd HH:mm')}">Thời gian</small>
                     </div>
                     <div class="text-warning small mb-2">
+                        <!--/* [Luồng] th:if chỉ hiện khi: rev.rating ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — rating được gán ở OperationService.getReviews() dòng 189, ReviewService.saveReview() dòng 64 … */-->
                         <span th:if="${rev.rating >= 1}">⭐</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: rev.rating ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — rating được gán ở OperationService.getReviews() dòng 189, ReviewService.saveReview() dòng 64 … */-->
                         <span th:if="${rev.rating >= 2}">⭐</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: rev.rating ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — rating được gán ở OperationService.getReviews() dòng 189, ReviewService.saveReview() dòng 64 … */-->
                         <span th:if="${rev.rating >= 3}">⭐</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: rev.rating ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — rating được gán ở OperationService.getReviews() dòng 189, ReviewService.saveReview() dòng 64 … */-->
                         <span th:if="${rev.rating >= 4}">⭐</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: rev.rating ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — rating được gán ở OperationService.getReviews() dòng 189, ReviewService.saveReview() dòng 64 … */-->
                         <span th:if="${rev.rating == 5}">⭐</span>
                     </div>
+                    <!--/* [Luồng] th:text hiển thị: rev.content ← phần tử của ${approvedReviews} (th:each) (approvedReviews ← Model, xem đầu file) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
                     <p class="text-muted small mb-0 fst-italic" th:text="'“' + ${rev.content} + '”'">Nội dung đánh giá...</p>
                 </div>
             </div>
@@ -480,6 +511,7 @@
             comment: commentText
         };
 
+        // [Luồng] gọi AJAX POST /api/feedback/submit → FeedbackController.submitFeedback() dòng 78
         fetch('/api/feedback/submit', {
             method: 'POST',
             headers: {
@@ -490,6 +522,7 @@
             .then(res => {
                 if (res.status === 401) {
                     alert("Cậu cần đăng nhập để gửi đánh giá nhé!");
+                    // [Luồng] chuyển trang: GET /login → AuthController.login() dòng 75
                     window.location.href = '/login';
                     return null;
                 }
@@ -586,6 +619,7 @@
     });
 </script>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 <script th:src="@{/js/review-form.js}"></script>
 </body>

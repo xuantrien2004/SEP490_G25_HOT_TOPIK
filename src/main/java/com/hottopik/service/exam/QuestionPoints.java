@@ -7,10 +7,12 @@ import com.hottopik.entity.exam.Track; // Enum TOPIK I/II
 // TOPIK I đổi điểm trong cùng một dạng, nên chỉ ghi mức đề đang dùng.
 public final class QuestionPoints { // Lớp tiện ích tĩnh
 
+    // [Luồng] Constructor private: QuestionPoints là lớp tiện ích chỉ có hàm static (gọi thẳng QuestionPoints.tênHàm(...)), không tạo đối tượng
     private QuestionPoints() { // Không cho tạo đối tượng
     }
 
     // Dòng mô tả điểm tiếng Việt cho 1 dạng câu (hiển thị ở trang làm bài / ngân hàng câu)
+    // [Luồng] Gọi từ: ContentExamController.sourceDetail() dòng 740, ContentExamController.fillManualEntry() dòng 2225
     public static String line(QuestionTypeDef type) {
         if (type == null) return ""; // Không có dạng
         return switch (type.code()) { // Theo mã dạng
@@ -28,6 +30,7 @@ public final class QuestionPoints { // Lớp tiện ích tĩnh
     }
 
     // Hậu tố in cạnh hướng dẫn tiếng Hàn, ví dụ 각 2점. Rỗng khi điểm không cố định.
+    // [Luồng] Gọi từ: ContentExamController.sourceDetail() dòng 742, ContentExamController.fillManualEntry() dòng 2226
     public static String mark(QuestionTypeDef type) {
         if (type == null) return ""; // Không có dạng
         return switch (type.code()) { // Theo mã dạng

@@ -20,7 +20,7 @@ async function refreshNotifications() {
     const badge = document.getElementById('bellBadge');
     if (!list || document.hidden) return;
     try {
-        const response = await fetch('/api/notifications/summary', {cache: 'no-store'});
+        const response = await fetch('/api/notifications/summary', {cache: 'no-store'}); // → QuestionReportController.getNotificationsSummary() dòng 225
         if (!response.ok) return;
         const data = await response.json();
         if (badge) {
@@ -180,7 +180,7 @@ window.playSound = playSound;
 document.addEventListener('DOMContentLoaded', function() {
     const badge = document.getElementById('bellBadge');
     if (badge) {
-        fetch('/api/notifications/unread-count')
+        fetch('/api/notifications/unread-count') // → LearnerController.getUnreadNotificationCount() dòng 676
             .then(r => r.json())
             .then(d => {
                 if (d && typeof d.count === 'number') {

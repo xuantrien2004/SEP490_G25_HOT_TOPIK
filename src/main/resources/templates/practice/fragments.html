@@ -1,33 +1,60 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/practice/fragments.html =====
+  File fragment (mảnh giao diện dùng chung): levelPicker, typeGrid. Được chèn vào: practice/index. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org"><body>
+<!--/* [Luồng] định nghĩa fragment "levelPicker" */-->
+<!--/* [Luồng] được chèn ở: practice/index */-->
 <th:block th:fragment="levelPicker(skill, countI, countII)">
     <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 py-3">
+        <!--/* [Luồng] th:attr gắn thuộc tính theo: skill ← tham số fragment (trang chèn truyền vào) */-->
         <div class="btn-group" role="group" th:attr="data-level-switch=${skill}">
             <button type="button" class="btn btn-sm btn-success fw-bold level-button active" data-level="TOPIK_I">
+                <!--/* [Luồng] th:text hiển thị: countI ← tham số fragment (trang chèn truyền vào) */-->
                 TOPIK I <span class="badge bg-white text-success ms-1" th:text="${countI}">0</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-success fw-bold level-button" data-level="TOPIK_II">
+                <!--/* [Luồng] th:text hiển thị: countII ← tham số fragment (trang chèn truyền vào) */-->
                 TOPIK II <span class="badge bg-light text-dark ms-1" th:text="${countII}">0</span>
             </button>
         </div>
     </div>
 </th:block>
 
+<!--/* [Luồng] định nghĩa fragment "typeGrid" */-->
+<!--/* [Luồng] được chèn ở: practice/index */-->
 <th:block th:fragment="typeGrid(items)">
+    <!--/* [Luồng] th:if chỉ hiện khi: items ← tham số fragment (trang chèn truyền vào) */-->
     <div th:if="${#lists.isEmpty(items)}" class="bg-white border rounded-3 p-4 text-muted">Chưa có dạng câu cho cấp độ này.</div>
+    <!--/* [Luồng] th:unless ẩn khi: items ← tham số fragment (trang chèn truyền vào) */-->
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3" th:unless="${#lists.isEmpty(items)}">
+        <!--/* [Luồng] th:each lặp qua: items ← tham số fragment (trang chèn truyền vào) */-->
         <div class="col" th:each="item : ${items}">
+            <!--/* [Luồng] th:with khai báo biến: item.type.isWriting ← phần tử của ${items} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … | item.type.code ← phần tử của ${items} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … | currentUser ← Model của trang chèn fragment này */-->
             <th:block th:with="isWritingLocked=${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)}">
+                <!--/* [Luồng] th:style style theo: isWritingLocked ← biến th:with = ${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)} */-->
                 <article class="bg-white border rounded-3 p-3 h-100 d-flex flex-column" th:style="${isWritingLocked} ? 'opacity: 0.88;' : ''">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <!--/* [Luồng] th:text hiển thị: item.type.code ← phần tử của ${items} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                         <span class="badge text-bg-light border" th:text="${item.type.code}">I-N1</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: isWritingLocked ← biến th:with = ${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)} */-->
                         <span th:if="${isWritingLocked}" class="badge bg-warning-subtle text-warning-emphasis border border-warning">🔒 VIP Only</span>
                     </div>
+                    <!--/* [Luồng] th:text hiển thị: item.type.name ← phần tử của ${items} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                     <h2 class="h6 fw-bold mb-2" th:text="${item.type.name}">Dạng câu</h2>
+                    <!--/* [Luồng] th:if chỉ hiện khi: item.type.isWriting ← phần tử của ${items} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                    <!--/* [Luồng] th:text hiển thị: item.latestPercent ← phần tử của ${items} (th:each) */-->
                     <div class="small text-muted mb-3" th:if="${!item.type.isWriting()}" th:text="${item.latestPercent != null} ? |Lần gần nhất: ${item.latestPercent}%| : 'Chưa có kết quả'"></div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: isWritingLocked ← biến th:with = ${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)} */-->
                     <div class="small text-warning-emphasis fw-bold mb-3" th:if="${isWritingLocked}">Dạng câu 53, 54 yêu cầu gói VIP</div>
                     <div class="mt-auto d-flex gap-2">
+                        <!--/* [Luồng] th:if chỉ hiện khi: isWritingLocked ← biến th:with = ${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)} */-->
+                        <!--/* [Luồng] liên kết: GET /vip → VipController.vip() dòng 18 */-->
                         <a th:if="${isWritingLocked}" class="btn btn-sm btn-outline-warning text-dark fw-bold flex-grow-1" th:href="@{/vip}">Nâng cấp VIP 🔒</a>
+                        <!--/* [Luồng] th:unless ẩn khi: isWritingLocked ← biến th:with = ${item.type.isWriting() and (item.type.code == 'II-V3' or item.type.code == 'II-V4') and (currentUser == null or !currentUser.isVip)} */-->
+                        <!--/* [Luồng] liên kết: GET /practice/prepare → PracticeController.preparePractice() dòng 180 */-->
+                        <!--/* [Luồng] th:href href: item.type.code ← phần tử của ${items} (th:each) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                         <a th:unless="${isWritingLocked}" class="btn btn-sm btn-outline-success flex-grow-1" th:href="@{/practice/prepare(typeCode=${item.type.code})}">Mở dạng câu</a>
                     </div>
                 </article>

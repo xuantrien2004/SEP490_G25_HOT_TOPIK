@@ -19,16 +19,19 @@ import java.util.Optional; // kiểu Optional
 public interface SubscriptionOrderRepository extends JpaRepository<SubscriptionOrder, Long> { // kế thừa CRUD sẵn
 
     // Đơn theo mã kèm gói
+    // [Luồng] Gọi từ: SubscriptionOrderService.newUniqueCode() dòng 114, SubscriptionOrderService.getOrderForUser() dòng 124
     @Query("SELECT o FROM SubscriptionOrder o JOIN FETCH o.plan WHERE o.orderCode = :orderCode") // câu JPQL tự viết
     Optional<SubscriptionOrder> findByOrderCode(@Param("orderCode") String orderCode); // orderCode
 
     // Khoá ghi đơn
+    // [Luồng] Gọi từ: PaymentService.createPayment() dòng 90, PaymentService.applyResult() dòng 322, PaymentService.markAmountMismatch() dòng 400, PaymentService.doCancel() dòng 537, PaymentService.expireOrder() dòng 584, UserSubscriptionService.refundOrder() dòng 149
     @Lock(LockModeType.PESSIMISTIC_WRITE) // khoá ghi bản ghi khi đọc (SELECT ... WITH UPDLOCK) chống xử lý trùng
     @Query("SELECT o FROM SubscriptionOrder o WHERE o.id = :id") // câu JPQL tự viết
     Optional<SubscriptionOrder> findByIdForUpdate(@Param("id") Long id); // id đơn
 
     @Query(value = "SELECT o FROM SubscriptionOrder o WHERE o.userId = :userId AND (:status IS NULL OR o.status = :status)", // đơn của học viên, lọc trạng thái
             countQuery = "SELECT COUNT(o) FROM SubscriptionOrder o WHERE o.userId = :userId AND (:status IS NULL OR o.status = :status)") // câu đếm
+    // [Luồng] Gọi từ: SubscriptionOrderService.getUserOrders() dòng 134
     Page<SubscriptionOrder> findByUser(@Param("userId") Long userId, @Param("status") OrderStatus status, Pageable pageable); // userId, status, phân trang
 
     // Đơn đang chờ thanh toán còn hiệu lực của cùng học viên + gói (tái sử dụng khi bấm thanh toán nhiều lần).

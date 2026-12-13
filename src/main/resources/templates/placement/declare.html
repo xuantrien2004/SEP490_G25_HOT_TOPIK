@@ -1,19 +1,44 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/placement/declare.html =====
+  Trang này được render khi trình duyệt gọi: PlacementController.declare() dòng 328 [GET /placement/khai] → controller trả về view "placement/declare" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← PlacementController.declare() dòng 334 gán = "Mình biết trình độ" (Tiêu đề tab)
+  - currentUser ← PlacementController.declare() dòng 336 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - levelChoices ← PlacementController.declare() dòng 338 gán = PlacementRules.levelChoices() dòng 262 (Gọi PlacementRules.levelChoices() dòng 262: các trình độ để chọn)
+  - hideSpanHint ← PlacementController.declare() dòng 340 gán = true (Ẩn dòng gợi ý khoảng ngày)
+  - minDays ← PlacementController.declare() dòng 514 gán = PlacementRules.MIN_DAYS (Số ngày tối thiểu)
+  - maxDays ← PlacementController.declare() dòng 516 gán = PlacementRules.MAX_DAYS (Số ngày tối đa)
+  - goalDays ← PlacementController.declare() dòng 518 gán = PlacementRules.defaultSpan() dòng 292 (Số ngày đang chọn)
+  - goalDate ← PlacementController.declare() dòng 520 gán = today.plusDays(days - 1L) (Ngày đích mặc định)
+  - earliest ← PlacementController.declare() dòng 522 gán = today.plusDays(PlacementRules.MIN_DAYS - 1L) (Ngày đích sớm nhất)
+  - latest ← PlacementController.declare() dòng 524 gán = today.plusDays(PlacementRules.MAX_DAYS - 1L) (Ngày đích muộn nhất)
+  - dayMarks ← PlacementController.declare() dòng 526 gán = PlacementRules.dayMarks() dòng 282 (Các mốc tháng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('placement')}"></div>
 <main class="container py-5" style="max-width: 720px;">
+    <!--/* [Luồng] liên kết: GET /onboarding → OnboardingController.onboarding() dòng 20 */-->
     <a th:href="@{/onboarding}" class="btn btn-sm btn-outline-secondary mb-3 rounded-3">← Chọn cách bắt đầu</a>
+    <!--/* [Luồng] th:if chỉ hiện khi: placementError ← flash attribute (thông báo sau redirect) do PlacementController.build() dòng 393, PlacementController.goal() dòng 351 đặt */-->
+    <!--/* [Luồng] th:text hiển thị: placementError ← flash attribute (thông báo sau redirect) do PlacementController.build() dòng 393, PlacementController.goal() dòng 351 đặt */-->
     <div th:if="${placementError}" class="alert alert-warning" th:text="${placementError}"></div>
     <section class="bg-white border rounded-4 p-4 p-md-5 shadow-sm">
         <h1 class="h3 fw-bold mb-3" style="font-family: var(--font-heading);">Mình biết trình độ</h1>
 
+        <!--/* [Luồng] gửi form: POST /placement/sinh → PlacementController.build() dòng 393 */-->
         <form method="post" th:action="@{/placement/sinh}" class="d-flex flex-column gap-3" id="declareForm">
             <label class="fw-bold">Trình độ hiện tại
                 <select class="form-select mt-1" name="current" id="currentLevel" required>
                     <option value="" selected>Chọn trình độ hiện tại</option>
                     <option value="0">Chưa có cấp</option>
+                    <!--/* [Luồng] th:each lặp qua: levelChoices ← Model "levelChoices" do PlacementController.declare() dòng 338 gán = PlacementRules.levelChoices() dòng 262 (Gọi PlacementRules.levelChoices() dòng 262: các trình độ để chọn) */-->
+                    <!--/* [Luồng] th:value giá trị: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                    <!--/* [Luồng] th:text hiển thị: item.option ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) */-->
                     <option th:each="item : ${levelChoices}" th:value="${item.level}"
                             th:text="${item.option}">TOPIK 1 · Sơ cấp 1</option>
                 </select>
@@ -31,6 +56,11 @@
                         <label class="mb-0" style="min-width: 220px;">
                             <span class="d-block small fw-bold mb-1">Mục tiêu</span>
                             <select class="form-select level-select" name="targetI">
+                                <!--/* [Luồng] th:each lặp qua: levelChoices ← Model "levelChoices" (xem đầu file) */-->
+                                <!--/* [Luồng] th:if chỉ hiện khi: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                <!--/* [Luồng] th:value giá trị: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                <!--/* [Luồng] th:selected chọn khi: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                <!--/* [Luồng] th:text hiển thị: item.option ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) */-->
                                 <option th:each="item : ${levelChoices}" th:if="${item.level <= 2}"
                                         th:value="${item.level}" th:selected="${item.level == 2}"
                                         th:text="${item.option}">TOPIK 2 · Sơ cấp 2</option>
@@ -49,6 +79,11 @@
                         <label class="mb-0" style="min-width: 220px;">
                             <span class="d-block small fw-bold mb-1">Mục tiêu</span>
                             <select class="form-select level-select" name="targetII">
+                                <!--/* [Luồng] th:each lặp qua: levelChoices ← Model "levelChoices" (xem đầu file) */-->
+                                <!--/* [Luồng] th:if chỉ hiện khi: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                <!--/* [Luồng] th:value giá trị: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                <!--/* [Luồng] th:selected chọn khi: item.level ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                <!--/* [Luồng] th:text hiển thị: item.option ← phần tử của ${levelChoices} (th:each) (levelChoices ← Model, xem đầu file) */-->
                                 <option th:each="item : ${levelChoices}" th:if="${item.level >= 3}"
                                         th:value="${item.level}" th:selected="${item.level == 3}"
                                         th:text="${item.option}">TOPIK 3 · Trung cấp 1</option>
@@ -60,6 +95,7 @@
             </div>
             <input type="hidden" name="target" id="declaredTarget" value="2">
 
+            <!--/* [Luồng] chèn fragment "fields" từ templates/fragments/goal-span.html dòng 7 */-->
             <div th:replace="~{fragments/goal-span :: fields}"></div>
             <label class="fw-bold">Phút học mỗi ngày
                 <select class="form-select mt-1" name="minutes">
@@ -136,6 +172,7 @@
         paintDeclare(false);
     });
 </script>
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

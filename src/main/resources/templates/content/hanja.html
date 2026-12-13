@@ -1,5 +1,24 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/hanja.html =====
+  Trang này được render khi trình duyệt gọi: ContentHanjaController.viewHanjaManagement() dòng 86 [GET /content/hanja] → controller trả về view "content/hanja" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← ContentHanjaController.viewHanjaManagement() dòng 98 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - currentRole ← ContentHanjaController.viewHanjaManagement() dòng 100 gán = "content" (Cổng đang dùng (thanh bên hiện menu Content))
+  - roleTitle ← ContentHanjaController.viewHanjaManagement() dòng 102 gán = currentUser.getRoleName() != null ? currentUser.getRoleName() : "Content Manager" (Tên vai trò hiển thị)
+  - userName ← ContentHanjaController.viewHanjaManagement() dòng 104 gán = currentUser.getFullName() (Họ tên trên thanh bên)
+  - userEmail ← ContentHanjaController.viewHanjaManagement() dòng 106 gán = currentUser.getEmail() (Email trên thanh bên)
+  - pageTitle ← ContentHanjaController.viewHanjaManagement() dòng 108 gán = "Kho từ Hán Việt · Quản lý Lý thuyết · HOT TOPIK" (Tiêu đề tab trình duyệt)
+  - totalRootsCount ← ContentHanjaController.viewHanjaManagement() dòng 112 gán = HanjaService.getTotalRootsCount() dòng 88 (Bộ đếm ở đầu trang Tổng số chữ Hán)
+  - activeRootsCount ← ContentHanjaController.viewHanjaManagement() dòng 114 gán = HanjaService.getActiveRootsCount() dòng 92 (Số chữ Hán đang hiển thị (ACTIVE))
+  - draftRootsCount ← ContentHanjaController.viewHanjaManagement() dòng 116 gán = HanjaService.getDraftRootsCount() dòng 96 (Số chữ Hán bản nháp (DRAFT))
+  - totalRelatedWordsCount ← ContentHanjaController.viewHanjaManagement() dòng 118 gán = HanjaService.getTotalRelatedWordsCount() dòng 100 (Tổng số từ liên quan)
+  - hanjaRoots ← ContentHanjaController.viewHanjaManagement() dòng 124 gán = HanjaService.getAllHanjaRoots(query, status) (Danh sách chữ Hán cho bảng)
+  - currentQuery ← ContentHanjaController.viewHanjaManagement() dòng 126 gán = query != null ? query : "" (Giữ lại từ khóa đang tìm)
+  - currentStatus ← ContentHanjaController.viewHanjaManagement() dòng 128 gán = status != null ? status : "" (Giữ lại trạng thái đang lọc)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div style="min-height: 100vh; background: #F4F3EF; font-family: var(--font-body); color: var(--ssak-text-main); display: flex;">
@@ -9,6 +28,7 @@
 
         <!-- Sidebar Brand / Logo -->
         <div style="padding: 24px 24px 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content}" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF;">
                 <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 21V11" stroke="#6CC49F" stroke-width="2.5" stroke-linecap="round"/>
@@ -25,14 +45,20 @@
         </div>
 
         <!-- User Profile Card (Click → Trang Profile riêng) -->
+        <!--/* [Luồng] liên kết: GET /content/profile → ContentPortalController.profilePage() dòng 887 */-->
         <a th:href="@{/content/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(0,0,0,0.22); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; gap: 12px; text-decoration: none; transition: background 0.2s;"
            onmouseover="this.style.background='rgba(46, 125, 103, 0.35)'" onmouseout="this.style.background='rgba(0,0,0,0.22)'">
             <div style="width: 40px; height: 40px; border-radius: 20px; background: #1F6B56; color: #FFFFFF; font-family: var(--font-heading); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
                 <!-- Ảnh đại diện đã upload (nếu có), không thì chữ cái đầu của tên -->
+                <!--/* [Luồng] th:if chỉ hiện khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                <!--/* [Luồng] th:src src: session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                 <img th:if="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:src="${session.LOGGED_IN_USER.avatar}" alt="" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+                <!--/* [Luồng] th:unless ẩn khi: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.avatar: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
+                <!--/* [Luồng] th:text hiển thị: userName ← Model "userName" do ContentHanjaController.viewHanjaManagement() dòng 104 gán = currentUser.getFullName() (Họ tên trên thanh bên) | userName ← Model "userName" (xem đầu file) */-->
                 <span th:unless="${session.LOGGED_IN_USER != null and session.LOGGED_IN_USER.avatar != null and #strings.startsWith(session.LOGGED_IN_USER.avatar, '/api/user/avatar/')}" th:text="${userName != null and #strings.length(userName) > 0 ? #strings.substring(userName, 0, 1) : 'H'}">H</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
+                <!--/* [Luồng] th:text hiển thị: userName ← Model "userName" (xem đầu file) */-->
                 <span style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${userName != null ? userName : 'Lê Thu Hà'}">Lê Thu Hà</span>
                 <span style="font-size: 11px; color: #6CC49F; font-weight: 600;">Xem hồ sơ cá nhân→</span>
             </div>
@@ -45,6 +71,7 @@
             </div>
 
             <!-- Tổng quan -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content}" class="sidebar-item">
                 <span style="font-size: 17px;">🏠</span>
                 <span style="flex-grow: 1;">Tổng quan</span>
@@ -52,20 +79,24 @@
 
             <!-- Quản lý Lý thuyết (expanded) -->
             <div style="display: flex; flex-direction: column;">
+                <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
                 <a th:href="@{/content}" class="sidebar-item" style="background: rgba(255,255,255,0.06);">
                     <span style="font-size: 17px;">📖</span>
                     <span style="flex-grow: 1;">Quản lý Lý thuyết</span>
                     <span style="font-size: 12px; color: #A9D9C0;">▾</span>
                 </a>
                 <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <!--/* [Luồng] liên kết: GET /content/vocabulary → ContentVocabularyController.viewVocabularyHierarchy() dòng 78 */-->
                     <a th:href="@{/content/vocabulary}" class="sidebar-sub-item">
                         <span style="font-size: 14px;">↳</span>
                         <span style="flex-grow: 1;">Kho Từ vựng TOPIK 1-6</span>
                     </a>
+                    <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
                     <a th:href="@{/content/grammar}" class="sidebar-sub-item">
                         <span style="font-size: 14px;">↳</span>
                         <span style="flex-grow: 1;">Kho Ngữ pháp TOPIK 1-6</span>
                     </a>
+                    <!--/* [Luồng] liên kết: GET /content/hanja → ContentHanjaController.viewHanjaManagement() dòng 86 */-->
                     <a th:href="@{/content/hanja}" class="sidebar-sub-item active-sub">
                         <span style="font-size: 14px;">↳</span>
                         <span style="flex-grow: 1;">Kho từ Hán Việt</span>
@@ -74,50 +105,65 @@
             </div>
 
             <!-- Thư viện đề -->
+            <!--/* [Luồng] liên kết: GET /content/exams → ContentExamController.library() dòng 1397 */-->
             <a th:href="@{/content/exams}" class="sidebar-item">
                 <span style="font-size: 17px;">📚</span>
                 <span style="flex-grow: 1;">Thư viện đề</span>
             </a>
 
             <!-- Nhập đề mới -->
+            <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
             <a th:href="@{/content/sources}" class="sidebar-item">
                 <span style="font-size: 17px;">📥</span>
                 <span style="flex-grow: 1;">Nhập đề mới</span>
             </a>
 
             <!-- Ngân hàng câu hỏi -->
+            <!--/* [Luồng] liên kết: GET /content/questions → ContentExamController.questions() dòng 1696 */-->
             <a th:href="@{/content/questions}" class="sidebar-item">
                 <span style="font-size: 17px;">📝</span>
                 <span style="flex-grow: 1;">Ngân hàng câu hỏi</span>
             </a>
 
             <!-- Dạng câu -->
+            <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
             <a th:href="@{/content/templates}" class="sidebar-item">
                 <span style="font-size: 17px;">🧩</span>
                 <span style="flex-grow: 1;">Dạng câu</span>
             </a>
 
+            <!--/* [Luồng] liên kết: GET /content/question-types → ContentExamController.questionTypes() dòng 170 */-->
             <a th:href="@{/content/question-types}" class="sidebar-item">
                 <span style="font-size: 17px;">🗂</span>
                 <span style="flex-grow: 1;">Vị trí trong đề chuẩn</span>
             </a>
+            <!-- Tiêu chí chấm kỹ năng Viết -->
+            <!--/* [Luồng] liên kết: GET /content/writing-criteria → ContentWritingCriteriaController.page() dòng 45 */-->
+            <a th:href="@{/content/writing-criteria}" class="sidebar-item">
+                <span style="font-size: 17px;">✍️</span>
+                <span style="flex-grow: 1;">Tiêu chí chấm Viết</span>
+            </a>
+            <!--/* [Luồng] liên kết: GET /content/roadmap → ContentRoadmapController.list() dòng 70 */-->
             <a th:href="@{/content/roadmap}" class="sidebar-item">
                 <span style="font-size: 17px;">🗺</span>
                 <span style="flex-grow: 1;">Lộ trình học</span>
             </a>
             <div style="font-size: 11px; font-weight: 800; color: #8ECDB0; padding: 12px 12px 4px 12px; text-transform: uppercase; letter-spacing: 0.8px;">Đầu vào</div>
+            <!--/* [Luồng] liên kết: GET /content/placement → ContentPlacementController.editor() dòng 68 */-->
             <a th:href="@{/content/placement}" class="sidebar-item">
                 <span style="font-size: 17px;">🎯</span>
                 <span style="flex-grow: 1;">Đề kiểm tra trình độ</span>
             </a>
 
             <!-- Xử lý Báo lỗi -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content(tab='reports')}" class="sidebar-item">
                 <span style="font-size: 17px;">⚠️</span>
                 <span style="flex-grow: 1;">Xử lý Báo lỗi</span>
             </a>
 
             <!-- Nhật ký Thao tác -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content(tab='audit')}" class="sidebar-item">
                 <span style="font-size: 17px;">📜</span>
                 <span style="flex-grow: 1;">Nhật ký Thao tác</span>
@@ -126,6 +172,7 @@
 
         <!-- Sidebar Bottom Footer: ONLY ONE LOGOUT BUTTON -->
         <div style="padding: 16px 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
             <a th:href="@{/logout}" class="sidebar-bottom-link logout">
                 <span>🚪</span>
                 <span>Đăng xuất hệ thống</span>
@@ -164,6 +211,7 @@
                     </div>
                     <div>
                         <div class="kpi-stat-label">Tổng chữ Hán gốc</div>
+                        <!--/* [Luồng] th:text hiển thị: totalRootsCount ← Model "totalRootsCount" do ContentHanjaController.viewHanjaManagement() dòng 112 gán = HanjaService.getTotalRootsCount() dòng 88 (Bộ đếm ở đầu trang Tổng số chữ Hán) */-->
                         <div class="kpi-stat-value" id="kpiTotalRoots" th:text="${totalRootsCount}">0</div>
                     </div>
                 </div>
@@ -175,6 +223,7 @@
                     </div>
                     <div>
                         <div class="kpi-stat-label">Đang hoạt động</div>
+                        <!--/* [Luồng] th:text hiển thị: activeRootsCount ← Model "activeRootsCount" do ContentHanjaController.viewHanjaManagement() dòng 114 gán = HanjaService.getActiveRootsCount() dòng 92 (Số chữ Hán đang hiển thị (ACTIVE)) */-->
                         <div class="kpi-stat-value" id="kpiActiveRoots" th:text="${activeRootsCount}" style="color: #2E7D67;">0</div>
                     </div>
                 </div>
@@ -186,6 +235,7 @@
                     </div>
                     <div>
                         <div class="kpi-stat-label">Bản nháp / Ẩn</div>
+                        <!--/* [Luồng] th:text hiển thị: draftRootsCount ← Model "draftRootsCount" do ContentHanjaController.viewHanjaManagement() dòng 116 gán = HanjaService.getDraftRootsCount() dòng 96 (Số chữ Hán bản nháp (DRAFT)) */-->
                         <div class="kpi-stat-value" id="kpiDraftRoots" th:text="${draftRootsCount}" style="color: #B38600;">0</div>
                     </div>
                 </div>
@@ -197,6 +247,7 @@
                     </div>
                     <div>
                         <div class="kpi-stat-label">Tổng từ liên quan</div>
+                        <!--/* [Luồng] th:text hiển thị: totalRelatedWordsCount ← Model "totalRelatedWordsCount" do ContentHanjaController.viewHanjaManagement() dòng 118 gán = HanjaService.getTotalRelatedWordsCount() dòng 100 (Tổng số từ liên quan) */-->
                         <div class="kpi-stat-value" id="kpiTotalWords" th:text="${totalRelatedWordsCount}">0</div>
                     </div>
                 </div>
@@ -225,12 +276,14 @@
                 </div>
 
                 <div style="font-size: 13px; color: var(--ssak-text-muted); font-weight: 600; white-space: nowrap;">
+                    <!--/* [Luồng] th:text hiển thị: hanjaRoots ← Model "hanjaRoots" do ContentHanjaController.viewHanjaManagement() dòng 124 gán = HanjaService.getAllHanjaRoots(query, status) (Danh sách chữ Hán cho bảng) | hanjaRoots.size ← Model "hanjaRoots" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … */-->
                     Hiển thị <span id="liveFilterCount" style="font-weight: 800; color: #1F6B56;" th:text="${hanjaRoots != null ? hanjaRoots.size() : 0}">0</span> chữ Hán
                 </div>
             </div>
 
             <!-- Action Toolbar (Chuyển xuống dưới thanh tìm kiếm, lọc và trên danh sách từ) -->
             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
+                <!--/* [Luồng] liên kết: GET /content/hanja/template → ContentHanjaController.downloadExcelTemplate() dòng 523 */-->
                 <a th:href="@{/content/hanja/template}" class="btn-top-secondary">
                     <span>📥</span> Tải file mẫu Excel
                 </a>
@@ -259,6 +312,7 @@
                             </tr>
                         </thead>
                         <tbody id="hanjaTableBody">
+                            <!--/* [Luồng] th:if chỉ hiện khi: hanjaRoots ← Model "hanjaRoots" (xem đầu file) */-->
                             <tr th:if="${hanjaRoots == null or #lists.isEmpty(hanjaRoots)}">
                                 <td colspan="8" style="padding: 60px 20px; text-align: center; color: var(--ssak-text-muted);">
                                     <div style="font-size: 40px; margin-bottom: 12px;">📭</div>
@@ -267,17 +321,27 @@
                                 </td>
                             </tr>
 
+                            <!--/* [Luồng] th:each lặp qua: hanjaRoots ← Model "hanjaRoots" (xem đầu file) */-->
+                            <!--/* [Luồng] th:id id: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:data-char dữ liệu: root.hanjaChar ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — hanjaChar được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 137 */-->
+                            <!--/* [Luồng] th:data-sino dữ liệu: root.sinoVi ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — sinoVi được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 138, HanjaServiceImpl.updateWord() dòng 289 … */-->
+                            <!--/* [Luồng] th:data-korean dữ liệu: root.koReading ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — koReading được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 139 */-->
+                            <!--/* [Luồng] th:data-status dữ liệu: root.status ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                             <tr th:each="root, iterStat : ${hanjaRoots}" th:id="'root-row-' + ${root.id}"
                                 th:data-char="${root.hanjaChar}" th:data-sino="${root.sinoVi}" th:data-korean="${root.koReading}" th:data-status="${root.status}"
                                 style="border-bottom: 1px solid var(--ssak-border); transition: background 0.15s;" onmouseover="this.style.background='#FBFBF9'" onmouseout="this.style.background='#FFFFFF'">
                                 <!-- STT -->
+                                <!--/* [Luồng] th:text hiển thị: iterStat.count ← trạng thái vòng lặp của root (index/count) */-->
                                 <td style="text-align: center; font-weight: 700; color: var(--ssak-text-muted); font-size: 13px;" th:text="${iterStat.count}">
                                     1
                                 </td>
 
                                 <!-- Chữ Hán (Click vào để sang trang danh sách từ liên quan) -->
                                 <td>
+                                    <!--/* [Luồng] th:href href: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                    <!--/* [Luồng] th:title tooltip: root.hanjaChar ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — hanjaChar được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 137 */-->
                                     <a th:href="@{'/content/hanja/' + ${root.id} + '/words'}" class="hanja-char-link" th:title="'Bấm để xem danh sách các từ liên quan của chữ Hán ' + ${root.hanjaChar}">
+                                        <!--/* [Luồng] th:text hiển thị: root.hanjaChar ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — hanjaChar được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 137 */-->
                                         <span class="hanja-glyph" th:text="${root.hanjaChar}">學</span>
                                         <span class="view-words-hint">Xem từ liên quan →</span>
                                     </a>
@@ -285,16 +349,20 @@
 
                                 <!-- Âm Hán Việt -->
                                 <td>
+                                    <!--/* [Luồng] th:text hiển thị: root.sinoVi ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — sinoVi được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 138, HanjaServiceImpl.updateWord() dòng 289 … */-->
                                     <div style="font-weight: 800; font-size: 15px; color: #1F6B56;" th:text="${root.sinoVi}">Học</div>
                                 </td>
 
                                 <!-- Tiếng Hàn -->
                                 <td>
+                                    <!--/* [Luồng] th:text hiển thị: root.koReading ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — koReading được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 139 */-->
                                     <span style="font-family: var(--font-korean); font-size: 17px; font-weight: 800; color: #24363D;" th:text="${root.koReading}">학</span>
                                 </td>
 
                                 <!-- Audio -->
                                 <td style="text-align: center;">
+                                    <!--/* [Luồng] th:data-audio dữ liệu: root.audioUrl ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — audioUrl được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 141, HanjaServiceImpl.updateWord() dòng 291 … */-->
+                                    <!--/* [Luồng] th:data-reading dữ liệu: root.koReading ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — koReading được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 139 */-->
                                     <button type="button" class="btn-audio-circle" 
                                             th:data-audio="${root.audioUrl}"
                                             th:data-reading="${root.koReading}"
@@ -306,11 +374,15 @@
 
                                 <!-- Tổng từ liên quan (chỉ hiển thị số, link đã có ở cột Chữ Hán) -->
                                 <td style="text-align: center;">
+                                    <!--/* [Luồng] th:text hiển thị: root.relatedWordsCount ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) */-->
                                     <span class="related-words-count-text" th:text="${root.relatedWordsCount} + ' từ'">3 từ</span>
                                 </td>
 
                                 <!-- Trạng thái: Badge đồng bộ với Từ vựng -->
                                 <td style="text-align: center;">
+                                    <!--/* [Luồng] th:id id: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                    <!--/* [Luồng] th:style style theo: root.status ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                                    <!--/* [Luồng] th:text hiển thị: root.status ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                                     <span th:id="'status-label-' + ${root.id}"
                                           class="ssak-badge"
                                           th:style="${root.status == 'ACTIVE' ? 'background: #E8F5EE; color: #1F6B56;' : 'background: #E0DFD8; color: #666;'}"
@@ -322,12 +394,17 @@
                                 <!-- Thao tác: Sửa, Nút điều chỉnh trạng thái (Ẩn/Bật), Xóa -->
                                 <td style="text-align: center;">
                                     <div style="display: flex; align-items: center; justify-content: center; gap: 6px;">
+                                        <!--/* [Luồng] th:data-id dữ liệu: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                         <button type="button" class="btn-action-edit" 
                                                 th:data-id="${root.id}"
                                                 onclick="openEditModal(this.getAttribute('data-id'))" 
                                                 title="Sửa thông tin chữ Hán">
                                             ✏️ Sửa
                                         </button>
+                                        <!--/* [Luồng] th:id id: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                        <!--/* [Luồng] th:data-id dữ liệu: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                        <!--/* [Luồng] th:title tooltip: root.status ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                                        <!--/* [Luồng] th:text hiển thị: root.status ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                                         <button type="button" 
                                                 th:id="'btn-toggle-' + ${root.id}"
                                                 class="btn-ssak-outline"
@@ -338,6 +415,10 @@
                                                 th:text="${root.status == 'ACTIVE' ? 'Ẩn' : 'Bật'}">
                                             Ẩn
                                         </button>
+                                        <!--/* [Luồng] th:data-id dữ liệu: root.id ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                        <!--/* [Luồng] th:data-char dữ liệu: root.hanjaChar ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — hanjaChar được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 137 */-->
+                                        <!--/* [Luồng] th:data-sino dữ liệu: root.sinoVi ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) — sinoVi được gán ở HanjaServiceImpl.updateHanjaRoot() dòng 138, HanjaServiceImpl.updateWord() dòng 289 … */-->
+                                        <!--/* [Luồng] th:data-count dữ liệu: root.relatedWordsCount ← phần tử của ${hanjaRoots} (th:each) (hanjaRoots ← Model, xem đầu file) */-->
                                         <button type="button" class="btn-action-delete" 
                                                 th:data-id="${root.id}"
                                                 th:data-char="${root.hanjaChar}"
@@ -1247,6 +1328,7 @@
     }
 
     function downloadTemplateExcel() {
+        // [Luồng] chuyển trang: GET /content/hanja/template → ContentHanjaController.downloadExcelTemplate() dòng 523
         window.location.href = '/content/hanja/template';
     }
 
@@ -1353,6 +1435,7 @@
 
     // Toggle Root Status (Kích hoạt <-> Đang ẩn) trực tiếp từ bảng
     function toggleRootStatus(rootId) {
+        // [Luồng] gọi AJAX POST /content/hanja/api/ → ContentHanjaController.getRootDetail() dòng 151
         fetch('/content/hanja/api/' + rootId + '/toggle', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' }
@@ -1456,6 +1539,7 @@
             status: 'DRAFT' // Mặc định luôn là DRAFT
         };
 
+        // [Luồng] gọi AJAX POST /content/hanja/api/create → ContentHanjaController.createRoot() dòng 174
         fetch('/content/hanja/api/create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1557,6 +1641,7 @@
 
     // Modal Edit Root
     function openEditModal(rootId) {
+        // [Luồng] gọi AJAX GET /content/hanja/api/ → ContentHanjaController.getRootDetail() dòng 151
         fetch('/content/hanja/api/' + rootId)
         .then(res => res.json())
         .then(data => {
@@ -1591,6 +1676,7 @@
             audioUrl: audioVal
         };
 
+        // [Luồng] gọi AJAX GET /content/hanja/api/ → ContentHanjaController.getRootDetail() dòng 151
         fetch('/content/hanja/api/' + rootId, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -1664,6 +1750,7 @@
         btn.disabled = true;
         btn.innerText = 'Đang xóa...';
 
+        // [Luồng] gọi AJAX DELETE /content/hanja/api/ → ContentHanjaController.deleteRoot() dòng 260
         fetch('/content/hanja/api/' + rootId, {
             method: 'DELETE'
         })
@@ -1831,6 +1918,7 @@
         const formData = new FormData();
         formData.append('file', selectedImportFile);
 
+        // [Luồng] gọi AJAX POST /content/hanja/import/preview → ContentHanjaController.previewImport() dòng 560
         fetch('/content/hanja/import/preview', {
             method: 'POST',
             body: formData
@@ -2045,6 +2133,7 @@
 
         const rootsToSave = previewResultData.validRows.map(r => r.rootDto);
 
+        // [Luồng] gọi AJAX POST /content/hanja/import/confirm → ContentHanjaController.confirmImport() dòng 572
         fetch('/content/hanja/import/confirm', {
             method: 'POST',
             headers: {

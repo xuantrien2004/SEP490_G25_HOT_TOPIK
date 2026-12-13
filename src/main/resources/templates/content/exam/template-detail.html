@@ -1,63 +1,115 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/template-detail.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.templateDetail() dòng 263 [GET /content/templates/{code}] → controller trả về view "content/exam/template-detail" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - flashError ← ContentExamController.templateDetail() dòng 275 gán = e.getMessage() (Không có -> báo lỗi, về danh sách)
+  - template ← ContentExamController.templateDetail() dòng 281 gán = QuestionTemplateService.get(code) (Dạng câu)
+  - fields ← ContentExamController.templateDetail() dòng 283 gán = QuestionTemplateService.fields(template) (Các trường nhập của dạng (âm thanh, ảnh, đoạn văn...))
+  - typeCodes ← ContentExamController.templateDetail() dòng 285 gán = QuestionTemplateCatalog.typeCodes(code) (Các mã vị trí câu thuộc dạng này)
+  - statuses ← ContentExamController.templateDetail() dòng 287 gán = TemplateStatus.values() (Các trạng thái dạng câu (ô chọn))
+  - currentUser ← ContentExamController.templateDetail() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.templateDetail() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.templateDetail() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.templateDetail() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.templateDetail() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.templateDetail() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.templateDetail() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.templateDetail() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
 <div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('templates')}"></aside>
     <div class="cm-main">
         <header class="cm-header">
             <div>
+                <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
                 <div class="cm-muted"><a th:href="@{/content/templates}">Dạng câu</a></div>
+                <!--/* [Luồng] th:text hiển thị: template.code ← Model "template" do ContentExamController.templateDetail() dòng 281 gán = QuestionTemplateService.get(code) (Dạng câu) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … | template.name ← Model "template" (xem đầu file) — name được gán ở QuestionTemplateService.update() dòng 91 */-->
                 <h1 th:text="${template.code + ' · ' + template.name}">TPL1-LIS-01</h1>
+                <!--/* [Luồng] th:text hiển thị: template.track.label ← Model "template" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … | template.skill.label ← Model "template" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | template.version ← Model "template" (xem đầu file) — version được gán ở QuestionTemplateService.update() dòng 98 */-->
                 <div class="sub" th:text="${template.track.label + ' · ' + template.skill.label + ' · phiên bản ' + template.version}">TOPIK I</div>
             </div>
+            <!--/* [Luồng] th:classappend thêm class theo: template.status.name ← Model "template" (xem đầu file) — status được gán ở QuestionTemplateService.update() dòng 93 */-->
+            <!--/* [Luồng] th:text hiển thị: template.status.label ← Model "template" (xem đầu file) — status được gán ở QuestionTemplateService.update() dòng 93 */-->
             <span class="pill" th:classappend="${template.status.name() == 'ACTIVE'} ? 'pill-mint' : 'pill-gray'" th:text="${template.status.label}">Đang dùng</span>
         </header>
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
             <div class="cm-grid-2">
                 <div class="cm-card">
                     <h2>Form nhập câu khi chọn dạng này</h2>
                     <ul class="check-list" style="margin-top: 12px;">
+                        <!--/* [Luồng] th:each lặp qua: fields ← Model "fields" do ContentExamController.templateDetail() dòng 283 gán = QuestionTemplateService.fields(template) (Các trường nhập của dạng (âm thanh, ảnh, đoạn văn...)) */-->
+                        <!--/* [Luồng] th:text hiển thị: line ← phần tử của ${fields} (th:each) (fields ← Model, xem đầu file) */-->
                         <li th:each="line : ${fields}"><span class="ic ok">✓</span><span th:text="${line}">Trường</span></li>
                     </ul>
+                    <!--/* [Luồng] th:if chỉ hiện khi: template.rubric ← Model "template" (xem đầu file) — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
+                    <!--/* [Luồng] th:text hiển thị: template.rubric ← Model "template" (xem đầu file) — rubric được gán ở QuestionTemplateSeeder.apply() dòng 74 */-->
                     <p class="cm-muted" style="margin-top: 12px;" th:if="${template.rubric != null}" th:text="${'Tiêu chí chấm: ' + template.rubric}">Rubric</p>
                 </div>
                 <div class="cm-card">
                     <h2>Cách dùng dạng này</h2>
+                    <!--/* [Luồng] th:text hiển thị: template.description ← Model "template" (xem đầu file) — description được gán ở QuestionTemplateService.update() dòng 92 */-->
                     <p style="margin-top: 14px;" th:text="${template.description}">Mô tả</p>
+                    <!--/* [Luồng] th:text hiển thị: template.track.label ← Model "template" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … | template.skill.label ← Model "template" (xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | template.childLabel ← Model "template" (xem đầu file) */-->
                     <p class="cm-muted" th:text="${template.track.label + ' · ' + template.skill.label + ' · ' + template.childLabel}">TOPIK I · Nghe · 1 câu</p>
                     <p class="cm-muted">Luyện theo dạng, mini test và lộ trình dùng dạng này khi các ô bên dưới còn bật.</p>
                 </div>
             </div>
 
+            <!--/* [Luồng] gửi form: POST /content/templates/{code} → ContentExamController.updateTemplate() dòng 296 */-->
+            <!--/* [Luồng] th:action action: template.code ← Model "template" (xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
             <form class="cm-card" th:action="@{/content/templates/{code}(code=${template.code})}" method="post" style="max-width: 860px;">
                 <h2>Sửa thông tin dạng câu</h2>
                 <p class="cm-muted">Sửa tên hoặc tắt dùng không viết lại câu đã có và không đổi đề đã xuất bản. Lần khởi động sau không đè bản đã sửa.</p>
                 <div class="cm-form" style="margin-top: 14px;">
                     <div class="full">
                         <label for="name">Tên</label>
+                        <!--/* [Luồng] th:value giá trị: template.name ← Model "template" (xem đầu file) — name được gán ở QuestionTemplateService.update() dòng 91 */-->
+                        <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" do ContentExamController.templateDetail() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager */-->
+                        <!--/* [Luồng] Admin chỉ xem)) */-->
                         <input id="name" name="name" class="form-control ssak-input" required maxlength="200" th:value="${template.name}" th:disabled="${!canEdit}">
                     </div>
                     <div class="full">
                         <label for="description">Mô tả</label>
+                        <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: template.description ← Model "template" (xem đầu file) — description được gán ở QuestionTemplateService.update() dòng 92 */-->
                         <textarea id="description" name="description" class="form-control ssak-input" rows="3" required th:disabled="${!canEdit}" th:text="${template.description}"></textarea>
                     </div>
                     <div>
                         <label for="status">Trạng thái</label>
+                        <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                         <select id="status" name="status" class="form-select ssak-input" th:disabled="${!canEdit}">
+                            <!--/* [Luồng] th:each lặp qua: statuses ← Model "statuses" do ContentExamController.templateDetail() dòng 287 gán = TemplateStatus.values() (Các trạng thái dạng câu (ô chọn)) */-->
+                            <!--/* [Luồng] th:value giá trị: s ← phần tử của ${statuses} (th:each) (statuses ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:text hiển thị: s.label ← phần tử của ${statuses} (th:each) (statuses ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:selected chọn khi: s ← phần tử của ${statuses} (th:each) (statuses ← Model, xem đầu file) | template.status ← Model "template" (xem đầu file) — status được gán ở QuestionTemplateService.update() dòng 93 */-->
                             <option th:each="s : ${statuses}" th:value="${s}" th:text="${s.label}" th:selected="${s == template.status}">Đang dùng</option>
                         </select>
                     </div>
                     <div>
                         <label>Dùng ở đâu</label>
+                        <!--/* [Luồng] th:checked tích khi: template.allowPractice ← Model "template" (xem đầu file) — allowPractice được gán ở QuestionTemplateService.update() dòng 95 */-->
+                        <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                         <label class="cm-check"><input type="checkbox" name="allowPractice" value="true" th:checked="${template.allowPractice}" th:disabled="${!canEdit}"> Luyện theo dạng</label>
+                        <!--/* [Luồng] th:checked tích khi: template.allowMiniTest ← Model "template" (xem đầu file) — allowMiniTest được gán ở QuestionTemplateService.update() dòng 94 */-->
+                        <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                         <label class="cm-check"><input type="checkbox" name="allowMiniTest" value="true" th:checked="${template.allowMiniTest}" th:disabled="${!canEdit}"> Mini test</label>
+                        <!--/* [Luồng] th:checked tích khi: template.allowRoadmap ← Model "template" (xem đầu file) — allowRoadmap được gán ở QuestionTemplateService.update() dòng 96 */-->
+                        <!--/* [Luồng] th:disabled khoá khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                         <label class="cm-check"><input type="checkbox" name="allowRoadmap" value="true" th:checked="${template.allowRoadmap}" th:disabled="${!canEdit}"> Lộ trình</label>
                     </div>
                 </div>
+                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) */-->
                 <div class="cm-toolbar" style="margin-top: 16px;" th:if="${canEdit}">
                     <button class="btn btn-ssak-primary btn-sm" type="submit">Lưu dạng câu</button>
                 </div>

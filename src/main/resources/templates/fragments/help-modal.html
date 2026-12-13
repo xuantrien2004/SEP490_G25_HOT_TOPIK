@@ -1,8 +1,14 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/help-modal.html =====
+  File fragment (mảnh giao diện dùng chung): helpModal. Được chèn vào: fragments/navbar. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 
 <!-- MODAL CẨM NANG TÍNH NĂNG HỮU ÍCH (Báo lỗi, Khiếu nại, Tự động lưu, Đổi Xu) -->
+<!--/* [Luồng] định nghĩa fragment "helpModal" */-->
+<!--/* [Luồng] được chèn ở: fragments/navbar */-->
 <div th:fragment="helpModal" class="modal fade" id="htHelpGuideModal" tabindex="-1" aria-labelledby="htHelpGuideModalTitle" aria-hidden="true" style="z-index: 100050;">
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable" style="max-width: 780px;">
         <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden" style="overflow-x: hidden;">

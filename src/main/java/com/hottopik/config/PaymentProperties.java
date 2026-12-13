@@ -56,28 +56,30 @@ public class PaymentProperties { // khai báo class
     private boolean acceptSignedReturn; // cờ tin Return URL có chữ ký
 
     // true = cho phép xác nhận bằng Return URL có chữ ký (chỉ dùng demo Sandbox).
+    // [Luồng] Gọi từ: PaymentService.handleReturn() dòng 191
     public boolean isAcceptSignedReturn() { return acceptSignedReturn; } // getter, dùng ở PaymentService.handleReturn()
 
     // ===== ĐÃ CẤU HÌNH CHƯA =====
     // Gọi từ VNPaySandboxPaymentGateway.isConfigured()
     // Đã khai báo đủ TMN Code và Hash Secret chưa.
     public boolean isConfigured() { // hàm
-        return !isBlank(tmnCode) && !isBlank(hashSecret); // có mã merchant và khoá ký
+        return !isBlank(tmnCode) && !isBlank(hashSecret); // có mã merchant và khoá ký → PaymentProperties.isBlank() dòng 98
     }
 
     // ===== KIỂM TRA SẴN SÀNG =====
     // Gọi từ VNPaySandboxPaymentGateway.assertReady()
     // Ném lỗi nếu thiếu credential hoặc URL không thuộc VNPay Sandbox.
     public void assertSandboxReady() { // hàm
-        if (!isConfigured()) { // thiếu cấu hình
+        if (!isConfigured()) { // thiếu cấu hình → PaymentProperties.isConfigured() dòng 65
             throw new IllegalStateException("Chưa cấu hình VNPay Sandbox (VNPAY_TMN_CODE, VNPAY_HASH_SECRET). " // báo lỗi
                     + "Vui lòng xem hướng dẫn trong docs/vnpay-sandbox.");
         }
-        assertSandboxUrl(paymentUrl, "VNPAY_PAYMENT_URL"); // URL thanh toán phải là sandbox
-        assertSandboxUrl(apiUrl, "VNPAY_API_URL"); // URL API phải là sandbox
+        assertSandboxUrl(paymentUrl, "VNPAY_PAYMENT_URL"); // URL thanh toán phải là sandbox → PaymentProperties.assertSandboxUrl() dòng 83
+        assertSandboxUrl(apiUrl, "VNPAY_API_URL"); // URL API phải là sandbox → PaymentProperties.assertSandboxUrl() dòng 83
     }
 
     // Hàm phụ: URL phải là https và thuộc host sandbox
+    // [Luồng] Gọi từ: PaymentProperties.assertSandboxReady() dòng 77, 78
     static void assertSandboxUrl(String url, String name) { // url, tên biến
         try { // thử
             URI uri = URI.create(url.trim()); // phân tích URL
@@ -92,17 +94,26 @@ public class PaymentProperties { // khai báo class
     }
 
     // Hàm phụ: chuỗi trống
+    // [Luồng] Gọi từ: PaymentProperties.isConfigured() dòng 66
     private static boolean isBlank(String s) {
         return s == null || s.isBlank(); // kiểm tra
     }
 
+    // [Luồng] Gọi từ: VNPaySandboxPaymentGateway.merchantCode() dòng 71, VNPaySandboxPaymentGateway.createPaymentUrl() dòng 83, VNPaySandboxPaymentGateway.queryTransaction() dòng 120, 126
     public String getTmnCode() { return tmnCode == null ? "" : tmnCode.trim(); } // getter mã merchant
     // Không log giá trị này.
+    // [Luồng] Gọi từ: VNPaySandboxPaymentGateway.createPaymentUrl() dòng 95, VNPaySandboxPaymentGateway.verifyCallback() dòng 104, VNPaySandboxPaymentGateway.queryTransaction() dòng 132, 155
     public String getHashSecret() { return hashSecret == null ? "" : hashSecret.trim(); } // getter khoá ký
+    // [Luồng] Gọi từ: VNPaySandboxPaymentGateway.createPaymentUrl() dòng 96
     public String getPaymentUrl() { return paymentUrl.trim(); } // getter URL thanh toán
+    // [Luồng] Gọi từ: VNPaySandboxPaymentGateway.createPaymentUrl() dòng 90
     public String getReturnUrl() { return returnUrl.trim(); } // getter Return URL
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public String getIpnUrl() { return ipnUrl; } // getter IPN URL
+    // [Luồng] Gọi từ: VNPaySandboxPaymentGateway.queryTransaction() dòng 134
     public String getApiUrl() { return apiUrl.trim(); } // getter URL API
+    // [Luồng] Gọi từ: VNPaySandboxPaymentGateway.createPaymentUrl() dòng 81, VNPaySandboxPaymentGateway.queryTransaction() dòng 120, 124
     public String getVersion() { return version.trim(); } // getter phiên bản
+    // [Luồng] Gọi từ: PaymentService.createPayment() dòng 97, 98, SubscriptionOrderService.createOrder() dòng 101
     public int getExpirationMinutes() { return expirationMinutes > 0 ? Math.min(expirationMinutes, 60) : 15; } // số phút chờ (1..60, mặc định 15)
 }

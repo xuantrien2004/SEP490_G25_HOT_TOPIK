@@ -1,7 +1,13 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/fragments/question-player.html =====
+  File fragment (mảnh giao diện dùng chung): assets, player. Được chèn vào: content/exam/preview, exam/play, practice/play. Dữ liệu lấy từ tham số fragment hoặc Model của trang chèn.
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
 
 <body>
+    <!--/* [Luồng] định nghĩa fragment "assets" */-->
+    <!--/* [Luồng] được chèn ở: content/exam/preview, exam/play, practice/play */-->
     <th:block th:fragment="assets">
         <link rel="stylesheet" th:href="@{/css/question-player.css}">
         <script th:src="@{/js/question-player.js}" defer></script>
@@ -10,8 +16,12 @@
     Form chung Nghe/Đọc nhận các DTO items đã chuẩn hóa; hidden chỉ đổi câu đang xem, không loại input khỏi form.
     Native radio giữ tên field backend yêu cầu. preview quyết định dùng đáp án nhúng hay gọi API, không dùng cho kỹ năng Viết.
 -->
+    <!--/* [Luồng] định nghĩa fragment "player" */-->
+    <!--/* [Luồng] được chèn ở: content/exam/preview, exam/play, practice/play */-->
+    <!--/* [Luồng] th:attr gắn thuộc tính theo: preview ← tham số fragment (trang chèn truyền vào) | checkedAnswersJson ← Model của trang chèn fragment này | flagsJson ← Model của trang chèn fragment này */-->
     <div th:fragment="player(items, preview, examId, title)" class="qp-player"
         th:attr="data-preview=${preview},data-checked-json=${checkedAnswersJson},data-flags-json=${flagsJson}">
+        <!--/* [Luồng] th:unless ẩn khi: items ← tham số fragment (trang chèn truyền vào) */-->
         <div class="qp-layout" th:unless="${#lists.isEmpty(items)}">
             <div class="qp-main">
                 <!-- Khung co dinh cho noi dung dung chung cua nhom cau (audio, doan van, hinh anh) -->
@@ -35,41 +45,66 @@
                     </div>
                 </div>
 
+                <!--/* [Luồng] th:each lặp qua: items ← tham số fragment (trang chèn truyền vào) */-->
+                <!--/* [Luồng] th:hidden hidden: stat.first ← trạng thái vòng lặp của q (index/count) */-->
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: q.key ← phần tử của ${items} (th:each) | q.no ← phần tử của ${items} (th:each) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … | q.skill ← phần tử của ${items} (th:each) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
+                <!--/* [Luồng] th:id id: q.key ← phần tử của ${items} (th:each) */-->
                 <section th:each="q, stat : ${items}" class="qp-question" th:hidden="${!stat.first}"
                     th:attr="data-key=${q.key},data-no=${q.no},data-skill=${q.skill},data-check-url=${q.checkUrl},data-answer=${q.answer},data-group=${q.resolveGroupKey()}"
                     th:id="${'player-' + q.key}">
                     <div class="qp-card">
+                        <!--/* [Luồng] th:text hiển thị: q.no ← phần tử của ${items} (th:each) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                         <div class="qp-tags"><span class="qp-pill" th:text="${'Câu ' + q.no}"></span>
+                            <!--/* [Luồng] th:text hiển thị: q.label ← phần tử của ${items} (th:each) */-->
                             <span class="qp-pill qp-skill" th:text="${q.label}"></span>
                             <span class="qp-flag-note" hidden>Bạn đánh dấu chưa chắc</span>
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: q.instruction ← phần tử của ${items} (th:each) */-->
                         <p class="qp-instruction" th:text="${q.instruction}"></p>
+                        <!--/* [Luồng] th:if chỉ hiện khi: q.skill ← phần tử của ${items} (th:each) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | q.audio ← phần tử của ${items} (th:each) */-->
                         <div class="qp-audio"
                             th:if="${q.skill == 'LISTENING' and q.audio != null and !#strings.isEmpty(q.audio)}">
                             <div class="qp-audio-label">🔊 Âm thanh câu hỏi</div>
+                            <!--/* [Luồng] th:src src: q.audio ← phần tử của ${items} (th:each) */-->
                             <audio controls preload="none" th:src="${q.audio}"
                                     aria-label="Âm thanh câu hỏi"></audio>
                             <small>Bấm ▶ để nghe, có thể nghe lại nhiều lần</small>
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: q.passage ← phần tử của ${items} (th:each) */-->
+                        <!--/* [Luồng] th:text hiển thị: q.passage ← phần tử của ${items} (th:each) */-->
                         <div class="qp-passage" th:if="${q.passage != null and !#strings.isEmpty(q.passage)}"
                             th:text="${q.passage}"></div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: q.image ← phần tử của ${items} (th:each) */-->
+                        <!--/* [Luồng] th:href href: q.image ← phần tử của ${items} (th:each) */-->
                         <a class="qp-question-image" th:if="${q.image != null}" th:href="${q.image}" target="_blank"
                             rel="noopener" title="Mở ảnh kích thước đầy đủ">
+                            <!--/* [Luồng] th:src src: q.image ← phần tử của ${items} (th:each) */-->
                             <img th:src="${q.image}" alt="Hình câu hỏi"><small>Mở ảnh lớn ↗</small>
                         </a>
+                        <!--/* [Luồng] th:text hiển thị: q.prompt ← phần tử của ${items} (th:each) — prompt được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                         <h2 class="qp-prompt" th:text="${q.prompt}"></h2>
                         <!--
                         Thymeleaf render 4 lựa chọn thành text hoặc ảnh theo option; CSS/JS tự chọn bố cục ảnh, chữ dài.
                         q.selected phục hồi lựa chọn server đã lưu; qp-verdict/qp-feedback do JavaScript cập nhật sau Kiểm tra.
                     -->
                         <div class="qp-options">
+                            <!--/* [Luồng] th:each lặp qua: q.options ← phần tử của ${items} (th:each) */-->
                             <label class="qp-option" th:each="option, opt : ${q.options}">
+                                <!--/* [Luồng] th:name name: q.key ← phần tử của ${items} (th:each) */-->
+                                <!--/* [Luồng] th:value giá trị: opt.count ← trạng thái vòng lặp của option (index/count) */-->
+                                <!--/* [Luồng] th:checked tích khi: q.selected ← phần tử của ${items} (th:each) | opt.count ← trạng thái vòng lặp của option (index/count) */-->
                                 <input type="radio" th:name="${q.key}" th:value="${opt.count}"
                                     th:checked="${q.selected == #strings.toString(opt.count)}">
+                                <!--/* [Luồng] th:text hiển thị: opt.count ← trạng thái vòng lặp của option (index/count) */-->
                                 <span class="qp-option-no" th:text="${opt.count}"></span>
                                 <span class="qp-option-content">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: option.image ← phần tử của ${q.options} (th:each) */-->
+                                    <!--/* [Luồng] th:src src: option.image ← phần tử của ${q.options} (th:each) */-->
+                                    <!--/* [Luồng] th:alt alt: opt.count ← trạng thái vòng lặp của option (index/count) */-->
                                     <img th:if="${option.image != null}" th:src="${option.image}"
                                         th:alt="${'Hình đáp án ' + opt.count}">
+                                    <!--/* [Luồng] th:if chỉ hiện khi: option.text ← phần tử của ${q.options} (th:each) — text được gán ở EmailService.sendHtmlEmail() dòng 108 */-->
+                                    <!--/* [Luồng] th:text hiển thị: option.text ← phần tử của ${q.options} (th:each) — text được gán ở EmailService.sendHtmlEmail() dòng 108 */-->
                                     <span th:if="${option.text != null}" th:text="${option.text}"></span>
                                 </span>
                                 <small class="qp-verdict"></small>
@@ -78,6 +113,7 @@
                         <div class="qp-feedback" hidden role="status">
                             <h3 class="qp-feedback-title"></h3>
                             <p class="qp-explanation"></p>
+                            <!--/* [Luồng] th:if chỉ hiện khi: q.skill ← phần tử của ${items} (th:each) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … */-->
                             <div class="qp-listening-feedback" th:if="${q.skill == 'LISTENING'}">
                                 <details>
                                     <summary>Phụ đề nghe</summary>
@@ -90,21 +126,28 @@
                             </div>
                         </div>
                         <p class="qp-error" hidden role="alert"></p>
+                        <!--/* [Luồng] th:if chỉ hiện khi: preview ← tham số fragment (trang chèn truyền vào) */-->
                         <div class="qp-preview-feedback" th:if="${preview}" hidden>
+                            <!--/* [Luồng] th:text hiển thị: q.explanation ← phần tử của ${items} (th:each) — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … */-->
                             <span class="qp-source-explanation" th:text="${q.explanation}"></span>
+                            <!--/* [Luồng] th:text hiển thị: q.script ← phần tử của ${items} (th:each) */-->
                             <span class="qp-source-script" th:text="${q.script}"></span>
                         </div>
                     </div>
                     <div class="qp-per-card-actions">
                         <button type="button" class="qp-button qp-flag" aria-pressed="false">Chưa chắc</button>
+                        <!--/* [Luồng] th:unless ẩn khi: preview ← tham số fragment (trang chèn truyền vào) */-->
+                        <!--/* [Luồng] th:attr gắn thuộc tính theo: q.id ← phần tử của ${items} (th:each) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | q.label ← phần tử của ${items} (th:each) | q.no ← phần tử của ${items} (th:each) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                         <button th:unless="${preview}" type="button" class="qp-report"
                             th:attr="data-qid=${q.id},data-code=${q.label + ' - Câu ' + q.no},data-prompt=${q.prompt},data-examid=${examId},data-examtitle=${title},data-no=${q.no}"
                             onclick="openReportModalFromBtn(this)">Báo lỗi câu hỏi</button>
                         <button type="button" class="qp-button qp-primary qp-check" hidden>Kiểm tra</button>
                     </div>
                     <div class="qp-actions">
+                        <!--/* [Luồng] th:disabled khoá khi: stat.first ← trạng thái vòng lặp của q (index/count) */-->
                         <button type="button" class="qp-button qp-prev" th:disabled="${stat.first}">← Câu trước</button>
                         <div class="qp-actions-end">
+                            <!--/* [Luồng] th:disabled khoá khi: stat.last ← trạng thái vòng lặp của q (index/count) */-->
                             <button type="button" class="qp-button qp-next" th:disabled="${stat.last}">Câu tiếp
                                 →</button>
                         </div>
@@ -118,6 +161,10 @@
                 <div class="qp-card">
                     <h2>Phiếu câu hỏi</h2>
                     <nav class="qp-matrix" aria-label="Danh sách câu hỏi">
+                        <!--/* [Luồng] th:each lặp qua: items ← tham số fragment (trang chèn truyền vào) */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: stat.first ← trạng thái vòng lặp của q (index/count) */-->
+                        <!--/* [Luồng] th:attr gắn thuộc tính theo: stat.index ← trạng thái vòng lặp của q (index/count) | q.no ← phần tử của ${items} (th:each) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … | stat.first ← trạng thái vòng lặp của q (index/count) */-->
+                        <!--/* [Luồng] th:text hiển thị: q.no ← phần tử của ${items} (th:each) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                         <button th:each="q, stat : ${items}" type="button" class="qp-number"
                             th:classappend="${stat.first} ? 'current' : ''"
                             th:attr="data-index=${stat.index},data-no=${q.no},aria-current=${stat.first ? 'step' : null}"
@@ -146,6 +193,7 @@
                         <div><strong class="qp-summary-flagged">0</strong><span>Chưa chắc</span></div>
                     </div>
                     <p>Các câu “Chưa chắc” có thể đã chọn đáp án. Câu chưa làm sẽ không được tính đúng.</p>
+                    <!--/* [Luồng] th:if chỉ hiện khi: preview ← tham số fragment (trang chèn truyền vào) */-->
                     <p class="qp-preview-notice" th:if="${preview}">Đây là bản xem thử. Kết quả không được lưu vào lịch
                         sử người học.</p>
                     <div class="qp-confirm-actions"><button type="button" class="qp-button" data-bs-dismiss="modal">Làm

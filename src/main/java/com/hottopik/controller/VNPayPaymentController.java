@@ -47,6 +47,7 @@ public class VNPayPaymentController { // khai báo class VNPayPaymentController
     private final PaymentService paymentService;
 
     // Constructor: Spring truyền PaymentService vào
+    // [Luồng] Constructor: Spring tự tạo bean VNPayPaymentController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public VNPayPaymentController(PaymentService paymentService) {
         // Gán service thanh toán
         this.paymentService = paymentService;
@@ -58,11 +59,11 @@ public class VNPayPaymentController { // khai báo class VNPayPaymentController
     @GetMapping("/payment/vnpay/return")
     public String vnpayReturn(@RequestParam Map<String, String> params, HttpServletRequest request) { // hàm vnpayReturn: vnpay Return (trả String)
         // Gọi PaymentService.handleReturn(): xác thực chữ ký vnp_SecureHash, trả mã đơn hàng hoặc null nếu sai chữ ký
-        String orderCode = paymentService.handleReturn(params, request.getRemoteAddr());
+        String orderCode = paymentService.handleReturn(params, request.getRemoteAddr()); // → PaymentService.handleReturn() dòng 169
         // Chữ ký không hợp lệ -> trang kết quả với cờ invalid=1
-        if (orderCode == null) return "redirect:/subscription/payment/result?invalid=1";
+        if (orderCode == null) return "redirect:/subscription/payment/result?invalid=1"; // → SubscriptionController.result() dòng 375
         // Hợp lệ -> trang kết quả kèm mã đơn (mã hóa URL), trang này tự hỏi trạng thái đơn qua API status() bên dưới
-        return "redirect:/subscription/payment/result?orderCode=" + URLEncoder.encode(orderCode, StandardCharsets.UTF_8);
+        return "redirect:/subscription/payment/result?orderCode=" + URLEncoder.encode(orderCode, StandardCharsets.UTF_8); // → SubscriptionController.result() dòng 375
     }
 
     // ===== IPN (INSTANT PAYMENT NOTIFICATION) =====
@@ -73,7 +74,7 @@ public class VNPayPaymentController { // khai báo class VNPayPaymentController
     @ResponseBody
     public Map<String, String> vnpayIpn(@RequestParam Map<String, String> params) { // hàm vnpayIpn: vnpay Ipn (trả Map<String, String>)
         // Gọi PaymentService.handleIpn(): kiểm tra chữ ký, số tiền, trạng thái đơn; thanh toán thành công thì kích hoạt gói VIP
-        PaymentService.IpnResponse r = paymentService.handleIpn(params);
+        PaymentService.IpnResponse r = paymentService.handleIpn(params); // → PaymentService.handleIpn() dòng 119
         // Trả về đúng định dạng VNPay yêu cầu: {"RspCode": "00", "Message": "Confirm Success"} ...
         return Map.of("RspCode", r.rspCode(), "Message", r.message());
     }
@@ -86,12 +87,12 @@ public class VNPayPaymentController { // khai báo class VNPayPaymentController
     @ResponseBody
     public ResponseEntity<?> status(@PathVariable String orderCode, HttpSession session, HttpServletRequest request) { // hàm status: trạng thái (trả ResponseEntity<?>)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> HTTP 401
         if (user == null) return ResponseEntity.status(401).body(Map.of("message", "Vui lòng đăng nhập."));
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi PaymentService.getPaymentStatus(): kiểm tra đơn thuộc user.getId() rồi trả trạng thái đơn
-            return ResponseEntity.ok(paymentService.getPaymentStatus(orderCode, user.getId(), request.getRemoteAddr()));
+            return ResponseEntity.ok(paymentService.getPaymentStatus(orderCode, user.getId(), request.getRemoteAddr())); // → PaymentService.getPaymentStatus() dòng 411
         } catch (NoSuchElementException e) { // nếu gặp lỗi NoSuchElementException
             // Không có đơn hoặc không phải chủ đơn -> HTTP 404
             return ResponseEntity.status(404).body(Map.of("message", "Không tìm thấy đơn hàng."));

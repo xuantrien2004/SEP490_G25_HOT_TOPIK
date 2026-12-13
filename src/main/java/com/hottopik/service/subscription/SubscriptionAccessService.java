@@ -29,6 +29,7 @@ public class SubscriptionAccessService { // khai báo class
     private final SubscriptionPlanFeatureRepository planFeatures; // repo quyền lợi theo phiên bản gói
 
     // ===== CONSTRUCTOR =====
+    // [Luồng] Constructor: Spring tự tạo bean SubscriptionAccessService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public SubscriptionAccessService(UserSubscriptionRepository subscriptions, SubscriptionFeatureRepository features, // Spring truyền repo
                                      SubscriptionPlanFeatureRepository planFeatures) { // repo quyền lợi theo phiên bản
         this.subscriptions = subscriptions; // gán repo gói học viên
@@ -42,7 +43,7 @@ public class SubscriptionAccessService { // khai báo class
     @Transactional(readOnly = true) // chỉ đọc
     public Optional<UserSubscription> getValidSubscription(Long userId) { // userId = id học viên
         if (userId == null) return Optional.empty(); // khách thì không có
-        List<UserSubscription> valid = subscriptions.findValid(userId, PaymentDateTimeUtil.now()); // query findValid: ACTIVE, đã bắt đầu, chưa hết hạn
+        List<UserSubscription> valid = subscriptions.findValid(userId, PaymentDateTimeUtil.now()); // query findValid: ACTIVE, đã bắt đầu, chưa hết hạn → UserSubscriptionRepository.findValid() dòng 24 → PaymentDateTimeUtil.now() dòng 23
         return valid.isEmpty() ? Optional.empty() : Optional.of(valid.get(0)); // lấy bản đầu tiên
     }
 
@@ -54,7 +55,7 @@ public class SubscriptionAccessService { // khai báo class
     // Tên gói + ngày hết hạn của Premium hợp lệ (đọc trong transaction để không lỗi lazy loading).
     @Transactional(readOnly = true) // chỉ đọc
     public Optional<PremiumSnapshot> premiumSnapshot(Long userId) { // userId = id học viên
-        return getValidSubscription(userId).map(s -> new PremiumSnapshot( // lấy gói hợp lệ rồi chuyển thành PremiumSnapshot
+        return getValidSubscription(userId).map(s -> new PremiumSnapshot( // lấy gói hợp lệ rồi chuyển thành PremiumSnapshot → SubscriptionAccessService.getValidSubscription() dòng 44
                 s.getPlanVersion() != null ? s.getPlanVersion().getName() // tên theo phiên bản gói
                         : s.getPlan() != null ? s.getPlan().getName() : "Premium", // hoặc tên gói, mặc định "Premium"
                 s.getEndsAt())); // ngày hết hạn
@@ -62,37 +63,41 @@ public class SubscriptionAccessService { // khai báo class
 
     // ===== CÓ PREMIUM KHÔNG =====
     // Học viên có Premium hợp lệ tại thời điểm hiện tại không.
+    // [Luồng] Gọi từ: SubscriptionAccessService.isPremium() dòng 74
     public boolean hasActiveSubscription(Long userId) { // userId
-        return getValidSubscription(userId).isPresent(); // có gói hợp lệ
+        return getValidSubscription(userId).isPresent(); // có gói hợp lệ → SubscriptionAccessService.getValidSubscription() dòng 44
     }
 
     // Tên gọi khác của hasActiveSubscription, dùng ở các chức năng Premium.
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public boolean isPremium(Long userId) { // userId
-        return hasActiveSubscription(userId); // gọi hasActiveSubscription()
+        return hasActiveSubscription(userId); // gọi hasActiveSubscription() → SubscriptionAccessService.hasActiveSubscription() dòng 67
     }
 
     // ===== CÓ QUYỀN LỢI NÀY KHÔNG =====
     // Quyền lợi FREE: ai cũng có. Quyền lợi PREMIUM: cần Premium hợp lệ và phiên bản gói đã mua có quyền lợi đó
     // (dữ liệu cũ không có phiên bản gói thì được hưởng toàn bộ quyền lợi Premium đang bật).
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true) // chỉ đọc
     public boolean hasFeature(Long userId, String featureCode) { // featureCode = mã quyền lợi (vd TEACHER_WRITING_REVIEW)
-        Optional<SubscriptionFeature> feature = features.findByCode(featureCode).filter(SubscriptionFeature::isActive); // quyền lợi đang bật
+        Optional<SubscriptionFeature> feature = features.findByCode(featureCode).filter(SubscriptionFeature::isActive); // quyền lợi đang bật → SubscriptionFeatureRepository.findByCode() dòng 16
         if (feature.isEmpty()) return false; // không có / đã tắt
         if (feature.get().getTier() == PlanTier.FREE) return true; // quyền lợi Free
-        Optional<UserSubscription> sub = getValidSubscription(userId); // gói hợp lệ
+        Optional<UserSubscription> sub = getValidSubscription(userId); // gói hợp lệ → SubscriptionAccessService.getValidSubscription() dòng 44
         if (sub.isEmpty()) return false; // không có Premium
         if (sub.get().getPlanVersion() == null) return true; // dữ liệu cũ không có phiên bản -> có
-        return planFeatures.findActiveByVersionIds(List.of(sub.get().getPlanVersion().getId())).stream() // quyền lợi của phiên bản gói đã mua
+        return planFeatures.findActiveByVersionIds(List.of(sub.get().getPlanVersion().getId())).stream() // quyền lợi của phiên bản gói đã mua → SubscriptionPlanFeatureRepository.findActiveByVersionIds() dòng 19
                 .anyMatch(pf -> pf.getFeature().getCode().equals(featureCode)); // có mã cần tìm
     }
 
     // ===== HẠN MỨC QUYỀN LỢI =====
     // Hạn mức của quyền lợi theo gói hiện tại; null = không có hạn mức riêng.
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true) // chỉ đọc
     public Integer getFeatureLimit(Long userId, String featureCode) { // userId, mã quyền lợi
-        return getValidSubscription(userId) // gói hợp lệ
+        return getValidSubscription(userId) // gói hợp lệ → SubscriptionAccessService.getValidSubscription() dòng 44
                 .filter(s -> s.getPlanVersion() != null) // có phiên bản gói
-                .flatMap(s -> planFeatures.findActiveByVersionIds(List.of(s.getPlanVersion().getId())).stream() // quyền lợi của phiên bản
+                .flatMap(s -> planFeatures.findActiveByVersionIds(List.of(s.getPlanVersion().getId())).stream() // quyền lợi của phiên bản → SubscriptionPlanFeatureRepository.findActiveByVersionIds() dòng 19
                         .filter(pf -> pf.getFeature().getCode().equals(featureCode)) // đúng mã
                         .map(SubscriptionPlanFeature::getLimitValue) // lấy hạn mức
                         .findFirst()) // đầu tiên
@@ -101,11 +106,13 @@ public class SubscriptionAccessService { // khai báo class
 
     // ===== SỐ NGÀY PREMIUM CÒN LẠI =====
     // Số ngày còn lại (làm tròn lên); 0 nếu không có Premium; -1 nếu Premium không thời hạn (dữ liệu cũ).
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public long getRemainingDays(Long userId) { // userId
-        return getValidSubscription(userId).map(s -> remainingDays(s, PaymentDateTimeUtil.now())).orElse(0L); // tính qua remainingDays()
+        return getValidSubscription(userId).map(s -> remainingDays(s, PaymentDateTimeUtil.now())).orElse(0L); // tính qua remainingDays() → SubscriptionAccessService.getValidSubscription() dòng 44 → SubscriptionAccessService.remainingDays() dòng 116 → PaymentDateTimeUtil.now() dòng 23
     }
 
     // Hàm phụ: số ngày còn lại tại thời điểm now (package-private để test)
+    // [Luồng] Gọi từ: SubscriptionAccessService.getRemainingDays() dòng 111, UserSubscriptionService.getCurrentSubscription() dòng 260, UserSubscriptionService.getActivePremiumUsers() dòng 304
     static long remainingDays(UserSubscription s, LocalDateTime now) {
         if (s.getEndsAt() == null) return -1; // không có hạn -> -1
         long minutes = Duration.between(now, s.getEndsAt()).toMinutes(); // số phút còn lại

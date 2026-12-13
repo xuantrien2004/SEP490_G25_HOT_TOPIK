@@ -66,6 +66,6 @@ public class PaymentCallbackLog { // khai báo entity
 
     @PrePersist // JPA tự gọi trước khi INSERT
     void onCreate() { // gán giá trị mặc định trước khi INSERT
-        if (receivedAt == null) receivedAt = PaymentDateTimeUtil.now(); // chưa có thì gán thời điểm nhận = bây giờ
+        if (receivedAt == null) receivedAt = PaymentDateTimeUtil.now(); // chưa có thì gán thời điểm nhận = bây giờ → PaymentDateTimeUtil.now() dòng 23
     }
 }

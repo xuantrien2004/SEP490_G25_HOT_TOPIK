@@ -93,6 +93,7 @@ public class LearnerController { // khai báo class LearnerController
     private final ProgressService progressService;
 
     // Constructor: Spring truyền 3 service vào
+    // [Luồng] Constructor: Spring tự tạo bean LearnerController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public LearnerController(UserService userService, LearnerRoadmapService roadmaps, ProgressService progressService) {
         // Gán service người dùng
         this.userService = userService;
@@ -103,17 +104,18 @@ public class LearnerController { // khai báo class LearnerController
     }
 
     // URL cũ trang chủ học viên: chuyển sang trang Hôm nay
+    // [Luồng] URL: GET /trang-chu, GET /learner/home ← trình duyệt gọi trực tiếp (không thấy form/link nào trỏ tới)
     @GetMapping({"/trang-chu", "/learner/home"})
     public String home() { // hàm home: trang chủ (trả String)
         // Sang /hom-nay (hàm today bên dưới)
-        return "redirect:/hom-nay";
+        return "redirect:/hom-nay"; // → LearnerController.today() dòng 119
     }
 
     // ===== BẢNG VIỆC HỌC HÔM NAY =====
     // URL: GET /hom-nay (hoặc /today, /dashboard) — sau khi đăng nhập, logo, mục "Hôm nay" trên navbar
     // Lấy/tạo lộ trình rồi dựng bảng hôm nay: bài hôm nay, bài làm bù (quá hạn), thanh tiến độ tuần
     // Trả về view learner/today.html
-    @GetMapping({"/hom-nay", "/today", "/dashboard"})
+    @GetMapping({"/hom-nay", "/today", "/dashboard"}) // ← gọi từ: templates/error.html dòng 66, templates/fragments/footer.html dòng 37, templates/fragments/navbar.html dòng 25, templates/fragments/navbar.html dòng 256 … (+7)
     public String today(Model model, HttpSession session) { // hàm today: hôm nay (trả String)
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Nhiệm vụ hôm nay · HOT TOPIK");
@@ -121,7 +123,7 @@ public class LearnerController { // khai báo class LearnerController
         model.addAttribute("activePage", "today");
 
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Người dùng hiện tại
         model.addAttribute("currentUser", user);
         // Cờ VIP
@@ -129,7 +131,7 @@ public class LearnerController { // khai báo class LearnerController
         // Có service hạn mức
         if (quotaService != null) {
             // Gọi LearnerQuotaService.getPracticeQuota(): số lượt luyện tập còn lại hôm nay
-            model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
+            model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user)); // → LearnerQuotaService.getPracticeQuota() dòng 139
         }
 
         // Lấy danh sách từ vựng ACTIVE trực tiếp từ CSDL để hiển thị ở trang Hôm nay
@@ -145,15 +147,15 @@ public class LearnerController { // khai báo class LearnerController
 
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi LearnerRoadmapService.ensure(): lấy/tạo lộ trình theo email và cấp mục tiêu
-            StudyPlan plan = roadmaps.ensure(owner(session), trackFor(session));
+            StudyPlan plan = roadmaps.ensure(owner(session), trackFor(session)); // → LearnerRoadmapService.ensure() dòng 55 → LearnerController.owner() dòng 874 → LearnerController.trackFor() dòng 847
             // Gọi LearnerRoadmapService.todayBoard(): bài hôm nay, bài làm bù, tiến độ tuần, lời chào theo tên
-            model.addAttribute("board", roadmaps.todayBoard(plan, LearnerRoadmapService.givenName(displayName(session))));
+            model.addAttribute("board", roadmaps.todayBoard(plan, LearnerRoadmapService.givenName(displayName(session)))); // → LearnerRoadmapService.todayBoard() dòng 292 → LearnerRoadmapService.givenName() dòng 503 → LearnerController.displayName() dòng 863
         } catch (ExamDomainException e) { // nếu gặp lỗi ExamDomainException
             // Lỗi (vd chưa có bản chương trình) -> thông báo trên trang
             model.addAttribute("loadError", e.getMessage());
         }
         // Trả về template src/main/resources/templates/learner/today.html
-        return "learner/today";
+        return "learner/today"; // → templates/learner/today.html
     }
 
     // ===== PHÂN TÍCH TIẾN ĐỘ HỌC TẬP =====
@@ -161,27 +163,39 @@ public class LearnerController { // khai báo class LearnerController
     // ProgressService.load() thống kê số câu đã làm, tỉ lệ đúng, chuỗi ngày học, phân bổ kỹ năng
     // từ dbo.exam_attempts, dbo.practice_attempts, dbo.writing_submissions
     // Trả về view progress/index.html
-    @GetMapping({"/tien-do", "/progress"})
+    @GetMapping({"/tien-do", "/progress"}) // ← gọi từ: templates/fragments/navbar.html dòng 57, templates/fragments/navbar.html dòng 286, templates/learner/profile.html dòng 173, templates/progress/history.html dòng 22
     public String progress(Model model, HttpSession session) { // hàm progress: tiến độ (trả String)
         // Tiêu đề tab: chuỗi "Phân tích tiến độ học tập" viết bằng mã Unicode escape
         model.addAttribute("pageTitle", "Ph\u00e2n t\u00edch ti\u1ebfn \u0111\u1ed9 h\u1ecdc t\u1eadp");
         // Mục navbar đang sáng
         model.addAttribute("activePage", "progress");
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Đã đăng nhập mới có số liệu
         if (user != null) {
             // Gọi ProgressService.load(): tổng hợp số liệu tiến độ
-            ProgressService.ProgressData pd = progressService.load(user.getId());
+            ProgressService.ProgressData pd = progressService.load(user.getId()); // → ProgressService.load() dòng 117
             // Số liệu cho biểu đồ
             model.addAttribute("progressData", pd);
             // Người dùng hiện tại
             model.addAttribute("currentUser", user);
+            // Cấp TOPIK mục tiêu (1..6, null nếu chưa đặt): vẽ ngưỡng điểm mục tiêu trên biểu đồ Full Mock
+            model.addAttribute("targetLevelNo", levelNumber(user.getTargetLevel())); // → LearnerController.levelNumber() dòng 192
         }
         // Trả về template src/main/resources/templates/progress/index.html
-        return "progress/index";
+        return "progress/index"; // → templates/progress/index.html
     }
 
+
+    // Hàm phụ: "TOPIK_4" / "4" -> 4; không hợp lệ hoặc ngoài 1..6 -> null
+    // [Luồng] Gọi từ: LearnerController.progress() dòng 183
+    private static Integer levelNumber(String level) {
+        if (level == null) return null; // chưa đặt mục tiêu
+        String digits = level.replaceAll("[^0-9]", ""); // chỉ giữ chữ số
+        if (digits.isEmpty() || digits.length() > 1) return null; // không có số hoặc sai định dạng
+        int n = Integer.parseInt(digits); // số cấp
+        return n >= 1 && n <= 6 ? n : null; // chỉ nhận cấp 1..6
+    }
 
     // ===== LỊCH SỬ LÀM BÀI =====
     // URL: GET /lich-su hoặc /history; dữ liệu do JS trên trang tự tải
@@ -192,19 +206,19 @@ public class LearnerController { // khai báo class LearnerController
         // Mục navbar đang sáng
         model.addAttribute("activePage", "history");
         // Trả về template src/main/resources/templates/progress/history.html
-        return "progress/history";
+        return "progress/history"; // → templates/progress/history.html
     }
 
     // ===== HỒ SƠ CÁ NHÂN HỌC VIÊN =====
     // URL: GET /ho-so hoặc /profile (menu tài khoản)
-    @GetMapping({"/ho-so", "/profile"})
+    @GetMapping({"/ho-so", "/profile"}) // ← gọi từ: templates/fragments/navbar.html dòng 176, templates/fragments/navbar.html dòng 232
     public String profile(Model model, HttpSession session) { // hàm profile: hồ sơ (trả String)
         // Có service Xu -> cập nhật số dư Xu trong session trước khi hiển thị
         if (coinService != null) {
-            coinService.syncSessionBalance(session); // gọi coinService.syncSessionBalance()
+            coinService.syncSessionBalance(session); // gọi coinService.syncSessionBalance() → CoinService.syncSessionBalance() dòng 395
         }
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Có người dùng -> đưa vào model với tên "user"
         if (user != null) {
             model.addAttribute("user", user); // đưa "user" sang view
@@ -214,14 +228,14 @@ public class LearnerController { // khai báo class LearnerController
         // Mục navbar đang sáng
         model.addAttribute("activePage", "profile");
         // Trả về template src/main/resources/templates/learner/profile.html
-        return "learner/profile";
+        return "learner/profile"; // → templates/learner/profile.html
     }
 
     // ===== CẬP NHẬT HỒ SƠ & MỤC TIÊU HỌC TẬP (AJAX) =====
     // URL: POST /api/user/update-profile (nút "Lưu thay đổi" ở learner/profile.html)
     // Tham số: displayName, phone, avatar, currentLevel, targetLevel, dailyGoalMinutes (không gửi = giữ nguyên)
     // UPDATE dbo.users rồi cập nhật lại session; trả JSON {success, user, displayName, message}
-    @PostMapping("/api/user/update-profile")
+    @PostMapping("/api/user/update-profile") // ← gọi từ: templates/learner/profile.html dòng 413
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> handleUpdateProfile( // hàm handleUpdateProfile: handle cập nhật hồ sơ (trả ResponseEntity<Map<String, Ob…)
@@ -235,7 +249,7 @@ public class LearnerController { // khai báo class LearnerController
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập
         if (user == null) {
             // Thất bại
@@ -279,7 +293,7 @@ public class LearnerController { // khai báo class LearnerController
         Integer minutes = (dailyGoalMinutes != null && dailyGoalMinutes > 0) ? dailyGoalMinutes : user.getDailyGoalMinutes();
 
         // Gọi UserService.updateLearnerProfile(): UPDATE dbo.users các trường trên
-        boolean ok = userService.updateLearnerProfile(user.getId(), name, phoneVal, avatarVal, curLvl, tgtLvl, minutes);
+        boolean ok = userService.updateLearnerProfile(user.getId(), name, phoneVal, avatarVal, curLvl, tgtLvl, minutes); // → UserService.updateLearnerProfile() dòng 1102
         // Lưu thành công
         if (ok) {
             // Cập nhật tên hiển thị trên đối tượng session
@@ -323,7 +337,7 @@ public class LearnerController { // khai báo class LearnerController
     // URL: POST /api/user/avatar (multipart "file"; ô "Đổi ảnh" ở learner/profile.html)
     // Chỉ nhận JPG/PNG/GIF/WEBP thật (kiểm tra chữ ký file) và ≤ 2 MB; lưu <storage>/avatars/<userId>-<thời điểm>.<đuôi>,
     // ghi avatar_url = /api/user/avatar/<tên file> rồi cập nhật session. Trả JSON {success, avatar, message}.
-    @PostMapping("/api/user/avatar")
+    @PostMapping("/api/user/avatar") // ← gọi từ: templates/admin/profile.html dòng 417, templates/content/profile.html dòng 499, templates/learner/profile.html dòng 492, templates/operation/profile.html dòng 427 … (+1)
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> handleUploadAvatar( // hàm handleUploadAvatar: lưu ảnh đại diện mới
@@ -332,7 +346,7 @@ public class LearnerController { // khai báo class LearnerController
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập
         if (user == null) {
             // Thất bại
@@ -375,18 +389,18 @@ public class LearnerController { // khai báo class LearnerController
             // Lưu file vào <storage>/avatars
             try (java.io.InputStream in = file.getInputStream()) {
                 // Ghi file
-                mediaStorage.storeAvatar(filename, in);
+                mediaStorage.storeAvatar(filename, in); // → MediaStorageService.storeAvatar() dòng 98
             }
             // Đường dẫn công khai của ảnh
             String url = AVATAR_URL_PREFIX + filename;
             // Ảnh đã upload trước đó
             String old = user.getAvatar();
             // Ghi avatar_url vào DB
-            userService.updateUserProfile(user.getId(), null, null, url, null, null, null);
+            userService.updateUserProfile(user.getId(), null, null, url, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Xóa file ảnh cũ do người dùng upload (không xóa ảnh mặc định)
             if (old != null && old.startsWith(AVATAR_URL_PREFIX)) {
                 // Xóa nếu còn
-                java.nio.file.Files.deleteIfExists(mediaStorage.avatarPath(old.substring(AVATAR_URL_PREFIX.length())));
+                java.nio.file.Files.deleteIfExists(mediaStorage.avatarPath(old.substring(AVATAR_URL_PREFIX.length()))); // → MediaStorageService.avatarPath() dòng 89
             }
             // Cập nhật session
             user.setAvatar(url);
@@ -420,7 +434,7 @@ public class LearnerController { // khai báo class LearnerController
                        HttpSession session, // session = phiên đăng nhập (session)
                        jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException { // response = ghi ảnh / trả 404
         // Chưa đăng nhập, sai định dạng tên hoặc thiếu service lưu file -> 404
-        if (AuthHelper.getLoggedInUser(session) == null || mediaStorage == null
+        if (AuthHelper.getLoggedInUser(session) == null || mediaStorage == null // → AuthHelper.getLoggedInUser() dòng 16
                 || !filename.matches("\\d+-\\d+\\.(png|jpg|jpeg|gif|webp)")) { // chỉ nhận tên do hệ thống đặt
             // HTTP 404
             response.sendError(jakarta.servlet.http.HttpServletResponse.SC_NOT_FOUND);
@@ -428,7 +442,7 @@ public class LearnerController { // khai báo class LearnerController
             return;
         }
         // Đường dẫn file
-        java.nio.file.Path path = mediaStorage.avatarPath(filename);
+        java.nio.file.Path path = mediaStorage.avatarPath(filename); // → MediaStorageService.avatarPath() dòng 89
         // File không tồn tại
         if (!java.nio.file.Files.isRegularFile(path)) {
             // HTTP 404
@@ -442,7 +456,7 @@ public class LearnerController { // khai báo class LearnerController
 
     // ===== XÓA SỐ ĐIỆN THOẠI / KHÔI PHỤC ẢNH ĐẠI DIỆN (AJAX) =====
     // URL: POST /api/user/clear-field?field=phone|avatar
-    @PostMapping("/api/user/clear-field")
+    @PostMapping("/api/user/clear-field") // ← gọi từ: templates/learner/profile.html dòng 442, templates/learner/profile.html dòng 463
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> handleClearField( // hàm handleClearField: handle xóa trống trường (trả ResponseEntity<Map<String, Ob…)
@@ -451,7 +465,7 @@ public class LearnerController { // khai báo class LearnerController
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập
         if (user == null) {
             // Thất bại
@@ -464,7 +478,7 @@ public class LearnerController { // khai báo class LearnerController
         // Xóa số điện thoại
         if ("phone".equalsIgnoreCase(field)) {
             // phone = "" -> service xóa
-            userService.updateUserProfile(user.getId(), null, "", null, null, null, null);
+            userService.updateUserProfile(user.getId(), null, "", null, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Xóa trên session
             user.setPhone(null);
             // Ghi lại session
@@ -480,7 +494,7 @@ public class LearnerController { // khai báo class LearnerController
             // Ảnh mặc định DiceBear theo email
             String defaultAvatar = "https://api.dicebear.com/7.x/bottts/svg?seed=" + user.getEmail();
             // Lưu vào DB
-            userService.updateUserProfile(user.getId(), null, null, defaultAvatar, null, null, null);
+            userService.updateUserProfile(user.getId(), null, null, defaultAvatar, null, null, null); // → UserService.updateUserProfile() dòng 1052
             // Cập nhật session
             user.setAvatar(defaultAvatar);
             // Ghi lại session
@@ -504,7 +518,7 @@ public class LearnerController { // khai báo class LearnerController
 
     // ===== ĐỔI MẬT KHẨU HỌC VIÊN (AJAX) =====
     // URL: POST /api/user/change-password (form đổi mật khẩu ở learner/profile.html; gửi oldPassword, newPassword, confirmPassword)
-    @PostMapping("/api/user/change-password")
+    @PostMapping("/api/user/change-password") // ← gọi từ: templates/learner/profile.html dòng 522
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> handleChangePassword( // hàm handleChangePassword: handle đổi mật khẩu (trả ResponseEntity<Map<String, Ob…)
@@ -515,7 +529,7 @@ public class LearnerController { // khai báo class LearnerController
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập
         if (user == null) {
             // Thất bại
@@ -544,7 +558,7 @@ public class LearnerController { // khai báo class LearnerController
             return ResponseEntity.badRequest().body(resp);
         }
         // Gọi UserService.changePassword(): so mật khẩu cũ, đúng thì lưu mật khẩu mới đã mã hóa
-        boolean ok = userService.changePassword(user.getId(), oldPassword, newPassword);
+        boolean ok = userService.changePassword(user.getId(), oldPassword, newPassword); // → UserService.changePassword() dòng 1007
         // Đổi thành công
         if (ok) {
             // Thành công
@@ -565,27 +579,27 @@ public class LearnerController { // khai báo class LearnerController
 
     // ===== CÀI ĐẶT TÀI KHOẢN & HỌC TẬP =====
     // URL: GET /cai-dat hoặc /settings
-    @GetMapping({"/cai-dat", "/settings"})
+    @GetMapping({"/cai-dat", "/settings"}) // ← gọi từ: templates/fragments/navbar.html dòng 238
     public String settings(Model model) { // hàm settings: cài đặt (trả String)
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Cài đặt tài khoản & học tập");
         // Mục navbar đang sáng
         model.addAttribute("activePage", "settings");
         // Trả về template src/main/resources/templates/learner/settings.html
-        return "learner/settings";
+        return "learner/settings"; // → templates/learner/settings.html
     }
 
     // ===== ĐÁNH DẤU 1 THÔNG BÁO ĐÃ ĐỌC (AJAX) =====
     // URL: POST /thong-bao/read?id= hoặc /api/notifications/read?id=
     // Trả JSON {success, unreadCount} để cập nhật số trên chuông
-    @PostMapping({"/thong-bao/read", "/api/notifications/read"})
+    @PostMapping({"/thong-bao/read", "/api/notifications/read"}) // ← gọi từ: templates/learner/notifications.html dòng 238
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> markNotifAsRead( // hàm markNotifAsRead: mark Notif As Read (trả ResponseEntity<Map<String, Ob…)
             @RequestParam("id") Long id, // id = tham số query / form
             HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập
@@ -601,9 +615,9 @@ public class LearnerController { // khai báo class LearnerController
         // Có service thông báo
         if (notificationService != null) {
             // Gọi NotificationService.markAsRead(): đánh dấu thông báo id của người dùng là đã đọc
-            notificationService.markAsRead(id, user.getId());
+            notificationService.markAsRead(id, user.getId()); // → NotificationService.markAsRead() dòng 167
             // Gọi NotificationService.getUnreadCount(): số còn chưa đọc
-            int remaining = notificationService.getUnreadCount(user);
+            int remaining = notificationService.getUnreadCount(user); // → NotificationService.getUnreadCount() dòng 160
             // Thành công
             resp.put("success", true);
             // Số chưa đọc
@@ -619,12 +633,12 @@ public class LearnerController { // khai báo class LearnerController
 
     // ===== ĐÁNH DẤU TẤT CẢ THÔNG BÁO ĐÃ ĐỌC (AJAX) =====
     // URL: POST /thong-bao/read-all hoặc /api/notifications/read-all (nút "Đánh dấu tất cả đã đọc")
-    @PostMapping({"/thong-bao/read-all", "/api/notifications/read-all"})
+    @PostMapping({"/thong-bao/read-all", "/api/notifications/read-all"}) // ← gọi từ: templates/learner/notifications.html dòng 269
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> markAllNotifsAsRead(HttpSession session) { // hàm markAllNotifsAsRead: mark tất cả Notifs As Read (trả ResponseEntity<Map<String, Ob…)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Chưa đăng nhập
@@ -640,7 +654,7 @@ public class LearnerController { // khai báo class LearnerController
         // Có service thông báo
         if (notificationService != null) {
             // Gọi NotificationService.markAllAsRead(): đánh dấu mọi thông báo của người dùng là đã đọc
-            notificationService.markAllAsRead(user.getId(), user);
+            notificationService.markAllAsRead(user.getId(), user); // → NotificationService.markAllAsRead() dòng 176
             // Thành công
             resp.put("success", true);
             // Không còn thông báo chưa đọc
@@ -656,12 +670,12 @@ public class LearnerController { // khai báo class LearnerController
 
     // ===== SỐ THÔNG BÁO CHƯA ĐỌC (AJAX) =====
     // URL: GET /api/notifications/unread-count; khách hoặc không có service -> 0
-    @GetMapping("/api/notifications/unread-count")
+    @GetMapping("/api/notifications/unread-count") // ← gọi từ: static/js/app.js dòng 183, templates/learner/notifications.html dòng 317
     // Trả JSON
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getUnreadNotificationCount(HttpSession session) { // hàm getUnreadNotificationCount: lấy Unread thông báo đếm (trả ResponseEntity<Map<String, Ob…)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // JSON trả về
         Map<String, Object> resp = new HashMap<>();
         // Khách hoặc không có service
@@ -672,7 +686,7 @@ public class LearnerController { // khai báo class LearnerController
             return ResponseEntity.ok(resp);
         }
         // Gọi NotificationService.getUnreadCount()
-        resp.put("count", notificationService.getUnreadCount(user));
+        resp.put("count", notificationService.getUnreadCount(user)); // → NotificationService.getUnreadCount() dòng 160
         // HTTP 200
         return ResponseEntity.ok(resp);
     }
@@ -681,23 +695,23 @@ public class LearnerController { // khai báo class LearnerController
     // URL: GET /xu?page=&unlockExamId= hoặc /coins (menu tài khoản / nút Xu trên navbar)
     // Hiện số dư Xu, giá các vật phẩm, hạn mức hiện tại, danh sách đề Full Mock VIP có thể mở khóa, lịch sử giao dịch Xu
     // Trả về view learner/coins.html
-    @GetMapping({"/xu", "/coins"})
+    @GetMapping({"/xu", "/coins"}) // ← gọi từ: templates/fragments/navbar.html dòng 71, templates/fragments/navbar.html dòng 234, templates/learner/coins.html dòng 368, templates/learner/coins.html dòng 378 … (+6)
     public String coins(@RequestParam(value = "page", defaultValue = "0") int page, // hàm coins: xu (trả String)
                         @RequestParam(value = "unlockExamId", required = false) Long unlockExamId, // unlockExamId = tham số query / form (không bắt buộc)
                         Model model, // model = dữ liệu đưa sang view
                         HttpSession session) { // session = phiên đăng nhập (session)
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Có người dùng và service Xu
         if (user != null && coinService != null) {
             // Đồng bộ số dư Xu trong session từ DB
-            coinService.syncSessionBalance(session);
+            coinService.syncSessionBalance(session); // → CoinService.syncSessionBalance() dòng 395
             // Đọc lại người dùng sau khi đồng bộ
-            user = AuthHelper.getLoggedInUser(session);
+            user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         }
         // Số dư Xu: ưu tiên đọc trực tiếp từ DB (CoinService.getBalance), không có service thì lấy trên session, khách = 0
         int coinBalance = (user != null && user.getId() != null && coinService != null)
-                ? coinService.getBalance(user.getId()) // tiếp biểu thức của dòng trên
+                ? coinService.getBalance(user.getId()) // tiếp biểu thức của dòng trên → CoinService.getBalance() dòng 353
                 : (user != null && user.getCoinBalance() != null ? user.getCoinBalance() : 0); // tiếp biểu thức của dòng trên
         // Cờ VIP
         boolean isVip = user != null && user.isVip();
@@ -724,11 +738,11 @@ public class LearnerController { // khai báo class LearnerController
         // Đã đăng nhập và có service hạn mức -> hiện hạn mức hiện tại
         if (user != null && quotaService != null) {
             // Lượt luyện tập
-            model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user));
+            model.addAttribute("practiceQuota", quotaService.getPracticeQuota(user)); // → LearnerQuotaService.getPracticeQuota() dòng 139
             // Lượt chấm AI (lấy theo câu 51)
-            model.addAttribute("aiWritingQuota", quotaService.getAiWritingQuota(user, 51));
+            model.addAttribute("aiWritingQuota", quotaService.getAiWritingQuota(user, 51)); // → LearnerQuotaService.getAiWritingQuota() dòng 187
             // Lượt gửi giáo viên
-            model.addAttribute("teacherReviewQuota", quotaService.getTeacherReviewQuota(user));
+            model.addAttribute("teacherReviewQuota", quotaService.getTeacherReviewQuota(user)); // → LearnerQuotaService.getTeacherReviewQuota() dòng 241
         }
 
         // Danh sách đề Full Mock chỉ dành cho VIP mà người dùng Free có thể mở khóa bằng Xu
@@ -736,7 +750,7 @@ public class LearnerController { // khai báo class LearnerController
         // Chỉ tính cho người không phải VIP
         if (!isVip && learnerExamService != null) {
             // Gọi LearnerExamService.library(): thư viện đề theo cấp -> loại đề -> thẻ đề
-            var lib = learnerExamService.library(user != null ? user.getId() : null, false);
+            var lib = learnerExamService.library(user != null ? user.getId() : null, false); // → LearnerExamService.library() dòng 115
             // Duyệt 2 cấp TOPIK I và II
             for (String tr : List.of("I", "II")) {
                 // Các đề loại "full" của cấp
@@ -765,7 +779,7 @@ public class LearnerController { // khai báo class LearnerController
         // Lịch sử giao dịch Xu: gọi CoinService.getTransactionsPage() 10 dòng/trang; khách -> trang rỗng
         org.springframework.data.domain.Page<com.hottopik.entity.CoinTransaction> historyPage =
                 (user != null && user.getId() != null && coinService != null) // tiếp câu lệnh của dòng trên
-                        ? coinService.getTransactionsPage(user.getId(), page, 10) // tiếp biểu thức của dòng trên
+                        ? coinService.getTransactionsPage(user.getId(), page, 10) // tiếp biểu thức của dòng trên → CoinService.getTransactionsPage() dòng 372
                         : org.springframework.data.domain.Page.empty(); // tiếp biểu thức của dòng trên
         // Lịch sử cho template
         model.addAttribute("historyPage", historyPage);
@@ -775,45 +789,45 @@ public class LearnerController { // khai báo class LearnerController
         // Mục navbar đang sáng
         model.addAttribute("activePage", "coins");
         // Trả về template src/main/resources/templates/learner/coins.html
-        return "learner/coins";
+        return "learner/coins"; // → templates/learner/coins.html
     }
 
     // ===== ĐỔI XU LẤY VẬT PHẨM =====
     // URL: POST /xu/redeem (nút "Đổi" trên từng vật phẩm ở learner/coins.html; gửi item, examId khi mở khóa đề)
-    @PostMapping({"/xu/redeem", "/coins/redeem"})
+    @PostMapping({"/xu/redeem", "/coins/redeem"}) // ← gọi từ: templates/learner/coins.html dòng 106, templates/learner/coins.html dòng 135, templates/learner/coins.html dòng 183, templates/learner/coins.html dòng 219 … (+1)
     public String redeemCoin(@RequestParam("item") String item, // hàm redeemCoin: redeem xu (trả String)
                              @RequestParam(value = "examId", required = false) Long examId, // examId = tham số query / form (không bắt buộc)
                              HttpSession session, // session = phiên đăng nhập (session)
                              org.springframework.web.servlet.mvc.support.RedirectAttributes flash) { // flash = thông báo flash qua redirect
         // Lấy người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> trang đăng nhập
         if (user == null) {
-            return "redirect:/login"; // chuyển hướng về /login
+            return "redirect:/login"; // chuyển hướng về /login → AuthController.login() dòng 75
         }
         // Không có service Xu
         if (coinService == null) {
             // Thông báo lỗi
             flash.addFlashAttribute("coinError", "Hệ thống Xu hiện chưa khả dụng.");
             // Về trang Xu
-            return "redirect:/xu";
+            return "redirect:/xu"; // → LearnerController.coins() dòng 699
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Chọn hàm đổi theo mã vật phẩm; mỗi hàm kiểm tra đủ Xu, trừ Xu, cộng quyền lợi, ghi giao dịch
             com.hottopik.service.CoinService.RedeemResult result = switch (item) {
                 // +1 lượt luyện tập
-                case com.hottopik.service.CoinService.ITEM_PRACTICE_SLOT -> coinService.redeemPracticeSlot(user);
+                case com.hottopik.service.CoinService.ITEM_PRACTICE_SLOT -> coinService.redeemPracticeSlot(user); // → CoinService.redeemPracticeSlot() dòng 225
                 // +1 lượt chấm AI
-                case com.hottopik.service.CoinService.ITEM_AI_WRITING_SLOT -> coinService.redeemAiWritingSlot(user);
+                case com.hottopik.service.CoinService.ITEM_AI_WRITING_SLOT -> coinService.redeemAiWritingSlot(user); // → CoinService.redeemAiWritingSlot() dòng 243
                 // +1 lượt gửi giáo viên
-                case com.hottopik.service.CoinService.ITEM_MENTOR_REVIEW_SLOT -> coinService.redeemMentorReviewSlot(user);
+                case com.hottopik.service.CoinService.ITEM_MENTOR_REVIEW_SLOT -> coinService.redeemMentorReviewSlot(user); // → CoinService.redeemMentorReviewSlot() dòng 256
                 // Mở khóa đề Full Mock examId
-                case com.hottopik.service.CoinService.ITEM_UNLOCK_FULL_MOCK -> coinService.redeemFullMockExam(user, examId);
+                case com.hottopik.service.CoinService.ITEM_UNLOCK_FULL_MOCK -> coinService.redeemFullMockExam(user, examId); // → CoinService.redeemFullMockExam() dòng 273
                 // Mã lạ -> lỗi
                 default -> throw new IllegalArgumentException("Vật phẩm đổi Xu không hợp lệ.");
             };
             // Đồng bộ số dư Xu mới vào session
-            coinService.syncSessionBalance(session);
+            coinService.syncSessionBalance(session); // → CoinService.syncSessionBalance() dòng 395
             // Thông báo thành công từ kết quả đổi
             flash.addFlashAttribute("coinSuccess", result.message());
             // Mở khóa đề thành công -> gửi id đề để trang hiện nút vào làm ngay
@@ -825,13 +839,14 @@ public class LearnerController { // khai báo class LearnerController
             flash.addFlashAttribute("coinError", e.getMessage());
         }
         // Về trang Xu
-        return "redirect:/xu";
+        return "redirect:/xu"; // → LearnerController.coins() dòng 699
     }
 
     // Hàm phụ: chọn cấp thi theo trình độ mục tiêu (cấp 1–2 -> TOPIK I, còn lại -> TOPIK II); giống RoadmapController.trackFor
+    // [Luồng] Gọi từ: LearnerController.today() dòng 150
     private static Track trackFor(HttpSession session) {
         // Người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Trình độ mục tiêu viết hoa
         String level = user == null || user.getTargetLevel() == null ? "" : user.getTargetLevel().toUpperCase();
         // Mục tiêu cấp 1 hoặc 2 -> TOPIK I
@@ -844,9 +859,10 @@ public class LearnerController { // khai báo class LearnerController
     }
 
     // Hàm phụ: họ tên người dùng; không có thì "bạn"
+    // [Luồng] Gọi từ: LearnerController.today() dòng 152
     private static String displayName(HttpSession session) {
         // Người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Có họ tên -> dùng
         if (user != null && user.getFullName() != null && !user.getFullName().isBlank()) return user.getFullName();
         // Không có -> "bạn"
@@ -854,9 +870,10 @@ public class LearnerController { // khai báo class LearnerController
     }
 
     // Hàm phụ: khóa chủ lộ trình = email viết thường; không có thì "guest"
+    // [Luồng] Gọi từ: LearnerController.today() dòng 150
     private static String owner(HttpSession session) {
         // Người dùng đang đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Có email -> email viết thường
         if (user != null && user.getEmail() != null && !user.getEmail().isBlank()) {
             return user.getEmail().trim().toLowerCase(); // trả kết quả của user.getEmail()

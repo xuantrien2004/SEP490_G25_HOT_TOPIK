@@ -1,10 +1,16 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/vip/index.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Bảng giá gói VIP · HOT TOPIK')}"></head>
 <body>
 <div style="min-width: 1280px; max-width: 1440px; min-height: 100vh; margin: 0 auto; background: var(--ssak-bg); font-family: var(--font-body); color: var(--ssak-text-main); display: flex; flex-direction: column;">
 
     <!-- TopBar Navigation -->
+    <!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
     <div th:replace="~{fragments/navbar :: navbar('vip')}"></div>
 
     <!-- Main Content -->
@@ -42,6 +48,7 @@
                     <li>✓ Toàn bộ đề Full Mock</li>
                     <li>✓ Không giới hạn Luyện tập</li>
                 </ul>
+                <!--/* [Luồng] liên kết: GET /vip/thanh-toan → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip/thanh-toan(package='M1')}" class="btn-ssak-outline" style="margin-top: auto; text-decoration: none; text-align: center; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 13px;">
                     Chọn gói M1
                 </a>
@@ -66,6 +73,7 @@
                     <li>✓ 4 bài Viết Mentor chấm/tháng</li>
                     <li>✓ Tùy chỉnh lộ trình không giới hạn</li>
                 </ul>
+                <!--/* [Luồng] liên kết: GET /vip/thanh-toan → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip/thanh-toan(package='M3')}" class="btn-ssak-primary" style="margin-top: auto; text-decoration: none; text-align: center; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 13px;">
                     Nâng cấp gói M3
                 </a>
@@ -87,6 +95,7 @@
                     <li>✓ 4 bài Viết Mentor chấm/tháng</li>
                     <li>✓ Ưu tiên xếp hàng Mentor chấm</li>
                 </ul>
+                <!--/* [Luồng] liên kết: GET /vip/thanh-toan → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip/thanh-toan(package='M6')}" class="btn-ssak-outline" style="margin-top: auto; text-decoration: none; text-align: center; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 13px;">
                     Chọn gói M6
                 </a>
@@ -108,6 +117,7 @@
                     <li>✓ 4 bài Viết Mentor chấm/tháng</li>
                     <li>✓ Phân tích tiến độ chuyên sâu</li>
                 </ul>
+                <!--/* [Luồng] liên kết: GET /vip/thanh-toan → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip/thanh-toan(package='M12')}" class="btn-ssak-outline" style="margin-top: auto; text-decoration: none; text-align: center; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 13px;">
                     Chọn gói M12
                 </a>
@@ -129,6 +139,7 @@
                     <li>✓ 4 bài Viết Mentor chấm/tháng trọn đời</li>
                     <li>✓ Nhãn VIP vàng & Màu lá độc quyền Bé Ssak</li>
                 </ul>
+                <!--/* [Luồng] liên kết: GET /vip/thanh-toan → VipController.vip() dòng 18 */-->
                 <a th:href="@{/vip/thanh-toan(package='LIFE')}" class="btn-ssak-honey" style="margin-top: auto; text-decoration: none; text-align: center; height: 42px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #24363D;">
                     Sở hữu Trọn đời
                 </a>
@@ -188,6 +199,7 @@
     </main>
 
     <!-- Footer -->
+    <!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
     <div th:replace="~{fragments/footer :: footer}"></div>
 </div>
 

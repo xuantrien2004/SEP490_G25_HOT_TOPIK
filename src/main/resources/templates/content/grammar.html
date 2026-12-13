@@ -1,7 +1,31 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/grammar.html =====
+  Trang này được render khi trình duyệt gọi: ContentPortalController.grammarPage() dòng 333 [GET /content/grammar] → controller trả về view "content/grammar" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← ContentPortalController.grammarPage() dòng 350 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - pageTitle ← ContentPortalController.grammarPage() dòng 352 gán = "Quản lý Kho Ngữ pháp · Content Manager · HOT TOPIK" (Tiêu đề tab)
+  - userName ← ContentPortalController.grammarPage() dòng 354 gán = currentUser.getFullName() (Họ tên)
+  - userEmail ← ContentPortalController.grammarPage() dòng 356 gán = currentUser.getEmail() (Email)
+  - totalCount ← ContentPortalController.grammarPage() dòng 358 gán = GrammarService.getAllGrammars() dòng 71.size() (Tổng số mẫu ngữ pháp)
+  - grammarTypeCount ← ContentPortalController.grammarPage() dòng 360 gán = GrammarGroupService.getAllGroups() dòng 51.size() (Tổng số nhóm ngữ pháp)
+  - viewMode ← ContentPortalController.grammarPage() dòng 365 gán = "LEVEL_LIST" (Tầng 1: thẻ cấp)
+  - levels ← ContentPortalController.grammarPage() dòng 367 gán = ContentManagementService.getGrammarLevelSummaries() dòng 78 (Gọi ContentManagementService.getGrammarLevelSummaries() dòng 78: tóm tắt số nhóm/mẫu mỗi cấp)
+  - currentLevel ← ContentPortalController.grammarPage() dòng 372 gán = level (Cấp đang xem)
+  - currentLevelName ← ContentPortalController.grammarPage() dòng 374 gán = "TOPIK " + (level <= 2 ? "I · Cấp " + level : "II · Cấp " + level) (Tên cấp, vd "TOPIK I · Cấp 2" hoặc "TOPIK II · Cấp 4")
+  - grammarTypes ← ContentPortalController.grammarPage() dòng 397 gán = GrammarGroupService.getGroupsByLevel(level.shortValue()).stream().map(g -> (Danh sách thẻ nhóm)
+  - selectedGroupId ← ContentPortalController.grammarPage() dòng 405 gán = groupId (Nhóm đang chọn)
+  - currentGrammarType ← ContentPortalController.grammarPage() dòng 413 gán = group != null ? group.getNameVi() : "Chi tiết nhóm" (Tên nhóm (không có -> "Chi tiết nhóm"))
+  - grammars ← ContentPortalController.grammarPage() dòng 420 gán = GrammarService.getGrammarsByGroupIdAndStatusWithExamples(groupId, status) (Có lọc trạng thái)
+  - selectedLevel ← ContentPortalController.grammarPage() dòng 428 gán = level (Giữ lại các giá trị lọc)
+  - selectedStatus ← ContentPortalController.grammarPage() dòng 429 gán = status (đưa "selectedStatus" sang view)
+  - keyword ← ContentPortalController.grammarPage() dòng 333 (đưa "keyword" sang view)
+  - statuses ← ContentPortalController.grammarPage() dòng 432 gán = GrammarStatus.values() (Mọi trạng thái cho ô lọc)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <!--/* [Luồng] th:text hiển thị: pageTitle ← Model "pageTitle" do ContentPortalController.grammarPage() dòng 352 gán = "Quản lý Kho Ngữ pháp · Content Manager · HOT TOPIK" (Tiêu đề tab) */-->
     <title th:text="${pageTitle}">Quản lý Kho Ngữ pháp - HotTOPIK</title>
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -104,7 +128,9 @@
 <div style="min-height: 100vh; background: #F4F3EF; font-family: var(--font-body); color: var(--ssak-text-main); display: flex;">
 
     <!-- Hidden State Anchors for JS (Lấy động từ Model) -->
+    <!--/* [Luồng] th:value giá trị: selectedLevel ← Model "selectedLevel" do ContentPortalController.grammarPage() dòng 428 gán = level (Giữ lại các giá trị lọc) */-->
     <input type="hidden" id="currentViewLevel" th:value="${selectedLevel}" />
+    <!--/* [Luồng] th:value giá trị: selectedGroupId ← Model "selectedGroupId" do ContentPortalController.grammarPage() dòng 405 gán = groupId (Nhóm đang chọn) */-->
     <input type="hidden" id="currentGroupId" th:value="${selectedGroupId}" />
 
     <!-- ==================== LEFT SIDEBAR ==================== -->
@@ -112,6 +138,7 @@
 
         <!-- Sidebar Brand / Logo -->
         <div style="padding: 24px 24px 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
             <a th:href="@{/content/grammar}" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF;">
                 <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 21V11" stroke="#6CC49F" stroke-width="2.5" stroke-linecap="round"/>
@@ -130,10 +157,13 @@
         <!-- User Profile Card (Động theo currentUser) -->
         <div style="padding: 14px 20px; margin: 12px 14px; background: rgba(0,0,0,0.22); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; gap: 12px;">
             <div style="width: 40px; height: 40px; border-radius: 20px; background: #1F6B56; color: #FFFFFF; font-family: var(--font-heading); font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <!--/* [Luồng] th:text hiển thị: userName ← Model "userName" do ContentPortalController.grammarPage() dòng 354 gán = currentUser.getFullName() (Họ tên) | userName.length ← Model "userName" (xem đầu file) | userName ← Model "userName" (xem đầu file) */-->
                 <span th:text="${userName != null && userName.length() > 0 ? #strings.substring(userName, 0, 1) : 'H'}">H</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
+                <!--/* [Luồng] th:text hiển thị: userName ← Model "userName" (xem đầu file) */-->
                 <span style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${userName != null ? userName : 'Quản trị viên'}">Lê Thu Hà</span>
+                <!--/* [Luồng] th:text hiển thị: userEmail ← Model "userEmail" do ContentPortalController.grammarPage() dòng 356 gán = currentUser.getEmail() (Email) | userEmail ← Model "userEmail" (xem đầu file) */-->
                 <span style="font-size: 11px; color: #6CC49F; font-weight: 600;" th:text="${userEmail != null ? userEmail : 'content@hottopik.com'}">content@hottopik.com</span>
             </div>
         </div>
@@ -145,6 +175,7 @@
             </div>
 
             <!-- Tổng quan -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content}" class="sidebar-item">
                 <span style="font-size: 17px;">🏠</span>
                 <span style="flex-grow: 1;">Tổng quan</span>
@@ -157,17 +188,21 @@
                     <span style="flex-grow: 1; font-weight: 700;">Quản lý Lý thuyết</span>
                 </span>
                 <!-- Sub-item: Kho Từ vựng -->
+                <!--/* [Luồng] liên kết: GET /content/vocabulary → ContentVocabularyController.viewVocabularyHierarchy() dòng 78 */-->
                 <a th:href="@{/content/vocabulary}" class="sidebar-sub-item">
                     <span style="font-size: 14px;">↳</span>
                     <span style="flex-grow: 1;">Kho Từ vựng TOPIK 1-6</span>
                 </a>
                 <!-- Sub-item: Kho Ngữ pháp (Active) -->
+                <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
                 <a th:href="@{/content/grammar}" class="sidebar-sub-item active-sub">
                     <span style="font-size: 14px;">↳</span>
                     <span style="flex-grow: 1;">Kho Ngữ pháp TOPIK 1-6</span>
+                    <!--/* [Luồng] th:text hiển thị: totalCount ← Model "totalCount" do ContentPortalController.grammarPage() dòng 358 gán = GrammarService.getAllGrammars() dòng 71.size() (Tổng số mẫu ngữ pháp) */-->
                     <span class="ssak-badge badge-mint" style="font-size: 10px; padding: 1px 6px;" th:text="${totalCount}">0</span>
                 </a>
                 <!-- Sub-item: Kho từ Hán Việt -->
+                <!--/* [Luồng] liên kết: GET /content/hanja → ContentHanjaController.viewHanjaManagement() dòng 86 */-->
                 <a th:href="@{/content/hanja}" class="sidebar-sub-item">
                     <span style="font-size: 14px;">↳</span>
                     <span style="flex-grow: 1;">Kho từ Hán Việt</span>
@@ -175,39 +210,52 @@
             </div>
 
             <!-- Thư viện đề -->
+            <!--/* [Luồng] liên kết: GET /content/exams → ContentExamController.library() dòng 1397 */-->
             <a th:href="@{/content/exams}" class="sidebar-item">
                 <span style="font-size: 17px;">📚</span>
                 <span style="flex-grow: 1;">Thư viện đề</span>
             </a>
 
             <!-- Nhập đề mới -->
+            <!--/* [Luồng] liên kết: GET /content/sources → ContentExamController.sources() dòng 356 */-->
             <a th:href="@{/content/sources}" class="sidebar-item">
                 <span style="font-size: 17px;">📥</span>
                 <span style="flex-grow: 1;">Nhập đề mới</span>
             </a>
 
             <!-- Ngân hàng câu hỏi -->
+            <!--/* [Luồng] liên kết: GET /content/questions → ContentExamController.questions() dòng 1696 */-->
             <a th:href="@{/content/questions}" class="sidebar-item">
                 <span style="font-size: 17px;">📝</span>
                 <span style="flex-grow: 1;">Ngân hàng câu hỏi</span>
             </a>
 
             <!-- Dạng câu -->
+            <!--/* [Luồng] liên kết: GET /content/templates → ContentExamController.templates() dòng 200 */-->
             <a th:href="@{/content/templates}" class="sidebar-item">
                 <span style="font-size: 17px;">🧩</span>
                 <span style="flex-grow: 1;">Dạng câu</span>
             </a>
 
             <!-- Vị trí trong đề chuẩn -->
+            <!--/* [Luồng] liên kết: GET /content/question-types → ContentExamController.questionTypes() dòng 170 */-->
             <a th:href="@{/content/question-types}" class="sidebar-item">
                 <span style="font-size: 17px;">🗂</span>
                 <span style="flex-grow: 1;">Vị trí trong đề chuẩn</span>
             </a>
+            <!-- Tiêu chí chấm kỹ năng Viết -->
+            <!--/* [Luồng] liên kết: GET /content/writing-criteria → ContentWritingCriteriaController.page() dòng 45 */-->
+            <a th:href="@{/content/writing-criteria}" class="sidebar-item">
+                <span style="font-size: 17px;">✍️</span>
+                <span style="flex-grow: 1;">Tiêu chí chấm Viết</span>
+            </a>
+            <!--/* [Luồng] liên kết: GET /content/roadmap → ContentRoadmapController.list() dòng 70 */-->
             <a th:href="@{/content/roadmap}" class="sidebar-item">
                 <span style="font-size: 17px;">🗺</span>
                 <span style="flex-grow: 1;">Lộ trình học</span>
             </a>
             <div style="font-size: 11px; font-weight: 800; color: #8ECDB0; padding: 12px 12px 4px 12px; text-transform: uppercase; letter-spacing: 0.8px;">Đầu vào</div>
+            <!--/* [Luồng] liên kết: GET /content/placement → ContentPlacementController.editor() dòng 68 */-->
             <a th:href="@{/content/placement}" class="sidebar-item">
                 <span style="font-size: 17px;">🎯</span>
                 <span style="flex-grow: 1;">Đề kiểm tra trình độ</span>
@@ -218,12 +266,14 @@
             </div>
 
             <!-- Xử lý Báo lỗi -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content(tab='reports')}" class="sidebar-item">
                 <span style="font-size: 17px;">⚠️</span>
                 <span style="flex-grow: 1;">Xử lý Báo lỗi</span>
             </a>
 
             <!-- Nhật ký Thao tác -->
+            <!--/* [Luồng] liên kết: GET /content → ContentPortalController.dashboard() dòng 137 */-->
             <a th:href="@{/content(tab='audit')}" class="sidebar-item">
                 <span style="font-size: 17px;">📜</span>
                 <span style="flex-grow: 1;">Nhật ký Thao tác</span>
@@ -232,6 +282,7 @@
 
         <!-- Sidebar Bottom Footer -->
         <div style="padding: 16px 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
             <a th:href="@{/logout}" class="sidebar-bottom-link logout">
                 <span>🚪</span>
                 <span>Đăng xuất hệ thống</span>
@@ -258,9 +309,11 @@
 
             <div style="display: flex; align-items: center; gap: 12px;">
                 <span class="ssak-badge badge-mint" style="font-size: 12px; padding: 6px 12px;">
+                    <!--/* [Luồng] th:text hiển thị: totalCount ← Model "totalCount" (xem đầu file) */-->
                     Tổng ngữ pháp: <strong th:text="${totalCount}">0</strong>
                 </span>
                 <span class="ssak-badge badge-sky" style="font-size: 12px; padding: 6px 12px;">
+                    <!--/* [Luồng] th:text hiển thị: grammarTypeCount ← Model "grammarTypeCount" do ContentPortalController.grammarPage() dòng 360 gán = GrammarGroupService.getAllGroups() dòng 51.size() (Tổng số nhóm ngữ pháp) */-->
                     Tổng nhóm dạng: <strong th:text="${grammarTypeCount}">0</strong>
                 </span>
             </div>
@@ -271,12 +324,18 @@
 
             <!-- BREADCRUMB NAVIGATION (Động hoàn toàn theo View Mode) -->
             <nav style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;">
+                <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
                 <a th:href="@{/content/grammar}" style="color: #2E7D67; text-decoration: none;">
                     🏠 Cấp độ TOPIK (1–6)
                 </a>
 
+                <!--/* [Luồng] th:if chỉ hiện khi: viewMode ← Model "viewMode" do ContentPortalController.grammarPage() dòng 365 gán = "LEVEL_LIST" (Tầng 1: thẻ cấp) | viewMode ← Model "viewMode" (xem đầu file) */-->
                 <th:block th:if="${viewMode == 'GRAMMAR_TYPE_LIST' or viewMode == 'GRAMMAR_LIST'}">
                     <span style="color: var(--ssak-text-muted);">›</span>
+                    <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
+                    <!--/* [Luồng] th:href href: selectedLevel ← Model "selectedLevel" (xem đầu file) */-->
+                    <!--/* [Luồng] th:style style theo: viewMode ← Model "viewMode" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: currentLevelName ← Model "currentLevelName" do ContentPortalController.grammarPage() dòng 374 gán = "TOPIK " + (level <= 2 ? "I · Cấp " + level : "II · Cấp " + level) (Tên cấp, vd "TOPIK I · Cấp 2" hoặc "TOPIK II · Cấp 4") */-->
                     <a th:href="@{/content/grammar(level=${selectedLevel})}"
                        th:style="${viewMode == 'GRAMMAR_TYPE_LIST' ? 'color: var(--ssak-text-main); font-weight: 800;' : 'color: #2E7D67;'}"
                        style="text-decoration: none;" th:text="${currentLevelName}">
@@ -284,8 +343,10 @@
                     </a>
                 </th:block>
 
+                <!--/* [Luồng] th:if chỉ hiện khi: viewMode ← Model "viewMode" (xem đầu file) */-->
                 <th:block th:if="${viewMode == 'GRAMMAR_LIST'}">
                     <span style="color: var(--ssak-text-muted);">›</span>
+                    <!--/* [Luồng] th:text hiển thị: currentGrammarType ← Model "currentGrammarType" do ContentPortalController.grammarPage() dòng 413 gán = group != null ? group.getNameVi() : "Chi tiết nhóm" (Tên nhóm (không có -> "Chi tiết nhóm")) */-->
                     <span style="color: var(--ssak-text-main); font-weight: 800;" th:text="${'Dạng/Nhóm: ' + currentGrammarType}">
                         Nhóm ngữ pháp
                     </span>
@@ -295,6 +356,7 @@
             <!-- ============================================================== -->
             <!-- VIEW MODE 1: LEVEL_LIST (6 CẤP TOPIK - Đọc động từ danh sách levels) -->
             <!-- ============================================================== -->
+            <!--/* [Luồng] th:if chỉ hiện khi: viewMode ← Model "viewMode" (xem đầu file) */-->
             <th:block th:if="${viewMode == 'LEVEL_LIST'}">
                 <div style="background: linear-gradient(135deg, #24363D 0%, #1F6B56 100%); border-radius: 20px; padding: 28px 32px; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
                     <div style="display: flex; flex-direction: column; gap: 8px;">
@@ -318,10 +380,13 @@
 
                 <!-- 6 TOPIK Level Cards (Dùng th:each lặp dữ liệu mềm từ Controller) -->
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+                    <!--/* [Luồng] th:each lặp qua: levels ← Model "levels" do ContentPortalController.grammarPage() dòng 367 gán = ContentManagementService.getGrammarLevelSummaries() dòng 78 (Gọi ContentManagementService.getGrammarLevelSummaries() dòng 78: tóm tắt số nhóm/mẫu mỗi cấp) */-->
                     <div th:each="item : ${levels}" style="background: #FFFFFF; border-radius: 20px; border: 2px solid var(--ssak-border); padding: 24px; display: flex; flex-direction: column; gap: 16px;">
                         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                             <div>
+                                <!--/* [Luồng] th:text hiển thị: item.level ← phần tử của ${levels} (th:each) (levels ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
                                 <span class="ssak-badge badge-mint" style="font-size: 12px; font-weight: 800;" th:text="${item.level <= 2 ? 'Sơ cấp · TOPIK I' : (item.level <= 4 ? 'Trung cấp · TOPIK II' : 'Cao cấp · TOPIK II')}">Cấp độ</span>
+                                <!--/* [Luồng] th:text hiển thị: item.levelName ← phần tử của ${levels} (th:each) (levels ← Model, xem đầu file) */-->
                                 <h3 style="margin: 8px 0 0 0; font-family: var(--font-heading); font-size: 22px; font-weight: 800; color: #24363D;" th:text="${item.levelName}">TOPIK cấp</h3>
                             </div>
                             <div style="width: 44px; height: 44px; border-radius: 22px; background: #F4F3EF; display: flex; align-items: center; justify-content: center; font-size: 20px;">
@@ -332,14 +397,18 @@
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: #F8FAFC; border-radius: 12px;">
                             <div>
                                 <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 700;">DẠNG NHÓM</div>
+                                <!--/* [Luồng] th:text hiển thị: item.typeCount ← phần tử của ${levels} (th:each) (levels ← Model, xem đầu file) */-->
                                 <div style="font-size: 20px; font-weight: 800; color: #1F6B56;" th:text="${item.typeCount + ' dạng'}">0 dạng</div>
                             </div>
                             <div>
                                 <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 700;">MẪU CÂU</div>
+                                <!--/* [Luồng] th:text hiển thị: item.grammarCount ← phần tử của ${levels} (th:each) (levels ← Model, xem đầu file) */-->
                                 <div style="font-size: 20px; font-weight: 800; color: #2F5F7D;" th:text="${item.grammarCount + ' mẫu'}">0 mẫu</div>
                             </div>
                         </div>
 
+                        <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
+                        <!--/* [Luồng] th:href href: item.level ← phần tử của ${levels} (th:each) (levels ← Model, xem đầu file) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
                         <a th:href="@{/content/grammar(level=${item.level})}" class="btn-ssak-primary" style="height: 42px; text-decoration: none; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; gap: 6px;">
                             Xem danh sách Dạng ngữ pháp →
                         </a>
@@ -350,9 +419,11 @@
             <!-- ============================================================== -->
             <!-- VIEW MODE 2: GRAMMAR_TYPE_LIST (DANH SÁCH NHÓM ĐỘNG TRONG 1 CẤP) -->
             <!-- ============================================================== -->
+            <!--/* [Luồng] th:if chỉ hiện khi: viewMode ← Model "viewMode" (xem đầu file) */-->
             <th:block th:if="${viewMode == 'GRAMMAR_TYPE_LIST'}">
                 <div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; padding: 20px 24px; border-radius: 18px; border: 2px solid var(--ssak-border);">
                     <div>
+                        <!--/* [Luồng] th:text hiển thị: currentLevelName ← Model "currentLevelName" (xem đầu file) */-->
                         <h3 style="margin: 0; font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #24363D;" th:text="${'Các Dạng/Nhóm Ngữ pháp thuộc ' + currentLevelName}">
                             Danh sách nhóm
                         </h3>
@@ -375,21 +446,42 @@
                 </div>
 
                 <!-- Danh sách nhóm: 9 nhóm/trang, phân trang phía client (paginateGrammarGroups) -->
+                <!--/* [Luồng] th:if chỉ hiện khi: grammarTypes ← Model "grammarTypes" do ContentPortalController.grammarPage() dòng 397 gán = GrammarGroupService.getGroupsByLevel(level.shortValue()).stream().map(g -> (Danh sách thẻ nhóm) */-->
                 <div th:if="${#lists.isEmpty(grammarTypes)}" class="gg-empty">
                     Cấp độ này chưa có dạng/nhóm ngữ pháp nào. Bấm "+ Tạo Dạng/Nhóm mới" để bắt đầu.
                 </div>
+                <!--/* [Luồng] th:unless ẩn khi: grammarTypes ← Model "grammarTypes" (xem đầu file) */-->
                 <div id="grammarGroupsGrid" class="gg-grid" th:unless="${#lists.isEmpty(grammarTypes)}">
+                    <!--/* [Luồng] th:each lặp qua: grammarTypes ← Model "grammarTypes" (xem đầu file) */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: t.active ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — active được gán ở SubscriptionDataSeeder.feature() dòng 76 */-->
+                    <!--/* [Luồng] th:attr gắn thuộc tính theo: t.id ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <div th:each="t : ${grammarTypes}" class="grammar-group-card" th:classappend="${t.active} ? '' : ' is-hidden'" th:attr="data-group-id=${t.id}">
                         <div class="gg-head">
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                            <!--/* [Luồng] th:title tooltip: t.name ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <h4 class="grammar-group-name" th:text="${t.name}" th:title="${t.name}">Tên nhóm</h4>
+                            <!--/* [Luồng] th:text hiển thị: t.active ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — active được gán ở SubscriptionDataSeeder.feature() dòng 76 */-->
                             <span class="gg-status" th:text="${t.active} ? 'Đang hiện' : 'Đang ẩn'">Đang hiện</span>
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: t.grammarCount ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) */-->
                         <span class="ssak-badge badge-mint gg-count" th:text="${t.grammarCount + ' mẫu câu'}">0 mẫu câu</span>
 
+                        <!--/* [Luồng] liên kết: GET /content/grammar → ContentPortalController.grammarPage() dòng 333 */-->
+                        <!--/* [Luồng] th:href href: currentLevel ← Model "currentLevel" do ContentPortalController.grammarPage() dòng 372 gán = level (Cấp đang xem) | t.id ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <a th:href="@{/content/grammar(level=${currentLevel}, groupId=${t.id})}" class="btn-ssak-primary gg-open">Mở mẫu câu →</a>
                         <div class="gg-actions">
+                            <!--/* [Luồng] th:data-id dữ liệu: t.id ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:data-active dữ liệu: t.active ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — active được gán ở SubscriptionDataSeeder.feature() dòng 76 */-->
+                            <!--/* [Luồng] th:text hiển thị: t.active ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — active được gán ở SubscriptionDataSeeder.feature() dòng 76 */-->
                             <button type="button" class="btn-ssak-light gg-toggle" th:data-id="${t.id}" th:data-active="${t.active}" th:text="${t.active} ? 'Ẩn' : 'Hiện'" onclick="toggleGrammarGroup(this)">Ẩn</button>
+                            <!--/* [Luồng] th:data-id dữ liệu: t.id ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:data-level dữ liệu: t.level ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — level được gán ở GrammarGroupService.saveGroup() dòng 116 */-->
+                            <!--/* [Luồng] th:data-group-no dữ liệu: t.groupNo ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — groupNo được gán ở GrammarGroupService.saveGroup() dòng 117 */-->
+                            <!--/* [Luồng] th:data-name dữ liệu: t.name ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                             <button type="button" class="btn-ssak-light" th:data-id="${t.id}" th:data-level="${t.level}" th:data-group-no="${t.groupNo}" th:data-name="${t.name}" onclick="openEditGrammarTypeModal(this)">Sửa tên</button>
+                            <!--/* [Luồng] th:data-id dữ liệu: t.id ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                            <!--/* [Luồng] th:data-name dữ liệu: t.name ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                            <!--/* [Luồng] th:data-count dữ liệu: t.grammarCount ← phần tử của ${grammarTypes} (th:each) (grammarTypes ← Model, xem đầu file) */-->
                             <button type="button" class="btn-ssak-outline gg-delete" th:data-id="${t.id}" th:data-name="${t.name}" th:data-count="${t.grammarCount}" onclick="openDeleteTypeModal(this.getAttribute('data-id'), this.getAttribute('data-name'), this.getAttribute('data-count'))">Xóa</button>
                         </div>
                     </div>
@@ -400,15 +492,18 @@
             <!-- ============================================================== -->
             <!-- VIEW MODE 3: GRAMMAR_LIST (DANH SÁCH MẪU NGỮ PHÁP TRONG NHÓM) -->
             <!-- ============================================================== -->
+            <!--/* [Luồng] th:if chỉ hiện khi: viewMode ← Model "viewMode" (xem đầu file) */-->
             <th:block th:if="${viewMode == 'GRAMMAR_LIST'}">
 
                 <!-- Action Header Bar -->
                 <div style="background: #FFFFFF; padding: 18px 24px; border-radius: 18px; border: 2px solid var(--ssak-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
                     <div>
                         <div style="display: flex; align-items: center; gap: 10px;">
+                            <!--/* [Luồng] th:text hiển thị: currentGrammarType ← Model "currentGrammarType" (xem đầu file) */-->
                             <h3 style="margin: 0; font-family: var(--font-heading); font-size: 20px; font-weight: 800; color: #24363D;" th:text="${currentGrammarType}">
                                 Tên nhóm ngữ pháp
                             </h3>
+                            <!--/* [Luồng] th:text hiển thị: currentLevelName ← Model "currentLevelName" (xem đầu file) */-->
                             <span class="ssak-badge badge-sky" th:text="${currentLevelName}">Cấp</span>
                         </div>
                         <span style="font-size: 12px; color: var(--ssak-text-muted);">
@@ -453,6 +548,7 @@
                     </div>
 
                     <div style="font-size: 13px; font-weight: 700; color: #1F6B56;">
+                        <!--/* [Luồng] th:text hiển thị: grammars ← Model "grammars" do ContentPortalController.grammarPage() dòng 420 gán = GrammarService.getGrammarsByGroupIdAndStatusWithExamples(groupId, status) (Có lọc trạng thái) */-->
                         Hiển thị: <span id="grammarFilterCount" th:text="${#lists.size(grammars)}">0</span> mẫu
                     </div>
                 </div>
@@ -471,6 +567,11 @@
                         </tr>
                         </thead>
                         <tbody id="grammarTableBody">
+                        <!--/* [Luồng] th:each lặp qua: grammars ← Model "grammars" (xem đầu file) */-->
+                        <!--/* [Luồng] th:data-pattern dữ liệu: g.pattern ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — pattern được gán ở GrammarService.saveGrammar() dòng 209 */-->
+                        <!--/* [Luồng] th:data-meaning dữ liệu: g.meaning ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — meaning được gán ở GrammarService.saveGrammar() dòng 211 */-->
+                        <!--/* [Luồng] th:data-importance dữ liệu: g.isFrequent ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — isFrequent được gán ở GrammarService.saveGrammar() dòng 216, GrammarService.updateFrequent() dòng 295 */-->
+                        <!--/* [Luồng] th:data-status dữ liệu: g.status ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — status được gán ở GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 318 … */-->
                         <tr th:each="g : ${grammars}" class="grammar-data-row"
                             th:data-pattern="${g.pattern}"
                             th:data-meaning="${g.meaning}"
@@ -479,15 +580,19 @@
                             style="border-bottom: 1px solid var(--ssak-border); transition: background 0.15s;">
 
                             <td style="padding: 14px 16px;">
+                                <!--/* [Luồng] th:text hiển thị: g.pattern ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — pattern được gán ở GrammarService.saveGrammar() dòng 209 */-->
                                 <div style="font-family: var(--font-korean); font-size: 16px; font-weight: 800; color: #1F6B56;" th:text="${g.pattern}">Pattern</div>
+                                <!--/* [Luồng] th:text hiển thị: g.translation ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — translation được gán ở GrammarService.saveGrammar() dòng 210 */-->
                                 <div style="font-size: 12px; color: var(--ssak-text-muted);" th:text="${g.translation}">Translation</div>
                             </td>
 
                             <td style="padding: 14px 14px;">
+                                <!--/* [Luồng] th:text hiển thị: g.meaning ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — meaning được gán ở GrammarService.saveGrammar() dòng 211 */-->
                                 <div style="font-weight: 700; color: #24363D;" th:text="${g.meaning}">Meaning</div>
                             </td>
 
                             <td style="padding: 14px 14px;">
+                                <!--/* [Luồng] th:text hiển thị: g.explanation ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — explanation được gán ở GrammarService.saveGrammar() dòng 212 | g.notes ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — notes được gán ở GrammarService.saveGrammar() dòng 213 */-->
                                 <code style="background: #F4F3EF; padding: 3px 8px; border-radius: 6px; font-size: 12px; color: #2E7D67; font-weight: 700;"
                                       th:text="${g.explanation != null && g.explanation != '' ? g.explanation : (g.notes != null ? g.notes : 'Chưa có cấu trúc')}">
                                     Explanation
@@ -495,18 +600,34 @@
                             </td>
 
                             <td style="padding: 14px 10px;">
+                                <!--/* [Luồng] th:text hiển thị: g.level ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — level được gán ở GrammarService.saveGrammar() dòng 208 */-->
                                 <span class="ssak-badge badge-mint" th:text="${'TOPIK ' + g.level}">Level</span>
                             </td>
 
                             <td style="padding: 14px 10px;">
+                                <!--/* [Luồng] th:if chỉ hiện khi: g.status ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — status được gán ở GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 318 … */-->
                                 <span th:if="${g.status == 'ACTIVE'}" class="ssak-badge badge-mint" style="font-size: 11px;">Hoạt động</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: g.status ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — status được gán ở GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 318 … */-->
                                 <span th:if="${g.status == 'HIDDEN'}" class="ssak-badge badge-terracotta" style="font-size: 11px;">Đã ẩn</span>
+                                <!--/* [Luồng] th:if chỉ hiện khi: g.status ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — status được gán ở GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 318 … */-->
                                 <span th:if="${g.status == 'DRAFT'}" class="ssak-badge badge-honey" style="font-size: 11px;">Bản nháp</span>
                             </td>
 
                             <td style="padding: 14px 16px; text-align: right;">
                                 <div style="display: inline-flex; gap: 6px;">
                                     <!-- Nút Sửa bổ sung data ví dụ tiếng Hàn & tiếng Việt -->
+                                    <!--/* [Luồng] th:data-id dữ liệu: g.id ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                    <!--/* [Luồng] th:data-pattern dữ liệu: g.pattern ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — pattern được gán ở GrammarService.saveGrammar() dòng 209 */-->
+                                    <!--/* [Luồng] th:data-translation dữ liệu: g.translation ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — translation được gán ở GrammarService.saveGrammar() dòng 210 */-->
+                                    <!--/* [Luồng] th:data-meaning dữ liệu: g.meaning ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — meaning được gán ở GrammarService.saveGrammar() dòng 211 */-->
+                                    <!--/* [Luồng] th:data-explanation dữ liệu: g.explanation ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — explanation được gán ở GrammarService.saveGrammar() dòng 212 */-->
+                                    <!--/* [Luồng] th:data-status dữ liệu: g.status ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — status được gán ở GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 318 … */-->
+                                    <!--/* [Luồng] th:data-frequent dữ liệu: g.isFrequent ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — isFrequent được gán ở GrammarService.saveGrammar() dòng 216, GrammarService.updateFrequent() dòng 295 */-->
+                                    <!--/* [Luồng] th:data-notes dữ liệu: g.notes ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — notes được gán ở GrammarService.saveGrammar() dòng 213 */-->
+                                    <!--/* [Luồng] th:data-sort-order dữ liệu: g.sortOrder ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — sortOrder được gán ở GrammarService.saveGrammar() dòng 221 */-->
+                                    <!--/* [Luồng] th:data-ex-id dữ liệu: g.examples ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — examples được gán ở GrammarService.saveGrammar() dòng 279 */-->
+                                    <!--/* [Luồng] th:data-ex-kr dữ liệu: g.examples ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — examples được gán ở GrammarService.saveGrammar() dòng 279 */-->
+                                    <!--/* [Luồng] th:data-ex-vi dữ liệu: g.examples ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — examples được gán ở GrammarService.saveGrammar() dòng 279 */-->
                                     <button type="button" class="btn-ssak-primary" style="height: 32px; padding: 0 10px; font-size: 12px;"
                                             th:data-id="${g.id}"
                                             th:data-pattern="${g.pattern}"
@@ -524,6 +645,8 @@
                                         Sửa
                                     </button>
 
+                                    <!--/* [Luồng] th:data-id dữ liệu: g.id ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                    <!--/* [Luồng] th:text hiển thị: g.status ← phần tử của ${grammars} (th:each) (grammars ← Model, xem đầu file) — status được gán ở GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 318 … */-->
                                     <button type="button" class="btn-ssak-outline grammar-toggle-btn" style="height: 32px; padding: 0 10px; font-size: 12px;"
                                             th:data-id="${g.id}"
                                             onclick="toggleGrammarStatus(this.getAttribute('data-id'))"
@@ -805,6 +928,7 @@
             </div>
             <div class="modal-body" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
                 <div id="grammarImportInfoBanner" style="font-size: 13px; color: #24363D; background: #E3F2EA; border-radius: 12px; padding: 12px 16px;">
+                    <!--/* [Luồng] th:text hiển thị: currentGrammarType ← Model "currentGrammarType" (xem đầu file) */-->
                     Dữ liệu sẽ được nhập vào nhóm <strong th:text="${currentGrammarType}">nhóm hiện tại</strong> ở trạng thái <strong>Bản nháp</strong>.
                     Dùng đúng file mẫu (bấm <a href="javascript:void(0)" onclick="downloadSampleGrammarExcel()">📥 Tải file mẫu Excel</a>), giữ nguyên dòng tiêu đề; cột có dấu (*) là bắt buộc.
                 </div>
@@ -952,6 +1076,7 @@
     }
 
     function toggleGrammarStatus(id) {
+        // [Luồng] gọi AJAX POST /content/grammar/toggle → ContentPortalController.toggleGrammar() dòng 497
         fetch('/content/grammar/toggle', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1041,6 +1166,7 @@
 
     function confirmDeleteGrammarType() {
         if (!deleteTargetTypeId) return;
+        // [Luồng] gọi AJAX POST /content/grammar/delete-type → ContentPortalController.deleteGrammarType() dòng 555
         fetch('/content/grammar/delete-type', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1070,6 +1196,7 @@
 
         const payload = { level: currentLevel, nameVi: typeName };
 
+        // [Luồng] gọi AJAX POST /content/grammar/group/save → ContentPortalController.saveGrammarGroup() dòng 1158
         fetch('/content/grammar/group/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1113,6 +1240,7 @@
         const btn = window.editGrammarTypeButton;
         const name = document.getElementById('editGrammarTypeName').value.trim();
         if (!btn || !name) { showGrammarToast('Vui lòng nhập tên dạng/nhóm ngữ pháp!'); return; }
+        // [Luồng] gọi AJAX POST /content/grammar/group/save → ContentPortalController.saveGrammarGroup() dòng 1158
         fetch('/content/grammar/group/save', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({id: parseInt(btn.getAttribute('data-id')), level: parseInt(btn.getAttribute('data-level')), groupNo: parseInt(btn.getAttribute('data-group-no') || '1'), nameVi: name.trim()})
@@ -1128,6 +1256,7 @@
 
     function toggleGrammarGroup(btn) {
         const active = btn.getAttribute('data-active') === 'true';
+        // [Luồng] gọi AJAX POST /content/grammar/group/toggle → ContentPortalController.toggleGrammarGroup() dòng 1205
         fetch('/content/grammar/group/toggle', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({id: parseInt(btn.getAttribute('data-id')), active: !active})
@@ -1221,11 +1350,13 @@
     function downloadSampleGrammarExcel() {
         const groupId = currentGrammarGroupId();
         if (!groupId) { showGrammarToast('Vui lòng mở một nhóm ngữ pháp trước khi tải file mẫu.'); return; }
+        // [Luồng] chuyển trang: GET /content/grammar/template → ContentPortalController.downloadGrammarTemplate() dòng 626
         window.location.href = '/content/grammar/template?groupId=' + groupId;
     }
 
     function downloadSampleGlobalGrammarExcel() {
         const lvl = currentGrammarLevel();
+        // [Luồng] chuyển trang: GET /content/grammar/template-global → ContentPortalController.downloadGlobalGrammarTemplate() dòng 738
         window.location.href = '/content/grammar/template-global' + (lvl ? ('?level=' + lvl) : '');
     }
 
@@ -1345,6 +1476,7 @@
             pickBtn.textContent = 'Chọn file Excel từ máy';
             return;
         }
+        // [Luồng] gọi AJAX POST /content/grammar/import/preview → ContentPortalController.previewGrammarImport() dòng 653
         fetch('/content/grammar/import/preview?groupId=' + groupId, { method: 'POST', body: body })
             .then(res => res.json())
             .then(data => {
@@ -1548,6 +1680,7 @@
             btn.textContent = 'Đang import...';
             setGrammarImportError('');
 
+            // [Luồng] gọi AJAX POST /content/grammar/import/confirm-global → ContentPortalController.confirmGlobalGrammarImport() dòng 795
             fetch('/content/grammar/import/confirm-global', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1579,6 +1712,7 @@
         const btn = document.getElementById('btnConfirmImportGrammar');
         btn.disabled = true;
         btn.textContent = 'Đang lưu...';
+        // [Luồng] gọi AJAX POST /content/grammar/import/confirm → ContentPortalController.confirmGrammarImport() dòng 685
         fetch('/content/grammar/import/confirm?groupId=' + groupId, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

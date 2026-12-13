@@ -53,6 +53,7 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     private final ProgramRoadmapService programs;
 
     // Constructor: Spring truyền ProgramRoadmapService vào
+    // [Luồng] Constructor: Spring tự tạo bean ContentRoadmapController và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public ContentRoadmapController(ProgramRoadmapService programs) {
         // Gán service lộ trình
         this.programs = programs;
@@ -65,38 +66,38 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     // ===== DANH SÁCH PHIÊN BẢN LỘ TRÌNH =====
     // URL: GET /content/roadmap
     // Trả về view content/roadmap/list.html
-    @GetMapping
+    @GetMapping // ← gọi từ: templates/admin/vocabulary.html dòng 162, templates/content/dashboard.html dòng 143, templates/content/dashboard.html dòng 882, templates/content/grammar.html dòng 253 … (+4)
     public String list(HttpSession session, HttpServletRequest request, Model model) { // hàm list: danh sách (trả String)
         // Lấy người dùng có quyền xem (hàm viewer() bên dưới)
-        UserDTO user = viewer(session);
+        UserDTO user = viewer(session); // → ContentRoadmapController.viewer() dòng 267
         // Không có quyền -> denied() chuyển về /login (nhớ URL) hoặc /today
-        if (user == null) return denied(session, request);
+        if (user == null) return denied(session, request); // → ContentRoadmapController.denied() dòng 278
         // Gắn thuộc tính chung (người dùng, quyền sửa, tiêu đề) - hàm common() bên dưới
-        common(model, user, "Lộ trình học");
+        common(model, user, "Lộ trình học"); // → ContentRoadmapController.common() dòng 311
         // Gọi ProgramRoadmapService.list(): mọi phiên bản lộ trình
-        model.addAttribute("versions", programs.list());
+        model.addAttribute("versions", programs.list()); // → ProgramRoadmapService.list() dòng 37
         // Gọi ProgramRoadmapService.published(): phiên bản đang phát hành (học viên đang học theo)
-        model.addAttribute("published", programs.published());
+        model.addAttribute("published", programs.published()); // → ProgramRoadmapService.published() dòng 43
         // Gọi ProgramRoadmapService.openCopy(): bản nháp đang mở (nếu có) để nhắc sửa tiếp thay vì tạo mới
-        model.addAttribute("openCopy", programs.openCopy());
+        model.addAttribute("openCopy", programs.openCopy()); // → ProgramRoadmapService.openCopy() dòng 49
         // Gọi ProgramRoadmapService.itemCounts(): số dạng câu trong mỗi phiên bản
-        model.addAttribute("itemCounts", programs.itemCounts());
+        model.addAttribute("itemCounts", programs.itemCounts()); // → ProgramRoadmapService.itemCounts() dòng 56
         // Trả về template src/main/resources/templates/content/roadmap/list.html
-        return "content/roadmap/list";
+        return "content/roadmap/list"; // → templates/content/roadmap/list.html
     }
 
     // ===== TẠO BẢN NHÁP MỚI =====
     // URL: POST /content/roadmap (nút "Tạo bản nháp" ở list.html)
-    @PostMapping
+    @PostMapping // ← gọi từ: templates/content/roadmap/editor.html dòng 53, templates/content/roadmap/list.html dòng 40
     public String createDraft(HttpSession session, RedirectAttributes ra) { // hàm createDraft: tạo Draft (trả String)
         // mutate() kiểm tra quyền Content Manager rồi chạy thao tác; lỗi thì quay về /content/roadmap
-        return mutate(session, ra, "/content/roadmap", actor -> {
+        return mutate(session, ra, "/content/roadmap", actor -> { // → ContentRoadmapController.mutate() dòng 331
             // Gọi ProgramRoadmapService.createDraft(): sao chép bản đang phát hành thành bản nháp mới
-            ProgramVersion draft = programs.createDraft(actor);
+            ProgramVersion draft = programs.createDraft(actor); // → ProgramRoadmapService.createDraft() dòng 136
             // Thông báo thành công kèm mã phiên bản
             ra.addFlashAttribute("flashOk", "Đã tạo bản nháp " + draft.getVersionCode() + ". Học viên vẫn học theo bản đang phát hành.");
             // Mở trang soạn của bản nháp vừa tạo (editor() bên dưới)
-            return "redirect:/content/roadmap/" + draft.getId();
+            return "redirect:/content/roadmap/" + draft.getId(); // → ContentRoadmapController.list() dòng 70
         });
     }
 
@@ -104,29 +105,29 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     // URL: GET /content/roadmap/{id}?days=90&perDay=0&track=TOPIK_I
     // days / perDay / track là tham số cho phần "xem trước lịch mẫu"
     // Trả về view content/roadmap/editor.html
-    @GetMapping("/{id}")
+    @GetMapping("/{id}") // ← gọi từ: templates/content/roadmap/editor.html dòng 213, templates/content/roadmap/list.html dòng 47, templates/content/roadmap/list.html dòng 70
     public String editor(@PathVariable Long id, // hàm editor: editor (trả String)
                          @RequestParam(defaultValue = "90") int days, // days = tham số query / form (mặc định 90)
                          @RequestParam(defaultValue = "0") int perDay, // perDay = tham số query / form (mặc định 0)
                          @RequestParam(defaultValue = "TOPIK_I") String track, // track = tham số query / form (mặc định TOPIK_I)
                          HttpSession session, HttpServletRequest request, Model model) { // session = phiên đăng nhập (session); request = request HTTP; model = dữ liệu đưa sang view
         // Lấy người dùng có quyền xem
-        UserDTO user = viewer(session);
+        UserDTO user = viewer(session); // → ContentRoadmapController.viewer() dòng 267
         // Không có quyền -> chuyển hướng
-        if (user == null) return denied(session, request);
+        if (user == null) return denied(session, request); // → ContentRoadmapController.denied() dòng 278
         // Phiên bản lộ trình đang mở
         ProgramVersion program;
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi ProgramRoadmapService.get(): nạp phiên bản theo id
-            program = programs.get(id);
+            program = programs.get(id); // → ProgramRoadmapService.get() dòng 66
         } catch (ExamDomainException e) { // nếu gặp lỗi ExamDomainException
             // Không tìm thấy -> quay về danh sách
-            return "redirect:/content/roadmap";
+            return "redirect:/content/roadmap"; // → ContentRoadmapController.list() dòng 70
         }
         // Gắn thuộc tính chung, tiêu đề có mã phiên bản
-        common(model, user, "Lộ trình " + program.getVersionCode());
+        common(model, user, "Lộ trình " + program.getVersionCode()); // → ContentRoadmapController.common() dòng 311
         // Gọi ProgramRoadmapService.itemsOf(): các dạng câu trong phiên bản, theo thứ tự
-        List<ProgramVersionItem> rows = programs.itemsOf(id);
+        List<ProgramVersionItem> rows = programs.itemsOf(id); // → ProgramRoadmapService.itemsOf() dòng 72
         // Danh sách cột (mỗi track 1 cột)
         List<TrackColumn> columns = new ArrayList<>();
         // Duyệt từng track: TOPIK_I, TOPIK_II
@@ -134,7 +135,7 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
             // Các dạng thuộc track này (dựa vào track của khuôn dạng câu)
             List<ProgramVersionItem> inTrack = rows.stream().filter(i -> i.getTemplate().getTrack() == value).toList();
             // Tạo cột: dạng đã xếp + ProgramRoadmapService.addable() = khuôn còn có thể thêm vào track này
-            columns.add(new TrackColumn(value, inTrack, programs.addable(value, rows)));
+            columns.add(new TrackColumn(value, inTrack, programs.addable(value, rows))); // → ProgramRoadmapService.addable() dòng 79
         }
         // Phiên bản lộ trình cho template
         model.addAttribute("program", program);
@@ -152,25 +153,25 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
         model.addAttribute("perDay", perDay);
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi ProgramRoadmapService.preview(): dựng lịch mẫu (RoadmapSketch) cho track và số ngày đã chọn
-            RoadmapSketch.Result preview = programs.preview(program, previewTrack, days);
+            RoadmapSketch.Result preview = programs.preview(program, previewTrack, days); // → ProgramRoadmapService.preview() dòng 95
             // Kết quả lịch mẫu (tổng số buổi, số buổi ôn tuần, mini test...)
             model.addAttribute("preview", preview);
             // Chỉ hiện 21 ngày đầu (3 tuần) trên bảng xem trước
             model.addAttribute("previewDays", preview.days().stream().limit(21).toList());
             // Gọi RoadmapSketch.incomplete(): các dạng chưa có chỗ hoặc chưa đủ số lần học
-            model.addAttribute("shortfalls", RoadmapSketch.incomplete(preview, program.getSessionsPerType()));
+            model.addAttribute("shortfalls", RoadmapSketch.incomplete(preview, program.getSessionsPerType())); // → RoadmapSketch.incomplete() dòng 107
         } catch (ExamDomainException e) { // nếu gặp lỗi ExamDomainException
             // Không dựng được lịch (vd số ngày quá ít) -> hiện thông báo lỗi ở khu xem trước
             model.addAttribute("previewError", e.getMessage());
         }
         // Trả về template src/main/resources/templates/content/roadmap/editor.html
-        return "content/roadmap/editor";
+        return "content/roadmap/editor"; // → templates/content/roadmap/editor.html
     }
 
     // ===== LƯU QUY TẮC LỘ TRÌNH =====
     // URL: POST /content/roadmap/{id}/settings (form "Quy tắc" ở editor.html)
     // Dữ liệu: ghi chú, các mốc ôn lại, tỉ lệ chia giai đoạn, số buổi mỗi dạng, số câu mỗi buổi
-    @PostMapping("/{id}/settings")
+    @PostMapping("/{id}/settings") // ← gọi từ: templates/content/roadmap/editor.html dòng 63
     public String saveSettings(@PathVariable Long id, // hàm saveSettings: lưu Settings (trả String)
                                @RequestParam(required = false) String note, // note = tham số query / form (không bắt buộc)
                                @RequestParam String reviewOffsets, // reviewOffsets = tham số query / form
@@ -179,92 +180,93 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
                                @RequestParam int questions, // questions = tham số query / form
                                HttpSession session, RedirectAttributes ra) { // session = phiên đăng nhập (session); ra = thông báo flash qua redirect
         // mutate() kiểm tra quyền rồi chạy; lỗi thì quay về trang soạn
-        return mutate(session, ra, "/content/roadmap/" + id, actor -> {
+        return mutate(session, ra, "/content/roadmap/" + id, actor -> { // → ContentRoadmapController.mutate() dòng 331
             // Gọi ProgramRoadmapService.saveSettings(): kiểm tra giá trị hợp lệ (ProgramRules) rồi lưu vào phiên bản
-            programs.saveSettings(id, note, reviewOffsets, phaseSplit, sessions, questions, actor);
+            programs.saveSettings(id, note, reviewOffsets, phaseSplit, sessions, questions, actor); // → ProgramRoadmapService.saveSettings() dòng 158
             // Thông báo thành công
             ra.addFlashAttribute("flashOk", "Đã lưu quy tắc lộ trình.");
             // Quay lại trang soạn
-            return "redirect:/content/roadmap/" + id;
+            return "redirect:/content/roadmap/" + id; // → ContentRoadmapController.list() dòng 70
         });
     }
 
     // ===== ĐỔI THỨ TỰ 1 DẠNG (LÊN/XUỐNG) =====
     // URL: POST /content/roadmap/{id}/items/{itemId}/move?dir=up|down (nút mũi tên ở editor.html)
-    @PostMapping("/{id}/items/{itemId}/move")
+    @PostMapping("/{id}/items/{itemId}/move") // ← gọi từ: templates/content/roadmap/editor.html dòng 131, templates/content/roadmap/editor.html dòng 144
     public String move(@PathVariable Long id, @PathVariable Long itemId, @RequestParam String dir, // hàm move: move (trả String)
                        @RequestParam(required = false) String track, // track = tham số query / form (không bắt buộc)
                        @RequestParam(required = false) Integer days, // days = tham số query / form (không bắt buộc)
                        @RequestParam(required = false) Integer perDay, // perDay = tham số query / form (không bắt buộc)
                        HttpSession session, RedirectAttributes ra) { // session = phiên đăng nhập (session); ra = thông báo flash qua redirect
         // mutate() kiểm tra quyền; nơi quay lại giữ nguyên bộ lọc xem trước (editorPath)
-        return mutate(session, ra, editorPath(id, track, days, perDay), actor -> {
+        return mutate(session, ra, editorPath(id, track, days, perDay), actor -> { // → ContentRoadmapController.mutate() dòng 331 → ContentRoadmapController.editorPath() dòng 298
             // Gọi ProgramRoadmapService.move(): "up" = -1 (lên 1 bậc), còn lại = +1 (xuống 1 bậc)
-            programs.move(id, itemId, "up".equals(dir) ? -1 : 1, actor);
+            programs.move(id, itemId, "up".equals(dir) ? -1 : 1, actor); // → ProgramRoadmapService.move() dòng 176
             // Quay lại trang soạn với bộ lọc cũ
-            return "redirect:" + editorPath(id, track, days, perDay);
+            return "redirect:" + editorPath(id, track, days, perDay); // → ContentRoadmapController.editorPath() dòng 298
         });
     }
 
     // ===== GỠ 1 DẠNG KHỎI LỘ TRÌNH =====
     // URL: POST /content/roadmap/{id}/items/{itemId}/remove (nút "Gỡ" ở editor.html)
-    @PostMapping("/{id}/items/{itemId}/remove")
+    @PostMapping("/{id}/items/{itemId}/remove") // ← gọi từ: templates/content/roadmap/editor.html dòng 157
     public String remove(@PathVariable Long id, @PathVariable Long itemId, // hàm remove: gỡ (trả String)
                          @RequestParam(required = false) String track, // track = tham số query / form (không bắt buộc)
                          @RequestParam(required = false) Integer days, // days = tham số query / form (không bắt buộc)
                          @RequestParam(required = false) Integer perDay, // perDay = tham số query / form (không bắt buộc)
                          HttpSession session, RedirectAttributes ra) { // session = phiên đăng nhập (session); ra = thông báo flash qua redirect
         // mutate() kiểm tra quyền
-        return mutate(session, ra, editorPath(id, track, days, perDay), actor -> {
+        return mutate(session, ra, editorPath(id, track, days, perDay), actor -> { // → ContentRoadmapController.mutate() dòng 331 → ContentRoadmapController.editorPath() dòng 298
             // Gọi ProgramRoadmapService.remove(): xóa dạng khỏi bản nháp và đánh lại thứ tự
-            programs.remove(id, itemId, actor);
+            programs.remove(id, itemId, actor); // → ProgramRoadmapService.remove() dòng 199
             // Thông báo thành công
             ra.addFlashAttribute("flashOk", "Đã gỡ dạng khỏi lộ trình.");
             // Quay lại trang soạn với bộ lọc cũ
-            return "redirect:" + editorPath(id, track, days, perDay);
+            return "redirect:" + editorPath(id, track, days, perDay); // → ContentRoadmapController.editorPath() dòng 298
         });
     }
 
     // ===== THÊM 1 DẠNG VÀO LỘ TRÌNH =====
     // URL: POST /content/roadmap/{id}/items (chọn khuôn ở ô "Thêm dạng" rồi bấm thêm)
-    @PostMapping("/{id}/items")
+    @PostMapping("/{id}/items") // ← gọi từ: templates/content/roadmap/editor.html dòng 172
     public String add(@PathVariable Long id, @RequestParam Long templateId, // hàm add: thêm (trả String)
                       @RequestParam(required = false) String track, // track = tham số query / form (không bắt buộc)
                       @RequestParam(required = false) Integer days, // days = tham số query / form (không bắt buộc)
                       @RequestParam(required = false) Integer perDay, // perDay = tham số query / form (không bắt buộc)
                       HttpSession session, RedirectAttributes ra) { // session = phiên đăng nhập (session); ra = thông báo flash qua redirect
         // mutate() kiểm tra quyền
-        return mutate(session, ra, editorPath(id, track, days, perDay), actor -> {
+        return mutate(session, ra, editorPath(id, track, days, perDay), actor -> { // → ContentRoadmapController.mutate() dòng 331 → ContentRoadmapController.editorPath() dòng 298
             // Gọi ProgramRoadmapService.add(): thêm khuôn templateId vào cuối lộ trình của track tương ứng
-            programs.add(id, templateId, actor);
+            programs.add(id, templateId, actor); // → ProgramRoadmapService.add() dòng 210
             // Thông báo thành công
             ra.addFlashAttribute("flashOk", "Đã thêm dạng vào cuối lộ trình của track đó.");
             // Quay lại trang soạn với bộ lọc cũ
-            return "redirect:" + editorPath(id, track, days, perDay);
+            return "redirect:" + editorPath(id, track, days, perDay); // → ContentRoadmapController.editorPath() dòng 298
         });
     }
 
     // ===== KÍCH HOẠT PHÁT HÀNH LỘ TRÌNH =====
     // URL: POST /content/roadmap/{id}/publish (nút "Kích hoạt" ở editor.html)
-    @PostMapping("/{id}/publish")
+    @PostMapping("/{id}/publish") // ← gọi từ: templates/content/roadmap/editor.html dòng 201
     public String publish(@PathVariable Long id, HttpSession session, RedirectAttributes ra) { // hàm publish: publish (trả String)
         // mutate() kiểm tra quyền
-        return mutate(session, ra, "/content/roadmap/" + id, actor -> {
+        return mutate(session, ra, "/content/roadmap/" + id, actor -> { // → ContentRoadmapController.mutate() dòng 331
             // Gọi ProgramRoadmapService.activateDirectly(): bản nháp thành bản phát hành, bản cũ chuyển lưu trữ
             // (không qua Admin duyệt)
-            programs.activateDirectly(id, actor);
+            programs.activateDirectly(id, actor); // → ProgramRoadmapService.activateDirectly() dòng 242
             // Thông báo thành công
             ra.addFlashAttribute("flashOk", "Đã kích hoạt lộ trình mới thành công.");
             // Quay lại trang soạn
-            return "redirect:/content/roadmap/" + id;
+            return "redirect:/content/roadmap/" + id; // → ContentRoadmapController.list() dòng 70
         });
     }
 
     // Hàm phụ: trả người dùng nếu là Content Manager hoặc Admin, ngược lại null
     // (Admin đã bị RoleSecurityInterceptor chặn khỏi /content trước khi tới đây)
+    // [Luồng] Gọi từ: ContentRoadmapController.list() dòng 72, ContentRoadmapController.editor() dòng 115
     private static UserDTO viewer(HttpSession session) {
         // Lấy người dùng từ session
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> null
         if (user == null) return null;
         // So vai trò với hằng trong Actor
@@ -272,9 +274,10 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     }
 
     // Hàm phụ: nơi chuyển hướng khi không có quyền
+    // [Luồng] Gọi từ: ContentRoadmapController.list() dòng 74, ContentRoadmapController.editor() dòng 117
     private static String denied(HttpSession session, HttpServletRequest request) {
         // Chưa đăng nhập: nhớ URL hiện tại để AuthController quay lại sau khi đăng nhập
-        if (AuthHelper.getLoggedInUser(session) == null) {
+        if (AuthHelper.getLoggedInUser(session) == null) { // → AuthHelper.getLoggedInUser() dòng 16
             // Đường dẫn đang mở
             String path = request.getRequestURI();
             // Chuỗi tham số query (nếu có)
@@ -291,6 +294,7 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     }
 
     // Hàm phụ: tạo đường dẫn trang soạn giữ nguyên bộ lọc lịch mẫu, để sau khi sắp xếp trang không về giá trị mặc định
+    // [Luồng] Gọi từ: ContentRoadmapController.move() dòng 202, 206, ContentRoadmapController.remove() dòng 219, 225, ContentRoadmapController.add() dòng 238, 244
     private static String editorPath(Long id, String track, Integer days, Integer perDay) {
         // Track hợp lệ: TOPIK_II nếu đúng chữ, còn lại TOPIK_I
         String chosen = "TOPIK_II".equalsIgnoreCase(track) ? "TOPIK_II" : "TOPIK_I";
@@ -303,6 +307,7 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     }
 
     // Hàm phụ: gắn các thuộc tính chung của các trang lộ trình
+    // [Luồng] Gọi từ: ContentRoadmapController.list() dòng 76, ContentRoadmapController.editor() dòng 128
     private static void common(Model model, UserDTO user, String title) {
         // Người dùng hiện tại cho thanh bên cổng Content
         model.addAttribute("currentUser", user);
@@ -322,9 +327,10 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
     }
 
     // Hàm phụ dùng chung cho mọi thao tác ghi: kiểm tra quyền, chạy action, bắt lỗi và hiện thông báo
+    // [Luồng] Gọi từ: ContentRoadmapController.createDraft() dòng 94, ContentRoadmapController.saveSettings() dòng 183, ContentRoadmapController.move() dòng 202, ContentRoadmapController.remove() dòng 219, ContentRoadmapController.add() dòng 238, ContentRoadmapController.publish() dòng 253
     private String mutate(HttpSession session, RedirectAttributes ra, String fallback, Action action) {
         // Lấy người dùng đăng nhập
-        UserDTO user = AuthHelper.getLoggedInUser(session);
+        UserDTO user = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Chưa đăng nhập -> trang đăng nhập
         if (user == null) return "redirect:/login";
         // Không phải Content Manager -> không được ghi
@@ -336,7 +342,7 @@ public class ContentRoadmapController { // khai báo class ContentRoadmapControl
         }
         try { // bắt lỗi cho khối lệnh bên dưới
             // Tạo Actor từ người dùng (Actor.of) và chạy thao tác; trả về chuỗi redirect do thao tác quyết định
-            return action.run(Actor.of(user));
+            return action.run(Actor.of(user)); // → ContentRoadmapController.Action.run() dòng 326 → Actor.of() dòng 20
         } catch (ExamDomainException e) { // nếu gặp lỗi ExamDomainException
             // Lỗi nghiệp vụ -> hiện thông báo tiếng Việt từ service
             ra.addFlashAttribute("flashError", e.getMessage());

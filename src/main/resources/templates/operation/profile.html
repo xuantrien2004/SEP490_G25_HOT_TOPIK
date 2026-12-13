@@ -1,5 +1,14 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/operation/profile.html =====
+  Trang này được render khi trình duyệt gọi: OperationPortalController.operationProfile() dòng 793 [GET /operation/profile] → controller trả về view "operation/profile" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← OperationPortalController.operationProfile() dòng 804 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - pageTitle ← OperationPortalController.operationProfile() dòng 806 gán = "Hồ sơ Quản lý Vận hành (Operation) · HOT TOPIK" (Tiêu đề tab)
+  - recentLogs ← OperationPortalController.operationProfile() dòng 808 gán = AdminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER") (8 dòng nhật ký mới nhất của vai trò ROLE_OPERATION_MANAGER)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <div style="min-height: 100vh; background: #F4F3EF; font-family: var(--font-body); color: var(--ssak-text-main); display: flex;">
@@ -9,6 +18,7 @@
         
         <!-- Sidebar Brand / Logo -->
         <div style="padding: 24px 24px 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /operation → OperationPortalController.dashboard() dòng 75 */-->
             <a th:href="@{/operation}" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF;">
                 <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 21V11" stroke="#6CC49F" stroke-width="2.5" stroke-linecap="round"/>
@@ -26,11 +36,17 @@
         </div>
 
         <!-- User Profile Card (Active Style) -->
+        <!--/* [Luồng] liên kết: GET /operation/profile → OperationPortalController.operationProfile() dòng 793 */-->
         <a th:href="@{/operation/profile}" style="padding: 14px 20px; margin: 12px 14px; background: rgba(47, 95, 125, 0.45); border-radius: 16px; border: 1.5px solid #7FD5EA; display: flex; align-items: center; gap: 12px; text-decoration: none;">
             <div style="width: 44px; height: 44px; border-radius: 22px; background: #2F5F7D; color: #FFFFFF; font-family: var(--font-heading); font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                <!--/* [Luồng] th:src src: currentUser.avatar ← Model "currentUser" do OperationPortalController.operationProfile() dòng 804 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 | currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 */-->
+                <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 */-->
+                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở OperationPortalController.updateOperationProfile() dòng 859 */-->
+                <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 */-->
                 <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span id="sidebarAvatarChar" class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">T</span>
             </div>
             <div style="display: flex; flex-direction: column; overflow: hidden; min-width: 0; flex-grow: 1;">
+                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở OperationPortalController.updateOperationProfile() dòng 859 */-->
                 <span id="sidebarFullName" style="font-weight: 800; font-size: 14px; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" th:text="${currentUser.fullName}">Trần Quốc Tuấn</span>
                 <span style="font-size: 11px; color: #7FD5EA; font-weight: 700;">Hồ sơ Vận hành (Đang mở)</span>
             </div>
@@ -41,10 +57,12 @@
 
         <!-- Sidebar Bottom Footer -->
         <div style="padding: 16px 14px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
+            <!--/* [Luồng] liên kết: GET /operation → OperationPortalController.dashboard() dòng 75 */-->
             <a th:href="@{/operation}" class="sidebar-bottom-link">
                 <span>💼</span>
                 <span>Về Cổng Vận hành</span>
             </a>
+            <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
             <a th:href="@{/logout}" class="sidebar-bottom-link logout">
                 <span>🚪</span>
                 <span>Đăng xuất hệ thống</span>
@@ -70,9 +88,11 @@
             </div>
 
             <div style="display: flex; align-items: center; gap: 12px;">
+                <!--/* [Luồng] liên kết: GET /operation → OperationPortalController.dashboard() dòng 75 */-->
                 <a th:href="@{/operation}" class="btn-ssak-light" style="height: 38px; padding: 0 16px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
                     ← Về Cổng Vận hành
                 </a>
+                <!--/* [Luồng] liên kết: GET /logout → AuthController.logout() dòng 451 */-->
                 <a th:href="@{/logout}" class="btn-ssak-outline" style="height: 38px; padding: 0 14px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; color: #CF1322; border-color: #FFA39E;">
                     🚪 Đăng xuất
                 </a>
@@ -90,14 +110,20 @@
                 <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
                     <div style="display: flex; align-items: center; gap: 20px;">
                         <div id="profileAvatarDisplay" style="width: 84px; height: 84px; border-radius: 42px; background: #2F5F7D; color: #FFFFFF; font-family: var(--font-heading); font-size: 36px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(47, 95, 125, 0.3); overflow: hidden; position: relative;">
+                            <!--/* [Luồng] th:src src: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 */-->
+                            <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 */-->
+                            <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở OperationPortalController.updateOperationProfile() dòng 859 */-->
+                            <!--/* [Luồng] th:style style theo: currentUser.avatar ← Model "currentUser" (xem đầu file) — avatar được gán ở OperationPortalController.updateOperationProfile() dòng 865, OperationPortalController.clearOperationField() dòng 940 */-->
                             <img class="profile-avatar-img" alt="" th:src="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/') ? currentUser.avatar : null}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'width: 100%; height: 100%; object-fit: cover; border-radius: inherit;' : 'display: none; width: 100%; height: 100%; object-fit: cover; border-radius: inherit;'"><span id="profileAvatarChar" class="profile-avatar-char" th:text="${#strings.substring(currentUser.fullName, 0, 1)}" th:style="${currentUser.avatar != null and #strings.startsWith(currentUser.avatar, '/api/user/avatar/')} ? 'display: none;' : null">T</span>
                         </div>
                         <div>
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <!--/* [Luồng] th:text hiển thị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở OperationPortalController.updateOperationProfile() dòng 859 */-->
                                 <h3 id="displayFullName" style="margin: 0; font-family: var(--font-heading); font-size: 22px; font-weight: 800; color: #24363D;" th:text="${currentUser.fullName}">Trần Quốc Tuấn</h3>
                                 <span class="ssak-badge badge-mint" style="font-size: 12px; padding: 3px 10px;">🟢 Đang trực ca</span>
                                 <span class="ssak-badge badge-sky" style="font-size: 12px; padding: 3px 10px;">💼 Quản lý Vận hành</span>
                             </div>
+                            <!--/* [Luồng] th:text hiển thị: currentUser.email ← Model "currentUser" (xem đầu file) — email được gán ở UserService.createStaffUser() dòng 441 */-->
                             <div style="font-size: 14px; color: var(--ssak-text-muted); margin-top: 4px;" th:text="${currentUser.email}">operation@hottopik.com</div>
                             <div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
                                 <span class="ssak-badge badge-honey" style="font-size: 11px;">Nhiệm vụ: Học viên & Gói VIP</span>
@@ -120,10 +146,12 @@
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding-top: 16px; border-top: 1px solid var(--ssak-border);">
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Mã tài khoản</div>
+                        <!--/* [Luồng] th:text hiển thị: currentUser.id ← Model "currentUser" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                         <div style="font-size: 15px; font-weight: 800; color: #24363D; margin-top: 4px;" th:text="${'#UID-' + currentUser.id}">#UID-3</div>
                     </div>
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
                         <div style="font-size: 11px; color: var(--ssak-text-muted); font-weight: 800; text-transform: uppercase;">Số điện thoại</div>
+                        <!--/* [Luồng] th:text hiển thị: currentUser.phone ← Model "currentUser" (xem đầu file) — phone được gán ở OperationPortalController.updateOperationProfile() dòng 863, OperationPortalController.clearOperationField() dòng 925 | currentUser.phone.isEmpty ← Model "currentUser" (xem đầu file) — phone được gán ở OperationPortalController.updateOperationProfile() dòng 863, OperationPortalController.clearOperationField() dòng 925 */-->
                         <div id="displayPhone" style="font-size: 15px; font-weight: 800; color: #2E7D67; margin-top: 4px;" th:text="${currentUser.phone != null && !currentUser.phone.isEmpty() ? currentUser.phone : 'Chưa thiết lập'}">0934567890</div>
                     </div>
                     <div style="padding: 14px 18px; background: #F8FAFC; border-radius: 14px; border: 1px solid var(--ssak-border);">
@@ -153,6 +181,7 @@
                         <form id="formOperationProfile" onsubmit="handleUpdateOperationProfile(event)" style="display: flex; flex-direction: column; gap: 16px;">
                             <div>
                                 <label class="form-label" style="font-size: 13px; font-weight: 700;">Họ và tên hiển thị <span style="color:red">*</span></label>
+                                <!--/* [Luồng] th:value giá trị: currentUser.fullName ← Model "currentUser" (xem đầu file) — fullName được gán ở OperationPortalController.updateOperationProfile() dòng 859 */-->
                                 <input type="text" id="opFullName" class="form-control ssak-input" th:value="${currentUser.fullName}" required minlength="2" maxlength="40" placeholder="VD: Trần Quốc Tuấn" />
                             </div>
 
@@ -162,17 +191,20 @@
                                         <label class="form-label" style="font-size: 13px; font-weight: 700; margin: 0;">Số điện thoại</label>
                                         <button type="button" class="btn-link" style="border: 0; background: transparent; color: #CF1322; font-size: 11px; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 0;" onclick="clearPhone()">Xóa số điện thoại</button>
                                     </div>
+                                    <!--/* [Luồng] th:value giá trị: currentUser.phone ← Model "currentUser" (xem đầu file) — phone được gán ở OperationPortalController.updateOperationProfile() dòng 863, OperationPortalController.clearOperationField() dòng 925 */-->
                                     <input type="text" id="opPhone" class="form-control ssak-input" th:value="${currentUser.phone}" placeholder="VD: 0934567890" />
                                 </div>
                             </div>
 
                             <div>
                                 <label class="form-label" style="font-size: 13px; font-weight: 700;">Phân ban / Chuyên trách chính</label>
+                                <!--/* [Luồng] th:value giá trị: currentUser.specialty ← Model "currentUser" (xem đầu file) — specialty được gán ở OperationPortalController.updateOperationProfile() dòng 869 */-->
                                 <input type="text" id="opSpecialty" class="form-control ssak-input" th:value="${currentUser.specialty}" placeholder="VD: Vận hành học viên, Gói VIP, Xử lý giao dịch & Khiếu nại" />
                             </div>
 
                             <div>
                                 <label class="form-label" style="font-size: 13px; font-weight: 700;">Ghi chú công tác / Giới thiệu</label>
+                                <!--/* [Luồng] th:text hiển thị: currentUser.bio ← Model "currentUser" (xem đầu file) — bio được gán ở OperationPortalController.updateOperationProfile() dòng 867 */-->
                                 <textarea id="opBio" class="form-control ssak-input" rows="2" style="resize: vertical;" placeholder="Ghi chú về phân ca hoặc nhiệm vụ" th:text="${currentUser.bio}"></textarea>
                             </div>
 
@@ -276,14 +308,19 @@
                         </h4>
                         
                         <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <!--/* [Luồng] th:each lặp qua: recentLogs ← Model "recentLogs" do OperationPortalController.operationProfile() dòng 808 gán = AdminSystemService.getAuditLogsForRole("ROLE_OPERATION_MANAGER") (8 dòng nhật ký mới nhất của vai trò ROLE_OPERATION_MANAGER) */-->
                             <div th:each="log : ${recentLogs}" style="padding: 10px 12px; background: #F8FAFC; border-radius: 10px; border: 1px solid var(--ssak-border); display: flex; flex-direction: column; gap: 3px;">
                                 <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <!--/* [Luồng] th:text hiển thị: log.action ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) */-->
                                     <span class="ssak-badge badge-sky" style="font-size: 10.5px; padding: 1px 7px;" th:text="${log.action}">OPERATION</span>
+                                    <!--/* [Luồng] th:text hiển thị: log.timestamp ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) */-->
                                     <span style="font-size: 11px; color: var(--ssak-text-muted);" th:text="${log.timestamp}">2026-10-22 19:00</span>
                                 </div>
+                                <!--/* [Luồng] th:text hiển thị: log.details ← phần tử của ${recentLogs} (th:each) (recentLogs ← Model, xem đầu file) — details được gán ở QuestionReportService.createReport() dòng 90 */-->
                                 <div style="font-size: 12.5px; font-weight: 700; color: #24363D;" th:text="${log.details}">Chi tiết thao tác</div>
                             </div>
 
+                            <!--/* [Luồng] th:if chỉ hiện khi: recentLogs ← Model "recentLogs" (xem đầu file) */-->
                             <div th:if="${#lists.isEmpty(recentLogs)}" style="padding: 20px; text-align: center; color: var(--ssak-text-muted); font-size: 13px;">
                                 Chưa có thao tác vận hành nào trong phiên gần đây
                             </div>
@@ -328,6 +365,7 @@ function handleUpdateOperationProfile(e) {
     const specialty = document.getElementById('opSpecialty').value.trim();
     const bio = document.getElementById('opBio').value.trim();
 
+    // [Luồng] gọi AJAX POST /operation/profile/update → OperationPortalController.updateOperationProfile() dòng 819
     fetch('/operation/profile/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -354,6 +392,7 @@ function handleUpdateOperationProfile(e) {
 
 function clearPhone() {
     if (!confirm('Bạn có chắc muốn xóa số điện thoại khỏi hồ sơ vận hành?')) return;
+    // [Luồng] gọi AJAX POST /operation/profile/clear-field → OperationPortalController.clearOperationField() dòng 907
     fetch('/operation/profile/clear-field?field=phone', { method: 'POST' })
     .then(r => r.json())
     .then(res => {
@@ -383,6 +422,7 @@ function uploadStaffAvatar(input) {
     if (file.size > 2 * 1024 * 1024) { input.value = ''; notify('Ảnh vượt quá 2 MB. Vui lòng chọn lại.', false); return; }
     const formData = new FormData();
     formData.append('file', file);
+    // [Luồng] gọi AJAX POST /api/user/avatar → LearnerController.handleUploadAvatar() dòng 343
     fetch('/api/user/avatar', { method: 'POST', body: formData })
     .then(r => r.json())
     .then(res => { input.value = ''; if (res.success) showStaffAvatar(res.avatar); notify(res.message, res.success); })
@@ -391,6 +431,7 @@ function uploadStaffAvatar(input) {
 
 function resetAvatar() {
     if (!confirm('Bạn có muốn khôi phục ảnh đại diện mặc định?')) return;
+    // [Luồng] gọi AJAX POST /operation/profile/clear-field → OperationPortalController.clearOperationField() dòng 907
     fetch('/operation/profile/clear-field?field=avatar', { method: 'POST' })
     .then(r => r.json())
     .then(res => {
@@ -414,6 +455,7 @@ function handleChangeOperationPassword(e) {
         return;
     }
 
+    // [Luồng] gọi AJAX POST /operation/profile/change-password → OperationPortalController.changeOperationPassword() dòng 963
     fetch('/operation/profile/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

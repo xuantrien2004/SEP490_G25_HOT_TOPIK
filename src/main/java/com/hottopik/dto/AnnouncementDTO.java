@@ -25,7 +25,7 @@ public class AnnouncementDTO implements Serializable { // class DTO
         this.title = title; // gán title
         this.content = content; // gán content
         this.targetAudience = targetAudience; // gán targetAudience
-        this.targetAudienceLabel = parseAudienceLabel(targetAudience); // tính nhãn đối tượng
+        this.targetAudienceLabel = parseAudienceLabel(targetAudience); // tính nhãn đối tượng → AnnouncementDTO.parseAudienceLabel() dòng 48
         this.authorName = authorName; // gán authorName
         this.sentAt = sentAt; // gán sentAt
     }
@@ -36,7 +36,7 @@ public class AnnouncementDTO implements Serializable { // class DTO
         this.title = title; // gán title
         this.content = content; // gán content
         this.targetAudience = targetAudience; // gán targetAudience
-        this.targetAudienceLabel = parseAudienceLabel(targetAudience); // tính nhãn đối tượng
+        this.targetAudienceLabel = parseAudienceLabel(targetAudience); // tính nhãn đối tượng → AnnouncementDTO.parseAudienceLabel() dòng 48
         this.targetUserId = targetUserId; // gán targetUserId
         this.targetUserName = targetUserName; // gán targetUserName
         this.authorName = authorName; // gán authorName
@@ -71,11 +71,11 @@ public class AnnouncementDTO implements Serializable { // class DTO
     public String getTargetAudience() { return targetAudience; } // getter targetAudience
     public void setTargetAudience(String targetAudience) { // setter targetAudience
         this.targetAudience = targetAudience; // gán targetAudience
-        this.targetAudienceLabel = parseAudienceLabel(targetAudience); // tính lại nhãn khi đổi đối tượng
+        this.targetAudienceLabel = parseAudienceLabel(targetAudience); // tính lại nhãn khi đổi đối tượng → AnnouncementDTO.parseAudienceLabel() dòng 48
     }
 
     public String getTargetAudienceLabel() { // getter targetAudienceLabel
-        if (targetAudienceLabel == null) targetAudienceLabel = parseAudienceLabel(targetAudience); // chưa có nhãn thì tính
+        if (targetAudienceLabel == null) targetAudienceLabel = parseAudienceLabel(targetAudience); // chưa có nhãn thì tính → AnnouncementDTO.parseAudienceLabel() dòng 48
         return targetAudienceLabel; // trả targetAudienceLabel
     }
     public void setTargetAudienceLabel(String targetAudienceLabel) { this.targetAudienceLabel = targetAudienceLabel; } // setter targetAudienceLabel

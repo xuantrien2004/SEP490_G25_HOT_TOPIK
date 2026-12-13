@@ -14,7 +14,7 @@
     }
 
     function loadMyReview() {
-        return fetch('/api/feedback/mine', { cache: 'no-store' })
+        return fetch('/api/feedback/mine', { cache: 'no-store' }) // → FeedbackController.myFeedback() dòng 109
             .then(res => res.ok ? res.json() : { exists: false })
             .catch(() => ({ exists: false }))
             .then(data => { mine = data || { exists: false }; labelFeedbackButtons(); return mine; });

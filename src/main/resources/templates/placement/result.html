@@ -1,48 +1,88 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/placement/result.html =====
+  Trang này được render khi trình duyệt gọi: PlacementController.result() dòng 252 [GET /placement/result/{id}, GET /placement/ket-qua/{id}] → controller trả về view "placement/result" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← PlacementController.result() dòng 261 gán = "Kết quả kiểm tra trình độ" (Tiêu đề tab)
+  - result ← PlacementController.result() dòng 263 gán = PlacementService.result(attempt) (Kết quả)
+  - listenPoints ← PlacementController.result() dòng 265 gán = attempt.getListenCorrect() * PlacementRules.POINT (Điểm Nghe = số câu Nghe đúng × điểm mỗi câu)
+  - readPoints ← PlacementController.result() dòng 267 gán = attempt.getReadCorrect() * PlacementRules.POINT (Điểm Đọc = số câu Đọc đúng × điểm mỗi câu)
+  - maxPoints ← PlacementController.result() dòng 269 gán = PlacementRules.MAX_POINTS (Điểm tối đa)
+  - choices ← PlacementController.result() dòng 271 gán = choices(result.level()) (Các thẻ lựa chọn lộ trình (hàm choices bên dưới))
+  - currentUser ← PlacementController.result() dòng 273 gán = AuthHelper.getLoggedInUser(session) (Người dùng hiện tại)
+  - placementError ← PlacementController.result() dòng 278 gán = e.getMessage() (Lỗi -> thông báo)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('placement')}"></div>
 <main class="container py-5" style="max-width: 980px;">
+    <!--/* [Luồng] th:if chỉ hiện khi: placementError ← Model "placementError" do PlacementController.result() dòng 278 gán = e.getMessage() (Lỗi -> thông báo) */-->
+    <!--/* [Luồng] th:text hiển thị: placementError ← Model "placementError" (xem đầu file) */-->
     <div th:if="${placementError}" class="alert alert-warning" th:text="${placementError}"></div>
     <section class="bg-white border rounded-4 p-4 p-md-5 shadow-sm">
         <div class="row g-4">
             <div class="col-md-5">
+                <!--/* [Luồng] th:text hiển thị: result.attempt.points ← Model "result" do PlacementController.result() dòng 263 gán = PlacementService.result(attempt) (Kết quả) | maxPoints ← Model "maxPoints" do PlacementController.result() dòng 269 gán = PlacementRules.MAX_POINTS (Điểm tối đa) */-->
                 <div class="fw-bold" style="font-family: var(--font-heading); font-size: 56px; line-height: 1; color: var(--ssak-primary);"
                      th:text="${result.attempt.points} + '/' + ${maxPoints}">60/200</div>
+                <!--/* [Luồng] th:text hiển thị: result.levelLabel ← Model "result" (xem đầu file) */-->
                 <div class="fs-4 fw-bold mt-2" th:text="${result.levelLabel}">Chưa đạt cấp 1</div>
+                <!--/* [Luồng] th:text hiển thị: listenPoints ← Model "listenPoints" do PlacementController.result() dòng 265 gán = attempt.getListenCorrect() * PlacementRules.POINT (Điểm Nghe = số câu Nghe đúng × điểm mỗi câu) */-->
                 <p class="mb-1 mt-3">Nghe <span th:text="${listenPoints} + '/100'">0/100</span></p>
+                <!--/* [Luồng] th:text hiển thị: readPoints ← Model "readPoints" do PlacementController.result() dòng 267 gán = attempt.getReadCorrect() * PlacementRules.POINT (Điểm Đọc = số câu Đọc đúng × điểm mỗi câu) */-->
                 <p class="mb-1">Đọc <span th:text="${readPoints} + '/100'">0/100</span></p>
+                <!--/* [Luồng] th:text hiển thị: result.attempt.correctCount ← Model "result" (xem đầu file) | result.attempt.total ← Model "result" (xem đầu file) */-->
                 <p class="text-muted mb-3" th:text="'Bạn đúng ' + ${result.attempt.correctCount} + '/' + ${result.attempt.total} + ' câu'">Bạn đúng 6/20 câu</p>
+                <!--/* [Luồng] liên kết: GET /placement/result/{id}/chi-tiet → PlacementController.review() dòng 288 */-->
+                <!--/* [Luồng] th:href href: result.attempt.id ← Model "result" (xem đầu file) */-->
                 <a class="btn btn-outline-success fw-bold rounded-pill px-4"
                    th:href="@{/placement/result/{id}/chi-tiet(id=${result.attempt.id})}">Xem chi tiết bài kiểm tra</a>
             </div>
             <div class="col-md-7">
                 <h2 class="h4 fw-bold mb-3" style="font-family: var(--font-heading);">Gợi ý</h2>
+                <!--/* [Luồng] th:text hiển thị: result.message ← Model "result" (xem đầu file) — message được gán ở HanjaServiceImpl.importExcel() dòng 564, HanjaServiceImpl.previewImportExcel() dòng 730 … */-->
                 <div class="p-3 rounded-3 mb-3" style="background: #FBF0D3;" th:text="${result.message}">Câu gợi ý</div>
+                <!--/* [Luồng] gửi form: GET /placement/muc-tieu → PlacementController.goal() dòng 351 */-->
                 <form method="get" th:action="@{/placement/muc-tieu}" class="d-flex flex-column gap-3">
+                    <!--/* [Luồng] th:value giá trị: result.attempt.id ← Model "result" (xem đầu file) */-->
                     <input type="hidden" name="attempt" th:value="${result.attempt.id}">
+                    <!--/* [Luồng] th:each lặp qua: choices ← Model "choices" do PlacementController.result() dòng 271 gán = choices(result.level()) (Các thẻ lựa chọn lộ trình (hàm choices bên dưới)) */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: choice.suggested ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
                     <div class="track-card d-block p-3 rounded-4 border mb-0"
                          th:each="choice : ${choices}"
                          th:classappend="${choice.suggested} ? 'is-on'">
+                        <!--/* [Luồng] th:style style theo: choice.suggested ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: choice.label ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
                         <span class="badge rounded-pill mb-2"
                               th:style="${choice.suggested} ? 'background: var(--ssak-primary);' : 'background: #5C6E72;'"
                               th:text="${choice.label}">Nên chọn</span>
                         <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
                             <span class="d-flex align-items-center gap-2 fw-bold pb-2">
+                                <!--/* [Luồng] th:value giá trị: choice.track.name ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
+                                <!--/* [Luồng] th:checked tích khi: choice.suggested ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
                                 <input class="form-check-input mt-0" type="radio" name="track"
                                        th:value="${choice.track.name()}" th:checked="${choice.suggested}">
+                                <!--/* [Luồng] th:text hiển thị: choice.track.label ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                                 <span th:text="'Lộ trình ' + ${choice.track.label}">Lộ trình TOPIK I</span>
                             </span>
                             <label class="mb-0" style="min-width: 220px;">
                                 <span class="d-block small fw-bold mb-1">Mục tiêu</span>
+                                <!--/* [Luồng] th:name name: choice.field ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
                                 <select class="form-select level-select" th:name="${choice.field}">
+                                    <!--/* [Luồng] th:each lặp qua: choice.targets ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
+                                    <!--/* [Luồng] th:value giá trị: item.level ← phần tử của ${choice.targets} (th:each) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … */-->
+                                    <!--/* [Luồng] th:selected chọn khi: item.level ← phần tử của ${choice.targets} (th:each) — level được gán ở GrammarDataSeeder.seedAllGroups() dòng 160, GrammarDataSeeder.addGrammarIfNotExists() dòng 229 … | choice.defaultTarget ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
+                                    <!--/* [Luồng] th:text hiển thị: item.option ← phần tử của ${choice.targets} (th:each) */-->
                                     <option th:each="item : ${choice.targets}" th:value="${item.level}"
                                             th:selected="${item.level == choice.defaultTarget}"
                                             th:text="${item.option}">TOPIK 2 · Sơ cấp 2</option>
                                 </select>
                             </label>
                         </div>
+                        <!--/* [Luồng] th:text hiển thị: choice.span ← phần tử của ${choices} (th:each) (choices ← Model, xem đầu file) */-->
                         <small class="d-block text-muted mt-2" th:text="${choice.span}">Cấp 1–2 · sơ cấp</small>
                     </div>
                     <button class="btn-ssak-primary py-3 rounded-pill fw-bold" type="submit">Tiếp tục</button>
@@ -79,6 +119,7 @@
         paintTracks(trackForm);
     }
 </script>
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

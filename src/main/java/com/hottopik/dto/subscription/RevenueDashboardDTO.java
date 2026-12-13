@@ -28,12 +28,12 @@ public record RevenueDashboardDTO( // record bất biến
 
     public record PlanRevenue(String planName, long count, long revenue) { // doanh thu 1 gói: tên, số đơn, doanh thu
         public String getRevenueText() { // getter revenueText
-            return PaymentAmountUtil.format(revenue); // định dạng doanh thu
+            return PaymentAmountUtil.format(revenue); // định dạng doanh thu → PaymentAmountUtil.format() dòng 36
         }
     }
 
     // Hàm phụ cho template: định dạng số tiền
     public String money(long value) { // value = số tiền
-        return PaymentAmountUtil.format(value); // định dạng
+        return PaymentAmountUtil.format(value); // định dạng → PaymentAmountUtil.format() dòng 36
     }
 }

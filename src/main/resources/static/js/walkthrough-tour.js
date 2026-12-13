@@ -121,9 +121,12 @@
         }
     ];
 
-    const STORAGE_KEY_COMPLETED = 'hottopik_walkthrough_completed';
-    const STORAGE_KEY_ACTIVE = 'hottopik_walkthrough_active';
-    const STORAGE_KEY_STEP = 'hottopik_walkthrough_step';
+    // Trạng thái tour lưu RIÊNG cho từng tài khoản (id lấy từ <meta name="ht-user-id"> trong fragments/head.html; khách = "guest").
+    // Trước đây khoá dùng chung cả trình duyệt: ai đó xem/bỏ qua tour một lần thì mọi tài khoản mới trên trình duyệt đó không tự chạy tour nữa.
+    const TOUR_USER = (document.querySelector('meta[name="ht-user-id"]')?.content || '').trim() || 'guest';
+    const STORAGE_KEY_COMPLETED = 'hottopik_walkthrough_completed_' + TOUR_USER;
+    const STORAGE_KEY_ACTIVE = 'hottopik_walkthrough_active_' + TOUR_USER;
+    const STORAGE_KEY_STEP = 'hottopik_walkthrough_step_' + TOUR_USER;
 
     let currentStep = 1;
     let backdropEl = null;
@@ -423,7 +426,7 @@
                 localStorage.setItem(STORAGE_KEY_STEP, '1');
                 localStorage.setItem(STORAGE_KEY_ACTIVE, 'true');
                 renderStation(TOUR_STATIONS[0], false);
-            } else if (path === '/hom-nay' || path === '/') {
+            } else if (path === '/hom-nay' || path === '/' || path === '/lo-trinh') { // /lo-trinh: trang đầu tiên người mới tới sau khi tạo lộ trình
                 localStorage.setItem(STORAGE_KEY_STEP, '1');
                 localStorage.setItem(STORAGE_KEY_ACTIVE, 'true');
                 window.location.href = '/ve-topik?onboarding_step=1';

@@ -5,6 +5,7 @@ package com.hottopik.util; // gói tiện ích
 // Tiền VND lưu dạng Long (không dùng float/double). VNPay yêu cầu vnp_Amount = số tiền VND x 100.
 public final class PaymentAmountUtil { // class tiện ích tĩnh
 
+    // [Luồng] Constructor private: PaymentAmountUtil là lớp tiện ích chỉ có hàm static (gọi thẳng PaymentAmountUtil.tênHàm(...)), không tạo đối tượng
     private PaymentAmountUtil() {} // không cho tạo đối tượng
 
     // ===== VND -> vnp_Amount =====
@@ -31,6 +32,7 @@ public final class PaymentAmountUtil { // class tiện ích tĩnh
 
     // ===== ĐỊNH DẠNG TIỀN HIỂN THỊ =====
     // Định dạng tiền để hiển thị, ví dụ 99.000đ.
+    // [Luồng] Gọi từ: PaymentService.applyResult() dòng 338, 342, PaymentService.markAmountMismatch() dòng 398, 399, PaymentService.toStatus() dòng 507, PaymentTransactionDTO.getAmountText() dòng 36, PaymentTransactionDTO.getPaidAmountText() dòng 40, RevenueDashboardDTO.money() dòng 37 … (+4 nơi khác)
     public static String format(Long vnd) { // vnd = số tiền
         if (vnd == null) return "—"; // null -> "—"
         return String.format("%,d", vnd).replace(',', '.') + "đ"; // phân cách hàng nghìn bằng dấu chấm + "đ"

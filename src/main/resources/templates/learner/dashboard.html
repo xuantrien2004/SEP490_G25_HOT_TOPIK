@@ -1,9 +1,15 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/learner/dashboard.html =====
+  Chưa thấy controller nào trả về view này (có thể là trang cũ không còn dùng).
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head('Hôm nay · Nhiệm vụ lộ trình')}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
 
 <!-- Navbar 7 mục theo Prototype v21 -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('today')}"></div>
 
 <main class="container my-4" style="max-width: 1200px;">
@@ -17,9 +23,11 @@
                      style="background: linear-gradient(120deg, #E3F2EA 0%, #F3FAF6 100%); border-color: var(--ssak-primary-border) !important;">
                     <div style="max-width: 480px;">
                         <span class="badge rounded-pill bg-white text-success px-3 py-1 mb-2 border fw-bold" style="color: var(--ssak-primary) !important;">
+                            <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.studiedDays: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                             🌱 Ngày <span th:text="${session.LOGGED_IN_USER != null && session.LOGGED_IN_USER.studiedDays != null ? (session.LOGGED_IN_USER.studiedDays + 1) : 1}">1</span> của lộ trình · Hôm nay
                         </span>
                         <h1 style="font-family: var(--font-heading); font-size: clamp(26px, 3.5vw, 36px); font-weight: 800; line-height: 1.25; margin: 0;">
+                            <!--/* [Luồng] th:text hiển thị: session.LOGGED_IN_USER: lấy từ HttpSession (AuthController lưu khi đăng nhập) | session.LOGGED_IN_USER.displayName: lấy từ HttpSession (AuthController lưu khi đăng nhập) */-->
                             Chào <span th:text="${session.LOGGED_IN_USER != null ? session.LOGGED_IN_USER.displayName : 'bạn'}">bạn</span>! Hôm nay có 2 bài trong lộ trình.
                         </h1>
                         <p class="text-muted mt-2 mb-3" style="font-size: 15px;">
@@ -42,6 +50,7 @@
 
                     <!-- Bé Ssak bên phải theo mục 6.1 -->
                     <div class="position-absolute" style="right: 20px; bottom: -5px;">
+                        <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
                         <div th:replace="~{fragments/ssak :: mascot('cheer', 'sprout', 160, 'Bé Ssak đồng hành')}"></div>
                     </div>
                 </div>
@@ -52,6 +61,7 @@
                         <h2 style="font-family: var(--font-heading); font-size: 22px; font-weight: 800; margin: 0;">
                             Bài học hôm nay
                         </h2>
+                        <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                         <a th:href="@{/lo-trinh}" class="text-decoration-none fw-bold small" style="color: var(--ssak-primary-dark);">
                             Xem lịch trình →
                         </a>
@@ -73,6 +83,7 @@
                                     <h4 class="fw-bold mt-1 mb-0" style="font-size: 17px;">Nghe 9–12 · Hành động tiếp theo của người nam/nữ</h4>
                                 </div>
                             </div>
+                            <!--/* [Luồng] liên kết: GET /ket-qua/att-101 → LearnerExamController.result() dòng 322 */-->
                             <a th:href="@{/ket-qua/att-101}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
                                 Xem kết quả
                             </a>
@@ -93,6 +104,7 @@
                                     <h4 class="fw-bold mt-1 mb-0" style="font-size: 17px;">Đọc 13–15 · Sắp xếp trật tự câu văn</h4>
                                 </div>
                             </div>
+                            <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
                             <a th:href="@{/hom-nay}" class="btn-ssak-primary rounded-pill px-4 py-2 text-decoration-none fw-bold" style="font-size: 14px;">
                                 Bắt đầu
                             </a>
@@ -113,6 +125,7 @@
                             <small style="color: #7A5A12;">Làm bất cứ lúc nào bạn rảnh, Bé Ssak không trừ chuỗi ngày!</small>
                         </div>
                     </div>
+                    <!--/* [Luồng] liên kết: GET /hom-nay → LearnerController.today() dòng 119 */-->
                     <a th:href="@{/hom-nay}" class="btn btn-outline-dark rounded-pill px-3 py-1 fw-bold" style="font-size: 13px;">
                         Làm bù
                     </a>
@@ -130,6 +143,7 @@
                             <small class="text-muted">Khoảng 20 câu trộn từ các dạng trong tuần, không tính đạt/chưa đạt</small>
                         </div>
                     </div>
+                    <!--/* [Luồng] liên kết: GET /lo-trinh → RoadmapController.roadmap() dòng 69 */-->
                     <a th:href="@{/lo-trinh}" class="btn btn-outline-secondary rounded-pill px-3 py-1 fw-bold" style="font-size: 13px;">
                         Làm trước
                     </a>
@@ -244,12 +258,14 @@
                         <div class="fw-bold" style="font-size: 14px;">Đọc 13–15 (Sắp xếp trật tự câu)</div>
                         <div class="d-flex justify-content-between align-items-center mt-2">
                             <span class="small">Tỉ lệ đúng: <strong>33%</strong></span>
+                            <!--/* [Luồng] liên kết: GET /practice/play (không thấy controller xử lý) */-->
                             <a th:href="@{/practice/play(mode='practice', qType='reading_order')}" class="btn btn-sm btn-dark rounded-pill px-3 py-1" style="font-size: 12px;">
                                 Luyện thử
                             </a>
                         </div>
                     </div>
                     <div class="text-center">
+                        <!--/* [Luồng] liên kết: GET /tu-chua-thuoc → TheoryController.unlearnedWords() dòng 332 */-->
                         <a th:href="@{/tu-chua-thuoc}" class="text-decoration-none fw-bold small" style="color: var(--ssak-primary);">
                             <i class="bi bi-bookmark-x me-1"></i>Ôn 14 từ chưa thuộc →
                         </a>
@@ -261,6 +277,7 @@
     </div>
 </main>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

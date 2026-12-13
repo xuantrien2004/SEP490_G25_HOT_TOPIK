@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/writing-criteria.html =====
+  Trang này được render khi trình duyệt gọi: ContentWritingCriteriaController.page() dòng 45 [GET /content/writing-criteria] → controller trả về view "content/writing-criteria" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - currentUser ← ContentWritingCriteriaController.page() dòng 49 gán = contentManager(session) (người dùng (thanh bên content-shell))
+  - pageTitle ← ContentWritingCriteriaController.page() dòng 50 gán = "Tiêu chí chấm Viết · HOT TOPIK" (tiêu đề tab)
+  - groups ← ContentWritingCriteriaController.page() dòng 51 gán = WritingCriterionService.allGroups() dòng 62 (nhóm tiêu chí 51, 52, 53, 54, chung 53–54)
+  - activeQ ← ContentWritingCriteriaController.page() dòng 52 gán = q != null && WritingCriterionService.QUESTION_NOS.contains(q) ? q : 51 (tab mở sẵn)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
+<head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
+<body>
+<!-- Trang quản lý Tiêu chí chấm kỹ năng Viết (ContentWritingCriteriaController, /content/writing-criteria) -->
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
+<th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
+<div class="cm-shell">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
+    <aside th:replace="~{fragments/content-shell :: sidebar('writingCriteria')}"></aside>
+    <div class="cm-main">
+        <!--/* [Luồng] chèn fragment "header" từ templates/fragments/content-shell.html dòng 356 */-->
+        <header th:replace="~{fragments/content-shell :: header('Tiêu chí chấm kỹ năng Viết', 'Barem câu 51–54 dùng khi AI chấm bài Viết và hiển thị cho học viên ở trang luyện Viết và trang Đề thi.')}"></header>
+        <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
+            <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
+
+            <!-- Giới thiệu cách hệ thống dùng tiêu chí -->
+            <div class="cm-card wc-intro">
+                <div class="wc-intro-row">
+                    <div class="wc-intro-item"><span class="wc-dot scored"></span><div><b>Tiêu chí tính điểm</b><br><span class="cm-muted">Có điểm tối đa. AI chấm từng tiêu chí này và trả điểm riêng cho học viên.</span></div></div>
+                    <div class="wc-intro-item"><span class="wc-dot note"></span><div><b>Hướng dẫn / lưu ý</b><br><span class="cm-muted">Để trống điểm tối đa. AI dùng làm căn cứ trừ điểm; học viên xem để biết cách làm bài.</span></div></div>
+                    <div class="wc-intro-item"><span class="wc-dot rule"></span><div><b>Quy tắc chung 53–54</b><br><span class="cm-muted">Áp dụng cho cả câu 53 và 54 (vd quy tắc viết giấy kẻ ô), không tính điểm.</span></div></div>
+                </div>
+                <div class="cm-muted" style="margin-top: 10px;">Thay đổi có hiệu lực ngay ở lần chấm AI tiếp theo. Tổng điểm các tiêu chí tính điểm nên bằng điểm tối đa của câu (51, 52: 10 · 53: 30 · 54: 50).</div>
+            </div>
+
+            <!-- Tab chọn câu -->
+            <nav class="wc-tabs" aria-label="Chọn câu">
+                <!--/* [Luồng] th:each lặp qua: groups ← tham số fragment (trang chèn truyền vào) */-->
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                <!--/* [Luồng] th:classappend thêm class theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 | activeQ ← Model "activeQ" do ContentWritingCriteriaController.page() dòng 52 gán = q != null && WritingCriterionService.QUESTION_NOS.contains(q) ? q : 51 (tab mở sẵn) */-->
+                <button type="button" th:each="g : ${groups}" class="wc-tab" th:attr="data-q=${g.questionNo()}"
+                        th:classappend="${g.questionNo() == activeQ} ? 'active'" onclick="showCriteriaTab(this.dataset.q)">
+                    <!--/* [Luồng] th:text hiển thị: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                    <span th:text="${g.questionNo() == 0 ? 'Chung 53–54' : 'Câu ' + g.questionNo()}">Câu 51</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: g.totalMatches ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: g.scoredTotal ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) | g.maxScore ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — maxScore được gán ở WritingCriterionService.apply() dòng 190 */-->
+                    <span class="wc-tab-badge" th:if="${g.questionNo() != 0}" th:classappend="${g.totalMatches()} ? 'ok' : 'warn'"
+                          th:text="${g.scoredTotal() + '/' + g.maxScore() + 'đ'}">10/10đ</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                    <!--/* [Luồng] th:text hiển thị: g.notes ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — notes được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 234, GrammarExcelService.buildGrammarForm() dòng 645 … */-->
+                    <span class="wc-tab-badge" th:if="${g.questionNo() == 0}" th:text="${#lists.size(g.notes()) + ' mục'}">1 mục</span>
+                </button>
+            </nav>
+
+            <!-- Mỗi câu một khung -->
+            <!--/* [Luồng] th:each lặp qua: groups ← tham số fragment (trang chèn truyền vào) */-->
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+            <!--/* [Luồng] th:style style theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 | activeQ ← Model "activeQ" (xem đầu file) */-->
+            <section th:each="g : ${groups}" class="wc-panel" th:attr="data-q=${g.questionNo()}"
+                     th:style="${g.questionNo() == activeQ} ? '' : 'display: none;'">
+
+                <!-- Tóm tắt điểm của câu -->
+                <!--/* [Luồng] th:classappend thêm class theo: g.totalMatches ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                <div class="wc-summary" th:classappend="${g.totalMatches()} ? 'ok' : 'warn'">
+                    <div>
+                        <!--/* [Luồng] th:text hiển thị: g.label ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                        <h2 th:text="${g.label()}">Câu 51 · 10 điểm</h2>
+                        <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 | g.totalMatches ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                        <span th:if="${g.questionNo() != 0 and g.totalMatches()}">✓ Tổng điểm các tiêu chí khớp điểm tối đa của câu.</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 | g.totalMatches ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: g.scoredTotal ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) | g.maxScore ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — maxScore được gán ở WritingCriterionService.apply() dòng 190 */-->
+                        <span th:if="${g.questionNo() != 0 and !g.totalMatches()}"
+                              th:text="${'⚠ Tổng điểm các tiêu chí hiện là ' + g.scoredTotal() + '/' + g.maxScore() + ' điểm. AI vẫn chấm theo thang ' + g.maxScore() + ' điểm; nên bổ sung hoặc chỉnh lại cho khớp.'}">⚠</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                        <span th:if="${g.questionNo() == 0}">Các quy tắc này được gửi kèm khi AI chấm câu 53 và 54.</span>
+                    </div>
+                    <!--/* [Luồng] th:attr gắn thuộc tính theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                    <button type="button" class="btn-ssak-primary wc-add-btn" th:attr="data-q=${g.questionNo()}" onclick="toggleBox('add-' + this.dataset.q)">＋ Thêm tiêu chí</button>
+                </div>
+
+                <!-- Form thêm tiêu chí (ẩn, bấm "Thêm tiêu chí" để mở) -->
+                <!--/* [Luồng] th:id id: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                <!--/* [Luồng] gửi form: POST /content/writing-criteria/create → ContentWritingCriteriaController.create() dòng 59 */-->
+                <form th:id="${'add-' + g.questionNo()}" class="cm-card wc-form" style="display: none;" method="post" th:action="@{/content/writing-criteria/create}">
+                    <!--/* [Luồng] th:text hiển thị: g.label ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                    <h3 th:text="${'Thêm tiêu chí · ' + g.label()}">Thêm tiêu chí</h3>
+                    <!-- Câu áp dụng cố định theo tab đang mở, không cho chọn câu khác -->
+                    <!--/* [Luồng] th:value giá trị: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                    <input type="hidden" name="questionNo" th:value="${g.questionNo()}">
+                    <div class="cm-form">
+                        <div class="full">
+                            <label>Tên tiêu chí</label>
+                            <input name="title" class="form-control ssak-input" required minlength="2" maxlength="200" placeholder="VD: Sử dụng ngôn ngữ (x2)">
+                        </div>
+                        <!-- Quy tắc chung 53–54 không tính điểm: ẩn ô điểm tối đa -->
+                        <!--/* [Luồng] th:if chỉ hiện khi: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                        <div th:if="${g.questionNo() != 0}">
+                            <label>Điểm tối đa</label>
+                            <!--/* [Luồng] th:max max: g.maxScore ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — maxScore được gán ở WritingCriterionService.apply() dòng 190 */-->
+                            <input name="maxScore" type="number" min="1" th:max="${g.maxScore()}" class="form-control ssak-input" placeholder="Để trống nếu là hướng dẫn / lưu ý">
+                        </div>
+                        <div>
+                            <label>Thứ tự hiển thị</label>
+                            <!--/* [Luồng] th:value giá trị: g.scored ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) | g.notes ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — notes được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 234, GrammarExcelService.buildGrammarForm() dòng 645 … */-->
+                            <input name="sortOrder" type="number" min="0" class="form-control ssak-input" th:value="${#lists.size(g.scored()) + #lists.size(g.notes()) + 1}">
+                        </div>
+                        <div class="full">
+                            <label>Nội dung (mỗi ý một dòng)</label>
+                            <textarea name="content" class="form-control ssak-input" rows="6" required maxlength="4000" placeholder="Mô tả yêu cầu, cách trừ điểm, thang mức A–F…"></textarea>
+                            <div class="hint">Dòng bắt đầu bằng “Ví dụ (đề mẫu …)” được AI hiểu là minh họa, không bắt học viên viết trùng nội dung.</div>
+                        </div>
+                    </div>
+                    <div class="wc-form-actions">
+                        <!--/* [Luồng] th:attr gắn thuộc tính theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                        <button type="button" class="btn-ssak-outline" th:attr="data-q=${g.questionNo()}" onclick="toggleBox('add-' + this.dataset.q)">Hủy</button>
+                        <button type="submit" class="btn-ssak-primary">Lưu tiêu chí</button>
+                    </div>
+                </form>
+
+                <!-- Danh sách: tiêu chí tính điểm trước, hướng dẫn sau -->
+                <!--/* [Luồng] th:if chỉ hiện khi: g.isEmpty ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                <div th:if="${g.isEmpty()}" class="cm-card cm-empty">Chưa có tiêu chí nào cho mục này. Bấm “＋ Thêm tiêu chí” để tạo.</div>
+                <div class="wc-list">
+                    <!--/* [Luồng] th:each lặp qua: g.scored ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) */-->
+                    <!--/* [Luồng] chèn fragment "item" từ templates/content/writing-criteria.html dòng 156 */-->
+                    <article th:each="c : ${g.scored()}" class="wc-item scored" th:insert="~{content/writing-criteria :: item(${c}, ${groups})}"></article>
+                    <!--/* [Luồng] th:each lặp qua: g.notes ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — notes được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 234, GrammarExcelService.buildGrammarForm() dòng 645 … */-->
+                    <!--/* [Luồng] th:classappend thêm class theo: g.questionNo ← phần tử của ${groups} (th:each) (groups ← Model, xem đầu file) — questionNo được gán ở WritingCriterionService.apply() dòng 187 */-->
+                    <!--/* [Luồng] chèn fragment "item" từ templates/content/writing-criteria.html dòng 156 */-->
+                    <article th:each="c : ${g.notes()}" class="wc-item" th:classappend="${g.questionNo() == 0} ? 'rule' : 'note'" th:insert="~{content/writing-criteria :: item(${c}, ${groups})}"></article>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<!-- Hộp xác nhận xóa tiêu chí của hệ thống (thay cho confirm() của trình duyệt) -->
+<div id="deleteCriterionModal" class="ssak-modal-overlay" onclick="if (event.target === this) closeDeleteCriterion()">
+    <div class="ssak-modal wc-confirm" role="dialog" aria-modal="true" aria-labelledby="deleteCriterionTitle">
+        <div class="wc-confirm-icon">🗑</div>
+        <h3 id="deleteCriterionTitle">Xóa tiêu chí chấm?</h3>
+        <p>Bạn sắp xóa tiêu chí <b id="deleteCriterionName">…</b>. Sau khi xóa, AI sẽ không dùng tiêu chí này khi chấm và học viên cũng không còn thấy nó. Thao tác không thể hoàn tác.</p>
+        <form id="deleteCriterionForm" method="post" class="wc-form-actions">
+            <button type="button" class="btn-ssak-outline" onclick="closeDeleteCriterion()">Hủy</button>
+            <button type="submit" class="btn-ssak-primary wc-confirm-danger">Xóa tiêu chí</button>
+        </form>
+    </div>
+</div>
+
+<!-- Fragment 1 tiêu chí: phần xem + form sửa (ẩn) + nút xóa. Bọc th:remove="all" để không tự render khi tải trang (chỉ dùng qua th:insert) -->
+<!--/* [Luồng] định nghĩa fragment "item" */-->
+<!--/* [Luồng] được chèn ở: content/writing-criteria */-->
+<div th:remove="all"><th:block th:fragment="item(c, groups)">
+    <div class="wc-item-head">
+        <div class="wc-item-title">
+            <!--/* [Luồng] th:text hiển thị: c.sortOrder ← tham số fragment (trang chèn truyền vào) — sortOrder được gán ở OperationSubscriptionController.editForm() dòng 188, GrammarDataSeeder.addGrammarIfNotExists() dòng 236 … */-->
+            <span class="wc-order" th:text="${c.sortOrder}">1</span>
+            <!--/* [Luồng] th:text hiển thị: c.title ← tham số fragment (trang chèn truyền vào) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+            <h3 th:text="${c.title}">Chỗ trống ㉠</h3>
+            <!--/* [Luồng] th:if chỉ hiện khi: c.scored ← tham số fragment (trang chèn truyền vào) */-->
+            <!--/* [Luồng] th:text hiển thị: c.maxScore ← tham số fragment (trang chèn truyền vào) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+            <span th:if="${c.scored}" class="wc-badge scored" th:text="${'Tối đa ' + c.maxScore + ' điểm'}">Tối đa 5 điểm</span>
+            <!--/* [Luồng] th:unless ẩn khi: c.scored ← tham số fragment (trang chèn truyền vào) */-->
+            <span th:unless="${c.scored}" class="wc-badge note">Hướng dẫn</span>
+        </div>
+        <div class="wc-item-actions">
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: c.id ← tham số fragment (trang chèn truyền vào) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+            <button type="button" class="btn-ssak-outline wc-sm" th:attr="data-id=${c.id}" onclick="toggleBox('edit-' + this.dataset.id)">✏️ Sửa</button>
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: c.id ← tham số fragment (trang chèn truyền vào) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | c.title ← tham số fragment (trang chèn truyền vào) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+            <button type="button" class="btn-ssak-outline wc-sm wc-danger"
+                    th:attr="data-action=@{/content/writing-criteria/{id}/delete(id=${c.id})}, data-title=${c.title}"
+                    onclick="askDeleteCriterion(this)">🗑 Xóa</button>
+        </div>
+    </div>
+    <!--/* [Luồng] th:text hiển thị: c.content ← tham số fragment (trang chèn truyền vào) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
+    <div class="wc-content" th:text="${c.content}">Nội dung</div>
+    <!--/* [Luồng] th:if chỉ hiện khi: c.updatedAt ← tham số fragment (trang chèn truyền vào) — updatedAt được gán ở VocabularyService.updateTopic() dòng 521, VocabularyService.saveOrUpdate() dòng 865 … */-->
+    <!--/* [Luồng] th:text hiển thị: c.updatedAt ← tham số fragment (trang chèn truyền vào) — updatedAt được gán ở VocabularyService.updateTopic() dòng 521, VocabularyService.saveOrUpdate() dòng 865 … | c.updatedBy ← tham số fragment (trang chèn truyền vào) — updatedBy được gán ở QuestionTemplateSeeder.run() dòng 42, QuestionTemplateService.update() dòng 99 … */-->
+    <div class="wc-meta" th:if="${c.updatedAt != null}" th:text="${'Cập nhật ' + #temporals.format(c.updatedAt, 'dd/MM/yyyy HH:mm') + (c.updatedBy != null ? ' · ' + c.updatedBy : '')}">Cập nhật</div>
+
+    <!-- Form sửa (ẩn) -->
+    <!--/* [Luồng] th:id id: c.id ← tham số fragment (trang chèn truyền vào) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+    <!--/* [Luồng] gửi form: POST /content/writing-criteria/{id}/update → ContentWritingCriteriaController.update() dòng 80 */-->
+    <!--/* [Luồng] th:action action: c.id ← tham số fragment (trang chèn truyền vào) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+    <form th:id="${'edit-' + c.id}" class="wc-form wc-edit" style="display: none;" method="post" th:action="@{/content/writing-criteria/{id}/update(id=${c.id})}">
+        <!-- Không đổi được câu áp dụng: tiêu chí luôn thuộc câu của tab đang xem -->
+        <div class="cm-form">
+            <div class="full">
+                <label>Tên tiêu chí</label>
+                <!--/* [Luồng] th:value giá trị: c.title ← tham số fragment (trang chèn truyền vào) — title được gán ở QuestionReportService.resolveReport() dòng 232, QuestionReportService.rejectReport() dòng 271 … */-->
+                <input name="title" class="form-control ssak-input" required minlength="2" maxlength="200" th:value="${c.title}">
+            </div>
+            <!--/* [Luồng] th:if chỉ hiện khi: c.questionNo ← tham số fragment (trang chèn truyền vào) — questionNo được gán ở QuestionReportService.createReport() dòng 90, WritingSubmissionService.submit() dòng 106 … */-->
+            <div th:if="${c.questionNo != 0}">
+                <label>Điểm tối đa</label>
+                <!--/* [Luồng] th:value giá trị: c.maxScore ← tham số fragment (trang chèn truyền vào) — maxScore được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+                <input name="maxScore" type="number" min="1" class="form-control ssak-input" th:value="${c.maxScore}" placeholder="Để trống nếu là hướng dẫn / lưu ý">
+            </div>
+            <div>
+                <label>Thứ tự hiển thị</label>
+                <!--/* [Luồng] th:value giá trị: c.sortOrder ← tham số fragment (trang chèn truyền vào) — sortOrder được gán ở OperationSubscriptionController.editForm() dòng 188, GrammarDataSeeder.addGrammarIfNotExists() dòng 236 … */-->
+                <input name="sortOrder" type="number" min="0" class="form-control ssak-input" th:value="${c.sortOrder}">
+            </div>
+            <div class="full">
+                <label>Nội dung (mỗi ý một dòng)</label>
+                <!--/* [Luồng] th:text hiển thị: c.content ← tham số fragment (trang chèn truyền vào) — content được gán ở ReviewService.saveReview() dòng 65, WritingCriteriaSeeder.add() dòng 141 … */-->
+                <textarea name="content" class="form-control ssak-input" rows="7" required maxlength="4000" th:text="${c.content}"></textarea>
+            </div>
+        </div>
+        <div class="wc-form-actions">
+            <!--/* [Luồng] th:attr gắn thuộc tính theo: c.id ← tham số fragment (trang chèn truyền vào) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+            <button type="button" class="btn-ssak-outline" th:attr="data-id=${c.id}" onclick="toggleBox('edit-' + this.dataset.id)">Hủy</button>
+            <button type="submit" class="btn-ssak-primary">Lưu thay đổi</button>
+        </div>
+    </form>
+</th:block></div>
+
+<style>
+/* Giới thiệu 3 loại mục */
+.wc-intro-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.wc-intro-item { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; }
+.wc-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+.wc-dot.scored { background: #2E7D67; } .wc-dot.note { background: #F5A623; } .wc-dot.rule { background: #2F5F7D; }
+/* Tab câu */
+.wc-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.wc-tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; border: 2px solid var(--ssak-border); background: #fff; font-weight: 800; font-size: 14px; color: #24363D; cursor: pointer; }
+.wc-tab.active { background: #2E7D67; border-color: #2E7D67; color: #fff; }
+.wc-tab-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #F1EEE6; color: #53646C; }
+.wc-tab-badge.ok { background: #E6F4EA; color: #137333; } .wc-tab-badge.warn { background: #FEF3C7; color: #B45309; }
+.wc-tab.active .wc-tab-badge { background: rgba(255,255,255,.22); color: #fff; }
+/* Khung câu */
+.wc-panel { display: flex; flex-direction: column; gap: 14px; }
+.wc-summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 20px; border-radius: 16px; border: 2px solid #C1E4D2; background: #F4FAF7; font-size: 13.5px; }
+.wc-summary.warn { border-color: #FDE68A; background: #FFFBEB; }
+.wc-summary h2 { margin: 0 0 4px; font-family: var(--font-heading); font-size: 18px; font-weight: 800; }
+.wc-add-btn { height: 40px; padding: 0 16px; font-size: 13.5px; white-space: nowrap; }
+/* Danh sách tiêu chí */
+.wc-list { display: flex; flex-direction: column; gap: 12px; }
+.wc-item { background: #fff; border: 2px solid var(--ssak-border); border-left: 6px solid #2E7D67; border-radius: 16px; padding: 16px 20px; }
+.wc-item.note { border-left-color: #F5A623; } .wc-item.rule { border-left-color: #2F5F7D; }
+.wc-item-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wc-item-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wc-item-title h3 { margin: 0; font-family: var(--font-heading); font-size: 16px; font-weight: 800; }
+.wc-order { width: 26px; height: 26px; border-radius: 50%; background: #F1EEE6; color: #53646C; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.wc-badge { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.wc-badge.scored { background: #E6F4EA; color: #137333; } .wc-badge.note { background: #FEF3C7; color: #B45309; }
+.wc-item-actions { display: flex; gap: 8px; align-items: center; }
+.wc-sm { height: 34px; padding: 0 12px; font-size: 12.5px; }
+.wc-danger { color: #B42318 !important; border-color: #F3B7AE !important; }
+.wc-content { margin-top: 10px; white-space: pre-line; font-size: 14px; line-height: 1.65; color: #24363D; }
+.wc-meta { margin-top: 8px; font-size: 12px; color: var(--ssak-text-muted); }
+.wc-form { display: flex; flex-direction: column; gap: 14px; }
+.wc-edit { margin-top: 14px; padding-top: 14px; border-top: 1.5px dashed var(--ssak-border); }
+.wc-form-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.wc-form-actions button { height: 40px; padding: 0 18px; }
+/* Hộp xác nhận xóa */
+.wc-confirm { width: 440px; max-width: calc(100vw - 32px); text-align: center; }
+.wc-confirm h3 { margin: 6px 0 8px; font-family: var(--font-heading); font-size: 19px; font-weight: 800; }
+.wc-confirm p { margin: 0 0 18px; font-size: 14px; line-height: 1.6; color: #53646C; }
+.wc-confirm .wc-form-actions { justify-content: center; }
+.wc-confirm-icon { width: 54px; height: 54px; margin: 0 auto; border-radius: 50%; background: #FDECEA; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.wc-confirm-danger { background: #B42318 !important; border-color: #B42318 !important; }
+@media (max-width: 900px) { .wc-intro-row { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+// Chuyển tab câu (51, 52, 53, 54, chung 53–54) và giữ ?q= trên URL để tải lại vẫn mở đúng tab
+function showCriteriaTab(q) {
+    document.querySelectorAll('.wc-tab').forEach(t => t.classList.toggle('active', t.dataset.q === String(q)));
+    document.querySelectorAll('.wc-panel').forEach(p => p.style.display = p.dataset.q === String(q) ? '' : 'none');
+    history.replaceState(null, '', '?q=' + q);
+}
+// Mở hộp xác nhận xóa: gán tên tiêu chí và đường dẫn xóa (POST /content/writing-criteria/{id}/delete)
+function askDeleteCriterion(btn) {
+    document.getElementById('deleteCriterionName').textContent = '“' + btn.dataset.title + '”';
+    document.getElementById('deleteCriterionForm').action = btn.dataset.action;
+    document.getElementById('deleteCriterionModal').classList.add('show');
+}
+// Đóng hộp xác nhận xóa
+function closeDeleteCriterion() {
+    document.getElementById('deleteCriterionModal').classList.remove('show');
+}
+// Phím Esc đóng hộp xác nhận
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDeleteCriterion(); });
+// Mở / đóng form thêm hoặc sửa theo id
+function toggleBox(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const open = el.style.display === 'none';
+    el.style.display = open ? '' : 'none';
+    if (open) { const first = el.querySelector('input[name="title"]'); if (first) first.focus(); }
+}
+</script>
+</body>
+</html>

@@ -10,5 +10,6 @@ import java.util.List; // kiểu List
 // ===== EmailOutboxRepository: TRUY VẤN BẢNG email_outbox (HÀNG ĐỢI EMAIL) =====
 // Dùng ở UserService
 public interface EmailOutboxRepository extends JpaRepository<EmailOutbox, Long> { // kế thừa CRUD sẵn
+    // [Luồng] Spring Data JPA tự sinh câu truy vấn; chưa thấy service nào gọi hàm này
     List<EmailOutbox> findByStatusOrderByCreatedAtAsc(String status); // email theo trạng thái (vd PENDING), cũ nhất trước để gửi lần lượt
 }

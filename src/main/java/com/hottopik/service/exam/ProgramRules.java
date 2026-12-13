@@ -9,12 +9,14 @@ import java.util.stream.Collectors; // Gom stream
 // Dùng bởi ProgramRoadmapService (Content Manager cấu hình bản lộ trình) và ProgramVersionSeeder.
 public final class ProgramRules { // Lớp tiện ích tĩnh
 
+    // [Luồng] Constructor private: ProgramRules là lớp tiện ích chỉ có hàm static (gọi thẳng ProgramRules.tênHàm(...)), không tạo đối tượng
     private ProgramRules() { // Không cho tạo đối tượng
     }
 
     // ===== KIỂM TRA MỐC ÔN ===== raw VD "2,7,14": 1-3 mốc, mỗi mốc 1-60 ngày, tăng dần
+    // [Luồng] Gọi từ: ProgramRoadmapService.preview() dòng 110, ProgramRoadmapService.minimumDays() dòng 118, ProgramRoadmapService.saveSettings() dòng 161, ProgramRoadmapService.activateDirectly() dòng 251, ProgramVersionSeeder.migrateLegacyItems() dòng 118
     public static int[] reviews(String raw) {
-        int[] n = parse(raw, 1, 3, "Mốc ôn"); // Hàm phụ parse(): tách chuỗi thành mảng số (1-3 số)
+        int[] n = parse(raw, 1, 3, "Mốc ôn"); // Hàm phụ parse(): tách chuỗi thành mảng số (1-3 số) → ProgramRules.parse() dòng 71
         for (int i = 0; i < n.length; i++) { // Duyệt từng mốc
             if (n[i] < 1 || n[i] > 60) { // Ngoài 1..60
                 throw new ExamDomainException("Mỗi mốc ôn từ 1 đến 60 ngày."); // báo lỗi: Mỗi mốc ôn từ 1 đến 60 ngày.
@@ -27,8 +29,9 @@ public final class ProgramRules { // Lớp tiện ích tĩnh
     }
 
     // ===== KIỂM TRA TỈ LỆ 3 CHẶNG ===== raw VD "30,40,30": đúng 3 số, mỗi số 1-90, tổng 100
+    // [Luồng] Gọi từ: ProgramRoadmapService.preview() dòng 112, ProgramRoadmapService.minimumDays() dòng 119, ProgramRoadmapService.saveSettings() dòng 162, ProgramRoadmapService.activateDirectly() dòng 252, ProgramVersionSeeder.migrateLegacyItems() dòng 119
     public static int[] phases(String raw) {
-        int[] n = parse(raw, 3, 3, "Tỉ lệ ba chặng"); // Tách đúng 3 số
+        int[] n = parse(raw, 3, 3, "Tỉ lệ ba chặng"); // Tách đúng 3 số → ProgramRules.parse() dòng 71
         int sum = 0; // Tổng
         for (int v : n) { // Duyệt
             if (v < 1 || v > 90) { // Ngoài 1..90
@@ -43,6 +46,7 @@ public final class ProgramRules { // Lớp tiện ích tĩnh
     }
 
     // ===== KIỂM TRA SỐ LẦN HỌC VÀ SỐ CÂU =====
+    // [Luồng] Gọi từ: ProgramRoadmapService.saveSettings() dòng 163, ProgramRoadmapService.activateDirectly() dòng 250
     public static void checkCounts(int sessions, int questions, int[] reviews) {
         if (sessions < 1 || sessions > 4) { // Số lần học mỗi dạng 1-4
             throw new ExamDomainException("Mỗi dạng học từ 1 đến 4 lần."); // báo lỗi: Mỗi dạng học từ 1 đến 4 lần.
@@ -57,11 +61,13 @@ public final class ProgramRules { // Lớp tiện ích tĩnh
     }
 
     // Ghép mảng số thành chuỗi "a,b,c" để lưu DB
+    // [Luồng] Gọi từ: ProgramRoadmapService.saveSettings() dòng 165, 166
     public static String join(int[] values) {
         return Arrays.stream(values).mapToObj(Integer::toString).collect(Collectors.joining(",")); // Đổi từng số thành chuỗi rồi nối dấu phẩy
     }
 
     // Hàm phụ: tách chuỗi số (dạng "1,2,3" hoặc JSON "[1,2,3]"), kiểm tra số lượng min..max; label dùng trong thông báo lỗi
+    // [Luồng] Gọi từ: ProgramRules.reviews() dòng 19, ProgramRules.phases() dòng 34
     private static int[] parse(String raw, int min, int max, String label) {
         if (raw == null || raw.isBlank()) { // Trống
             throw new ExamDomainException(label + " chưa có số."); // báo lỗi: chưa có số.

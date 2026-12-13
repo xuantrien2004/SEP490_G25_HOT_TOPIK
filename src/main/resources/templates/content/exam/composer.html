@@ -1,39 +1,91 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/content/exam/composer.html =====
+  Trang này được render khi trình duyệt gọi: ContentExamController.composerPage() dòng 1445 [GET /content/exams/{id}] → controller trả về view "content/exam/composer" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - flashError ← ContentExamController.composerPage() dòng 1457 gán = e.getMessage() (Không có đề -> về thư viện)
+  - frame ← ContentExamController.composerPage() dòng 1465 gán = ExamComposerService.frame(id) (Khung đề)
+  - exam ← ContentExamController.composerPage() dòng 1467 gán = frame.exam() (Đề)
+  - children ← ContentExamController.composerPage() dòng 1469 gán = ExamComposerService.children(id) (Các Mini Test con sinh từ đề)
+  - writingOptions ← ContentExamController.composerPage() dòng 1475 gán = new LinkedHashMap<>() (đưa "writingOptions" sang view)
+  - preview ← ContentExamController.composerPage() dòng 1481 gán = e.getItems().stream() (đưa "preview" sang view)
+  - currentUser ← ContentExamController.composerPage() dòng 111 gán = u (Người dùng hiện tại)
+  - canEdit ← ContentExamController.composerPage() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager; Admin chỉ xem))
+  - pageTitle ← ContentExamController.composerPage() dòng 115 gán = title (Tiêu đề tab)
+  - tracks ← ContentExamController.composerPage() dòng 117 gán = Track.values() (Danh sách khung TOPIK I / TOPIK II (ô lọc))
+  - skills ← ContentExamController.composerPage() dòng 119 gán = Skill.values() (Danh sách kỹ năng Nghe / Đọc / Viết)
+  - kinds ← ContentExamController.composerPage() dòng 121 gán = ExamKind.values() (Danh sách loại đề)
+  - purposes ← ContentExamController.composerPage() dòng 123 gán = QuestionPurpose.values() (Danh sách mục đích câu hỏi)
+  - questionStatuses ← ContentExamController.composerPage() dòng 125 gán = QuestionStatus.values() (Danh sách trạng thái câu hỏi)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
+<!--/* [Luồng] chèn fragment "styles" từ templates/fragments/content-shell.html dòng 11 */-->
 <th:block th:replace="~{fragments/content-shell :: styles}"></th:block>
+<!--/* [Luồng] th:with khai báo biến: canEdit ← Model "canEdit" do ContentExamController.composerPage() dòng 113 gán = Actor.ROLE_CONTENT.equalsIgnoreCase(u.getRole()) (Được sửa không (chỉ Content Manager */-->
+<!--/* [Luồng] Admin chỉ xem)) | exam.editable ← Model "exam" do ContentExamController.composerPage() dòng 1467 gán = frame.exam() (Đề) | exam.auto ← Model "exam" (xem đầu file) — auto được gán ở ExamComposerService.synchronizeMinis() dòng 658, SamplePaperSeeder.publishMinis() dòng 207 */-->
 <div class="cm-shell" th:with="editable=${canEdit and exam.editable and !exam.auto}, chk=${frame.check()}, isFull=${exam.kind.name() == 'FULL'}">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/content-shell.html dòng 198 */-->
     <aside th:replace="~{fragments/content-shell :: sidebar('exams')}"></aside>
     <div class="cm-main">
         <header class="cm-header">
             <div>
                 <div class="cm-muted">
+                    <!--/* [Luồng] liên kết: GET /content/exams → ContentExamController.library() dòng 1397 */-->
+                    <!--/* [Luồng] th:href href: exam.status.name ← Model "exam" (xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                     <a th:href="@{/content/exams(tab=${exam.status.name() == 'ARCHIVED' ? 'ARCHIVED' : (exam.status.name() == 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT')})}">Thư viện đề</a>
+                    <!--/* [Luồng] th:if chỉ hiện khi: exam.parent ← Model "exam" (xem đầu file) — parent được gán ở ExamComposerService.synchronizeMinis() dòng 657, SamplePaperSeeder.publishMinis() dòng 206 */-->
+                    <!--/* [Luồng] liên kết: GET /content/exams/{id} → ContentExamController.composerPage() dòng 1445 */-->
+                    <!--/* [Luồng] th:href href: exam.parent.id ← Model "exam" (xem đầu file) — parent được gán ở ExamComposerService.synchronizeMinis() dòng 657, SamplePaperSeeder.publishMinis() dòng 206 */-->
+                    <!--/* [Luồng] th:text hiển thị: exam.parent.name ← Model "exam" (xem đầu file) — parent được gán ở ExamComposerService.synchronizeMinis() dòng 657, SamplePaperSeeder.publishMinis() dòng 206 */-->
                     <th:block th:if="${exam.parent != null}"> / <a th:href="@{/content/exams/{id}(id=${exam.parent.id})}" th:text="${exam.parent.name}">Full Mock</a></th:block>
+                    <!--/* [Luồng] th:text hiển thị: exam.code ← Model "exam" (xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                     / <span th:text="${exam.code}">EX0001</span>
                 </div>
+                <!--/* [Luồng] th:text hiển thị: exam.name ← Model "exam" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
                 <h1 th:text="${exam.name}">Full Mock TOPIK II · Đề 1</h1>
                 <div class="sub">
+                    <!--/* [Luồng] th:text hiển thị: exam.kind.label ← Model "exam" (xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … | exam.track.label ← Model "exam" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                     <span th:text="${exam.kind.label + ' · ' + exam.track.label}">Full Mock · TOPIK II</span> ·
+                    <!--/* [Luồng] th:text hiển thị: exam.questionCount ← Model "exam" (xem đầu file) — questionCount được gán ở PlacementService.save() dòng 133 | exam.totalMinutes ← Model "exam" (xem đầu file) */-->
                     <span th:text="${exam.questionCount() + ' câu · ' + exam.totalMinutes() + ' phút'}">104 câu</span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: exam.source ← Model "exam" (xem đầu file) — source được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+                    <!--/* [Luồng] liên kết: GET /content/sources/{id} → ContentExamController.sourceDetail() dòng 633 */-->
+                    <!--/* [Luồng] th:href href: exam.source.id ← Model "exam" (xem đầu file) — source được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
+                    <!--/* [Luồng] th:text hiển thị: exam.source.name ← Model "exam" (xem đầu file) — source được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … */-->
                     <th:block th:if="${exam.source != null}"> · nguồn <a th:href="@{/content/sources/{id}(id=${exam.source.id})}" th:text="${exam.source.name}">kỳ 83</a></th:block>
                 </div>
             </div>
             <div class="cm-toolbar">
+                <!--/* [Luồng] th:classappend thêm class theo: exam.status.name ← Model "exam" (xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                <!--/* [Luồng] th:text hiển thị: exam.status.label ← Model "exam" (xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                 <span class="pill"
                       th:classappend="${exam.status.name() == 'PUBLISHED'} ? 'pill-mint' : (${exam.status.name() == 'PENDING_APPROVAL'} ? 'pill-honey' : 'pill-gray')"
                       th:text="${exam.status.label}">Nháp</span>
+                <!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) | isFull ← biến th:with = ${exam.kind.name() == 'FULL'} */-->
                 <th:block th:if="${canEdit and isFull}">
+                    <!--/* [Luồng] th:if chỉ hiện khi: exam.editable ← Model "exam" (xem đầu file) */-->
+                    <!--/* [Luồng] gửi form: POST /content/exams/{id}/publish → ContentExamController.publishExam() dòng 1631 */-->
+                    <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form th:if="${exam.editable}" th:action="@{/content/exams/{id}/publish(id=${exam.id})}" method="post">
+                        <!--/* [Luồng] th:disabled khoá khi: chk.isOk ← biến th:with = ${frame.check()} */-->
+                        <!--/* [Luồng] th:title tooltip: chk.isOk ← biến th:with = ${frame.check()} */-->
                         <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${!chk.isOk()}"
                                 th:title="${chk.isOk()} ? 'Kich hoat de phat hanh ngay' : 'Khung de chua dat'">Kich hoat de</button>
                     </form>
+                    <!--/* [Luồng] gửi form: POST /content/exams/{id}/clone → ContentExamController.cloneExam() dòng 1647 */-->
+                    <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form th:action="@{/content/exams/{id}/clone(id=${exam.id})}" method="post">
                         <button class="btn btn-ssak-outline btn-sm" type="submit">Nhân bản</button>
                     </form>
+                    <!--/* [Luồng] th:if chỉ hiện khi: exam.status.name ← Model "exam" (xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
                     <button th:if="${exam.status.name() == 'PUBLISHED'}" class="btn btn-ssak-light btn-sm" type="button"
                             data-bs-toggle="modal" data-bs-target="#archiveModal">Lưu trữ…</button>
+                    <!--/* [Luồng] th:if chỉ hiện khi: exam.editable ← Model "exam" (xem đầu file) | exam.publishedAt ← Model "exam" (xem đầu file) — publishedAt được gán ở ExamComposerService.publish() dòng 615, ExamComposerService.synchronizeMinis() dòng 664 … */-->
+                    <!--/* [Luồng] gửi form: POST /content/exams/{id}/delete → ContentExamController.deleteExam() dòng 1678 */-->
+                    <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form th:if="${exam.editable and exam.publishedAt == null}" th:action="@{/content/exams/{id}/delete(id=${exam.id})}" method="post"
                           onsubmit="return confirm('Xoá bản nháp này? Câu hỏi trong ngân hàng không bị ảnh hưởng.');">
                         <button class="btn btn-ssak-light btn-sm" type="submit">Xoá nháp</button>
@@ -43,12 +95,16 @@
         </header>
 
         <main class="cm-body">
+            <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/content-shell.html dòng 371 */-->
             <th:block th:replace="~{fragments/content-shell :: flash}"></th:block>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: exam.auto ← Model "exam" (xem đầu file) — auto được gán ở ExamComposerService.synchronizeMinis() dòng 658, SamplePaperSeeder.publishMinis() dòng 207 */-->
             <div th:if="${exam.auto}" class="cm-flash info"><span>i</span>
                 <span>Mini Test tự sinh khi phát hành Full Mock gốc: giữ nguyên câu và thời gian của phần tương ứng, không sửa riêng được.</span></div>
+            <!--/* [Luồng] th:if chỉ hiện khi: exam.status.name ← Model "exam" (xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
             <div th:if="${exam.status.name() == 'PENDING_APPROVAL'}" class="cm-flash info"><span>i</span>
                 <span>Đề đang bị khoá từ luồng duyệt cũ; hệ thống tự đưa về trạng thái trước đó khi khởi động lại.</span></div>
+            <!--/* [Luồng] th:if chỉ hiện khi: exam.status.name ← Model "exam" (xem đầu file) — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … | exam.auto ← Model "exam" (xem đầu file) — auto được gán ở ExamComposerService.synchronizeMinis() dòng 658, SamplePaperSeeder.publishMinis() dòng 207 */-->
             <div th:if="${exam.status.name() == 'PUBLISHED' and !exam.auto}" class="cm-flash info"><span>i</span>
                 <span>Đề đã phát hành bị khoá danh sách câu và thời gian. Muốn thay đổi: Nhân bản, sửa bản nháp rồi kích hoạt lại.</span></div>
 
@@ -57,21 +113,33 @@
                 <div class="cm-card">
                     <h2>Tiến độ khung đề</h2>
                     <div class="cm-kpis" style="margin-top: 10px;">
+                        <!--/* [Luồng] th:classappend thêm class theo: frame.filled ← Model "frame" (xem đầu file) | frame.required ← Model "frame" (xem đầu file) */-->
                         <div class="cm-kpi" th:classappend="${frame.filled() == frame.required()} ? 'ok' : 'err'">
+                            <!--/* [Luồng] th:text hiển thị: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
                             <div class="label" th:text="${frame.enteredPaper()} ? 'Câu trong đề' : 'Câu trắc nghiệm'">Câu trắc nghiệm</div>
+                            <!--/* [Luồng] th:text hiển thị: frame.filled ← Model "frame" (xem đầu file) | frame.required ← Model "frame" (xem đầu file) */-->
                             <div class="value" th:text="${frame.filled() + ' / ' + frame.required()}">0 / 100</div>
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: chk.writingRequired ← biến th:with = ${frame.check()} */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: chk.writingOk ← biến th:with = ${frame.check()} */-->
                         <div class="cm-kpi" th:if="${chk.writingRequired()}" th:classappend="${chk.writingOk()} ? 'ok' : 'err'">
                             <div class="label">Đề Viết 51–54</div>
+                            <!--/* [Luồng] th:text hiển thị: exam.writingPrompts ← Model "exam" (xem đầu file) */-->
                             <div class="value" th:text="${#lists.size(exam.writingPrompts()) + ' / 4'}">0 / 4</div>
                         </div>
                     </div>
+                    <!--/* [Luồng] th:attr gắn thuộc tính theo: frame.filled ← Model "frame" (xem đầu file) | frame.required ← Model "frame" (xem đầu file) */-->
                     <div class="progress" style="height: 10px; margin-top: 14px; border-radius: 6px;" role="progressbar"
                          th:attr="aria-valuenow=${frame.filled()}, aria-valuemax=${frame.required()}">
+                        <!--/* [Luồng] th:style style theo: frame.required ← Model "frame" (xem đầu file) | frame.filled ← Model "frame" (xem đầu file) */-->
                         <div class="progress-bar" style="background: #2E7D67;"
                              th:style="${'background:#2E7D67;width:' + (frame.required() == 0 ? 0 : frame.filled() * 100 / frame.required()) + '%'}"></div>
                     </div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} | frame.enteredPaper ← Model "frame" (xem đầu file) */-->
+                    <!--/* [Luồng] gửi form: POST /content/exams/{id}/autofill → ContentExamController.autofill() dòng 1497 */-->
+                    <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                     <form th:if="${editable and !frame.enteredPaper()}" th:action="@{/content/exams/{id}/autofill(id=${exam.id})}" method="post" style="margin-top: 14px;">
+                        <!--/* [Luồng] th:disabled khoá khi: frame.filled ← Model "frame" (xem đầu file) | frame.required ← Model "frame" (xem đầu file) */-->
                         <button class="btn btn-ssak-primary btn-sm" type="submit" th:disabled="${frame.filled() == frame.required()}">✨ Tự điền tất cả dạng còn thiếu</button>
                         <div class="cm-muted" style="margin-top: 6px;">Chọn ngẫu nhiên trọn nhóm câu cùng dạng, đang dùng, chưa có trong đề này.</div>
                     </form>
@@ -80,45 +148,70 @@
                     <h2>Kiểm tra khung đề</h2>
                     <ul class="check-list" style="margin-top: 10px;">
                         <li>
+                            <!--/* [Luồng] th:classappend thêm class theo: chk.missingTypes ← biến th:with = ${frame.check()} */-->
+                            <!--/* [Luồng] th:text hiển thị: chk.missingTypes ← biến th:with = ${frame.check()} */-->
                             <span class="ic" th:classappend="${#lists.isEmpty(chk.missingTypes())} ? 'ok' : 'no'" th:text="${#lists.isEmpty(chk.missingTypes())} ? '✓' : '!'">✓</span>
                             <div>
+                                <!--/* [Luồng] th:text hiển thị: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
                                 <b th:text="${frame.enteredPaper()} ? 'Đã có câu từ tờ nhập đề' : 'Đủ số câu từng dạng'">Đủ số câu từng dạng</b>
+                                <!--/* [Luồng] th:unless ẩn khi: chk.missingTypes ← biến th:with = ${frame.check()} */-->
+                                <!--/* [Luồng] th:text hiển thị: chk.missingTypes ← biến th:with = ${frame.check()} */-->
                                 <div th:unless="${#lists.isEmpty(chk.missingTypes())}" class="cm-muted" th:text="${'Còn thiếu: ' + #strings.listJoin(chk.missingTypes(), ', ')}"></div>
                             </div>
                         </li>
                         <li>
+                            <!--/* [Luồng] th:classappend thêm class theo: chk.hiddenQuestions ← biến th:with = ${frame.check()} */-->
+                            <!--/* [Luồng] th:text hiển thị: chk.hiddenQuestions ← biến th:with = ${frame.check()} */-->
                             <span class="ic" th:classappend="${#lists.isEmpty(chk.hiddenQuestions())} ? 'ok' : 'no'" th:text="${#lists.isEmpty(chk.hiddenQuestions())} ? '✓' : '!'">✓</span>
                             <div>
                                 <b>Không có câu đang bị ẩn</b>
+                                <!--/* [Luồng] th:unless ẩn khi: chk.hiddenQuestions ← biến th:with = ${frame.check()} */-->
+                                <!--/* [Luồng] th:text hiển thị: chk.hiddenQuestions ← biến th:with = ${frame.check()} */-->
                                 <div th:unless="${#lists.isEmpty(chk.hiddenQuestions())}" class="cm-muted" th:text="${'Câu bị ẩn: ' + #strings.listJoin(chk.hiddenQuestions(), ', ') + '. Thay bằng câu khác.'}"></div>
                             </div>
                         </li>
+                        <!--/* [Luồng] th:if chỉ hiện khi: chk.writingRequired ← biến th:with = ${frame.check()} */-->
                         <li th:if="${chk.writingRequired()}">
+                            <!--/* [Luồng] th:classappend thêm class theo: chk.writingOk ← biến th:with = ${frame.check()} */-->
+                            <!--/* [Luồng] th:text hiển thị: chk.writingOk ← biến th:with = ${frame.check()} */-->
                             <span class="ic" th:classappend="${chk.writingOk()} ? 'ok' : 'no'" th:text="${chk.writingOk()} ? '✓' : '!'">✓</span>
                             <div><b>Đủ bộ đề Viết 51–54 đang dùng</b></div>
                         </li>
                     </ul>
+                    <!--/* [Luồng] th:if chỉ hiện khi: chk.isOk ← biến th:with = ${frame.check()} | isFull ← biến th:with = ${exam.kind.name() == 'FULL'} | exam.editable ← Model "exam" (xem đầu file) */-->
                     <div th:if="${chk.isOk() and isFull and exam.editable}" class="cm-flash ok" style="margin-top: 12px;"><span>✓</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
                         <span th:if="${frame.enteredPaper()}">Đề đã có các câu vừa nhập. Kích hoạt để phát hành ngay.</span>
+                        <!--/* [Luồng] th:unless ẩn khi: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: exam.track.name ← Model "exam" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … */-->
                         <span th:unless="${frame.enteredPaper()}" th:text="${'Khung đề đạt. Kích hoạt để phát hành ngay; khi duyệt hệ thống tự sinh ' + (exam.track.name() == 'TOPIK_II' ? 'Mini Nghe, Viết và Đọc.' : 'Mini Nghe và Đọc.')}"></span></div>
                 </div>
             </div>
 
+            <!--/* [Luồng] th:if chỉ hiện khi: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
             <div class="cm-card" th:if="${frame.enteredPaper()}">
                 <h2>Câu đã nhập</h2>
+                <!--/* [Luồng] th:if chỉ hiện khi: exam.editable ← Model "exam" (xem đầu file) */-->
                 <p class="cm-muted" th:if="${exam.editable}">Đề này lấy từ tờ nhập đề. Câu đã nằm trong ngân hàng. Kích hoạt để phát hành.</p>
+                <!--/* [Luồng] th:unless ẩn khi: exam.editable ← Model "exam" (xem đầu file) */-->
                 <p class="cm-muted" th:unless="${exam.editable}">Đề này lấy từ tờ nhập đề. Câu đã nằm trong ngân hàng.</p>
                 <div class="cm-table-wrap" style="border: none; margin-top: 10px;">
                     <table class="cm-table">
                         <thead><tr><th>Dạng</th><th>Phần</th><th>Chia bài</th><th>Câu</th></tr></thead>
                         <tbody>
+                        <!--/* [Luồng] th:each lặp qua: frame.entered ← Model "frame" (xem đầu file) */-->
                         <tr th:each="g : ${frame.entered()}">
                             <td>
+                                <!--/* [Luồng] th:text hiển thị: g.templateCode ← phần tử của ${frame.entered()} (th:each) (frame ← Model, xem đầu file) — templateCode được gán ở ExamImportService.activateCards() dòng 3485, PlacementBankSeeder.cloneQuestion() dòng 224 … */-->
                                 <span class="code" th:text="${g.templateCode()}">TPL1-LIS-01</span>
+                                <!--/* [Luồng] th:text hiển thị: g.name ← phần tử của ${frame.entered()} (th:each) (frame ← Model, xem đầu file) — name được gán ở ExamComposerService.newFullMock() dòng 183, ExamComposerService.updateSettings() dòng 532 … */-->
                                 <div th:text="${g.name()}">Nghe câu hỏi</div>
                             </td>
+                            <!--/* [Luồng] th:text hiển thị: g.skillLabel ← phần tử của ${frame.entered()} (th:each) (frame ← Model, xem đầu file) */-->
                             <td th:text="${g.skillLabel()}">Nghe</td>
+                            <!--/* [Luồng] th:text hiển thị: g.share ← phần tử của ${frame.entered()} (th:each) (frame ← Model, xem đầu file) */-->
                             <td th:text="${g.share()}">1 câu</td>
+                            <!--/* [Luồng] th:text hiển thị: g.refs ← phần tử của ${frame.entered()} (th:each) (frame ← Model, xem đầu file) */-->
                             <td th:text="${g.refs()}">câu 1 · E0001</td>
                         </tr>
                         </tbody>
@@ -127,50 +220,89 @@
             </div>
 
             <!-- Khung theo dạng câu -->
+            <!--/* [Luồng] th:unless ẩn khi: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
             <div class="cm-card" style="padding-bottom: 8px;" th:unless="${frame.enteredPaper()}">
                 <h2>Khung đề theo dạng câu</h2>
                 <div class="cm-muted">Mỗi ô là một bài. Dạng nhiều câu dùng chung một đoạn nghe hoặc một đoạn văn.</div>
             </div>
+            <!--/* [Luồng] th:each lặp qua: frame.rows ← Model "frame" (xem đầu file) */-->
+            <!--/* [Luồng] th:unless ẩn khi: frame.enteredPaper ← Model "frame" (xem đầu file) */-->
             <th:block th:each="r, it : ${frame.rows()}" th:unless="${frame.enteredPaper()}">
+                <!--/* [Luồng] th:if chỉ hiện khi: it.index ← trạng thái vòng lặp của r (index/count) | frame.rows ← Model "frame" (xem đầu file) | r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                <!--/* [Luồng] th:text hiển thị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                 <h3 th:if="${it.index == 0 or frame.rows()[it.index - 1].type().skill() != r.type().skill()}"
                     style="font-family: var(--font-heading); font-weight: 800; margin: 8px 0 -6px; color: #24363D;"
                     th:text="${'Phần ' + r.type().skill().label}">Phần Nghe</h3>
+                <!--/* [Luồng] th:id id: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
+                <!--/* [Luồng] th:classappend thêm class theo: r.isComplete ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
                 <section class="frame-type" th:id="${'t-' + r.type().code()}" th:classappend="${r.isComplete()} ? 'ok' : 'miss'">
                     <div class="frame-head">
+                        <!--/* [Luồng] th:text hiển thị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                         <span class="code" th:text="${r.type().code()}">II-N1</span>
                         <div class="name">
+                            <!--/* [Luồng] th:text hiển thị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                             <div style="font-weight: 700;" th:text="${r.type().name()}">Chọn tranh phù hợp</div>
+                            <!--/* [Luồng] th:text hiển thị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                             <div class="cm-muted" th:text="${r.type().groupLabel()}">1 câu</div>
                         </div>
+                        <!--/* [Luồng] th:classappend thêm class theo: r.bankAvailable ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) | r.required ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:text hiển thị: r.bankAvailable ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
                         <span class="pill" th:classappend="${r.bankAvailable() >= r.required()} ? 'pill-mint' : 'pill-honey'"
                               th:title="'Số câu cùng dạng đang dùng trong ngân hàng'" th:text="${'Kho: ' + r.bankAvailable()}">Kho: 0</span>
+                        <!--/* [Luồng] th:text hiển thị: r.filled ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) | r.required ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
                         <span class="need" th:text="${r.filled() + '/' + r.required()}">0/3</span>
+                        <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                         <th:block th:if="${editable}">
+                            <!--/* [Luồng] gửi form: POST /content/exams/{id}/autofill → ContentExamController.autofill() dòng 1497 */-->
+                            <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <form th:action="@{/content/exams/{id}/autofill(id=${exam.id})}" method="post">
+                                <!--/* [Luồng] th:value giá trị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                                 <input type="hidden" name="type" th:value="${r.type().code()}">
+                                <!--/* [Luồng] th:disabled khoá khi: r.isComplete ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
                                 <button class="btn btn-ssak-light btn-sm" type="submit" th:disabled="${r.isComplete()}">Tự chọn</button>
                             </form>
+                            <!--/* [Luồng] gửi form: POST /content/exams/{id}/clear → ContentExamController.clear() dòng 1516 */-->
+                            <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                             <form th:action="@{/content/exams/{id}/clear(id=${exam.id})}" method="post"
                                   onsubmit="return confirm('Bỏ tất cả câu của dạng này khỏi đề?');">
+                                <!--/* [Luồng] th:value giá trị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                                 <input type="hidden" name="type" th:value="${r.type().code()}">
+                                <!--/* [Luồng] th:disabled khoá khi: r.filled ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
                                 <button class="btn btn-ssak-light btn-sm" type="submit" th:disabled="${r.filled() == 0}">Xoá dạng</button>
                             </form>
                         </th:block>
                     </div>
                     <div class="frame-blocks">
+                        <!--/* [Luồng] th:each lặp qua: r.blocks ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) */-->
+                        <!--/* [Luồng] th:classappend thêm class theo: b.isEmpty ← phần tử của ${r.blocks()} (th:each) */-->
                         <div class="frame-block" th:each="b : ${r.blocks()}" th:classappend="${b.isEmpty()} ? 'empty'">
+                            <!--/* [Luồng] th:text hiển thị: b.label ← phần tử của ${r.blocks()} (th:each) */-->
                             <span class="frame-slot"><b th:text="${b.label()}">Câu 1</b>:</span>
+                            <!--/* [Luồng] th:each lặp qua: b.slots ← phần tử của ${r.blocks()} (th:each) */-->
                             <span class="frame-slot" th:each="s, si : ${b.slots()}">
+                                <!--/* [Luồng] th:if chỉ hiện khi: s.question ← phần tử của ${b.slots()} (th:each) */-->
+                                <!--/* [Luồng] th:attr gắn thuộc tính theo: s.question ← phần tử của ${b.slots()} (th:each) */-->
+                                <!--/* [Luồng] th:classappend thêm class theo: s.question ← phần tử của ${b.slots()} (th:each) */-->
+                                <!--/* [Luồng] th:text hiển thị: s.question ← phần tử của ${b.slots()} (th:each) */-->
                                 <a th:if="${s.question() != null}" href="#" class="js-q" th:attr="data-qid=${s.question().id}"
                                    th:classappend="${s.question().status.name() != 'ACTIVE'} ? 'text-decoration-line-through'"
                                    th:text="${s.question().code}">E0001</a>
+                                <!--/* [Luồng] th:if chỉ hiện khi: s.question ← phần tử của ${b.slots()} (th:each) */-->
                                 <span th:if="${s.question() == null}" class="cm-muted">trống</span>
                             </span>
+                            <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                             <th:block th:if="${editable}">
+                                <!--/* [Luồng] th:attr gắn thuộc tính theo: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … | b.firstNo ← phần tử của ${r.blocks()} (th:each) | b.label ← phần tử của ${r.blocks()} (th:each) */-->
+                                <!--/* [Luồng] th:text hiển thị: b.isEmpty ← phần tử của ${r.blocks()} (th:each) */-->
                                 <button type="button" class="js-pick" th:attr="data-type=${r.type().code()}, data-first=${b.firstNo()}, data-label=${r.type().code() + ' · ' + b.label()}"
                                         th:text="${b.isEmpty()} ? 'Chọn' : 'Đổi'">Chọn</button>
+                                <!--/* [Luồng] th:unless ẩn khi: b.isEmpty ← phần tử của ${r.blocks()} (th:each) */-->
+                                <!--/* [Luồng] gửi form: POST /content/exams/{id}/clear → ContentExamController.clear() dòng 1516 */-->
+                                <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                                 <form th:unless="${b.isEmpty()}" th:action="@{/content/exams/{id}/clear(id=${exam.id})}" method="post" style="display: inline;">
+                                    <!--/* [Luồng] th:value giá trị: r.type ← phần tử của ${frame.rows()} (th:each) (frame ← Model, xem đầu file) — type được gán ở QuestionReportService.resolveReport() dòng 237, QuestionReportService.rejectReport() dòng 273 … */-->
                                     <input type="hidden" name="type" th:value="${r.type().code()}">
+                                    <!--/* [Luồng] th:value giá trị: b.firstNo ← phần tử của ${r.blocks()} (th:each) */-->
                                     <input type="hidden" name="firstNo" th:value="${b.firstNo()}">
                                     <button type="submit" class="rm" title="Bỏ bài này" aria-label="Bỏ bài này">×</button>
                                 </form>
@@ -181,81 +313,141 @@
             </th:block>
 
             <!-- Viết -->
+            <!--/* [Luồng] th:if chỉ hiện khi: chk.writingRequired ← biến th:with = ${frame.check()} | frame.enteredPaper ← Model "frame" (xem đầu file) */-->
             <div class="cm-card" id="writing" th:if="${chk.writingRequired() and !frame.enteredPaper()}">
                 <h2>Phần Viết 51–54</h2>
                 <div class="cm-muted" style="margin-bottom: 12px;">Chọn một đề cho mỗi câu từ kho đề Viết đã nhập (sheet WRITING).</div>
+                <!--/* [Luồng] gửi form: POST /content/exams/{id}/writing → ContentExamController.writing() dòng 1569 */-->
+                <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form th:action="@{/content/exams/{id}/writing(id=${exam.id})}" method="post">
                     <div class="cm-form">
+                        <!--/* [Luồng] th:with khai báo biến: no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) | exam.writing51 ← Model "exam" (xem đầu file) — writing51 được gán ở ExamComposerService.cloneExam() dòng 213, ExamComposerService.setWritingSlot() dòng 515 … | exam.writing52 ← Model "exam" (xem đầu file) — writing52 được gán ở ExamComposerService.cloneExam() dòng 214, ExamComposerService.setWritingSlot() dòng 516 … */-->
                         <div th:each="no : ${#numbers.sequence(51, 54)}"
                              th:with="cur=${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))}">
+                            <!--/* [Luồng] th:for for: no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) */-->
+                            <!--/* [Luồng] th:text hiển thị: no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) */-->
                             <label th:for="${'w' + no}" th:text="${'Câu ' + no + ' (II-V' + (no - 50) + ')'}">Câu 51</label>
+                            <!--/* [Luồng] th:if chỉ hiện khi: writingOptions ← Model "writingOptions" do ContentExamController.composerPage() dòng 1475 gán = new LinkedHashMap<>() (đưa "writingOptions" sang view) */-->
+                            <!--/* [Luồng] th:id id: no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) */-->
+                            <!--/* [Luồng] th:name name: no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                             <select th:if="${writingOptions != null}" class="form-select ssak-input" th:id="${'w' + no}" th:name="${'w' + no}" th:disabled="${!editable}">
                                 <option value="">— Chưa chọn —</option>
+                                <!--/* [Luồng] th:if chỉ hiện khi: cur ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} | cur.status.name ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} — status được gán ở RoleSecurityInterceptor.preHandle() dòng 35, GrammarDataSeeder.addGrammarIfNotExists() dòng 237 … */-->
+                                <!--/* [Luồng] th:value giá trị: cur.id ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                <!--/* [Luồng] th:text hiển thị: cur.code ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                                 <option th:if="${cur != null and cur.status.name() != 'ACTIVE'}" th:value="${cur.id}" selected
                                         th:text="${cur.code + ' (đang bị ẩn)'}">W0001</option>
+                                <!--/* [Luồng] th:each lặp qua: writingOptions ← Model "writingOptions" (xem đầu file) | no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) */-->
+                                <!--/* [Luồng] th:value giá trị: p.id ← phần tử của ${writingOptions[no]} (th:each) (writingOptions ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                <!--/* [Luồng] th:selected chọn khi: cur ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} | cur.id ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … | p.id ← phần tử của ${writingOptions[no]} (th:each) (writingOptions ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, U */-->
+                                <!--/* [Luồng] th:text hiển thị: p.code ← phần tử của ${writingOptions[no]} (th:each) (writingOptions ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … | p.source ← phần tử của ${writingOptions[no]} (th:each) (writingOptions ← Model, xem đầu file) — source được gán ở WritingSubmissionService.submit() dòng 106, WritingSubmissionService.saveDraft() dòng 581 … | p.source.name ← phần tử của ${writingOptions[no]} (th:each) (writingOptions ← Model, xem đầu fil */-->
                                 <option th:each="p : ${writingOptions[no]}" th:value="${p.id}" th:selected="${cur != null and cur.id == p.id}"
                                         th:text="${p.code + ' · ' + (p.source != null ? p.source.name : '') + ' · ' + #strings.abbreviate(p.promptKo, 60)}">W0001</option>
                             </select>
+                            <!--/* [Luồng] th:if chỉ hiện khi: writingOptions ← Model "writingOptions" (xem đầu file) | no ← phần tử của ${#numbers.sequence(51, 54)} (th:each) */-->
                             <div th:if="${writingOptions == null or #lists.isEmpty(writingOptions[no])}" class="hint">Chưa có đề Viết câu này trong kho.</div>
+                            <!--/* [Luồng] th:if chỉ hiện khi: cur ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} */-->
+                            <!--/* [Luồng] th:text hiển thị: cur.promptKo ← biến th:with = ${no == 51 ? exam.writing51 : (no == 52 ? exam.writing52 : (no == 53 ? exam.writing53 : exam.writing54))} — promptKo được gán ở QuestionReportService.updateWritingAndResolve() dòng 398, ExamImportService.activate() dòng 3370 … */-->
                             <div th:if="${cur != null}" class="q-passage" style="margin-top: 6px; max-height: 120px; overflow: auto;" th:text="${cur.promptKo}"></div>
                         </div>
                     </div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                     <button th:if="${editable}" class="btn btn-ssak-primary btn-sm" type="submit" style="margin-top: 14px;">Lưu bộ đề Viết</button>
                 </form>
             </div>
 
             <div class="cm-grid-2">
                 <!-- Cài đặt -->
+                <!--/* [Luồng] gửi form: POST /content/exams/{id}/settings → ContentExamController.settings() dòng 1594 */-->
+                <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
                 <form class="cm-card" th:action="@{/content/exams/{id}/settings(id=${exam.id})}" method="post">
                     <h2>Tên và thời gian</h2>
                     <div class="cm-form" style="margin-top: 10px;">
                         <div class="full">
                             <label for="name">Tên đề</label>
+                            <!--/* [Luồng] th:value giá trị: exam.name ← Model "exam" (xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                             <input id="name" name="name" class="form-control ssak-input" maxlength="200" th:value="${exam.name}" th:disabled="${!editable}">
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: isFull ← biến th:with = ${exam.kind.name() == 'FULL'} | exam.kind.name ← Model "exam" (xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                         <div th:if="${isFull or exam.kind.name() == 'LISTENING'}">
                             <label for="lm">Nghe (phút)</label>
+                            <!--/* [Luồng] th:value giá trị: exam.listeningMinutes ← Model "exam" (xem đầu file) — listeningMinutes được gán ở ExamComposerService.newFullMock() dòng 187, ExamComposerService.cloneExam() dòng 205 … */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                             <input id="lm" name="listeningMinutes" type="number" min="5" max="240" class="form-control ssak-input" th:value="${exam.listeningMinutes}" th:disabled="${!editable}">
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: exam.track.name ← Model "exam" (xem đầu file) — track được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 323 … | isFull ← biến th:with = ${exam.kind.name() == 'FULL'} | exam.kind.name ← Model "exam" (xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                         <div th:if="${exam.track.name() == 'TOPIK_II' and (isFull or exam.kind.name() == 'WRITING')}">
                             <label for="wm">Viết (phút)</label>
+                            <!--/* [Luồng] th:value giá trị: exam.writingMinutes ← Model "exam" (xem đầu file) — writingMinutes được gán ở ExamComposerService.newFullMock() dòng 189, ExamComposerService.cloneExam() dòng 207 … */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                             <input id="wm" name="writingMinutes" type="number" min="5" max="240" class="form-control ssak-input" th:value="${exam.writingMinutes}" th:disabled="${!editable}">
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: isFull ← biến th:with = ${exam.kind.name() == 'FULL'} | exam.kind.name ← Model "exam" (xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
                         <div th:if="${isFull or exam.kind.name() == 'READING'}">
                             <label for="rm">Đọc (phút)</label>
+                            <!--/* [Luồng] th:value giá trị: exam.readingMinutes ← Model "exam" (xem đầu file) — readingMinutes được gán ở ExamComposerService.newFullMock() dòng 188, ExamComposerService.cloneExam() dòng 206 … */-->
+                            <!--/* [Luồng] th:disabled khoá khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                             <input id="rm" name="readingMinutes" type="number" min="5" max="240" class="form-control ssak-input" th:value="${exam.readingMinutes}" th:disabled="${!editable}">
                         </div>
                     </div>
                     <div class="cm-muted" style="margin-top: 8px;">Chuẩn: TOPIK I Nghe 40′ + Đọc 60′; TOPIK II Nghe 60′ + Viết 50′ + Đọc 70′.</div>
+                    <!--/* [Luồng] th:if chỉ hiện khi: editable ← biến th:with = ${canEdit and exam.editable and !exam.auto} */-->
                     <button th:if="${editable}" class="btn btn-ssak-primary btn-sm" type="submit" style="margin-top: 12px;">Lưu</button>
                 </form>
 
                 <!-- Mini con / xem trước -->
                 <div class="cm-card">
+                    <!--/* [Luồng] th:if chỉ hiện khi: isFull ← biến th:with = ${exam.kind.name() == 'FULL'} */-->
                     <th:block th:if="${isFull}">
                         <h2>Mini Test tự sinh</h2>
+                        <!--/* [Luồng] th:if chỉ hiện khi: children ← Model "children" do ContentExamController.composerPage() dòng 1469 gán = ExamComposerService.children(id) (Các Mini Test con sinh từ đề) */-->
                         <div th:if="${#lists.isEmpty(children)}" class="cm-muted" style="margin-top: 6px;">Chưa đủ các dạng để tạo Mini Test. Mỗi Mini lấy một câu độc lập hoặc một nhóm câu của từng dạng trong kỹ năng; phát hành cùng đề gốc khi Content Manager kích hoạt đề.</div>
+                        <!--/* [Luồng] th:unless ẩn khi: children ← Model "children" (xem đầu file) */-->
                         <table th:unless="${#lists.isEmpty(children)}" class="cm-table" style="margin-top: 8px;">
+                            <!--/* [Luồng] th:each lặp qua: children ← Model "children" (xem đầu file) */-->
                             <tr th:each="c : ${children}">
+                                <!--/* [Luồng] th:text hiển thị: c.code ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                                 <td class="code" th:text="${c.code}">EX0001-L</td>
+                                <!--/* [Luồng] liên kết: GET /content/exams/{id} → ContentExamController.composerPage() dòng 1445 */-->
+                                <!--/* [Luồng] th:href href: c.id ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+                                <!--/* [Luồng] th:text hiển thị: c.name ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) — name được gán ở ExamComposerService.newFullMock() dòng 183, ExamComposerService.updateSettings() dòng 532 … */-->
                                 <td><a th:href="@{/content/exams/{id}(id=${c.id})}" th:text="${c.name}">Mini Nghe</a></td>
+                                <!--/* [Luồng] th:text hiển thị: c.questionCount ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) — questionCount được gán ở PlacementService.save() dòng 133 | c.totalMinutes ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) */-->
                                 <td th:text="${c.questionCount() + ' câu · ' + c.totalMinutes() + '′'}">50 câu</td>
+                                <!--/* [Luồng] th:classappend thêm class theo: c.status.name ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) — status được gán ở ExamComposerService.newFullMock() dòng 184, ExamComposerService.releaseLegacyPendingExams() dòng 599 … */-->
+                                <!--/* [Luồng] th:text hiển thị: c.status.label ← phần tử của ${children} (th:each) (children ← Model, xem đầu file) — status được gán ở ExamComposerService.newFullMock() dòng 184, ExamComposerService.releaseLegacyPendingExams() dòng 599 … */-->
                                 <td><span class="pill" th:classappend="${c.status.name() == 'PUBLISHED'} ? 'pill-mint' : 'pill-gray'" th:text="${c.status.label}">Đã phát hành</span></td>
                             </tr>
                         </table>
                     </th:block>
+                    <!--/* [Luồng] th:style style theo: isFull ← biến th:with = ${exam.kind.name() == 'FULL'} */-->
                     <h2 th:style="${isFull} ? 'margin-top: 18px;' : ''">Xem trước 5 câu đầu</h2>
+                    <!--/* [Luồng] th:if chỉ hiện khi: preview ← Model "preview" do ContentExamController.composerPage() dòng 1481 gán = e.getItems().stream() (đưa "preview" sang view) */-->
                     <div th:if="${#lists.isEmpty(preview)}" class="cm-muted" style="margin-top: 6px;">Chưa có câu nào trong đề.</div>
+                    <!--/* [Luồng] th:each lặp qua: preview ← Model "preview" (xem đầu file) */-->
                     <div class="q-preview" th:each="q : ${preview}" style="margin-top: 10px;">
                         <div class="cm-toolbar">
+                            <!--/* [Luồng] th:text hiển thị: q.skill.label ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | q.originalNo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — originalNo được gán ở ExamImportService.activate() dòng 3368, ExamImportService.activateCards() dòng 3488 … */-->
                             <b th:text="${q.skill.label + ' ' + q.originalNo}">Nghe 1</b>
+                            <!--/* [Luồng] th:text hiển thị: q.templateCode ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — templateCode được gán ở ExamImportService.activateCards() dòng 3485, PlacementBankSeeder.cloneQuestion() dòng 224 … | q.typeCode ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — typeCode được gán ở PlacementService.save() dòng 132, PracticeService.start() dòng 158 … */-->
                             <span class="pill pill-sky" th:text="${q.templateCode != null and !#strings.isEmpty(q.templateCode) ? q.templateCode : q.typeCode}">TPL2-LIS-01</span>
+                            <!--/* [Luồng] th:text hiển thị: q.code ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — code được gán ở ExamComposerService.createDraft() dòng 152, ExamComposerService.createFullMockFromSource() dòng 164 … */-->
                             <span class="cm-muted" th:text="${q.code}">E0001</span>
                         </div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: q.group.passageKo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — group được gán ở ExamImportService.activate() dòng 3369, ExamImportService.activateCards() dòng 3489 … */-->
+                        <!--/* [Luồng] th:text hiển thị: q.group.passageKo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — group được gán ở ExamImportService.activate() dòng 3369, ExamImportService.activateCards() dòng 3489 … */-->
                         <div th:if="${q.group.passageKo != null}" class="q-passage" style="max-height: 90px; overflow: auto;" th:text="${q.group.passageKo}"></div>
+                        <!--/* [Luồng] th:if chỉ hiện khi: q.group.passageKo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — group được gán ở ExamImportService.activate() dòng 3369, ExamImportService.activateCards() dòng 3489 … | q.group.scriptKo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — group được gán ở ExamImportService.activate() dòng 3369, ExamImportService.activateCards() dòng 3489 … */-->
+                        <!--/* [Luồng] th:text hiển thị: q.group.scriptKo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — group được gán ở ExamImportService.activate() dòng 3369, ExamImportService.activateCards() dòng 3489 … */-->
                         <div th:if="${q.group.passageKo == null and q.group.scriptKo != null}" class="q-passage" style="max-height: 90px; overflow: auto;" th:text="${'🎧 ' + q.group.scriptKo}"></div>
+                        <!--/* [Luồng] th:text hiển thị: q.promptKo ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — promptKo được gán ở QuestionReportService.updateWritingAndResolve() dòng 398, ExamImportService.activate() dòng 3370 … */-->
                         <div class="ko" th:text="${q.promptKo}">질문</div>
                         <div class="q-opts">
+                            <!--/* [Luồng] th:each lặp qua: q.options ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) */-->
+                            <!--/* [Luồng] th:classappend thêm class theo: oi.count ← trạng thái vòng lặp của o (index/count) | q.answerIndex ← phần tử của ${preview} (th:each) (preview ← Model, xem đầu file) — answerIndex được gán ở ExamImportService.activate() dòng 3375, ExamImportService.activateCards() dòng 3495 … */-->
+                            <!--/* [Luồng] th:text hiển thị: oi.index ← trạng thái vòng lặp của o (index/count) | o ← phần tử của ${q.options()} (th:each) */-->
                             <div class="q-opt" th:each="o, oi : ${q.options()}" th:classappend="${oi.count == q.answerIndex} ? 'right'"
                                  th:text="${'① ② ③ ④'.split(' ')[oi.index] + ' ' + o}">① …</div>
                         </div>
@@ -278,6 +470,8 @@
         </div>
     </div>
 </div>
+<!--/* [Luồng] gửi form: POST /content/exams/{id}/assign → ContentExamController.assign() dòng 1551 */-->
+<!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
 <form id="assignForm" method="post" th:action="@{/content/exams/{id}/assign(id=${exam.id})}" style="display: none;">
     <input type="hidden" name="type"><input type="hidden" name="firstNo"><input type="hidden" name="groupId">
 </form>
@@ -294,8 +488,11 @@
 </div>
 
 <!-- Lưu trữ -->
+<!--/* [Luồng] th:if chỉ hiện khi: canEdit ← Model "canEdit" (xem đầu file) | exam.kind.name ← Model "exam" (xem đầu file) — kind được gán ở ExamComposerService.newFullMock() dòng 181, ExamComposerService.synchronizeMinis() dòng 655 … */-->
 <div class="modal fade" id="archiveModal" tabindex="-1" aria-labelledby="archiveTitle" aria-hidden="true" th:if="${canEdit and exam.kind.name() == 'FULL'}">
     <div class="modal-dialog">
+        <!--/* [Luồng] gửi form: POST /content/exams/{id}/archive → ContentExamController.archive() dòng 1662 */-->
+        <!--/* [Luồng] th:action action: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
         <form class="modal-content" style="border-radius: 18px;" method="post" th:action="@{/content/exams/{id}/archive(id=${exam.id})}">
             <div class="modal-header"><h5 class="modal-title" id="archiveTitle">Lưu trữ đề</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
@@ -314,7 +511,9 @@
 
 <script th:inline="javascript">
     (function () {
+        // [Luồng] URL do Thymeleaf sinh: GET /content → ContentPortalController.dashboard() dòng 137
         const base = /*[[@{/content}]]*/ '/content';
+        // [Luồng] dữ liệu server đưa vào JS: exam.id ← Model "exam" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 …
         const examId = /*[[${exam.id}]]*/ 1;
         const esc = s => (s ?? '').toString().replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
         const purposeLabel = {EXAM: 'Thi', PRACTICE: 'Luyện', ASSESSMENT: 'Đánh giá'};

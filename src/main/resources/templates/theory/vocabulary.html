@@ -1,30 +1,52 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/theory/vocabulary.html =====
+  Trang này được render khi trình duyệt gọi: TheoryController.vocabulary() dòng 189 [GET /ly-thuyet/tu-vung, GET /theory/vocabulary] → controller trả về view "theory/vocabulary" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - pageTitle ← TheoryController.vocabulary() dòng 216 gán = (activeTopic != null ? "Chủ đề: " + activeTopic : VocabularyDTO.formatTopikName(level)) + " · HOT TOPIK" (Tiêu đề tab có tên chủ đề)
+  - activePage ← TheoryController.vocabulary() dòng 218 gán = "theory" (Mục navbar đang sáng)
+  - currentTopic ← TheoryController.vocabulary() dòng 220 gán = activeTopic != null ? activeTopic : "" (Chủ đề đang xem)
+  - currentLevel ← TheoryController.vocabulary() dòng 222 gán = level (Cấp đang xem)
+  - currentLevelName ← TheoryController.vocabulary() dòng 224 gán = VocabularyDTO.formatTopikName(level) (Tên cấp, vd "TOPIK 1")
+  - vocabList ← TheoryController.vocabulary() dòng 226 gán = (activeTopic != null) ? VocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList() (Danh sách từ vựng)
+  - levelTopics ← TheoryController.vocabulary() dòng 228 gán = VocabularyService.getTopicsForLearner(level) (Các chủ đề của cấp (để chuyển chủ đề nhanh))
+  - totalCount ← TheoryController.vocabulary() dòng 230 gán = vocabList.size() (Số từ)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
 
 <!-- Navbar -->
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('theory')}"></div>
 
 <main class="container my-4" style="max-width: 1360px;">
     <!-- Đầu trang: Tiêu đề, Cấp, Số từ, Danh sách chủ đề (Cố định vị trí trên cùng 1 hàng ngang, không bị nhảy dòng khi đổi chủ đề) -->
     <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; gap: 20px; flex-wrap: nowrap;">
         <div style="min-width: 0; flex-grow: 1; flex-shrink: 1;">
+            <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
             <a th:href="@{/ly-thuyet}" class="text-decoration-none fw-bold small text-muted d-inline-block mb-1">
                 ‹ Sổ tay Lý thuyết · Từ vựng
             </a>
             <div style="display: flex; align-items: center; gap: 10px; margin-top: 2px;">
                 <h1 style="font-family: var(--font-heading); font-size: 26px; font-weight: 800; margin: 0; color: #24363D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    <!--/* [Luồng] th:if chỉ hiện khi: currentTopic ← Model "currentTopic" do TheoryController.vocabulary() dòng 220 gán = activeTopic != null ? activeTopic : "" (Chủ đề đang xem) | currentTopic.isEmpty ← Model "currentTopic" (xem đầu file) */-->
                     <span th:if="${currentTopic != null and !currentTopic.isEmpty()}">
+                        <!--/* [Luồng] th:text hiển thị: currentTopic ← Model "currentTopic" (xem đầu file) */-->
                         Chủ đề: <span id="currentTopicDisplay" th:text="${currentTopic}">Môi trường & Biến đổi khí hậu</span>
                     </span>
+                    <!--/* [Luồng] th:if chỉ hiện khi: currentTopic ← Model "currentTopic" (xem đầu file) | currentTopic.isEmpty ← Model "currentTopic" (xem đầu file) */-->
+                    <!--/* [Luồng] th:text hiển thị: currentLevelName ← Model "currentLevelName" do TheoryController.vocabulary() dòng 224 gán = VocabularyDTO.formatTopikName(level) (Tên cấp, vd "TOPIK 1") */-->
                     <span th:if="${currentTopic == null or currentTopic.isEmpty()}" th:text="${currentLevelName}">
                         TOPIK Cấp 1
                     </span>
                 </h1>
+                <!--/* [Luồng] th:text hiển thị: currentLevelName ← Model "currentLevelName" (xem đầu file) */-->
                 <span class="badge bg-success" style="background: var(--ssak-primary) !important; font-size: 11.5px; padding: 5px 10px; border-radius: 8px; flex-shrink: 0;" th:text="${currentLevelName}">TOPIK Cấp 1</span>
             </div>
             <div class="text-muted small mt-1" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <!--/* [Luồng] th:text hiển thị: vocabList ← Model "vocabList" do TheoryController.vocabulary() dòng 226 gán = (activeTopic != null) ? VocabularyService.getVocabulariesForLearner(level, activeTopic) : java.util.Collections.emptyList() (Danh sách từ vựng) | vocabList.size ← Model "vocabList" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … */-->
                 Tổng cộng <strong id="totalVocabCountBadge" th:text="${vocabList != null ? vocabList.size() : 0}">0</strong> từ vựng được phát hành từ Content Manager
                 <span class="text-success ms-2 small fw-bold">⚡ Tự động đồng bộ thời gian thực</span>
             </div>
@@ -33,15 +55,23 @@
         <!-- Các nút tác vụ: Luôn cố định bên phải trên cùng một hàng ngang không bao giờ bị rơi xuống dòng -->
         <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;">
             <!-- Dropdown đổi chủ đề khác trong cấp này -->
+            <!--/* [Luồng] th:if chỉ hiện khi: levelTopics ← Model "levelTopics" do TheoryController.vocabulary() dòng 228 gán = VocabularyService.getTopicsForLearner(level) (Các chủ đề của cấp (để chuyển chủ đề nhanh)) | levelTopics.empty ← Model "levelTopics" (xem đầu file) */-->
             <div class="dropdown" th:if="${levelTopics != null and !levelTopics.empty}">
                 <button class="btn btn-ssak-light dropdown-toggle px-3 py-2 rounded-pill fw-bold" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 13.5px; white-space: nowrap;">
+                    <!--/* [Luồng] th:text hiển thị: levelTopics.size ← Model "levelTopics" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … */-->
                     📂 Đổi chủ đề (<span th:text="${levelTopics.size()}">0</span>)
                 </button>
                 <ul class="dropdown-menu shadow-sm" style="max-height: 320px; overflow-y: auto; border-radius: 12px;">
+                    <!--/* [Luồng] th:each lặp qua: levelTopics ← Model "levelTopics" (xem đầu file) */-->
                     <li th:each="t : ${levelTopics}">
+                        <!--/* [Luồng] th:classappend thêm class theo: t.name ← phần tử của ${levelTopics} (th:each) (levelTopics ← Model, xem đầu file) — name được gán ở VocabularyService.updateTopic() dòng 499 | currentTopic ← Model "currentTopic" (xem đầu file) */-->
+                        <!--/* [Luồng] liên kết: GET /ly-thuyet/tu-vung → TheoryController.vocabulary() dòng 189 */-->
+                        <!--/* [Luồng] th:href href: t.name ← phần tử của ${levelTopics} (th:each) (levelTopics ← Model, xem đầu file) — name được gán ở VocabularyService.updateTopic() dòng 499 | currentLevel ← Model "currentLevel" do TheoryController.vocabulary() dòng 222 gán = level (Cấp đang xem) */-->
                         <a class="dropdown-item py-2" th:classappend="${t.name == currentTopic ? 'fw-bold active' : ''}"
                            th:href="@{/ly-thuyet/tu-vung(topic=${t.name}, level=${currentLevel})}">
+                            <!--/* [Luồng] th:text hiển thị: t.name ← phần tử của ${levelTopics} (th:each) (levelTopics ← Model, xem đầu file) — name được gán ở VocabularyService.updateTopic() dòng 499 */-->
                             <span th:text="${t.name}">Chủ đề</span>
+                            <!--/* [Luồng] th:text hiển thị: t.activeCount ← phần tử của ${levelTopics} (th:each) (levelTopics ← Model, xem đầu file) — activeCount được gán ở VocabularyService.getTopicsByLevel() dòng 431 */-->
                             <small class="text-muted ms-2" th:text="'(' + ${t.activeCount} + ' từ)'">(0 từ)</small>
                         </a>
                     </li>
@@ -49,16 +79,22 @@
             </div>
 
             <!-- Nút mở Sổ từ chưa thuộc -->
+            <!--/* [Luồng] liên kết: GET /tu-chua-thuoc → TheoryController.unlearnedWords() dòng 332 */-->
             <a th:href="@{/tu-chua-thuoc}" class="btn btn-outline-danger px-3 py-2 rounded-pill fw-bold text-decoration-none shadow-sm" style="font-size: 13.5px; white-space: nowrap;">
                 📚 Sổ chưa thuộc (<span id="unlearnedCountNav">0</span>)
             </a>
 
             <!-- Học bằng thẻ (Flashcard) -->
+            <!--/* [Luồng] liên kết: GET /ly-thuyet/the → TheoryController.flashcard() dòng 239 */-->
+            <!--/* [Luồng] th:href href: currentTopic ← Model "currentTopic" (xem đầu file) | currentLevel ← Model "currentLevel" (xem đầu file) */-->
             <a th:href="@{/ly-thuyet/the(topic=${currentTopic}, level=${currentLevel})}" class="btn-ssak-primary px-3 py-2 rounded-pill fw-bold text-decoration-none shadow-sm" style="font-size: 13.5px; white-space: nowrap;">
+                <!--/* [Luồng] th:text hiển thị: vocabList ← Model "vocabList" (xem đầu file) | vocabList.size ← Model "vocabList" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … */-->
                 <i class="bi bi-card-text me-1"></i>Học thẻ (<span id="countCardLink" th:text="${vocabList != null ? vocabList.size() : 0}">0</span>)
             </a>
 
             <!-- Làm Quiz -->
+            <!--/* [Luồng] liên kết: GET /ly-thuyet/quiz → TheoryController.quiz() dòng 285 */-->
+            <!--/* [Luồng] th:href href: currentTopic ← Model "currentTopic" (xem đầu file) | currentLevel ← Model "currentLevel" (xem đầu file) */-->
             <a th:href="@{/ly-thuyet/quiz(topic=${currentTopic}, level=${currentLevel})}" class="btn-ssak-outline px-3 py-2 rounded-pill fw-bold text-decoration-none shadow-sm" style="font-size: 13.5px; background: #fff; white-space: nowrap;">
                 <i class="bi bi-question-circle me-1"></i>Làm Quiz
             </a>
@@ -89,6 +125,7 @@
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
             <div class="btn-group btn-group-sm" role="group">
                 <button type="button" class="btn btn-outline-secondary active" id="btnFilterAll" onclick="filterVocabTable('all')">
+                    <!--/* [Luồng] th:text hiển thị: vocabList ← Model "vocabList" (xem đầu file) | vocabList.size ← Model "vocabList" (xem đầu file) — size được gán ở ExamImportService.activateCards() dòng 3465, ExamImportService.createGroup() dòng 3569 … */-->
                     Tất cả (<span id="filterAllCount" th:text="${vocabList != null ? vocabList.size() : 0}">0</span>)
                 </button>
             </div>
@@ -99,19 +136,24 @@
         </div>
 
         <!-- Trạng thái trống (Không có chủ đề nào hoặc Không có từ vựng nào) -->
+        <!--/* [Luồng] th:if chỉ hiện khi: vocabList ← Model "vocabList" (xem đầu file) | vocabList.empty ← Model "vocabList" (xem đầu file) */-->
         <div id="vocabEmptyAlert" th:if="${vocabList == null or vocabList.empty}" class="text-center py-5">
+            <!--/* [Luồng] chèn fragment "mascot" từ templates/fragments/ssak.html dòng 12 */-->
             <div th:replace="~{fragments/ssak :: mascot('think', 'sprout', 120, 'Bé Ssak')}"></div>
+            <!--/* [Luồng] th:text hiển thị: levelTopics ← Model "levelTopics" (xem đầu file) | levelTopics.empty ← Model "levelTopics" (xem đầu file) | currentLevelName ← Model "currentLevelName" (xem đầu file) */-->
             <h4 class="mt-3 fw-bold text-muted" id="vocabEmptyTitle"
                 th:text="${(levelTopics == null or levelTopics.empty) ? (currentLevelName + ' không có chủ đề nào') : ('Chủ đề ' + currentTopic + ' không có từ vựng nào')}">
                 Chủ đề này chưa có từ vựng nào!
             </h4>
             <p class="text-muted small">Nội dung đang được chuẩn bị hoặc tạm ẩn. Khi có cập nhật mới từ Content Manager, trang sẽ tự động đồng bộ ngay mà bạn không cần F5.</p>
+            <!--/* [Luồng] liên kết: GET /ly-thuyet → TheoryController.theory() dòng 143 */-->
             <a th:href="@{/ly-thuyet}" class="btn-ssak-primary rounded-pill px-4 py-2 text-decoration-none fw-bold mt-2">
                 ← Quay lại danh mục Lý thuyết
             </a>
         </div>
 
         <!-- Bảng từ vựng: Cố định 1 format duy nhất cho mọi chủ đề -->
+        <!--/* [Luồng] th:style style theo: vocabList ← Model "vocabList" (xem đầu file) | vocabList.empty ← Model "vocabList" (xem đầu file) */-->
         <div class="table-responsive" id="vocabTableContainer" th:style="${vocabList == null or vocabList.empty ? 'display:none;' : ''}">
             <table class="table table-hover align-middle mb-0" style="table-layout: fixed; width: 100%;">
                 <colgroup>
@@ -133,25 +175,37 @@
                     </tr>
                 </thead>
                 <tbody id="vocabTableBody">
+                    <!--/* [Luồng] th:each lặp qua: vocabList ← Model "vocabList" (xem đầu file) */-->
+                    <!--/* [Luồng] th:id id: vocab.id ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — id được gán ở VocabularyService.createTopic() dòng 475, VocabularyService.saveOrUpdate() dòng 859 … */-->
                     <tr th:each="vocab, iter : ${vocabList}" class="vocab-row" th:id="${'row-student-vocab-' + vocab.id}">
+                        <!--/* [Luồng] th:value giá trị: vocab.id ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — id được gán ở VocabularyService.createTopic() dòng 475, VocabularyService.saveOrUpdate() dòng 859 … */-->
                         <td style="text-align: center; padding: 14px 6px;"><input type="checkbox" class="form-check-input word-check" th:value="${vocab.id}" onchange="updateSelectedCount()"></td>
                         <td style="padding: 14px; overflow-wrap: break-word;">
+                            <!--/* [Luồng] th:text hiển thị: vocab.word ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — word được gán ở VocabularyService.saveOrUpdate() dòng 880 */-->
                             <strong style="font-family: var(--font-korean); font-size: 18px; color: #24363D;" th:text="${vocab.word}">한국어</strong>
+                            <!--/* [Luồng] th:text hiển thị: vocab.romanization ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — romanization được gán ở VocabularyService.saveOrUpdate() dòng 798, VocabularyService.bulkCreateEntities() dòng 1112 … */-->
                             <small class="text-muted d-block" th:text="'[' + ${vocab.romanization} + ']'"></small>
                         </td>
                         <td style="padding: 14px; overflow-wrap: break-word;">
+                            <!--/* [Luồng] th:text hiển thị: vocab.meaning ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — meaning được gán ở VocabularyService.saveOrUpdate() dòng 904 */-->
                             <div class="fw-bold" style="color: #24363D;" th:text="${vocab.meaning}">Tiếng Hàn Quốc</div>
                             <!-- Câu ví dụ tiếng Hàn & Dịch -->
+                            <!--/* [Luồng] th:if chỉ hiện khi: vocab.exampleKr ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleKr được gán ở VocabularyService.saveOrUpdate() dòng 891 | vocab.exampleKr.isEmpty ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleKr được gán ở VocabularyService.saveOrUpdate() dòng 891 */-->
                             <div th:if="${vocab.exampleKr != null and !vocab.exampleKr.isEmpty()}" 
                                  class="mt-1" style="font-size: 12.5px; color: #555;">
+                                <!--/* [Luồng] th:text hiển thị: vocab.exampleKr ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleKr được gán ở VocabularyService.saveOrUpdate() dòng 891 */-->
                                 <div style="font-family: var(--font-korean); color: #1F6B56; font-weight: 600;" th:text="${vocab.exampleKr}"></div>
+                                <!--/* [Luồng] th:text hiển thị: vocab.exampleVi ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleVi được gán ở VocabularyService.saveOrUpdate() dòng 892 */-->
+                                <!--/* [Luồng] th:if chỉ hiện khi: vocab.exampleVi ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleVi được gán ở VocabularyService.saveOrUpdate() dòng 892 | vocab.exampleVi.isEmpty ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleVi được gán ở VocabularyService.saveOrUpdate() dòng 892 */-->
                                 <div class="text-muted" th:text="${vocab.exampleVi}" th:if="${vocab.exampleVi != null and !vocab.exampleVi.isEmpty()}"></div>
                             </div>
                         </td>
                         <td style="padding: 14px 10px;">
+                            <!--/* [Luồng] th:text hiển thị: vocab.wordType ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — wordType được gán ở VocabularyService.saveOrUpdate() dòng 905 */-->
                             <span class="badge bg-light text-dark border" th:text="${vocab.wordType}">Danh từ</span>
                         </td>
                         <td class="text-center" style="padding: 14px 6px;">
+                            <!--/* [Luồng] th:attr gắn thuộc tính theo: vocab.word ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — word được gán ở VocabularyService.saveOrUpdate() dòng 880 | vocab.audioUrl ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — audioUrl được gán ở VocabularyService.saveOrUpdate() dòng 890 */-->
                             <button class="btn btn-sm btn-light rounded-circle text-primary" 
                                     th:attr="onclick='speakKorean(\'' + ${vocab.word} + '\', \'' + ${vocab.audioUrl != null ? vocab.audioUrl : ''} + '\')'"
                                     title="Nghe phát âm chuẩn">
@@ -159,6 +213,17 @@
                             </button>
                         </td>
                         <td class="text-center" style="padding: 14px 6px;">
+                            <!--/* [Luồng] th:id id: vocab.id ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — id được gán ở VocabularyService.createTopic() dòng 475, VocabularyService.saveOrUpdate() dòng 859 … */-->
+                            <!--/* [Luồng] th:data-id dữ liệu: vocab.id ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — id được gán ở VocabularyService.createTopic() dòng 475, VocabularyService.saveOrUpdate() dòng 859 … */-->
+                            <!--/* [Luồng] th:data-word dữ liệu: vocab.word ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — word được gán ở VocabularyService.saveOrUpdate() dòng 880 */-->
+                            <!--/* [Luồng] th:data-rom dữ liệu: vocab.romanization ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — romanization được gán ở VocabularyService.saveOrUpdate() dòng 798, VocabularyService.bulkCreateEntities() dòng 1112 … */-->
+                            <!--/* [Luồng] th:data-mean dữ liệu: vocab.meaning ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — meaning được gán ở VocabularyService.saveOrUpdate() dòng 904 */-->
+                            <!--/* [Luồng] th:data-type dữ liệu: vocab.wordType ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — wordType được gán ở VocabularyService.saveOrUpdate() dòng 905 */-->
+                            <!--/* [Luồng] th:data-level dữ liệu: currentLevel ← Model "currentLevel" (xem đầu file) */-->
+                            <!--/* [Luồng] th:data-topic dữ liệu: currentTopic ← Model "currentTopic" (xem đầu file) */-->
+                            <!--/* [Luồng] th:data-kr dữ liệu: vocab.exampleKr ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleKr được gán ở VocabularyService.saveOrUpdate() dòng 891 */-->
+                            <!--/* [Luồng] th:data-vi dữ liệu: vocab.exampleVi ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — exampleVi được gán ở VocabularyService.saveOrUpdate() dòng 892 */-->
+                            <!--/* [Luồng] th:data-audio dữ liệu: vocab.audioUrl ← phần tử của ${vocabList} (th:each) (vocabList ← Model, xem đầu file) — audioUrl được gán ở VocabularyService.saveOrUpdate() dòng 890 */-->
                             <button type="button" class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 text-dark fw-bold btn-unlearned-toggle"
                                     th:id="${'btn-unlearned-' + vocab.id}"
                                     th:data-id="${vocab.id}"
@@ -189,8 +254,11 @@
 </main>
 
 <script th:inline="javascript">
+    // [Luồng] dữ liệu server đưa vào JS: currentLevel ← Model "currentLevel" (xem đầu file)
     const currentLevel = /*[[${currentLevel}]]*/ 1;
+    // [Luồng] dữ liệu server đưa vào JS: currentTopic ← Model "currentTopic" (xem đầu file)
     const currentTopic = /*[[${currentTopic}]]*/ 'Gia đình';
+    // [Luồng] dữ liệu server đưa vào JS: vocabList ← Model "vocabList" (xem đầu file)
     let currentVocabList = /*[[${vocabList}]]*/ [];
 
     function updateSelectedCount() {
@@ -475,6 +543,7 @@
         const selectedIds = Array.from(checked).map(c => c.value);
         const selectedList = currentVocabList.filter(v => selectedIds.includes(String(v.id)));
         localStorage.setItem('hottopik_review_session', JSON.stringify(selectedList));
+        // [Luồng] chuyển trang: GET /ly-thuyet/the → TheoryController.flashcard() dòng 239
         window.location.href = '/ly-thuyet/the?mode=custom';
     }
 
@@ -487,6 +556,7 @@
         const selectedIds = Array.from(checked).map(c => c.value);
         const selectedList = currentVocabList.filter(v => selectedIds.includes(String(v.id)));
         localStorage.setItem('hottopik_review_session', JSON.stringify(selectedList));
+        // [Luồng] chuyển trang: GET /ly-thuyet/quiz → TheoryController.quiz() dòng 285
         window.location.href = '/ly-thuyet/quiz?mode=custom';
     }
 
@@ -509,6 +579,7 @@
 
     function syncLearnerVocabTable() {
         // Đồng bộ danh sách từ vựng hiện tại
+        // [Luồng] gọi AJAX GET /api/theory/vocabularies → TheoryController.getVocabulariesApi() dòng 523
         fetch('/api/theory/vocabularies?level=' + currentLevel + '&topic=' + encodeURIComponent(currentTopic))
             .then(res => res.json())
             .then(data => {
@@ -520,6 +591,7 @@
             .catch(err => console.error('[VocabSync] Learner vocab sync failed:', err));
 
         // Đồng bộ danh sách chủ đề của cấp hiện tại (cập nhật dropdown và tiêu đề khi ẩn/bật)
+        // [Luồng] gọi AJAX GET /api/theory/topics → TheoryController.getTopicsApi() dòng 540
         fetch('/api/theory/topics?level=' + currentLevel)
             .then(res => res.json())
             .then(topics => {
@@ -663,6 +735,7 @@
     window.addEventListener('hottopik:unlearned-changed', updateUnlearnedButtonsStatus);
 </script>
 
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

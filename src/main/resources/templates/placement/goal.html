@@ -1,22 +1,54 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/placement/goal.html =====
+  Trang này được render khi trình duyệt gọi: PlacementController.goal() dòng 351 [GET /placement/muc-tieu] → controller trả về view "placement/goal" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - placementError ← PlacementController.goal() dòng 382 gán = e.getMessage() (Lỗi -> thông báo)
+  - pageTitle ← PlacementController.goal() dòng 487 gán = "Hoàn thành trong bao lâu" (Tiêu đề tab)
+  - currentUser ← PlacementController.goal() dòng 489 gán = user (Người dùng hiện tại)
+  - currentLevel ← PlacementController.goal() dòng 491 gán = current (Cấp hiện tại (số))
+  - currentLabel ← PlacementController.goal() dòng 493 gán = PlacementRules.levelLabel(current) (Nhãn cấp hiện tại (PlacementRules.levelLabel))
+  - track ← PlacementController.goal() dòng 351 (Cấp thi đã chọn)
+  - targetLevel ← PlacementController.goal() dòng 497 gán = target (Mục tiêu)
+  - choiceChip ← PlacementController.goal() dòng 499 gán = "Đã chọn lộ trình " + track.getLabel() + " · mục tiêu " + PlacementRules.levelOption(target) (Dòng tóm tắt lựa chọn, vd "Đã chọn lộ trình TOPIK II · mục tiêu TOPIK 4")
+  - attemptId ← PlacementController.goal() dòng 501 gán = attempt (Id lượt làm (gửi kèm form /placement/sinh))
+  - minDays ← PlacementController.goal() dòng 514 gán = PlacementRules.MIN_DAYS (Số ngày tối thiểu)
+  - maxDays ← PlacementController.goal() dòng 516 gán = PlacementRules.MAX_DAYS (Số ngày tối đa)
+  - goalDays ← PlacementController.goal() dòng 518 gán = PlacementRules.defaultSpan() dòng 292 (Số ngày đang chọn)
+  - goalDate ← PlacementController.goal() dòng 520 gán = today.plusDays(days - 1L) (Ngày đích mặc định)
+  - earliest ← PlacementController.goal() dòng 522 gán = today.plusDays(PlacementRules.MIN_DAYS - 1L) (Ngày đích sớm nhất)
+  - latest ← PlacementController.goal() dòng 524 gán = today.plusDays(PlacementRules.MAX_DAYS - 1L) (Ngày đích muộn nhất)
+  - dayMarks ← PlacementController.goal() dòng 526 gán = PlacementRules.dayMarks() dòng 282 (Các mốc tháng)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body style="background: var(--ssak-bg); color: var(--ssak-text-main); font-family: var(--font-body);">
+<!--/* [Luồng] chèn fragment "navbar" từ templates/fragments/navbar.html dòng 10 */-->
 <div th:replace="~{fragments/navbar :: navbar('placement')}"></div>
 <main class="container py-5" style="max-width: 760px;">
+    <!--/* [Luồng] th:if chỉ hiện khi: placementError ← Model "placementError" do PlacementController.goal() dòng 382 gán = e.getMessage() (Lỗi -> thông báo) */-->
+    <!--/* [Luồng] th:text hiển thị: placementError ← Model "placementError" (xem đầu file) */-->
     <div th:if="${placementError}" class="alert alert-warning" th:text="${placementError}"></div>
     <p class="small fw-bold mb-3" style="color: var(--ssak-primary);">3 · Số ngày</p>
     <section class="bg-white border rounded-4 p-4 p-md-5 shadow-sm">
         <h1 class="h3 fw-bold mb-3" style="font-family: var(--font-heading);">Hoàn thành trong bao lâu</h1>
+        <!--/* [Luồng] th:text hiển thị: choiceChip ← Model "choiceChip" do PlacementController.goal() dòng 499 gán = "Đã chọn lộ trình " + track.getLabel() + " · mục tiêu " + PlacementRules.levelOption(target) (Dòng tóm tắt lựa chọn, vd "Đã chọn lộ trình TOPIK II · mục tiêu TOPIK 4") */-->
         <div class="d-inline-block px-3 py-2 rounded-pill mb-4 fw-bold" style="background: #E3F2EA; color: #1F6B56;"
              th:text="${choiceChip}">Đã chọn lộ trình TOPIK I · mục tiêu TOPIK 2</div>
 
+        <!--/* [Luồng] gửi form: POST /placement/sinh → PlacementController.build() dòng 393 */-->
         <form method="post" th:action="@{/placement/sinh}" class="d-flex flex-column gap-4">
+            <!--/* [Luồng] th:value giá trị: attemptId ← Model "attemptId" do PlacementController.goal() dòng 501 gán = attempt (Id lượt làm (gửi kèm form /placement/sinh)) */-->
             <input type="hidden" name="attempt" th:value="${attemptId}">
+            <!--/* [Luồng] th:value giá trị: track.name ← Model "track" do PlacementController.goal() dòng 351 (Cấp thi đã chọn) — name được gán ở OperationSubscriptionController.editForm() dòng 178, VocabularyService.updateTopic() dòng 499 … */-->
             <input type="hidden" name="track" th:value="${track.name()}">
+            <!--/* [Luồng] th:value giá trị: targetLevel ← Model "targetLevel" do PlacementController.goal() dòng 497 gán = target (Mục tiêu) */-->
             <input type="hidden" name="target" th:value="${targetLevel}">
+            <!--/* [Luồng] th:value giá trị: currentLevel ← Model "currentLevel" do PlacementController.goal() dòng 491 gán = current (Cấp hiện tại (số)) */-->
             <input type="hidden" name="current" th:value="${currentLevel}">
 
+            <!--/* [Luồng] chèn fragment "fields" từ templates/fragments/goal-span.html dòng 7 */-->
             <div th:replace="~{fragments/goal-span :: fields}"></div>
             <div>
                 <div class="fw-bold mb-2">Phút học mỗi ngày</div>
@@ -32,6 +64,8 @@
             </div>
             <button class="btn-ssak-primary py-3 rounded-pill fw-bold" type="submit">Sinh lộ trình</button>
         </form>
+        <!--/* [Luồng] liên kết: GET /placement/result/{id} → PlacementController.result() dòng 252 */-->
+        <!--/* [Luồng] th:href href: attemptId ← Model "attemptId" (xem đầu file) */-->
         <a class="d-inline-block mt-3 fw-bold text-decoration-none" style="color: var(--ssak-primary);"
            th:href="@{/placement/result/{id}(id=${attemptId})}">Quay lại</a>
     </section>
@@ -47,6 +81,7 @@
     }
     setMinutes(20);
 </script>
+<!--/* [Luồng] chèn fragment "footer" từ templates/fragments/footer.html dòng 10 */-->
 <div th:replace="~{fragments/footer :: footer}"></div>
 </body>
 </html>

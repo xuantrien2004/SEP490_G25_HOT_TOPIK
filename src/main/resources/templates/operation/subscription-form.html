@@ -1,79 +1,133 @@
 <!DOCTYPE html>
+<!--/* ===== [Luồng] templates/operation/subscription-form.html =====
+  Trang này được render khi trình duyệt gọi: OperationSubscriptionController.createForm() dòng 116 [GET /operation/subscriptions/create]; OperationSubscriptionController.create() dòng 131 [POST /operation/subscriptions/create]; OperationSubscriptionController.editForm() dòng 167 [GET /operation/subscriptions/{id}/edit] → controller trả về view "operation/subscription-form" → Thymeleaf ghép dữ liệu Model vào file này → gửi HTML cho trình duyệt.
+  Dữ liệu Model mà trang nhận (tên biến ← controller đặt, giá trị lấy từ đâu):
+  - form ← OperationSubscriptionController.createForm() dòng 120 gán = new CreatePlanRequest() (Chưa có form (không phải quay lại sau lỗi) thì tạo form trống)
+  - mode ← OperationSubscriptionController.createForm() dòng 122 gán = "create" (Chế độ "create" để template hiện tiêu đề/nút tương ứng)
+  - errorMessage ← OperationSubscriptionController.create() dòng 143 gán = binding.getAllErrors().get(0).getDefaultMessage() (Hiện lỗi đầu tiên)
+  - successMessage ← OperationSubscriptionController.create() dòng 151 gán = "Đã tạo bản nháp gói \"" + form.getName() + "\". Gói chưa được bán cho đến khi bạn bấm Kích hoạt." (Thông báo thành công)
+  - plan ← OperationSubscriptionController.editForm() dòng 195 gán = SubscriptionPlanService.getForManagement(id) (Gói đang sửa (hiện trạng thái, mã gói))
+  - premiumFeatures ← OperationSubscriptionController.editForm() dòng 197 gán = SubscriptionPlanService.getActivePremiumFeatures() dòng 85 (Gọi SubscriptionPlanService.getActivePremiumFeatures() dòng 85: các tính năng Premium để tick chọn)
+  Chú thích [Luồng] trên từng dòng cho biết dữ liệu dòng đó lấy từ đâu, hoặc dòng đó gửi request tới controller nào. Đây là comment dạng parser của Thymeleaf: tự bị xoá khi render nên không gửi xuống trình duyệt và không ảnh hưởng giao diện.
+*/-->
 <html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<!--/* [Luồng] chèn fragment "head" từ templates/fragments/head.html dòng 9 */-->
 <head th:replace="~{fragments/head :: head(${pageTitle})}"></head>
 <body>
 <link rel="stylesheet" th:href="@{/css/billing.css}">
 <div class="bl-admin">
+    <!--/* [Luồng] chèn fragment "sidebar" từ templates/fragments/billing.html dòng 40 */-->
     <aside th:replace="~{fragments/billing :: sidebar}"></aside>
     <main class="bl-main">
+        <!--/* [Luồng] liên kết: GET /operation/subscriptions → OperationSubscriptionController.list() dòng 91 */-->
+        <!--/* [Luồng] th:text hiển thị: mode ← Model "mode" do OperationSubscriptionController.createForm() dòng 122 gán = "create" (Chế độ "create" để template hiện tiêu đề/nút tương ứng) */-->
         <div class="bl-crumb"><a th:href="@{/operation/subscriptions}">Gói học</a> › <span th:text="${mode == 'create'} ? 'Tạo bản nháp' : 'Chỉnh sửa'">Tạo</span></div>
+        <!--/* [Luồng] th:text hiển thị: mode ← Model "mode" (xem đầu file) | plan.name ← Model "plan" do OperationSubscriptionController.editForm() dòng 195 gán = SubscriptionPlanService.getForManagement(id) (Gói đang sửa (hiện trạng thái, mã gói)) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … */-->
         <h1 class="bl-title" th:text="${mode == 'create' ? 'Tạo bản nháp gói học' : 'Chỉnh sửa ' + plan.name}">Gói học</h1>
+        <!--/* [Luồng] chèn fragment "flash" từ templates/fragments/billing.html dòng 20 */-->
         <div th:replace="~{fragments/billing :: flash}"></div>
 
+        <!--/* [Luồng] th:if chỉ hiện khi: mode ← Model "mode" (xem đầu file) | plan.isDraft ← Model "plan" (xem đầu file) */-->
         <div th:if="${mode == 'edit' and !plan.isDraft()}" class="bl-alert info">
             Thay đổi thông tin hoặc giá gói sẽ được <strong>áp dụng trực tiếp</strong> và ghi nhận vào Nhật ký kiểm toán hệ thống.
         </div>
 
         <!-- Tạo mới -->
+        <!--/* [Luồng] th:if chỉ hiện khi: mode ← Model "mode" (xem đầu file) */-->
+        <!--/* [Luồng] gửi form: POST /operation/subscriptions/create → OperationSubscriptionController.create() dòng 131 */-->
+        <!--/* [Luồng] th:object gắn form với: form ← Model "form" do OperationSubscriptionController.createForm() dòng 120 gán = new CreatePlanRequest() (Chưa có form (không phải quay lại sau lỗi) thì tạo form trống) */-->
         <form th:if="${mode == 'create'}" method="post" th:action="@{/operation/subscriptions/create}" th:object="${form}" class="bl-card bl-form js-once" style="max-width:720px;">
+            <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
             <input type="hidden" name="_csrf" th:value="${csrfToken}">
             <div class="row-field"><label for="code">Mã gói (duy nhất)</label>
+                <!--/* [Luồng] th:field ô nhập gắn với: code ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <input id="code" th:field="*{code}" class="bl-input" style="width:100%;" required maxlength="40" pattern="[A-Za-z0-9_]{2,40}" placeholder="VD: PREMIUM_2M"></div>
             <div class="row-field"><label for="name">Tên gói</label>
+                <!--/* [Luồng] th:field ô nhập gắn với: name ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <input id="name" th:field="*{name}" class="bl-input" style="width:100%;" required maxlength="100"></div>
             <div class="row-field"><label for="description">Mô tả</label>
+                <!--/* [Luồng] th:field ô nhập gắn với: description ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <textarea id="description" th:field="*{description}" class="bl-input" style="width:100%;" rows="3" maxlength="1000"></textarea></div>
             <div class="bl-grid cols-2">
                 <div class="row-field"><label for="price">Giá (VNĐ)</label>
+                    <!--/* [Luồng] th:field ô nhập gắn với: price ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input id="price" th:field="*{price}" type="number" min="1" step="1" class="bl-input" style="width:100%;" required></div>
                 <div class="row-field"><label for="durationDays">Thời hạn (ngày)</label>
+                    <!--/* [Luồng] th:field ô nhập gắn với: durationDays ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input id="durationDays" th:field="*{durationDays}" type="number" min="1" max="3650" class="bl-input" style="width:100%;" required></div>
                 <div class="row-field"><label for="sortOrder">Thứ tự hiển thị</label>
+                    <!--/* [Luồng] th:field ô nhập gắn với: sortOrder ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input id="sortOrder" th:field="*{sortOrder}" type="number" min="0" class="bl-input" style="width:100%;"></div>
                 <div class="row-field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:inherit;">
+                    <!--/* [Luồng] th:field ô nhập gắn với: featured ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input type="checkbox" th:field="*{featured}"> Gói đề xuất</label></div>
             </div>
             <p style="font-size:13px;color:var(--ssak-text-muted);">Bản nháp lưu thông tin gói học. Sau khi tạo, bạn có thể bấm "Mở bán" để kích hoạt gói ngay cho học viên.
                 Quyền lợi của gói Premium dùng nhóm quyền lợi Premium chung.</p>
             <button type="submit" class="bl-btn primary">Lưu bản nháp</button>
+            <!--/* [Luồng] liên kết: GET /operation/subscriptions → OperationSubscriptionController.list() dòng 91 */-->
             <a th:href="@{/operation/subscriptions}" class="bl-btn">Hủy</a>
         </form>
 
         <!-- Chỉnh sửa -->
+        <!--/* [Luồng] th:if chỉ hiện khi: mode ← Model "mode" (xem đầu file) */-->
+        <!--/* [Luồng] gửi form: POST /operation/subscriptions/{id}/update → OperationSubscriptionController.update() dòng 214 */-->
+        <!--/* [Luồng] th:action action: plan.id ← Model "plan" (xem đầu file) — id được gán ở OperationService.getReviews() dòng 185, UserService.createStaffUser() dòng 440 … */-->
+        <!--/* [Luồng] th:object gắn form với: form ← Model "form" (xem đầu file) */-->
         <form th:if="${mode == 'edit'}" method="post" th:action="@{/operation/subscriptions/{id}/update(id=${plan.id})}" th:object="${form}"
               class="bl-card bl-form js-confirm" style="max-width:720px;"
               data-confirm="Xác nhận lưu thay đổi thông tin gói học này?">
+            <!--/* [Luồng] th:value giá trị: csrfToken ← biến Model (không tìm thấy controller đặt biến này) */-->
             <input type="hidden" name="_csrf" th:value="${csrfToken}">
+            <!--/* [Luồng] th:text hiển thị: plan.code ← Model "plan" (xem đầu file) — code được gán ở SubscriptionPlanService.createDraft() dòng 140 */-->
             <div class="row-field"><label>Mã gói</label><code th:text="${plan.code}">CODE</code></div>
             <div class="row-field"><label for="ename">Tên gói</label>
+                <!--/* [Luồng] th:field ô nhập gắn với: name ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <input id="ename" th:field="*{name}" class="bl-input" style="width:100%;" required maxlength="100"></div>
             <div class="row-field"><label for="edesc">Mô tả</label>
+                <!--/* [Luồng] th:field ô nhập gắn với: description ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <textarea id="edesc" th:field="*{description}" class="bl-input" style="width:100%;" rows="3" maxlength="1000"></textarea></div>
             <div class="bl-grid cols-2">
+                <!--/* [Luồng] th:text hiển thị: plan.priceText ← Model "plan" (xem đầu file) */-->
                 <div class="row-field"><label for="eprice">Giá (VNĐ) – hiện tại <span th:text="${plan.priceText}"></span></label>
+                    <!--/* [Luồng] th:field ô nhập gắn với: price ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input id="eprice" th:field="*{price}" type="number" min="1" step="1" class="bl-input" style="width:100%;" required></div>
                 <div class="row-field"><label for="edur">Thời hạn (ngày)</label>
+                    <!--/* [Luồng] th:field ô nhập gắn với: durationDays ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input id="edur" th:field="*{durationDays}" type="number" min="1" max="3650" class="bl-input" style="width:100%;" required></div>
                 <div class="row-field"><label for="esort">Thứ tự hiển thị</label>
+                    <!--/* [Luồng] th:field ô nhập gắn với: sortOrder ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input id="esort" th:field="*{sortOrder}" type="number" min="0" class="bl-input" style="width:100%;"></div>
                 <div class="row-field"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;color:inherit;">
+                    <!--/* [Luồng] th:field ô nhập gắn với: featured ← biến Model (không tìm thấy controller đặt biến này) */-->
                     <input type="checkbox" th:field="*{featured}"> Gói đề xuất</label></div>
             </div>
+            <!--/* [Luồng] th:unless ẩn khi: plan.isDraft ← Model "plan" (xem đầu file) */-->
             <div class="row-field" th:unless="${plan.isDraft()}">
                 <label>Quyền lợi Premium (quyền lợi Free luôn có sẵn)</label>
+                <!--/* [Luồng] th:if chỉ hiện khi: premiumFeatures ← Model "premiumFeatures" do OperationSubscriptionController.editForm() dòng 197 gán = SubscriptionPlanService.getActivePremiumFeatures() dòng 85 (Gọi SubscriptionPlanService.getActivePremiumFeatures() dòng 85: các tính năng Premium để tick chọn) */-->
                 <div th:if="${#lists.isEmpty(premiumFeatures)}" style="font-size:13px;color:var(--ssak-text-muted);">Chưa có quyền lợi Premium nào đang bật.</div>
+                <!--/* [Luồng] th:each lặp qua: premiumFeatures ← Model "premiumFeatures" (xem đầu file) */-->
                 <label th:each="f : ${premiumFeatures}" style="display:flex;gap:8px;align-items:center;color:inherit;font-weight:600;">
+                    <!--/* [Luồng] th:value giá trị: f.code ← phần tử của ${premiumFeatures} (th:each) (premiumFeatures ← Model, xem đầu file) — code được gán ở SubscriptionPlanService.createDraft() dòng 140 */-->
+                    <!--/* [Luồng] th:checked tích khi: form.featureCodes ← Model "form" (xem đầu file) — featureCodes được gán ở OperationSubscriptionController.editForm() dòng 190 | form.featureCodes.contains ← Model "form" (xem đầu file) — featureCodes được gán ở OperationSubscriptionController.editForm() dòng 190 | f.code ← phần tử của ${premiumFeatures} (th:each) (premiumFeatures ← Model, xem đầu file) — code được gán ở SubscriptionPlanService.createDraft() dòng 140 */-->
                     <input type="checkbox" name="featureCodes" th:value="${f.code}" th:checked="${form.featureCodes != null and form.featureCodes.contains(f.code)}">
+                    <!--/* [Luồng] th:text hiển thị: f.name ← phần tử của ${premiumFeatures} (th:each) (premiumFeatures ← Model, xem đầu file) — name được gán ở OperationSubscriptionController.editForm() dòng 178, SubscriptionPlanService.createDraft() dòng 142 … */-->
                     <span th:text="${f.name}"></span>
                 </label>
             </div>
+            <!--/* [Luồng] th:unless ẩn khi: plan.isDraft ← Model "plan" (xem đầu file) */-->
             <div class="row-field" th:unless="${plan.isDraft()}"><label for="ereason">Lý do thay đổi (bắt buộc)</label>
+                <!--/* [Luồng] th:field ô nhập gắn với: reason ← biến Model (không tìm thấy controller đặt biến này) */-->
                 <textarea id="ereason" th:field="*{reason}" class="bl-input" style="width:100%;" rows="3" maxlength="1000" required></textarea></div>
+            <!--/* [Luồng] th:text hiển thị: plan.isDraft ← Model "plan" (xem đầu file) */-->
             <button type="submit" class="bl-btn primary" th:text="${plan.isDraft()} ? 'Lưu bản nháp' : 'Lưu thay đổi'">Lưu</button>
+            <!--/* [Luồng] liên kết: GET /operation/subscriptions → OperationSubscriptionController.list() dòng 91 */-->
             <a th:href="@{/operation/subscriptions}" class="bl-btn">Hủy</a>
         </form>
     </main>
 </div>
+<!--/* [Luồng] chèn fragment "confirmScript" từ templates/fragments/billing.html dòng 161 */-->
 <script th:replace="~{fragments/billing :: confirmScript}"></script>
 </body>
 </html>

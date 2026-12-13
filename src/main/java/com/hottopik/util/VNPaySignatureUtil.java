@@ -19,6 +19,7 @@ public final class VNPaySignatureUtil { // class tiện ích tĩnh
     public static final String SECURE_HASH = "vnp_SecureHash"; // tên tham số chữ ký
     public static final String SECURE_HASH_TYPE = "vnp_SecureHashType"; // tên tham số loại chữ ký
 
+    // [Luồng] Constructor private: VNPaySignatureUtil là lớp tiện ích chỉ có hàm static (gọi thẳng VNPaySignatureUtil.tênHàm(...)), không tạo đối tượng
     private VNPaySignatureUtil() {} // không cho tạo đối tượng
 
     // ===== HMAC-SHA512 =====
@@ -42,8 +43,8 @@ public final class VNPaySignatureUtil { // class tiện ích tĩnh
     // Chuỗi dữ liệu dùng để ký: chỉ gồm tham số vnp_*, bỏ vnp_SecureHash / vnp_SecureHashType và giá trị rỗng.
     public static String buildHashData(Map<String, String> params) { // params = tham số
         StringJoiner joiner = new StringJoiner("&"); // nối bằng "&"
-        for (Map.Entry<String, String> e : sorted(params).entrySet()) { // duyệt tham số đã lọc + sắp xếp
-            joiner.add(e.getKey() + "=" + encode(e.getValue())); // key=value (value đã encode)
+        for (Map.Entry<String, String> e : sorted(params).entrySet()) { // duyệt tham số đã lọc + sắp xếp → VNPaySignatureUtil.sorted() dòng 84
+            joiner.add(e.getKey() + "=" + encode(e.getValue())); // key=value (value đã encode) → VNPaySignatureUtil.encode() dòng 97
         }
         return joiner.toString(); // trả chuỗi
     }
@@ -53,8 +54,8 @@ public final class VNPaySignatureUtil { // class tiện ích tĩnh
     // Query string gửi sang VNPay (key và value đều được URL encode).
     public static String buildQuery(Map<String, String> params) { // params = tham số
         StringJoiner joiner = new StringJoiner("&"); // nối bằng "&"
-        for (Map.Entry<String, String> e : sorted(params).entrySet()) { // duyệt tham số đã sắp xếp
-            joiner.add(encode(e.getKey()) + "=" + encode(e.getValue())); // encode cả key và value
+        for (Map.Entry<String, String> e : sorted(params).entrySet()) { // duyệt tham số đã sắp xếp → VNPaySignatureUtil.sorted() dòng 84
+            joiner.add(encode(e.getKey()) + "=" + encode(e.getValue())); // encode cả key và value → VNPaySignatureUtil.encode() dòng 97
         }
         return joiner.toString(); // trả chuỗi
     }
@@ -63,7 +64,7 @@ public final class VNPaySignatureUtil { // class tiện ích tĩnh
     // Gọi từ verify() và VNPaySandboxPaymentGateway.createPaymentUrl()
     // Ký bộ tham số vnp_* bằng Hash Secret.
     public static String sign(Map<String, String> params, String secret) { // params, secret = Hash Secret
-        return hmacSHA512(secret, buildHashData(params)); // HMAC-SHA512 trên chuỗi dữ liệu
+        return hmacSHA512(secret, buildHashData(params)); // HMAC-SHA512 trên chuỗi dữ liệu → VNPaySignatureUtil.hmacSHA512() dòng 28 → VNPaySignatureUtil.buildHashData() dòng 44
     }
 
     // ===== XÁC MINH CHỮ KÝ =====
@@ -73,12 +74,13 @@ public final class VNPaySignatureUtil { // class tiện ích tĩnh
         if (params == null || secret == null || secret.isBlank()) return false; // thiếu dữ liệu -> sai
         String received = params.get(SECURE_HASH); // chữ ký nhận được
         if (received == null || received.isBlank()) return false; // không có chữ ký -> sai
-        String expected = sign(params, secret); // tự ký lại
+        String expected = sign(params, secret); // tự ký lại → VNPaySignatureUtil.sign() dòng 66
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII), // so sánh thời gian hằng
                 received.trim().toLowerCase().getBytes(StandardCharsets.US_ASCII)); // chữ ký nhận (viết thường)
     }
 
     // Hàm phụ: lọc tham số vnp_* có giá trị và sắp theo tên
+    // [Luồng] Gọi từ: VNPaySignatureUtil.buildHashData() dòng 46, VNPaySignatureUtil.buildQuery() dòng 57
     private static TreeMap<String, String> sorted(Map<String, String> params) {
         TreeMap<String, String> sorted = new TreeMap<>(); // Map sắp xếp
         params.forEach((k, v) -> { // duyệt
@@ -91,6 +93,7 @@ public final class VNPaySignatureUtil { // class tiện ích tĩnh
     }
 
     // Hàm phụ: URL encode US-ASCII
+    // [Luồng] Gọi từ: VNPaySignatureUtil.buildHashData() dòng 47, VNPaySignatureUtil.buildQuery() dòng 58
     private static String encode(String s) {
         return URLEncoder.encode(s, StandardCharsets.US_ASCII); // encode
     }

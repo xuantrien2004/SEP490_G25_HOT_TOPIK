@@ -206,7 +206,7 @@ public class Grammar { // khai báo entity
 
         if (examples != null) { // có danh sách mới
             for (GrammarExample example : examples) { // duyệt
-                addExample(example); // thêm qua addExample() để gắn 2 chiều
+                addExample(example); // thêm qua addExample() để gắn 2 chiều → Grammar.addExample() dòng 215
             }
         }
     }

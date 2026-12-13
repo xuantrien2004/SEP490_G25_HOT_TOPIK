@@ -22,6 +22,7 @@ public class MultipartUploadConfig { // khai báo class
     @Value("${hottopik.storage.dir:./data/storage}") // thư mục lưu trữ (application.properties, mặc định ./data/storage)
     private String storageDir; // đường dẫn lưu trữ
 
+    // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @Bean // bean
     public MultipartConfigElement multipartConfigElement() throws IOException { // Spring dùng bean này cho mọi request multipart
         Path tempPath = Paths.get(storageDir, "temp").toAbsolutePath().normalize(); // thư mục temp trong thư mục lưu trữ

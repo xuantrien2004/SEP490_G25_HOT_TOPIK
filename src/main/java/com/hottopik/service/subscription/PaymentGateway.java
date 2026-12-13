@@ -8,21 +8,28 @@ import java.util.Map; // kiểu Map (tham số callback)
 // (Unit test có thể mock interface này; luồng demo chính không dùng mock.)
 public interface PaymentGateway { // interface
 
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     String provider(); // tên nhà cung cấp (VNPAY)
 
+    // [Luồng] Gọi từ: SubscriptionController.checkout() dòng 221, SubscriptionController.orderDetail() dòng 310, PaymentService.getPaymentStatus() dòng 413, PaymentService.cancelOrder() dòng 518, PaymentService.expireOrders() dòng 567 …
     boolean isConfigured(); // đã cấu hình khoá chưa
 
     // Ném IllegalStateException nếu chưa cấu hình hoặc URL không phải Sandbox.
+    // [Luồng] Gọi từ: SubscriptionController.confirmCheckout() dòng 248, PaymentService.createPayment() dòng 88
     void assertReady(); // kiểm tra sẵn sàng
 
+    // [Luồng] Gọi từ: PaymentService.processIpn() dòng 142, PaymentService.confirmFromSignedReturn() dòng 210, PaymentService.reconcile() dòng 276
     String merchantCode(); // mã merchant (TMN code)
 
+    // [Luồng] Gọi từ: PaymentService.createPayment() dòng 110
     String createPaymentUrl(PaymentUrlRequest request); // tạo URL chuyển hướng sang trang thanh toán
 
     // Kiểm tra chữ ký dữ liệu VNPay gửi về (Return URL / IPN).
+    // [Luồng] Gọi từ: PaymentService.handleIpn() dòng 121, PaymentService.handleReturn() dòng 171, PaymentService.confirmFromSignedReturn() dòng 209
     boolean verifyCallback(Map<String, String> params); // true nếu chữ ký đúng
 
     // Đối soát server-to-server (QueryDR). Trả kết quả đã xác minh chữ ký, hoặc queryOk = false nếu không xác minh được.
+    // [Luồng] Gọi từ: PaymentService.reconcile() dòng 264
     GatewayResult queryTransaction(String txnRef, String transactionDate, String orderInfo, String ipAddr); // hỏi trạng thái giao dịch trên VNPay
 
     // ===== RECORD PaymentUrlRequest: DỮ LIỆU TẠO URL THANH TOÁN =====

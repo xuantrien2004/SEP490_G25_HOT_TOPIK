@@ -56,6 +56,7 @@ public class GrammarService { // khai báo class GrammarService
     private com.hottopik.repository.UserSavedGrammarRepository savedGrammarRepository; // repo saved ngữ pháp
 
     // Constructor: Spring truyền repository vào
+    // [Luồng] Constructor: Spring tự tạo bean GrammarService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public GrammarService(
             GrammarRepository grammarRepository, // grammarRepository = repo ngữ pháp
             GrammarGroupRepository grammarGroupRepository) { // grammarGroupRepository = repo ngữ pháp nhóm
@@ -65,6 +66,7 @@ public class GrammarService { // khai báo class GrammarService
 
     // ===== MỌI MẪU NGỮ PHÁP =====
     // Lấy toàn bộ ngữ pháp (dùng để đếm ở trang Content)
+    // [Luồng] Gọi từ: GrammarService.searchGrammars() dòng 98, ContentManagementService.getTotalGrammarCount() dòng 38, ContentManagementService.getActiveGrammarCount() dòng 48, ContentManagementService.getInactiveGrammarCount() dòng 58, ContentPortalController.dashboard() dòng 164, ContentPortalController.grammarPage() dòng 358
     @Transactional(readOnly = true)
     public List<Grammar> getAllGrammars() { // hàm getAllGrammars: lấy tất cả Grammars (trả List<Grammar>)
         return grammarRepository.findAll(); // trả kết quả của grammarRepository.findAll()
@@ -72,6 +74,7 @@ public class GrammarService { // khai báo class GrammarService
 
     // ===== CHI TIẾT 1 MẪU =====
     // id rỗng / không có -> IllegalArgumentException
+    // [Luồng] Gọi từ: GrammarService.updateFrequent() dòng 294, GrammarService.updateStatus() dòng 317, GrammarService.deleteGrammar() dòng 330, ContentPortalController.toggleGrammar() dòng 506
     @Transactional(readOnly = true)
     public Grammar getGrammarById(Long id) { // hàm getGrammarById: lấy ngữ pháp theo id (trả Grammar)
         if (id == null) { // nếu id chưa có
@@ -88,17 +91,19 @@ public class GrammarService { // khai báo class GrammarService
 
     // ===== TÌM THEO MẪU HOẶC BẢN DỊCH =====
     // Từ khóa rỗng -> trả tất cả
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<Grammar> searchGrammars(String keyword) { // hàm searchGrammars: tìm kiếm Grammars (trả List<Grammar>)
         if (keyword == null || keyword.isBlank()) { // nếu keyword chưa có hoặc keyword trống
-            return getAllGrammars(); // trả getAllGrammars()
+            return getAllGrammars(); // trả getAllGrammars() → GrammarService.getAllGrammars() dòng 71
         }
 
-        return grammarRepository.searchByKeyword(keyword.trim()); // trả kết quả của grammarRepository.searchByKeyword()
+        return grammarRepository.searchByKeyword(keyword.trim()); // trả kết quả của grammarRepository.searchByKeyword() → GrammarRepository.searchByKeyword() dòng 42
     }
 
     // ===== LỌC THEO CẤP, NHÓM, TRẠNG THÁI, TỪ KHÓA =====
     // Mọi tham số đều tùy chọn (null = không lọc); gọi GrammarRepository.filterGrammars()
+    // [Luồng] Gọi từ: GrammarService.getGrammarsByLevelAndStatus() dòng 540, ContentManagementService.getGrammarLevelSummaries() dòng 92
     @Transactional(readOnly = true)
     public List<Grammar> filterGrammars( // hàm filterGrammars: filter Grammars (trả List<Grammar>)
             Short level, // level = cấp TOPIK
@@ -107,7 +112,7 @@ public class GrammarService { // khai báo class GrammarService
             String keyword) { // keyword = keyword
 
         // Cấp TOPIK không bắt buộc khi lọc.
-        validateOptionalLevelIfPresent(level);
+        validateOptionalLevelIfPresent(level); // → GrammarService.validateOptionalLevelIfPresent() dòng 468
 
         // Id nhóm phải dương
         if (groupId != null && groupId <= 0) {
@@ -118,8 +123,8 @@ public class GrammarService { // khai báo class GrammarService
 
         // Trạng thái: chuẩn hóa + kiểm tra; rỗng -> null
         if (status != null && !status.isBlank()) {
-            status = normalizeStatus(status); // cập nhật status
-            validateStatus(status); // gọi hàm validateStatus()
+            status = normalizeStatus(status); // cập nhật status → GrammarService.normalizeStatus() dòng 478
+            validateStatus(status); // gọi hàm validateStatus() → GrammarService.validateStatus() dòng 490
         } else { // trường hợp còn lại
             status = null; // cập nhật status
         }
@@ -133,7 +138,7 @@ public class GrammarService { // khai báo class GrammarService
             }
         }
 
-        return grammarRepository.filterGrammars( // trả kết quả của grammarRepository.filterGrammars()
+        return grammarRepository.filterGrammars( // trả kết quả của grammarRepository.filterGrammars() → GrammarRepository.filterGrammars() dòng 60
                 level, // tiếp câu lệnh của dòng trên
                 groupId, // tiếp câu lệnh của dòng trên
                 status, // tiếp câu lệnh của dòng trên
@@ -143,6 +148,7 @@ public class GrammarService { // khai báo class GrammarService
 
     // ===== MẪU THEO NHÓM =====
     // Nhóm phải tồn tại; sắp theo thứ tự rồi id
+    // [Luồng] Gọi từ: ContentManagementService.getGrammarTypesForLevel() dòng 111, ContentPortalController.grammarPage() dòng 388, ContentPortalController.checkDeleteGrammarType() dòng 871
     @Transactional(readOnly = true)
     public List<Grammar> getGrammarsByGroup(Integer groupId) { // hàm getGrammarsByGroup: lấy Grammars theo nhóm (trả List<Grammar>)
         if (groupId == null || groupId <= 0) { // nếu groupId chưa có hoặc groupId <= 0
@@ -166,7 +172,7 @@ public class GrammarService { // khai báo class GrammarService
     @Transactional
     public Grammar saveGrammar(GrammarForm form) { // hàm saveGrammar: lưu ngữ pháp (trả Grammar)
         // Kiểm tra form (validateForm bên dưới)
-        validateForm(form);
+        validateForm(form); // → GrammarService.validateForm() dòng 342
 
         // Đọc nhóm
         GrammarGroup group = grammarGroupRepository
@@ -202,9 +208,9 @@ public class GrammarService { // khai báo class GrammarService
         grammar.setLevel(form.getLevel()); // gọi grammar.setLevel()
         grammar.setPattern(form.getPattern().trim()); // gọi grammar.setPattern()
         grammar.setTranslation(form.getTranslation().trim()); // gọi grammar.setTranslation()
-        grammar.setMeaning(trimToNull(form.getMeaning())); // gọi grammar.setMeaning()
-        grammar.setExplanation(trimToNull(form.getExplanation())); // gọi grammar.setExplanation()
-        grammar.setNotes(trimToNull(form.getNotes())); // gọi grammar.setNotes()
+        grammar.setMeaning(trimToNull(form.getMeaning())); // gọi grammar.setMeaning() → GrammarService.trimToNull() dòng 501
+        grammar.setExplanation(trimToNull(form.getExplanation())); // gọi grammar.setExplanation() → GrammarService.trimToNull() dòng 501
+        grammar.setNotes(trimToNull(form.getNotes())); // gọi grammar.setNotes() → GrammarService.trimToNull() dòng 501
 
         // Cờ "thường gặp"
         grammar.setIsFrequent(
@@ -219,7 +225,7 @@ public class GrammarService { // khai báo class GrammarService
         );
 
         // Trạng thái viết hoa
-        grammar.setStatus(normalizeStatus(form.getStatus()));
+        grammar.setStatus(normalizeStatus(form.getStatus())); // → GrammarService.normalizeStatus() dòng 478
 
         // Chuẩn bị danh sách câu ví dụ sau khi cập nhật.
         List<GrammarExample> updatedExamples = new ArrayList<>();
@@ -227,7 +233,7 @@ public class GrammarService { // khai báo class GrammarService
         if (form.getExamples() != null) { // nếu form.getExamples() có giá trị
             for (GrammarExampleForm exampleForm : form.getExamples()) { // duyệt từng exampleForm trong form.getExamples(
                 // Kiểm tra từng câu ví dụ
-                validateExample(exampleForm);
+                validateExample(exampleForm); // → GrammarService.validateExample() dòng 422
 
                 GrammarExample example; // khai báo biến example
 
@@ -276,26 +282,28 @@ public class GrammarService { // khai báo class GrammarService
         Grammar saved = grammarRepository.save(grammar);
         grammarRepository.flush(); // gọi grammarRepository.flush()
         // Báo SSE "GRAMMAR_CHANGED"
-        broadcast("GRAMMAR_CHANGED", Map.of("actionType", "SAVE", "id", saved.getId(),
+        broadcast("GRAMMAR_CHANGED", Map.of("actionType", "SAVE", "id", saved.getId(), // → GrammarService.broadcast() dòng 305
                 "groupId", saved.getGrammarGroup().getId(), "status", saved.getStatus())); // tiếp chuỗi của dòng trên
         return saved; // trả saved
     }
 
     // ===== ĐÁNH DẤU / BỎ ĐÁNH DẤU "THƯỜNG GẶP" =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional
     public Grammar updateFrequent(Long id, boolean frequent) { // hàm updateFrequent: cập nhật Frequent (trả Grammar)
-        Grammar grammar = getGrammarById(id); // grammar = getGrammarById(id)
+        Grammar grammar = getGrammarById(id); // grammar = getGrammarById(id) → GrammarService.getGrammarById() dòng 79
         grammar.setIsFrequent(frequent); // gọi grammar.setIsFrequent()
 
         Grammar saved = grammarRepository.save(grammar); // saved = kết quả grammarRepository.save()
         grammarRepository.flush(); // gọi grammarRepository.flush()
-        broadcast("GRAMMAR_CHANGED", Map.of("actionType", "TOGGLE", "id", saved.getId(), "status", saved.getStatus())); // gọi saved.getId()
+        broadcast("GRAMMAR_CHANGED", Map.of("actionType", "TOGGLE", "id", saved.getId(), "status", saved.getStatus())); // gọi saved.getId() → GrammarService.broadcast() dòng 305
         return saved; // trả saved
     }
 
     // Hàm phụ: gửi sự kiện qua VocabularySyncService.broadcast() nếu có
+    // [Luồng] Gọi từ: GrammarService.saveGrammar() dòng 285, GrammarService.updateFrequent() dòng 299, GrammarService.updateStatus() dòng 322
     private void broadcast(String action, Map<String, Object> payload) {
-        if (syncService != null) syncService.broadcast(action, payload); // nếu syncService có giá trị
+        if (syncService != null) syncService.broadcast(action, payload); // nếu syncService có giá trị → VocabularySyncService.broadcast() dòng 80
     }
 
     // ===== ĐỔI TRẠNG THÁI MẪU =====
@@ -303,32 +311,34 @@ public class GrammarService { // khai báo class GrammarService
     @Transactional
     public Grammar updateStatus(Long id, String status) { // hàm updateStatus: cập nhật trạng thái (trả Grammar)
         // Chuẩn hóa + kiểm tra trạng thái
-        String normalizedStatus = normalizeStatus(status);
-        validateStatus(normalizedStatus); // gọi hàm validateStatus()
+        String normalizedStatus = normalizeStatus(status); // → GrammarService.normalizeStatus() dòng 478
+        validateStatus(normalizedStatus); // gọi hàm validateStatus() → GrammarService.validateStatus() dòng 490
 
-        Grammar grammar = getGrammarById(id); // grammar = getGrammarById(id)
+        Grammar grammar = getGrammarById(id); // grammar = getGrammarById(id) → GrammarService.getGrammarById() dòng 79
         grammar.setStatus(normalizedStatus); // gọi grammar.setStatus()
 
         Grammar saved = grammarRepository.save(grammar); // saved = kết quả grammarRepository.save()
         grammarRepository.flush(); // gọi grammarRepository.flush()
-        broadcast("GRAMMAR_CHANGED", Map.of("actionType", "TOGGLE", "id", saved.getId(), "status", saved.getStatus())); // gọi saved.getId()
+        broadcast("GRAMMAR_CHANGED", Map.of("actionType", "TOGGLE", "id", saved.getId(), "status", saved.getStatus())); // gọi saved.getId() → GrammarService.broadcast() dòng 305
         return saved; // trả saved
     }
 
     // ===== XÓA MẪU =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional
     public void deleteGrammar(Long id) { // hàm deleteGrammar: xóa ngữ pháp
-        Grammar grammar = getGrammarById(id); // grammar = getGrammarById(id)
+        Grammar grammar = getGrammarById(id); // grammar = getGrammarById(id) → GrammarService.getGrammarById() dòng 79
 
         // Nếu question_options đang tham chiếu đến ngữ pháp này,
         // khóa ngoại trong SQL Server có thể ngăn việc xóa.
         // Xóa các bản lưu "Sổ ngữ pháp" của học viên trước để khóa ngoại user_saved_grammars không chặn.
-        if (savedGrammarRepository != null) savedGrammarRepository.deleteByGrammarId(id);
+        if (savedGrammarRepository != null) savedGrammarRepository.deleteByGrammarId(id); // → UserSavedGrammarRepository.deleteByGrammarId() dòng 38
         grammarRepository.delete(grammar); // gọi grammarRepository.delete()
     }
 
     // Hàm phụ: kiểm tra dữ liệu ngữ pháp (cấp, nhóm, mẫu ≤100, dịch ≤200, nghĩa ≤1000, ghi chú ≤4000,
     // thứ tự ≥0, trạng thái hợp lệ (mặc định DRAFT), từng ví dụ)
+    // [Luồng] Gọi từ: GrammarService.saveGrammar() dòng 175
     private void validateForm(GrammarForm form) {
         if (form == null) { // nếu form chưa có
             throw new IllegalArgumentException( // báo lỗi
@@ -337,7 +347,7 @@ public class GrammarService { // khai báo class GrammarService
         }
 
         // Khi thêm hoặc sửa, cấp TOPIK là bắt buộc.
-        validateRequiredLevel(form.getLevel());
+        validateRequiredLevel(form.getLevel()); // → GrammarService.validateRequiredLevel() dòng 458
 
         // Nhóm bắt buộc
         if (form.getGroupId() == null || form.getGroupId() <= 0) {
@@ -396,18 +406,19 @@ public class GrammarService { // khai báo class GrammarService
         }
 
         // Chuẩn hóa + kiểm tra trạng thái
-        form.setStatus(normalizeStatus(form.getStatus()));
-        validateStatus(form.getStatus()); // gọi form.getStatus()
+        form.setStatus(normalizeStatus(form.getStatus())); // → GrammarService.normalizeStatus() dòng 478
+        validateStatus(form.getStatus()); // gọi form.getStatus() → GrammarService.validateStatus() dòng 490
 
         // Kiểm tra từng ví dụ
         if (form.getExamples() != null) {
             for (GrammarExampleForm example : form.getExamples()) { // duyệt từng example trong form.getExamples(
-                validateExample(example); // gọi hàm validateExample()
+                validateExample(example); // gọi hàm validateExample() → GrammarService.validateExample() dòng 422
             }
         }
     }
 
     // Hàm phụ: kiểm tra câu ví dụ (câu Hàn/Việt bắt buộc ≤ 500, thứ tự 0..255)
+    // [Luồng] Gọi từ: GrammarService.saveGrammar() dòng 236, GrammarService.validateForm() dòng 415
     private void validateExample(GrammarExampleForm form) {
         if (form == null) { // nếu form chưa có
             throw new IllegalArgumentException( // báo lỗi
@@ -443,6 +454,7 @@ public class GrammarService { // khai báo class GrammarService
     }
 
     // Hàm phụ: cấp TOPIK bắt buộc trong 1..6
+    // [Luồng] Gọi từ: GrammarService.validateForm() dòng 350
     private void validateRequiredLevel(Short level) {
         if (level == null || level < 1 || level > 6) { // nếu level chưa có hoặc level < 1 hoặc level > 6
             throw new IllegalArgumentException( // báo lỗi
@@ -452,6 +464,7 @@ public class GrammarService { // khai báo class GrammarService
     }
 
     // Hàm phụ: cấp TOPIK tùy chọn khi lọc (có thì phải 1..6)
+    // [Luồng] Gọi từ: GrammarService.filterGrammars() dòng 115
     private void validateOptionalLevelIfPresent(Short level) {
         if (level != null && (level < 1 || level > 6)) { // nếu level có giá trị và (level < 1 hoặc level > 6)
             throw new IllegalArgumentException( // báo lỗi
@@ -461,6 +474,7 @@ public class GrammarService { // khai báo class GrammarService
     }
 
     // Hàm phụ: chuẩn hóa trạng thái (cắt khoảng trắng, viết hoa); rỗng -> lỗi
+    // [Luồng] Gọi từ: GrammarService.filterGrammars() dòng 126, GrammarService.saveGrammar() dòng 228, GrammarService.updateStatus() dòng 314, GrammarService.validateForm() dòng 409, GrammarService.getGrammarsByGroupIdAndStatusWithExamples() dòng 585
     private String normalizeStatus(String status) {
         if (status == null || status.isBlank()) { // nếu status chưa có hoặc status trống
             throw new IllegalArgumentException( // báo lỗi
@@ -472,6 +486,7 @@ public class GrammarService { // khai báo class GrammarService
     }
 
     // Hàm phụ: chỉ cho phép ba trạng thái theo database
+    // [Luồng] Gọi từ: GrammarService.filterGrammars() dòng 127, GrammarService.updateStatus() dòng 315, GrammarService.validateForm() dòng 410
     private void validateStatus(String status) {
         if (status == null // nếu status chưa có
                 || !ALLOWED_STATUSES.contains(status)) { // tiếp biểu thức của dòng trên
@@ -482,6 +497,7 @@ public class GrammarService { // khai báo class GrammarService
     }
 
     // Hàm phụ: chuỗi rỗng -> null, ngược lại cắt khoảng trắng
+    // [Luồng] Gọi từ: GrammarService.saveGrammar() dòng 211, 212, 213
     private String trimToNull(String value) {
         if (value == null || value.isBlank()) { // nếu value chưa có hoặc value trống
             return null; // trả null
@@ -492,55 +508,61 @@ public class GrammarService { // khai báo class GrammarService
 
     // ===== CẬP NHẬT MẪU =====
     // Cập nhật ngữ pháp (gọi trực tiếp saveGrammar để xử lý đồng bộ cả ví dụ); bắt buộc có id
+    // [Luồng] Gọi từ: ContentPortalController.updateGrammar() dòng 1275
     @Transactional
     public void updateGrammar(GrammarForm form) { // hàm updateGrammar: cập nhật ngữ pháp
         if (form.getId() == null) { // nếu form.getId() chưa có
             throw new IllegalArgumentException("ID ngữ pháp không được để trống khi cập nhật."); // báo lỗi: ID ngữ pháp không được để trống khi cập nhật.
         }
-        saveGrammar(form); // gọi hàm saveGrammar()
+        saveGrammar(form); // gọi hàm saveGrammar() → GrammarService.saveGrammar() dòng 173
     }
 
     // ===== MẪU THEO ID NHÓM (KHÔNG BÁO LỖI) =====
     // Phục vụ hiển thị "Ngữ pháp cùng nhóm"; id sai -> rỗng
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<Grammar> getGrammarsByGroupId(Integer groupId) { // hàm getGrammarsByGroupId: lấy Grammars theo nhóm id (trả List<Grammar>)
         if (groupId == null || groupId <= 0) { // nếu groupId chưa có hoặc groupId <= 0
             return new ArrayList<>(); // trả new ArrayList<>()
         }
 
-        return grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(groupId); // trả kết quả của grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc()
+        return grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc(groupId); // trả kết quả của grammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() → GrammarRepository.findByGrammarGroup_IdOrderBySortOrderAscIdAsc() dòng 18
     }
 
     // ===== MẪU THEO CẤP + TRẠNG THÁI =====
     // Phục vụ hiển thị liên quan khi chưa phân nhóm; cấp sai -> rỗng
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<Grammar> getGrammarsByLevelAndStatus(Short level, String status) { // hàm getGrammarsByLevelAndStatus: lấy Grammars theo cấp And trạng thái (trả List<Grammar>)
         if (level == null || level < 1 || level > 6) { // nếu level chưa có hoặc level < 1 hoặc level > 6
             return new ArrayList<>(); // trả new ArrayList<>()
         }
-        return filterGrammars(level, null, status, null); // trả filterGrammars(level, null, status, null)
+        return filterGrammars(level, null, status, null); // trả filterGrammars(level, null, status, null) → GrammarService.filterGrammars() dòng 108
     }
 
     // ===== MẪU ACTIVE CỦA NHÓM KÈM VÍ DỤ (HỌC VIÊN) =====
+    // [Luồng] Gọi từ: TheoryController.grammarDetail() dòng 407, TheoryController.grammarListByGroup() dòng 456
     @Transactional(readOnly = true)
     public List<Grammar> getActiveGrammarsByGroupIdWithExamples(Integer groupId) { // hàm getActiveGrammarsByGroupIdWithExamples: lấy đang hoạt động Grammars theo nhóm id kèm ví dụ (trả List<Grammar>)
-        return grammarRepository.findActiveByGrammarGroupIdWithExamples(groupId, "ACTIVE"); // trả kết quả của grammarRepository.findActiveByGrammarGroupIdWithExamples()
+        return grammarRepository.findActiveByGrammarGroupIdWithExamples(groupId, "ACTIVE"); // trả kết quả của grammarRepository.findActiveByGrammarGroupIdWithExamples() → GrammarRepository.findActiveByGrammarGroupIdWithExamples() dòng 83
     }
 
     // ===== CHI TIẾT MẪU CHO HỌC VIÊN =====
     // Chỉ trả về khi cả mẫu ngữ pháp và nhóm của nó đang ACTIVE (nhóm bị ẩn thì mẫu cũng ẩn theo).
+    // [Luồng] Gọi từ: TheoryController.grammarDetail() dòng 395
     @Transactional(readOnly = true)
     public java.util.Optional<Grammar> getActiveGrammarDetail(Long id) { // hàm getActiveGrammarDetail: lấy đang hoạt động ngữ pháp chi tiết (trả java.util.Optional<Grammar>)
         if (id == null) return java.util.Optional.empty(); // nếu id chưa có -> dừng, trả kết quả
-        return grammarRepository.findDetailById(id) // trả kết quả của grammarRepository.findDetailById()
+        return grammarRepository.findDetailById(id) // trả kết quả của grammarRepository.findDetailById() → GrammarRepository.findDetailById() dòng 95
                 .filter(g -> "ACTIVE".equalsIgnoreCase(g.getStatus())) // lọc phần tử
                 .filter(g -> g.getGrammarGroup() != null && "ACTIVE".equalsIgnoreCase(g.getGrammarGroup().getStatus())); // lọc phần tử
     }
 
     // ===== MẪU ACTIVE THEO CẤP (TRANG LÝ THUYẾT) =====
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     @Transactional(readOnly = true)
     public List<Grammar> getActiveGrammarsByLevel(Short level) { // hàm getActiveGrammarsByLevel: lấy đang hoạt động Grammars theo cấp (trả List<Grammar>)
-        return grammarRepository.findActiveByLevelAndStatus(level, "ACTIVE"); // trả kết quả của grammarRepository.findActiveByLevelAndStatus()
+        return grammarRepository.findActiveByLevelAndStatus(level, "ACTIVE"); // trả kết quả của grammarRepository.findActiveByLevelAndStatus() → GrammarRepository.findActiveByLevelAndStatus() dòng 90
     }
 
     // ===== MẪU CỦA NHÓM KÈM VÍ DỤ (FETCH JOIN, CONTENT MANAGER) =====
@@ -550,16 +572,17 @@ public class GrammarService { // khai báo class GrammarService
         if (groupId == null || groupId <= 0) { // nếu groupId chưa có hoặc groupId <= 0
             return new ArrayList<>(); // trả new ArrayList<>()
         }
-        return grammarRepository.findByGrammarGroupIdWithExamples(groupId); // trả kết quả của grammarRepository.findByGrammarGroupIdWithExamples()
+        return grammarRepository.findByGrammarGroupIdWithExamples(groupId); // trả kết quả của grammarRepository.findByGrammarGroupIdWithExamples() → GrammarRepository.findByGrammarGroupIdWithExamples() dòng 75
     }
 
     // ===== MẪU CỦA NHÓM THEO TRẠNG THÁI KÈM VÍ DỤ (FETCH JOIN) =====
+    // [Luồng] Gọi từ: ContentPortalController.grammarPage() dòng 420
     @Transactional(readOnly = true)
     public List<Grammar> getGrammarsByGroupIdAndStatusWithExamples(Integer groupId, String status) { // hàm getGrammarsByGroupIdAndStatusWithExamples: lấy Grammars theo nhóm id And trạng thái kèm ví dụ (trả List<Grammar>)
         if (groupId == null || groupId <= 0) { // nếu groupId chưa có hoặc groupId <= 0
             return new ArrayList<>(); // trả new ArrayList<>()
         }
-        String normalizedStatus = normalizeStatus(status); // normalizedStatus = normalizeStatus(status)
-        return grammarRepository.findByGrammarGroupIdAndStatusWithExamples(groupId, normalizedStatus); // trả kết quả của grammarRepository.findByGrammarGroupIdAndStatusWithExamples()
+        String normalizedStatus = normalizeStatus(status); // normalizedStatus = normalizeStatus(status) → GrammarService.normalizeStatus() dòng 478
+        return grammarRepository.findByGrammarGroupIdAndStatusWithExamples(groupId, normalizedStatus); // trả kết quả của grammarRepository.findByGrammarGroupIdAndStatusWithExamples() → GrammarRepository.findByGrammarGroupIdAndStatusWithExamples() dòng 79
     }
 }

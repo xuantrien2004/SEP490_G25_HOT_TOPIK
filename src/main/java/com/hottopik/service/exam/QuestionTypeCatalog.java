@@ -121,30 +121,34 @@ public final class QuestionTypeCatalog { // Lớp tiện ích tĩnh
                 "※ [42~50] 다음을 읽고 물음에 답하십시오."); // tiếp chuỗi của dòng trên
     }
 
+    // [Luồng] Constructor private: QuestionTypeCatalog là lớp tiện ích chỉ có hàm static (gọi thẳng QuestionTypeCatalog.tênHàm(...)), không tạo đối tượng
     private QuestionTypeCatalog() { // Không cho tạo đối tượng
     }
 
     // Hàm phụ: dạng mà mỗi câu là 1 block riêng
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void single(String code, Track track, Skill skill, String name, int zMin, int zMax,
                                String ranges, String instruction) { // ranges = ranges; instruction = instruction
         List<String> blockSpecs = new ArrayList<>(); // Danh sách block
-        for (int n : expand(ranges)) blockSpecs.add(String.valueOf(n)); // Mỗi số câu thành 1 block
-        def(code, track, skill, name, zMin, zMax, String.join("|", blockSpecs), instruction, // Gọi def(); Đọc thì bắt buộc đoạn văn
+        for (int n : expand(ranges)) blockSpecs.add(String.valueOf(n)); // Mỗi số câu thành 1 block → QuestionTypeCatalog.expand() dòng 161
+        def(code, track, skill, name, zMin, zMax, String.join("|", blockSpecs), instruction, // Gọi def(); Đọc thì bắt buộc đoạn văn → QuestionTypeCatalog.def() dòng 147
                 skill == Skill.READING, false);
     }
 
     // Hàm phụ: dạng nhóm (block nhiều câu)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     private static void grouped(String code, Track track, Skill skill, String name, int zMin, int zMax,
                                 String blocks, String instruction) { // blocks = blocks; instruction = instruction
-        def(code, track, skill, name, zMin, zMax, blocks, instruction, skill == Skill.READING, false); // Gọi def()
+        def(code, track, skill, name, zMin, zMax, blocks, instruction, skill == Skill.READING, false); // Gọi def() → QuestionTypeCatalog.def() dòng 147
     }
 
     // Hàm phụ: tạo QuestionTypeDef và đăng ký vào TYPES, BY_CODE
+    // [Luồng] Gọi từ: QuestionTypeCatalog.single() dòng 134, QuestionTypeCatalog.grouped() dòng 142
     private static void def(String code, Track track, Skill skill, String name, int zMin, int zMax,
                             String blockSpec, String instruction, boolean passageRequired, boolean imageRequired) { // blockSpec = block Spec; instruction = instruction; passageRequired = passage Required; imageRequired = ảnh Required
         List<List<Integer>> blocks = new ArrayList<>(); // Danh sách block
         for (String b : blockSpec.split("\\|")) { // Tách block theo "|"
-            blocks.add(expand(b)); // Mỗi block -> danh sách số câu
+            blocks.add(expand(b)); // Mỗi block -> danh sách số câu → QuestionTypeCatalog.expand() dòng 161
         }
         QuestionTypeDef t = new QuestionTypeDef(code, track, skill, name, zMin, zMax, instruction, // Tạo định nghĩa dạng (thứ tự = vị trí trong danh sách)
                 List.copyOf(blocks), passageRequired, imageRequired, TYPES.size() + 1);
@@ -153,6 +157,7 @@ public final class QuestionTypeCatalog { // Lớp tiện ích tĩnh
     }
 
     // Hàm phụ: "1-4,7" -> [1,2,3,4,7]
+    // [Luồng] Gọi từ: QuestionTypeCatalog.single() dòng 133, QuestionTypeCatalog.def() dòng 151
     private static List<Integer> expand(String spec) {
         List<Integer> out = new ArrayList<>(); // Kết quả
         for (String part : spec.split(",")) { // Tách theo dấu phẩy
@@ -165,32 +170,38 @@ public final class QuestionTypeCatalog { // Lớp tiện ích tĩnh
     }
 
     // Tất cả dạng (chỉ đọc)
+    // [Luồng] Gọi từ: ContentExamController.questions() dòng 1735, ExamWorkbookParser.resolveTypeCode() dòng 418, PlacementRules.allowed() dòng 80, PracticeService.allSummaries() dòng 117, ProgressService.buildTypeStats() dòng 287, QuestionTypeSeeder.run() dòng 30
     public static List<QuestionTypeDef> all() {
         return Collections.unmodifiableList(TYPES); // trả Collections.unmodifiableList(TYPES)
     }
 
     // Tra dạng theo mã (không phân biệt hoa thường)
+    // [Luồng] Gọi từ: ContentExamController.resolveSkillHint() dòng 573, ExamComposerService.typeOf() dòng 714, ExamImportService.populateQuestionsFromCards() dòng 618, ExamImportService.syncManualCards() dòng 1025, 1046, ExamImportService.resolveQuestionType() dòng 1237, ExamImportService.preserveMediaFromPreviousDraft() dòng 1602 … (+16 nơi khác)
     public static Optional<QuestionTypeDef> byCode(String code) {
         if (code == null) return Optional.empty(); // Null -> rỗng
         return Optional.ofNullable(BY_CODE.get(code.trim().toUpperCase(Locale.ROOT))); // Chuẩn hóa rồi tra
     }
 
     // Các dạng của 1 track
+    // [Luồng] Gọi từ: QuestionTypeCatalog.groupedBySkill() dòng 252, ExamTemplateBuilder.buildFullTemplate() dòng 305
     public static List<QuestionTypeDef> forTrack(Track track) {
         return TYPES.stream().filter(t -> t.track() == track).toList(); // trả kết quả của t.track()
     }
 
     // Các dạng trắc nghiệm (không phải Viết) của 1 track
+    // [Luồng] Gọi từ: QuestionTypeCatalog.mcqCount() dòng 234, ExamComposerService.frame() dòng 250, ExamComposerService.autofillAll() dòng 418, ExamImportValidator.validateGroups() dòng 208, ExamImportValidator.validateStimulus() dòng 251, ExamImportValidator.validateStructure() dòng 518 … (+1 nơi khác)
     public static List<QuestionTypeDef> mcqTypes(Track track) {
         return TYPES.stream().filter(t -> t.track() == track && !t.isWriting()).toList(); // trả kết quả của t.track()
     }
 
     // Các dạng của track + kỹ năng
+    // [Luồng] Gọi từ: ExamImportService.resolveQuestionType() dòng 1239, ExamTemplateBuilder.buildSkillTemplate() dòng 217, ExamWorkbookParser.resolveTypeCode() dòng 417, MiniTestSelector.select() dòng 20, MiniTestSelector.compact() dòng 38, PracticeService.summaries() dòng 90
     public static List<QuestionTypeDef> forTrackAndSkill(Track track, Skill skill) {
         return TYPES.stream().filter(t -> t.track() == track && t.skill() == skill).toList(); // trả kết quả của t.track()
     }
 
     // Tra mã dạng từ (track, kỹ năng, số câu). Rỗng nếu số câu nằm ngoài phạm vi.
+    // [Luồng] Gọi từ: ContentExamController.sourceDetail() dòng 733, 734, ContentExamController.fillManualEntry() dòng 2214, ExamImportService.syncManualCards() dòng 1177, ExamImportService.resolveQuestionType() dòng 1247, ExamImportService.buildAudioMapFromMediaAssets() dòng 1537, ExamImportService.preCheckBulkAudio() dòng 1788 … (+14 nơi khác)
     public static Optional<QuestionTypeDef> resolve(Track track, Skill skill, int no) {
         return TYPES.stream() // Duyệt dạng
                 .filter(t -> t.track() == track && t.skill() == skill && t.numbers().contains(no)) // Đúng track, kỹ năng và chứa số câu
@@ -198,6 +209,7 @@ public final class QuestionTypeCatalog { // Lớp tiện ích tĩnh
     }
 
     // Thứ tự làm bài: TOPIK I = Nghe → Đọc; TOPIK II = Nghe → Viết → Đọc.
+    // [Luồng] Gọi từ: QuestionTypeCatalog.section() dòng 228, QuestionTypeCatalog.totalMinutes() dòng 246, ContentExamController.questionTypes() dòng 189, 191, ContentExamController.sectionOrder() dòng 1489, ContentExamController.fillManualEntry() dòng 2015, ExamComposerService.newFullMock() dòng 185 … (+10 nơi khác)
     public static List<Section> sections(Track track) {
         if (track == Track.TOPIK_I) { // TOPIK I
             return List.of( // trả List.of(
@@ -211,28 +223,33 @@ public final class QuestionTypeCatalog { // Lớp tiện ích tĩnh
     }
 
     // Phần thi theo kỹ năng
+    // [Luồng] Gọi từ: ContentExamController.fillManualEntry() dòng 2028, ExamImportService.syncManualCards() dòng 1050, ExamImportService.autoMatchAudioFromMediaAssets() dòng 1573, ExamImportService.saveCard() dòng 2605, ExamImportService.learnerBais() dòng 3082, ExamImportService.activate() dòng 3345 … (+3 nơi khác)
     public static Optional<Section> section(Track track, Skill skill) {
-        return sections(track).stream().filter(s -> s.skill() == skill).findFirst(); // Tìm trong danh sách phần
+        return sections(track).stream().filter(s -> s.skill() == skill).findFirst(); // Tìm trong danh sách phần → QuestionTypeCatalog.sections() dòng 213
     }
 
     // Tổng số câu trắc nghiệm của track
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public static int mcqCount(Track track) {
-        return mcqTypes(track).stream().mapToInt(QuestionTypeDef::requiredCount).sum(); // Cộng số câu cần của các dạng trắc nghiệm
+        return mcqTypes(track).stream().mapToInt(QuestionTypeDef::requiredCount).sum(); // Cộng số câu cần của các dạng trắc nghiệm → QuestionTypeCatalog.mcqTypes() dòng 193 → QuestionTypeDef.requiredCount() dòng 27
     }
 
     // Tổng số câu của đề đầy đủ: TOPIK I = 70, TOPIK II = 104 (100 trắc nghiệm + 4 Viết).
+    // [Luồng] Gọi từ: ContentExamController.sourceDetail() dòng 692, ExamImportService.createSource() dòng 201
     public static int fullExamCount(Track track) {
         return track == Track.TOPIK_I ? 70 : 104; // trả track == Track.TOPIK_I ? 70 : 104
     }
 
     // Tổng thời gian làm bài (phút)
+    // [Luồng] Gọi từ: LearnerExamService.minutes() dòng 775
     public static int totalMinutes(Track track) {
-        return sections(track).stream().mapToInt(Section::minutes).sum(); // Cộng số phút các phần
+        return sections(track).stream().mapToInt(Section::minutes).sum(); // Cộng số phút các phần → QuestionTypeCatalog.sections() dòng 213
     }
 
     // Gom dạng theo kỹ năng (EnumMap giữ thứ tự kỹ năng)
+    // [Luồng] Chưa thấy nơi nào trong code gọi hàm này
     public static Map<Skill, List<QuestionTypeDef>> groupedBySkill(Track track) {
-        return forTrack(track).stream().collect(Collectors.groupingBy(QuestionTypeDef::skill, // trả forTrack(track).stream().collect(Collectors.group…
+        return forTrack(track).stream().collect(Collectors.groupingBy(QuestionTypeDef::skill, // trả forTrack(track).stream().collect(Collectors.group… → QuestionTypeCatalog.forTrack() dòng 187
                 () -> new EnumMap<>(Skill.class), Collectors.toList())); // tiếp câu lệnh của dòng trên
     }
 }
