@@ -138,6 +138,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         // Lấy người dùng đang đăng nhập
         UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
 
+        // Chưa đăng nhập -> chuyển hướng về trang login.
         // Chưa đăng nhập -> trang đăng nhập
         if (currentUser == null) {
             return "redirect:/login"; // chuyển hướng về /login → AuthController.login() dòng 75
@@ -152,10 +153,12 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             return "redirect:/today"; // → LearnerController.today() dòng 119
         }
 
+        // Truyền thông tin người dùng và tiêu đề cho trang tổng quan Content Manager.
         // Người dùng hiện tại
         model.addAttribute("currentUser", currentUser);
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Cổng Content Manager · HOT TOPIK");
+        // Các chỉ số KPI tổng quan: tổng từ vựng, chủ đề, ngữ pháp, câu hỏi (liên kết trực tiếp QuestionBankService).
         // Tổng số từ vựng
         model.addAttribute("totalVocabCount", vocabularyService.getTotalCount()); // → VocabularyService.getTotalCount() dòng 1598
         // Tổng số chủ đề từ vựng
@@ -164,6 +167,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         model.addAttribute("totalGrammarCount", grammarService.getAllGrammars().size()); // → GrammarService.getAllGrammars() dòng 71
         // Tổng số câu hỏi: QuestionBankService.counts()["total"]; không có service thì dùng số đếm cũ
         model.addAttribute("totalQuestionCount", questionBank != null ? questionBank.counts().getOrDefault("total", 0L) : (contentService != null ? (long) contentService.getTotalQuestionCount() : 0L)); // → QuestionBankService.counts() dòng 366 → ContentManagementService.getTotalQuestionCount() dòng 136
+        // Số báo lỗi câu hỏi đang chờ xử lý và tổng số đề thi, template, nguồn đề, gốc Hán tự.
         // Số báo lỗi đang chờ xử lý
         model.addAttribute("pendingReportCount", questionReportService.getPendingCount()); // → QuestionReportService.getPendingCount() dòng 183
         // Tổng số đề = cộng các nhóm trong ExamComposerService.libraryCounts()
@@ -174,6 +178,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         model.addAttribute("totalSourceCount", examSources.count());
         // Tổng số gốc Hán Việt
         model.addAttribute("totalHanjaCount", hanjaService.getTotalRootsCount()); // → HanjaServiceImpl.getTotalRootsCount() dòng 427
+        // Danh sách báo lỗi câu hỏi và nhật ký thao tác thời gian thực của Content Manager.
         // Mọi báo lỗi (tab Xử lý Báo lỗi)
         model.addAttribute("reports", questionReportService.getAllReports()); // → QuestionReportService.getAllReports() dòng 169
         // Nhật ký của vai trò Content Manager
@@ -456,6 +461,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
         try { // bắt lỗi cho khối lệnh bên dưới
             // Gọi GrammarService.saveGrammar(): INSERT mẫu + ví dụ
             Grammar savedGrammar = grammarService.saveGrammar(form); // → GrammarService.saveGrammar() dòng 173
+            // Ghi nhật ký tạo mẫu ngữ pháp mới để hiển thị thời gian thực trên trang tổng quan.
             // Mẫu ngữ pháp cho nhật ký
             String patternInfo = form.getPattern() != null ? form.getPattern() : "Ngữ pháp mới";
             // Nghĩa (hoặc bản dịch)
@@ -508,6 +514,7 @@ public class ContentPortalController { // khai báo class ContentPortalControlle
             String newStatus = "ACTIVE".equals(grammar.getStatus()) ? "HIDDEN" : "ACTIVE";
             // Gọi GrammarService.updateStatus(): lưu trạng thái mới
             grammarService.updateStatus(id, newStatus); // → GrammarService.updateStatus() dòng 312
+            // Ghi nhật ký đổi trạng thái ngữ pháp (ACTIVE/HIDDEN) cho Content Manager.
             // Người thực hiện
             UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện

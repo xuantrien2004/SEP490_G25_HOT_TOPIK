@@ -84,11 +84,13 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             HttpSession session, // session = phiên đăng nhập (session)
             Model model) { // model = dữ liệu đưa sang view
 
+        // Lấy thông tin tài khoản Content Manager đang đăng nhập (fallback mặc định nếu test trực tiếp).
         // Lấy người dùng đang đăng nhập
         UserDTO currentUser = com.hottopik.util.AuthHelper.getLoggedInUser(session);
         // Chưa đăng nhập (interceptor đã chặn, phòng gọi thẳng) -> về trang đăng nhập
         if (currentUser == null) return "redirect:/login?unauthorized=1"; // → AuthController.login() dòng 75
 
+        // Thống kê tổng quan toàn kho từ vựng (tổng số từ, đang bật, đang ẩn, số chủ đề).
         // Bộ đếm chung ở đầu trang
         // Tổng số từ
         model.addAttribute("totalCount", vocabularyService.getTotalCount()); // → VocabularyService.getTotalCount() dòng 1598
@@ -99,6 +101,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         // Tổng số chủ đề
         model.addAttribute("topicCount", vocabularyService.getTotalTopicsCount()); // → VocabularyService.getTotalTopicsCount() dòng 1613
 
+        // Truyền thông tin người dùng và tiêu đề trang xuống view.
         // Người dùng hiện tại
         model.addAttribute("currentUser", currentUser);
         // Cổng đang dùng (thanh bên menu Content)
@@ -112,6 +115,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         // Tiêu đề tab
         model.addAttribute("pageTitle", "Quản lý Từ vựng · Content Manager · HOT TOPIK");
 
+        // Chế độ 1 (LEVEL_LIST): Chưa chọn cấp độ -> hiển thị 6 thẻ TOPIK 1..6.
         // Xác định tầng hiển thị:
         // 1. LEVEL_LIST: chưa chọn cấp (hiện thẻ TOPIK 1 đến 6)
         // 2. TOPIC_LIST: đã chọn cấp, chưa chọn chủ đề (hiện danh sách chủ đề của cấp)
@@ -127,6 +131,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             return "admin/vocabulary"; // → templates/admin/vocabulary.html
         }
 
+        // Chế độ 2 (TOPIC_LIST): Đã chọn cấp độ nhưng chưa chọn chủ đề -> hiển thị danh sách chủ đề của cấp đó.
         // Chưa chọn chủ đề (hoặc chọn "ALL")
         if (topic == null || topic.trim().isEmpty() || "ALL".equalsIgnoreCase(topic.trim())) {
             // Tầng 2
@@ -143,6 +148,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             return "admin/vocabulary"; // → templates/admin/vocabulary.html
         }
 
+        // Chế độ 3 (VOCAB_LIST): Đã chọn cả cấp độ và chủ đề -> lọc và hiển thị danh sách từ vựng.
         // Tầng 3: danh sách từ
         model.addAttribute("viewMode", "VOCAB_LIST");
         // Cấp
@@ -152,6 +158,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         // Chủ đề
         model.addAttribute("currentTopic", topic.trim());
 
+        // Lọc từ vựng theo từ khóa, loại từ, trạng thái và giữ lại giá trị filter trên giao diện.
         // Gọi VocabularyService.searchAndFilter(): lọc theo từ khóa, cấp, chủ đề, loại từ, trạng thái
         List<VocabularyDTO> list = vocabularyService.searchAndFilter(query, level, topic, type, status); // → VocabularyService.searchAndFilter() dòng 754
         // Danh sách từ
@@ -173,6 +180,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
     // CÁC API CHỦ ĐỀ (TOPIC)
     // ==========================================
 
+    // Đếm số từ trong chủ đề trước khi xóa để cảnh báo người dùng trên modal xác nhận.
     // ===== API: KIỂM TRA TRƯỚC KHI XÓA CHỦ ĐỀ =====
     // URL: GET /content/vocabulary/topic/check-delete?level=&name= (JS gọi trước khi hiện hộp xác nhận xóa)
     // Trả số từ trong chủ đề để cảnh báo sẽ xóa kèm bao nhiêu từ
@@ -192,6 +200,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         ));
     }
 
+    // Tạo chủ đề từ vựng mới theo cấp TOPIK và ghi nhận vào Audit Log.
     // ===== API: TẠO CHỦ ĐỀ =====
     // URL: POST /content/vocabulary/topic/create (body JSON {level, name, description})
     @PostMapping("/topic/create") // ← gọi từ: templates/admin/vocabulary.html dòng 1817
@@ -206,13 +215,16 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             // Mô tả (không bắt buộc)
             String desc = body.containsKey("description") && body.get("description") != null ? body.get("description").toString().trim() : "";
 
+            // Không cho phép tạo chủ đề có tên rỗng.
             // Tên rỗng -> HTTP 400
             if (name.isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Tên chủ đề không được để trống!")); // trả HTTP 400
             }
 
+            // Lưu chủ đề mới (DB + bộ nhớ) và phát sự kiện SSE.
             // Gọi VocabularyService.createTopic(): tạo chủ đề (ném IllegalArgumentException nếu trùng)
             TopicDTO topic = vocabularyService.createTopic(level, name, desc); // → VocabularyService.createTopic() dòng 455
+            // Ghi nhật ký thao tác CREATE_TOPIC cho Content Manager.
             // Người thực hiện
             UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện
@@ -244,6 +256,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         }
     }
 
+    // Đổi tên hoặc mô tả chủ đề -> đồng bộ sang các từ vựng thuộc chủ đề đó và ghi Audit Log.
     // ===== API: ĐỔI TÊN / SỬA MÔ TẢ CHỦ ĐỀ =====
     // URL: POST /content/vocabulary/topic/update (body JSON {level, oldName, newName, description})
     @PostMapping("/topic/update") // ← gọi từ: templates/admin/vocabulary.html dòng 1860
@@ -267,6 +280,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
 
             // Gọi VocabularyService.updateTopic(): đổi tên chủ đề (kéo theo các từ thuộc chủ đề)
             TopicDTO updated = vocabularyService.updateTopic(level, oldName, newName, desc); // → VocabularyService.updateTopic() dòng 485
+            // Ghi nhật ký thao tác UPDATE_TOPIC.
             // Người thực hiện
             UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện
@@ -298,6 +312,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         }
     }
 
+    // Xóa vĩnh viễn chủ đề cùng toàn bộ từ vựng liên quan và ghi Audit Log.
     // ===== API: XÓA CHỦ ĐỀ (KÈM TỪ VỰNG) =====
     // URL: POST /content/vocabulary/topic/delete (body JSON {level, name})
     @PostMapping("/topic/delete") // ← gọi từ: templates/admin/vocabulary.html dòng 1923
@@ -312,6 +327,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
 
             // Gọi VocabularyService.deleteTopic(): xóa chủ đề và các từ thuộc chủ đề; trả số từ đã xóa
             int deletedWords = vocabularyService.deleteTopic(level, name); // → VocabularyService.deleteTopic() dòng 532
+            // Ghi nhật ký thao tác DELETE_TOPIC kèm số từ bị xóa.
             // Người thực hiện
             UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện
@@ -340,6 +356,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         }
     }
 
+    // Bật/tắt trạng thái hiển thị của chủ đề (áp dụng cho cả các từ thuộc chủ đề đó).
     // ===== API: BẬT/TẮT HIỂN THỊ CHỦ ĐỀ =====
     // URL: POST /content/vocabulary/topic/toggle (body JSON {level, name, active})
     @PostMapping("/topic/toggle") // ← gọi từ: templates/admin/vocabulary.html dòng 1767
@@ -368,6 +385,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             int affected = vocabularyService.toggleTopicStatus(level, name, active); // → VocabularyService.toggleTopicStatus() dòng 978
             // Động từ cho thông báo
             String actionVerb = active ? "bật" : "tắt";
+            // Ghi nhật ký thao tác TOGGLE_TOPIC.
             // Người thực hiện
             UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
             // Tên người thực hiện
@@ -397,6 +415,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         }
     }
 
+    // Xóa một từ vựng theo ID và ghi nhật ký DELETE_VOCAB.
     // ===== API: XÓA 1 TỪ VỰNG =====
     // URL: POST /content/vocabulary/delete/{id} (nút "Xóa" trên dòng từ)
     @PostMapping("/delete/{id}")
@@ -446,6 +465,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
     // CÁC API TỪ VỰNG (CRUD & HÀNG LOẠT)
     // ==========================================
 
+    // Lấy thông tin chi tiết một từ vựng theo ID để nạp vào modal chỉnh sửa.
     // ===== API: CHI TIẾT 1 TỪ =====
     // URL: GET /content/vocabulary/{id} (mở modal sửa từ)
     @GetMapping("/{id}") // ← gọi từ: templates/admin/vocabulary.html dòng 2322, templates/admin/vocabulary.html dòng 2549
@@ -462,6 +482,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         return ResponseEntity.ok(dto);
     }
 
+    // Thêm mới hoặc cập nhật từ vựng (tự sinh phiên âm, kiểm tra trùng lặp và ghi Audit Log).
     // ===== API: THÊM MỚI / CẬP NHẬT 1 TỪ =====
     // URL: POST /content/vocabulary/save (nút "Lưu" ở modal từ vựng; body JSON VocabularyDTO, id rỗng = thêm mới)
     // Kiểm tra bắt buộc, tự phiên âm nếu thiếu, chặn trùng (cùng chữ Hàn + cùng loại từ), lưu, ghi audit log
@@ -469,6 +490,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
     // Trả JSON
     @ResponseBody
     public ResponseEntity<?> saveVocabulary(@RequestBody VocabularyDTO dto, HttpSession session) { // hàm saveVocabulary: lưu từ vựng (trả ResponseEntity<?>)
+        // Kiểm tra các trường bắt buộc: từ tiếng Hàn, nghĩa tiếng Việt, cấp TOPIK (1..6) và chủ đề.
         // Thiếu từ tiếng Hàn -> HTTP 400
         if (dto.getWord() == null || dto.getWord().trim().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Vui lòng nhập từ tiếng Hàn.")); // trả HTTP 400
@@ -486,15 +508,18 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Vui lòng chọn hoặc nhập chủ đề.")); // trả HTTP 400
         }
 
+        // Nếu người dùng không nhập phiên âm Latinh -> tự động chuyển đổi từ Hangul.
         // Tự phiên âm nếu chưa nhập
         if (dto.getRomanization() == null || dto.getRomanization().trim().isEmpty()) {
             // Gọi KoreanRomanizer.romanize(): đổi chữ Hàn sang La-tinh
             dto.setRomanization(KoreanRomanizer.romanize(dto.getWord())); // → KoreanRomanizer.romanize() dòng 21
         }
 
+        // Phân biệt tạo mới hay cập nhật dựa vào ID.
         // Thêm mới khi chưa có id (hoặc id ≤ 0)
         boolean isNew = (dto.getId() == null || dto.getId() <= 0);
 
+        // Chặn trùng lặp: từ trùng 100% tiếng Hàn và cùng loại từ (bỏ qua chính nó khi sửa).
         // KIỂM TRA TRÙNG LẶP: trùng 100% tiếng Hàn và cùng loại từ thì báo đã tồn tại và không cho nhập
         // Gọi VocabularyService.findDuplicate(): bỏ qua chính từ đang sửa (dto.getId())
         VocabularyDTO duplicate = vocabularyService.findDuplicate(dto.getId(), dto.getWord(), dto.getWordType()); // → VocabularyService.findDuplicate() dòng 608
@@ -511,6 +536,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             ));
         }
 
+        // Lưu hoặc cập nhật từ vựng xuống DB + bộ nhớ và đồng bộ SSE.
         // Từ sau khi lưu
         VocabularyDTO saved;
         try { // bắt lỗi cho khối lệnh bên dưới
@@ -525,6 +551,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             ));
         }
 
+        // Ghi nhật ký thao tác CREATE_VOCAB hoặc UPDATE_VOCAB.
         // Người thực hiện
         UserDTO currentUser = AuthHelper.getLoggedInUser(session); // → AuthHelper.getLoggedInUser() dòng 16
         // Tên người thực hiện
@@ -573,6 +600,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         ));
     }
 
+    // Đảo trạng thái ACTIVE <-> INACTIVE của một từ vựng và ghi Audit Log.
     // ===== API: BẬT/TẮT HIỂN THỊ 1 TỪ =====
     // URL: POST /content/vocabulary/toggle/{id} (công tắc trên dòng từ)
     @PostMapping("/toggle/{id}")
@@ -617,6 +645,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         ));
     }
 
+    // Bật/tắt hàng loạt theo cấp TOPIK (LEVEL) hoặc theo chủ đề (TOPIC / TOPIC_VOCAB).
     // ===== API: BẬT/TẮT HÀNG LOẠT =====
     // URL: POST /content/vocabulary/bulk-toggle (body JSON BulkToggleRequest)
     // type = LEVEL: cả 1 cấp TOPIK (target = số cấp); type = TOPIC / TOPIC_VOCAB: cả 1 chủ đề (target = tên chủ đề)
@@ -638,6 +667,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         // Vai trò
         String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
 
+        // Nhánh 1: Bật/tắt toàn bộ chủ đề và từ vựng thuộc một cấp TOPIK.
         // Bật/tắt cả 1 cấp
         if ("LEVEL".equalsIgnoreCase(request.getType())) {
             try { // bắt lỗi cho khối lệnh bên dưới
@@ -671,6 +701,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
                 // Lỗi khác -> HTTP 400
                 return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Lỗi khi đổi trạng thái: " + e.getMessage()));
             }
+        // Nhánh 2: Bật/tắt toàn bộ từ vựng thuộc một chủ đề cụ thể (theo level hoặc tất cả level).
         // Bật/tắt cả 1 chủ đề
         } else if ("TOPIC".equalsIgnoreCase(request.getType()) || "TOPIC_VOCAB".equalsIgnoreCase(request.getType())) {
             try { // bắt lỗi cho khối lệnh bên dưới
@@ -718,6 +749,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         }
     }
 
+    // Nhập hàng loạt từ vựng (từ Excel), tự động bỏ qua từ trùng và ghi Audit Log số lượng đã thêm.
     // ===== API: THÊM NHIỀU TỪ CÙNG LÚC =====
     // URL: POST /content/vocabulary/bulk-create (body JSON danh sách VocabularyDTO)
     // Service tự bỏ qua từ trùng (cùng chữ Hàn + loại từ); trả số đã tạo và số bị bỏ qua
@@ -746,6 +778,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         // Vai trò
         String actorRole = currentUser != null ? currentUser.getRole() : "ROLE_CONTENT_MANAGER";
 
+        // Chỉ ghi log khi có ít nhất 1 từ mới được thêm thành công.
         // Có tạo được từ nào -> ghi nhật ký
         if (count > 0) {
             // Từ đầu tiên (để lấy link chủ đề)
@@ -766,6 +799,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             );
         }
 
+        // Trả về thông báo kèm số từ bị bỏ qua do trùng lặp (nếu có).
         // Thông báo kết quả
         String msg;
         // Có từ bị bỏ qua
@@ -785,6 +819,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         ));
     }
 
+    // Kiểm tra trùng lặp đơn lẻ (AJAX real-time khi nhập từ trên form thêm/sửa).
     // ===== API: KIỂM TRA TRÙNG 1 TỪ =====
     // URL: GET /content/vocabulary/check-duplicate?word=&wordType=&excludeId= (JS gọi khi gõ từ trong modal)
     @GetMapping("/check-duplicate") // ← gọi từ: templates/admin/vocabulary.html dòng 2127
@@ -808,6 +843,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         return ResponseEntity.ok(Map.of("duplicate", false));
     }
 
+    // Kiểm tra trùng lặp hàng loạt cho bước xem trước (Preview) khi import file Excel.
     // ===== API: KIỂM TRA TRÙNG CẢ LÔ (KHI NHẬP EXCEL) =====
     // URL: POST /content/vocabulary/check-duplicates-batch (body JSON [{index, word, wordType}...])
     // Trả {duplicates: [...]} gồm các dòng đã có trong kho đang hiển thị
@@ -835,6 +871,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
             // Dòng không có từ -> bỏ qua
             if (word == null || word.trim().isEmpty()) continue;
 
+            // Chỉ đối chiếu với các từ đang ACTIVE thuộc cấp/chủ đề hợp lệ.
             // Gọi VocabularyService.findActiveImportDuplicate(): từ đang hiển thị trùng chữ + loại từ
             VocabularyDTO dup = vocabularyService.findActiveImportDuplicate(word, wordType); // → VocabularyService.findActiveImportDuplicate() dòng 669
             // Có trùng -> thêm vào kết quả
@@ -961,6 +998,7 @@ public class ContentVocabularyController { // khai báo class ContentVocabularyC
         }
     }
 
+    // Mở luồng SSE (Server-Sent Events) để đẩy cập nhật từ vựng real-time tới các client đang mở.
     // ===== KÊNH ĐỒNG BỘ SSE CHO TRANG QUẢN LÝ =====
     // URL: GET /content/vocabulary/sync/stream (EventSource trên admin/vocabulary.html)
     @GetMapping(value = "/sync/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

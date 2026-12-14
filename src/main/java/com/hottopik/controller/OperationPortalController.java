@@ -125,6 +125,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Số gói có giá đề xuất
         long proposedPriceCount = operationService.getPackagePrices().stream().filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())).count(); // → OperationService.getPackagePrices() dòng 166
 
+        // Nếu chưa có dữ liệu phát sinh thực tế -> hiển thị tối thiểu 1 tác vụ mẫu để giữ bố cục thẻ cảnh báo.
         // Số đánh giá chờ duyệt; bằng 0 thì hiển thị 1 (giá trị mặc định để khối không trống)
         model.addAttribute("pendingReviewCount", pendingReviewCount > 0 ? pendingReviewCount : 1);
         // Số đơn đã thanh toán
@@ -132,6 +133,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
         // Số gói có giá đề xuất; bằng 0 thì hiển thị 1 (giá trị mặc định)
         model.addAttribute("proposedPriceCount", proposedPriceCount > 0 ? proposedPriceCount : 1);
 
+        // Lấy đánh giá chưa duyệt đầu tiên để hiển thị xem nhanh trên khối tác vụ khẩn cấp (fallback mẫu nếu rỗng).
         // Đánh giá cần chú ý: đánh giá chưa duyệt đầu tiên (hoặc của "Phạm Minh Anh")
         operationService.getReviews().stream() // → OperationService.getReviews() dòng 180
                 .filter(r -> !r.isApproved() || "Phạm Minh Anh".equalsIgnoreCase(r.getAuthorName())) // lọc phần tử
@@ -162,6 +164,7 @@ public class OperationPortalController { // khai báo class OperationPortalContr
                     model.addAttribute("latestPaidOrderAmount", String.format("%,.0f đ", o.getAmount()));
                 });
 
+        // Lấy gói VIP đang có đề xuất điều chỉnh giá đầu tiên để nhắc Operation Manager theo dõi.
         // Gói có giá đề xuất đầu tiên; không có thì hiển thị "Gói VIP 3 Tháng" (giá trị mẫu)
         operationService.getPackagePrices().stream() // → OperationService.getPackagePrices() dòng 166
                 .filter(p -> "PROPOSED".equalsIgnoreCase(p.getProposalStatus())) // lọc phần tử

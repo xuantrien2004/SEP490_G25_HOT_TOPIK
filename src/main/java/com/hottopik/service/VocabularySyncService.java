@@ -37,6 +37,7 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
     // Các kết nối SSE đang mở
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
+    // Khởi tạo kết nối SSE mới cho 1 tab/client và tự động gỡ khi đóng hoặc timeout.
     // ===== MỞ 1 KẾT NỐI SSE MỚI =====
     // [Luồng] Gọi từ: ContentVocabularyController.syncStream() dòng 971, TheoryController.syncStreamForLearner() dòng 630
     public SseEmitter createEmitter() {
@@ -46,12 +47,13 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
         // Thêm vào danh sách
         emitters.add(emitter);
 
+        // Đăng ký callback dọn dẹp emitter khi kết nối kết thúc, hết hạn hoặc lỗi mạng.
         // Kết thúc / hết hạn / lỗi -> gỡ khỏi danh sách
         emitter.onCompletion(() -> emitters.remove(emitter));
         emitter.onTimeout(() -> emitters.remove(emitter)); // gọi emitter.onTimeout()
         emitter.onError(e -> emitters.remove(emitter)); // gọi emitter.onError()
 
-        // Gửi sự kiện kết nối ban đầu
+        // Gửi sự kiện chào mừng ban đầu để client xác nhận đã kết nối luồng đồng bộ.
         try {
             // Dữ liệu chào: trạng thái, thời điểm, số kết nối
             Map<String, Object> welcome = new HashMap<>();
@@ -78,16 +80,19 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
     // payload: dữ liệu chi tiết đính kèm (id từ vựng, cấp độ, chủ đề, ...)
     // [Luồng] Gọi từ: GrammarGroupService.broadcast() dòng 167, GrammarService.broadcast() dòng 306, VocabularyService.broadcastChange() dòng 87
     public void broadcast(String action, Map<String, Object> payload) {
+        // Không có client nào đang mở kết nối SSE -> bỏ qua để tiết kiệm tài nguyên.
         // Không có ai kết nối -> bỏ qua
         if (emitters.isEmpty()) {
             return; // kết thúc hàm
         }
 
+        // Đóng gói tên sự kiện, timestamp và payload gửi xuống cho client.
         // Dữ liệu gửi = payload + action + thời điểm
         Map<String, Object> data = new HashMap<>(payload != null ? payload : Map.of());
         data.put("action", action); // ghi khoá "action" vào data
         data.put("timestamp", System.currentTimeMillis()); // ghi khoá "timestamp" vào data
 
+        // Duyệt toàn bộ emitter đang hoạt động và thu thập các kết nối đã chết để gỡ bỏ.
         // Các kết nối đã chết
         List<SseEmitter> deadEmitters = new ArrayList<>();
         for (SseEmitter emitter : emitters) { // duyệt từng emitter trong emitters
@@ -102,6 +107,7 @@ public class VocabularySyncService { // khai báo class VocabularySyncService
             }
         }
 
+        // Dọn dẹp các kết nối đã ngắt khỏi danh sách.
         // Gỡ các kết nối chết
         if (!deadEmitters.isEmpty()) {
             emitters.removeAll(deadEmitters); // gọi emitters.removeAll()

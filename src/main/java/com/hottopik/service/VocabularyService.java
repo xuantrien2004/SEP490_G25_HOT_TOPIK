@@ -47,6 +47,7 @@ public class VocabularyService {
     private final AtomicLong topicIdGen = new AtomicLong(50); // Sinh id tạm cho chủ đề in-memory
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"); // Định dạng ngày giờ hiển thị
 
+    // Khởi tạo bộ nhớ đệm từ vựng khi tạo bean không có Repository (dùng cho test độc lập).
     // ===== CONSTRUCTOR KHÔNG THAM SỐ (chỉ dữ liệu mẫu in-memory, dùng trong test) =====
     // [Luồng] Constructor: Spring tự tạo bean VocabularyService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public VocabularyService() {
@@ -56,6 +57,7 @@ public class VocabularyService {
         initSampleDataInMemory(); // Hàm phụ initSampleDataInMemory(): nạp dữ liệu mẫu vào bộ nhớ đệm → VocabularyService.initSampleDataInMemory() dòng 251
     }
 
+    // Constructor dùng cho unit test có inject mock/real Repository.
     // ===== CONSTRUCTOR CÓ REPOSITORY =====
     // [Luồng] Constructor: Spring tự tạo bean VocabularyService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     public VocabularyService(VocabularyRepository vocabularyRepository, TopicRepository topicRepository) {
@@ -65,6 +67,7 @@ public class VocabularyService {
         initDatabaseSync(); // Đồng bộ DB (seed nếu trống rồi nạp lại từ DB) → VocabularyService.initDatabaseSync() dòng 113
     }
 
+    // Constructor chính của Spring Boot, nhận thêm VocabularySyncService để phát SSE.
     // ===== CONSTRUCTOR CHÍNH (Spring dùng) =====
     // [Luồng] Constructor: Spring tự tạo bean VocabularyService và tiêm (inject) các phụ thuộc qua đây khi khởi động
     @Autowired // Spring tiêm qua constructor này
@@ -79,6 +82,7 @@ public class VocabularyService {
         this.syncService = syncService; // Gán
     }
 
+    // Phát sự kiện thay đổi từ vựng qua SSE (bỏ qua nếu chạy nền hoặc chưa có client).
     // ===== PHÁT SỰ KIỆN THAY ĐỔI REALTIME =====
     // action: loại thay đổi (VD "VOCAB_UPDATED"); payload: dữ liệu kèm theo. Gọi từ các method ghi bên dưới.
     public void broadcastChange(String action, Map<String, Object> payload) {
@@ -86,11 +90,12 @@ public class VocabularyService {
             try { // bắt lỗi cho khối lệnh bên dưới
                 syncService.broadcast(action, payload); // Gọi VocabularySyncService.broadcast() dòng 80: gửi sự kiện tới các trình duyệt đang mở
             } catch (Exception e) { // Lỗi phát sự kiện không ảnh hưởng nghiệp vụ
-                // Ignore broadcast exception in background
+                // Bỏ qua lỗi broadcast để không làm gián đoạn luồng lưu dữ liệu chính.
             }
         }
     }
 
+    // Tự động đồng bộ DB vào bộ nhớ ngay sau khi Spring khởi tạo bean xong.
     // Chạy sau khi Spring tiêm xong phụ thuộc
     // [Luồng] Spring tự gọi (khởi động / interceptor / cấu hình), không có lời gọi trực tiếp trong code
     @PostConstruct
@@ -100,6 +105,7 @@ public class VocabularyService {
         }
     }
 
+    // Chuẩn hóa khóa map cho chủ đề theo định dạng "<level>_<tên viết thường>".
     // Hàm phụ: khóa chủ đề trong topicMap = "cấp_tên viết thường"
     // [Luồng] Gọi từ: VocabularyService.reloadFromDatabase() dòng 186, 233, VocabularyService.registerTopicInMemory() dòng 356, VocabularyService.getTopic() dòng 442, VocabularyService.createTopic() dòng 457, VocabularyService.updateTopic() dòng 486, 493, VocabularyService.deleteTopic() dòng 533 … (+6 nơi khác)
     private String topicKey(int level, String name) {
@@ -115,13 +121,14 @@ public class VocabularyService {
             return; // kết thúc hàm
         }
 
+        // Nếu DB chưa có từ vựng nào gắn chủ đề -> tự động seed dữ liệu mẫu từ bộ nhớ xuống DB.
         try { // bắt lỗi cho khối lệnh bên dưới
             long existingCount = vocabularyRepository.findAll().stream() // Đếm từ vựng có chủ đề trong DB
                     .filter(v -> v.getTopic() != null && !v.getTopic().trim().isEmpty())
                     .count(); // đếm
 
             if (existingCount == 0) { // DB chưa có -> seed dữ liệu mẫu
-                // Seed sample data into Database
+                // Seed danh sách chủ đề mẫu xuống bảng topics (tránh trùng level + name).
                 for (TopicDTO t : topicMap.values()) { // Ghi các chủ đề mẫu
                     if (!topicRepository.existsByLevelAndName(t.getTopikLevel(), t.getName())) { // Chưa có chủ đề này trong DB → TopicRepository.existsByLevelAndName() dòng 32
                         Topic entity = Topic.builder() // Builder entity chủ đề
@@ -134,6 +141,7 @@ public class VocabularyService {
                     }
                 }
 
+                // Seed danh sách từ vựng mẫu xuống bảng vocabularies.
                 for (VocabularyDTO v : vocabMap.values()) { // Ghi các từ mẫu
                     Vocabulary entity = Vocabulary.builder() // Builder entity từ vựng
                             .word(v.getWord())
@@ -152,7 +160,7 @@ public class VocabularyService {
                 }
             }
 
-            // Load from Database into Memory Map
+            // Nạp ngược toàn bộ dữ liệu từ DB vào bộ nhớ đệm (vocabMap, topicMap, levelStatusMap).
             reloadFromDatabase(); // Nạp lại từ DB vào bộ nhớ đệm → VocabularyService.reloadFromDatabase() dòng 164
         } catch (Exception e) { // Lỗi DB
             System.err.println("VocabularyService DB Sync Warning: " + e.getMessage()); // In cảnh báo
@@ -374,6 +382,7 @@ public class VocabularyService {
         registerTopicInMemory(level, topic, "Chủ đề " + topic); // Đảm bảo chủ đề tồn tại → VocabularyService.registerTopicInMemory() dòng 355
     }
 
+    // Tổng hợp số chủ đề, tổng số từ, số từ đang bật và trạng thái cho 6 cấp TOPIK.
     // ==========================================
     // TOPIK LEVEL SUMMARY
     // ==========================================
@@ -395,6 +404,7 @@ public class VocabularyService {
             List<TopicDTO> topics = getTopicsByLevel(l); // Gọi getTopicsByLevel() (bên dưới) → VocabularyService.getTopicsByLevel() dòng 420
             long totalWords = vocabMap.values().stream().filter(v -> v.getTopikLevel() != null && v.getTopikLevel() == l).count(); // Đếm từ của cấp
             long activeWords = vocabMap.values().stream().filter(v -> v.getTopikLevel() != null && v.getTopikLevel() == l && "ACTIVE".equalsIgnoreCase(v.getStatus())).count(); // Đếm từ ACTIVE của cấp
+            // Cấp 1-2 thuộc TOPIK I, cấp 3-6 thuộc TOPIK II.
             String tier = (l <= 2) ? "TOPIK I" : "TOPIK II"; // Cấp 1-2: TOPIK I, 3-6: TOPIK II
             boolean isLevelActive = levelStatusMap.getOrDefault(l, true); // Cấp đang bật?
 
@@ -412,6 +422,7 @@ public class VocabularyService {
         return list; // Trả danh sách
     }
 
+    // Lấy danh sách chủ đề theo cấp TOPIK kèm số lượng từ tổng và từ đang ACTIVE.
     // ==========================================
     // TOPIC MANAGEMENT
     // ==========================================
@@ -432,10 +443,12 @@ public class VocabularyService {
                 result.add(t); // Thêm vào kết quả
             }
         }
+        // Sắp xếp chủ đề tăng dần theo ID để giữ thứ tự hiển thị ổn định.
         result.sort(Comparator.comparing(t -> t.getId() != null ? t.getId() : 0L)); // Sắp theo id (thứ tự tạo)
         return result; // Trả danh sách
     }
 
+    // Lấy thông tin 1 chủ đề theo cấp và tên, đồng thời cập nhật lại số lượng từ hiện có.
     // ===== LẤY 1 CHỦ ĐỀ THEO CẤP + TÊN =====
     // [Luồng] Gọi từ: ContentVocabularyController.deleteVocabulary() dòng 424, 425, ContentVocabularyController.saveVocabulary() dòng 485, 510, 537, ContentVocabularyController.toggleWord() dòng 599, ContentVocabularyController.bulkCreate() dòng 754, 755, ContentVocabularyController.checkDuplicate() dòng 804 …
     public TopicDTO getTopic(int level, String name) {
@@ -449,6 +462,7 @@ public class VocabularyService {
         return t; // Trả chủ đề (có thể null)
     }
 
+    // Tạo chủ đề mới trong bộ nhớ + DB, chặn trùng tên trong cùng cấp TOPIK và phát SSE.
     // ===== TẠO CHỦ ĐỀ MỚI =====
     // Gọi từ ContentVocabularyController (form thêm chủ đề trong 1 cấp TOPIK). Trùng tên trong cùng cấp -> lỗi.
     @Transactional
@@ -462,7 +476,7 @@ public class VocabularyService {
         TopicDTO t = new TopicDTO(topicIdGen.incrementAndGet(), cleanName, level, description, 0, 0, "ACTIVE"); // Tạo DTO với id tạm
         topicMap.put(key, t); // Ghi vào bộ nhớ đệm
 
-        // Lưu vào Database
+        // Lưu xuống bảng topics và lấy ID tự tăng từ DB gán ngược lại DTO.
         if (topicRepository != null) { // Có DB
             Topic entity = Topic.builder() // Builder entity chủ đề
                     .level(level)
@@ -479,6 +493,7 @@ public class VocabularyService {
         return t; // Trả DTO cho controller
     }
 
+    // Cập nhật tên/mô tả chủ đề -> đồng bộ lại tên chủ đề ở tất cả từ vựng liên quan.
     // ===== ĐỔI TÊN / MÔ TẢ CHỦ ĐỀ =====
     // Gọi từ ContentVocabularyController. Đổi tên chủ đề thì đổi luôn tên chủ đề trên mọi từ vựng thuộc chủ đề đó.
     @Transactional
@@ -491,6 +506,7 @@ public class VocabularyService {
 
         String cleanNew = newName.trim(); // Tên mới
         String newKey = topicKey(level, cleanNew); // Khóa mới → VocabularyService.topicKey() dòng 105
+        // Không cho phép đổi sang tên đã tồn tại ở chủ đề khác trong cùng cấp.
         if (!oldKey.equals(newKey) && topicMap.containsKey(newKey)) { // Tên mới trùng chủ đề khác
             throw new IllegalArgumentException("Chủ đề \"" + cleanNew + "\" đã tồn tại trong TOPIK " + level + "!"); // báo lỗi: Chủ đề \"
         }
@@ -500,7 +516,7 @@ public class VocabularyService {
         if (description != null) existing.setDescription(description); // Đổi mô tả nếu có
         topicMap.put(newKey, existing); // Ghi lại với khóa mới
 
-        // Cập nhật CSDL
+        // Cập nhật tên/mô tả chủ đề trong bảng topics.
         if (topicRepository != null) { // Có DB
             topicRepository.findFirstByLevelAndName(level, oldName).ifPresent(entity -> { // Tìm chủ đề trong DB theo cấp + tên cũ → TopicRepository.findFirstByLevelAndName() dòng 29
                 entity.setName(cleanNew); // Đổi tên
@@ -510,11 +526,12 @@ public class VocabularyService {
             });
         }
 
+        // Cập nhật cột topic của các từ vựng thuộc chủ đề cũ trong DB.
         if (vocabularyRepository != null) { // Có DB từ vựng
             vocabularyRepository.updateTopicName((short) level, oldName, cleanNew); // Gọi VocabularyRepository.updateTopicName() dòng 97: đổi tên chủ đề trên các từ vựng (UPDATE hàng loạt)
         }
 
-        // Cập nhật các từ vựng trong bộ nhớ
+        // Đồng bộ tên chủ đề mới cho các từ vựng đang lưu trong vocabMap.
         for (VocabularyDTO v : vocabMap.values()) { // Đồng bộ bộ nhớ đệm
             if (v.getTopikLevel() != null && v.getTopikLevel() == level && oldName.equalsIgnoreCase(v.getTopic())) { // Từ thuộc chủ đề cũ
                 v.setTopic(cleanNew); // Gán tên mới
@@ -526,6 +543,7 @@ public class VocabularyService {
         return existing; // Trả chủ đề
     }
 
+    // Xóa chủ đề cùng toàn bộ từ vựng thuộc chủ đề đó (cả DB và bộ nhớ) rồi phát SSE.
     // ===== XÓA CHỦ ĐỀ (kèm toàn bộ từ vựng trong chủ đề) =====
     // Gọi từ ContentVocabularyController. Trả số từ đã xóa để hiển thị thông báo.
     @Transactional
@@ -533,16 +551,18 @@ public class VocabularyService {
         String key = topicKey(level, name); // Khóa → VocabularyService.topicKey() dòng 105
         topicMap.remove(key); // Xóa khỏi bộ nhớ đệm
 
-        // Xóa trong CSDL
+        // Xóa bản ghi chủ đề trong bảng topics.
         if (topicRepository != null) { // Có DB
             topicRepository.deleteByLevelAndName(level, name); // Xóa chủ đề trong DB → TopicRepository.deleteByLevelAndName() dòng 39
         }
 
+        // Xóa toàn bộ từ vựng thuộc chủ đề đó trong bảng vocabularies.
         int deletedInDb = 0; // Số từ xóa trong DB
         if (vocabularyRepository != null) { // Có DB từ vựng
             deletedInDb = vocabularyRepository.deleteByLevelAndTopic((short) level, name); // Gọi VocabularyRepository.deleteByLevelAndTopic() dòng 103: xóa các từ của chủ đề
         }
 
+        // Thu thập và xóa các từ tương ứng khỏi vocabMap.
         List<Long> toRemove = new ArrayList<>(); // Id từ cần xóa khỏi bộ nhớ
         for (VocabularyDTO v : vocabMap.values()) { // Duyệt bộ nhớ
             if (v.getTopikLevel() != null && v.getTopikLevel() == level && name.equalsIgnoreCase(v.getTopic())) { // Từ thuộc chủ đề
@@ -559,6 +579,7 @@ public class VocabularyService {
         return count; // Trả về controller
     }
 
+    // Đếm tổng số từ vựng thuộc 1 chủ đề trong cấp TOPIK tương ứng.
     // ===== ĐẾM SỐ TỪ TRONG 1 CHỦ ĐỀ ===== (ContentVocabularyController dùng để cảnh báo trước khi xóa chủ đề)
     // [Luồng] Gọi từ: VocabularyService.checkTopicAndVocabImportPreview() dòng 1304, ContentVocabularyController.checkTopicDelete() dòng 186
     public int getWordCountInTopic(int level, String name) {
@@ -567,6 +588,7 @@ public class VocabularyService {
                 .count(); // đếm
     }
 
+    // Lấy toàn bộ danh sách từ vựng trong kho (sắp xếp mới nhất lên đầu).
     // ==========================================
     // VOCABULARY CRUD & FILTERS
     // ==========================================
@@ -578,12 +600,14 @@ public class VocabularyService {
                 .collect(Collectors.toList());
     }
 
+    // Tra cứu nhanh 1 từ vựng theo ID trong bộ nhớ đệm.
     // ===== LẤY 1 TỪ THEO ID ===== (ContentVocabularyController xem/sửa từ)
     // [Luồng] Gọi từ: ContentVocabularyController.deleteVocabulary() dòng 408, ContentVocabularyController.getVocabularyDetail() dòng 456, ContentVocabularyController.toggleWord() dòng 589
     public VocabularyDTO getById(Long id) {
         return vocabMap.get(id); // Tra bộ nhớ đệm
     }
 
+    // Tìm 1 từ tiếng Hàn trong bộ nhớ theo cấp TOPIK (không phân biệt hoa/thường).
     // ===== TÌM TỪ TRONG 1 CẤP (bộ nhớ đệm) =====
     // [Luồng] Gọi từ: VocabularyService.existsWordInLevel() dòng 740
     public VocabularyDTO findWordInMap(Integer level, String word) {
@@ -749,11 +773,13 @@ public class VocabularyService {
                 .collect(Collectors.toList());
     }
 
+    // Tìm kiếm và lọc từ vựng theo từ khóa (Hàn/Romanization/Nghĩa), cấp TOPIK, chủ đề, loại từ và trạng thái.
     // ===== TÌM KIẾM + LỌC TỪ VỰNG =====
     // Gọi từ ContentVocabularyController: query (từ/phiên âm/nghĩa), level, topic, wordType, status ("ALL" hoặc trống = không lọc).
     public List<VocabularyDTO> searchAndFilter(String query, Integer level, String topic, String wordType, String status) {
         return vocabMap.values().stream() // Lọc bộ nhớ đệm
                 .filter(v -> {
+                    // Khớp từ khóa trên cả tiếng Hàn, phiên âm và nghĩa tiếng Việt.
                     if (query != null && !query.trim().isEmpty()) { // Có từ khóa
                         String q = query.trim().toLowerCase(); // Từ khóa viết thường
                         boolean matchWord = v.getWord() != null && v.getWord().toLowerCase().contains(q); // Khớp từ tiếng Hàn
@@ -763,21 +789,25 @@ public class VocabularyService {
                             return false; // trả false
                         }
                     }
+                    // Lọc theo cấp độ TOPIK (1..6).
                     if (level != null && level > 0) { // Lọc theo cấp
                         if (v.getTopikLevel() == null || !v.getTopikLevel().equals(level)) { // nếu v.getTopikLevel() chưa có hoặc !v.getTopikLevel().equals(level)
                             return false; // trả false
                         }
                     }
+                    // Lọc theo tên chủ đề (bỏ qua nếu chọn ALL).
                     if (topic != null && !topic.trim().isEmpty() && !topic.equalsIgnoreCase("ALL")) { // Lọc theo chủ đề
                         if (v.getTopic() == null || !v.getTopic().equalsIgnoreCase(topic.trim())) {
                             return false; // trả false
                         }
                     }
+                    // Lọc theo loại từ (Danh từ, Động từ, ...).
                     if (wordType != null && !wordType.trim().isEmpty() && !wordType.equalsIgnoreCase("ALL")) { // Lọc theo loại từ
                         if (v.getWordType() == null || !v.getWordType().equalsIgnoreCase(wordType.trim())) {
                             return false; // trả false
                         }
                     }
+                    // Lọc theo trạng thái ACTIVE / INACTIVE.
                     if (status != null && !status.trim().isEmpty() && !status.equalsIgnoreCase("ALL")) { // Lọc theo trạng thái
                         if (v.getStatus() == null || !v.getStatus().equalsIgnoreCase(status.trim())) {
                             return false; // trả false
@@ -785,6 +815,7 @@ public class VocabularyService {
                     }
                     return true; // Qua hết bộ lọc
                 })
+                // Mới nhất (ID lớn nhất) hiển thị lên đầu danh sách quản lý.
                 .sorted(Comparator.comparing(VocabularyDTO::getId).reversed()) // Mới nhất trước
                 .collect(Collectors.toList());
     }
@@ -798,7 +829,7 @@ public class VocabularyService {
             dto.setRomanization(KoreanRomanizer.romanize(dto.getWord())); // Tự sinh bằng KoreanRomanizer → KoreanRomanizer.romanize() dòng 21
         }
 
-        // Đảm bảo Topic tồn tại
+        // Đảm bảo chủ đề tồn tại trong cả bộ nhớ và DB trước khi lưu từ vựng.
         if (dto.getTopikLevel() != null && dto.getTopic() != null && !dto.getTopic().trim().isEmpty()) { // Có cấp và chủ đề
             String topicName = dto.getTopic().trim(); // Tên chủ đề
             registerTopicInMemory(dto.getTopikLevel(), topicName, "Chủ đề " + topicName); // Đảm bảo có trong bộ nhớ → VocabularyService.registerTopicInMemory() dòng 355
@@ -816,6 +847,7 @@ public class VocabularyService {
         Vocabulary entity = null; // Entity cần lưu
         VocabularyDTO existingInMap = null; // Bản ghi trong bộ nhớ
 
+        // Nếu có ID -> tìm bản ghi hiện có trong DB và vocabMap để cập nhật.
         if (dto.getId() != null && dto.getId() > 0) { // Đang sửa (có id)
             if (vocabularyRepository != null) { // nếu vocabularyRepository có giá trị
                 entity = vocabularyRepository.findById(dto.getId()).orElse(null); // Lấy entity từ DB
@@ -932,6 +964,7 @@ public class VocabularyService {
         }
     }
 
+    // Đảo trạng thái ACTIVE <-> INACTIVE của 1 từ vựng (bộ nhớ + DB) và phát SSE.
     // ===== BẬT/TẮT 1 TỪ VỰNG (ACTIVE <-> INACTIVE) =====
     // Gọi từ ContentVocabularyController.
     @Transactional
@@ -942,6 +975,7 @@ public class VocabularyService {
             v.setStatus(newStatus); // Gán trạng thái
             v.setUpdatedAt(LocalDateTime.now().format(FORMATTER)); // Thời gian sửa
 
+            // Cập nhật trạng thái xuống DB nếu có repository.
             if (vocabularyRepository != null) { // Có DB
                 vocabularyRepository.findById(id).ifPresent(entity -> { // Tìm entity
                     entity.setStatus(newStatus); // Gán trạng thái
@@ -960,6 +994,7 @@ public class VocabularyService {
         return false; // Không tìm thấy
     }
 
+    // Bật/tắt toàn bộ chủ đề cùng tên trên tất cả 6 cấp TOPIK.
     // ===== BẬT/TẮT 1 CHỦ ĐỀ Ở MỌI CẤP (theo tên) =====
     // [Luồng] Gọi từ: ContentVocabularyController.bulkToggle() dòng 686
     @Transactional
@@ -972,6 +1007,7 @@ public class VocabularyService {
         return count; // Trả tổng
     }
 
+    // Bật/tắt 1 chủ đề theo cấp TOPIK -> đồng bộ trạng thái cho toàn bộ từ vựng trong chủ đề đó.
     // ===== BẬT/TẮT 1 CHỦ ĐỀ TRONG 1 CẤP (kèm mọi từ trong chủ đề) =====
     // Gọi từ ContentVocabularyController/ContentPortalController (công tắc chủ đề). Trả số từ bị ảnh hưởng.
     @Transactional
@@ -980,11 +1016,13 @@ public class VocabularyService {
         String newStatus = active ? "ACTIVE" : "INACTIVE"; // Trạng thái mới
         String now = LocalDateTime.now().format(FORMATTER); // Thời điểm
 
+        // Cập nhật trạng thái chủ đề trong topicMap.
         TopicDTO t = topicMap.get(topicKey(level, topic)); // Chủ đề trong bộ nhớ → VocabularyService.topicKey() dòng 105
         if (t != null) { // Có
             t.setStatus(newStatus); // Gán trạng thái
         }
 
+        // Cập nhật trạng thái chủ đề trong bảng topics.
         if (topicRepository != null) { // Có DB chủ đề
             try { // bắt lỗi cho khối lệnh bên dưới
                 topicRepository.findFirstByLevelAndName(level, topic).ifPresent(entity -> { // Tìm chủ đề trong DB → TopicRepository.findFirstByLevelAndName() dòng 29
@@ -997,6 +1035,7 @@ public class VocabularyService {
             }
         }
 
+        // Cập nhật hàng loạt trạng thái các từ vựng thuộc chủ đề trong DB.
         if (vocabularyRepository != null) { // Có DB từ vựng
             try { // bắt lỗi cho khối lệnh bên dưới
                 List<Vocabulary> entities = vocabularyRepository.findByLevelAndTopic((short) level, topic); // Gọi VocabularyRepository.findByLevelAndTopic() dòng 55: các từ của chủ đề
@@ -1007,6 +1046,7 @@ public class VocabularyService {
             }
         }
 
+        // Đồng bộ lại trạng thái trong vocabMap và đếm số từ bị ảnh hưởng.
         int count = 0; // Đếm từ bị ảnh hưởng
         for (VocabularyDTO v : vocabMap.values()) { // Đồng bộ bộ nhớ
             if (v.getTopikLevel() != null && v.getTopikLevel() == level && topic.equalsIgnoreCase(v.getTopic())) { // Từ thuộc chủ đề
@@ -1024,6 +1064,7 @@ public class VocabularyService {
         return count; // Trả số từ
     }
 
+    // Bật/tắt toàn bộ cấp TOPIK (cập nhật levelStatusMap, mọi topic và mọi từ vựng của cấp đó).
     // ===== BẬT/TẮT CẢ 1 CẤP TOPIK (mọi chủ đề + mọi từ trong cấp) =====
     // Gọi từ ContentVocabularyController (công tắc cấp TOPIK). Trả số từ bị ảnh hưởng.
     @Transactional
@@ -1032,6 +1073,7 @@ public class VocabularyService {
         levelStatusMap.put(level, active); // Ghi trạng thái cấp
         String now = LocalDateTime.now().format(FORMATTER); // Thời điểm
 
+        // Cập nhật trạng thái tất cả chủ đề thuộc cấp TOPIK này (bộ nhớ + DB).
         for (TopicDTO t : topicMap.values()) { // Duyệt chủ đề
             if (t.getTopikLevel() != null && t.getTopikLevel() == level) { // Thuộc cấp
                 t.setStatus(newStatus); // Gán trạng thái chủ đề
@@ -1047,6 +1089,7 @@ public class VocabularyService {
             }
         }
 
+        // Cập nhật hàng loạt trạng thái các từ vựng thuộc cấp TOPIK này trong DB.
         if (vocabularyRepository != null) { // Có DB từ vựng
             try { // bắt lỗi cho khối lệnh bên dưới
                 List<Vocabulary> entities = vocabularyRepository.findByLevel((short) level); // Gọi VocabularyRepository.findByLevel() dòng 49: mọi từ của cấp
@@ -1057,6 +1100,7 @@ public class VocabularyService {
             }
         }
 
+        // Đồng bộ trạng thái vào vocabMap và đếm số từ đã cập nhật.
         int count = 0; // Đếm từ bị ảnh hưởng
         for (VocabularyDTO v : vocabMap.values()) { // Đồng bộ bộ nhớ
             if (v.getTopikLevel() != null && v.getTopikLevel() == level) { // Thuộc cấp

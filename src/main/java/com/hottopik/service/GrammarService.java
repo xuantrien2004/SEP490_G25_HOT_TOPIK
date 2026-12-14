@@ -300,6 +300,7 @@ public class GrammarService { // khai báo class GrammarService
         return saved; // trả saved
     }
 
+    // Gửi sự kiện đồng bộ real-time qua kênh SSE dùng chung của VocabularySyncService.
     // Hàm phụ: gửi sự kiện qua VocabularySyncService.broadcast() nếu có
     // [Luồng] Gọi từ: GrammarService.saveGrammar() dòng 285, GrammarService.updateFrequent() dòng 299, GrammarService.updateStatus() dòng 322
     private void broadcast(String action, Map<String, Object> payload) {

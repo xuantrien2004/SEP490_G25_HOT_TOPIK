@@ -161,6 +161,7 @@ public class GrammarGroupService { // khai báo class GrammarGroupService
         return saved; // trả saved
     }
 
+    // Gửi sự kiện đồng bộ real-time qua kênh SSE dùng chung của VocabularySyncService.
     // Hàm phụ: gửi sự kiện qua VocabularySyncService.broadcast() nếu có
     // [Luồng] Gọi từ: GrammarGroupService.saveGroup() dòng 140, GrammarGroupService.toggleStatus() dòng 158
     private void broadcast(String action, Map<String, Object> payload) {
