@@ -227,14 +227,13 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("POST /register – thiếu displayName → redirect với flash error")
-    void postRegister_nullDisplayName_redirectsWithError() throws Exception {
+    @DisplayName("POST /register – thiếu tham số displayName bắt buộc → 400 Bad Request")
+    void postRegister_nullDisplayName_returnsBadRequest() throws Exception {
         mvc.perform(post("/register")
                         .param("email", "test@test.com")
                         .param("password", "password123")
                         .param("confirmPassword", "password123"))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("/login*"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
