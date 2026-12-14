@@ -44,11 +44,11 @@
             <div class="col-lg-8">
                 <!--/* [Luồng] th:each lặp qua: questions ← Model "questions" do PlacementController.play() dòng 199 gán = PlacementService.questions(attempt) (Gọi PlacementService.questions() dòng 235: danh sách câu của lượt (QuestionView: đề, audio, ảnh, phương án)) */-->
                 <!--/* [Luồng] th:classappend thêm class theo: q.no ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
-                <!--/* [Luồng] th:attr gắn thuộc tính theo: q.answer ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) */-->
+                <!--/* [Luồng] th:attr gắn thuộc tính theo: q.id ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) */-->
                 <article class="q-card p-4 p-md-5 rounded-4 bg-white border shadow-sm"
                          th:each="q : ${questions}"
                          th:classappend="${q.no > 1} ? 'd-none'"
-                         th:attr="data-answer=${q.answer}">
+                         th:attr="data-qid=${q.id}">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                         <!--/* [Luồng] th:text hiển thị: q.skill ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) — skill được gán ở PracticeService.start() dòng 158, PracticeService.retry() dòng 324 … | q.no ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) — no được gán ở ExamImportService.activate() dòng 3395, ExamImportService.activateCards() dòng 3441 … */-->
                         <span class="badge rounded-pill px-3 py-2" style="background: var(--ssak-primary);" th:text="${q.skill} + ' · Câu ' + ${q.no}">Nghe · Câu 1</span>
@@ -101,14 +101,10 @@
                     </div>
                     <div class="explain p-3 rounded-3 border mt-3 d-none" style="background: #FFFDF0; border-color: #FDE68A !important;">
                         <div class="fw-bold text-warning-emphasis mb-1" style="font-size: 13px;">LỜI GIẢI THÍCH CHI TIẾT</div>
-                        <!--/* [Luồng] th:text hiển thị: q.explanation ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … | q.explanation.isBlank ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) — explanation được gán ở GrammarDataSeeder.addGrammarIfNotExists() dòng 233, GrammarExcelService.buildGrammarForm() dòng 644 … | q.answer ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) */-->
-                        <div style="line-height: 1.6;"
-                             th:text="${q.explanation != null and !q.explanation.isBlank()} ? ${q.explanation} : ('Đáp án chính xác là phương án ' + ${q.answer} + '.')"></div>
-                        <!--/* [Luồng] th:if chỉ hiện khi: q.script ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) | q.script.isBlank ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) */-->
-                        <div class="mt-3 pt-3 border-top" th:if="${q.script != null and !q.script.isBlank()}">
+                        <div class="explain-text" style="line-height: 1.6;"></div>
+                        <div class="explain-script mt-3 pt-3 border-top d-none">
                             <div class="small fw-bold text-muted mb-1">LỜI THOẠI BÀI NGHE</div>
-                            <!--/* [Luồng] th:text hiển thị: q.script ← phần tử của ${questions} (th:each) (questions ← Model, xem đầu file) */-->
-                            <div style="white-space: pre-line;" th:text="${q.script}"></div>
+                            <div class="explain-script-text" style="white-space: pre-line;"></div>
                         </div>
                     </div>
                     <div class="pt-4 mt-4 border-top">
@@ -202,10 +198,19 @@
     nav.forEach(button => button.addEventListener('click', () => showQuestion(Number(button.dataset.index))));
     form.addEventListener('change', event => {
         if (!event.target.matches('input[type=radio]')) return;
-        const card = event.target.closest('.q-card');
-        clearReview(card);
         paintNav();
     });
+    const checkUrl = form.getAttribute('action').replace('/submit/', '/check/');
+    function lockCard(card, chosen) {
+        card.dataset.locked = '1';
+        card.querySelectorAll('input[type=radio]').forEach(input => {
+            input.checked = Number(input.value) === chosen;
+            input.disabled = Number(input.value) !== chosen;
+        });
+        const checkButton = card.querySelector('.check-btn');
+        checkButton.disabled = true;
+        checkButton.textContent = 'Đã kiểm tra';
+    }
     document.querySelectorAll('.check-btn').forEach(button => {
         button.addEventListener('click', () => {
             const card = button.closest('.q-card');
@@ -214,8 +219,26 @@
                 alert('Chọn một đáp án rồi bấm Kiểm tra.');
                 return;
             }
-            const answer = Number(card.dataset.answer);
-            const chosen = Number(picked.value);
+            if (card.dataset.locked === '1') return;
+            button.disabled = true;
+            fetch(checkUrl + '/' + card.dataset.qid, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'selected=' + picked.value})
+                .then(r => r.json().then(data => ({ok: r.ok, data})))
+                .then(({ok, data}) => {
+                    if (!ok) { button.disabled = false; alert(data.message || 'Không kiểm tra được câu này.'); return; }
+                    showReview(card, data);
+                })
+                .catch(() => { button.disabled = false; alert('Mất kết nối, thử lại.'); });
+        });
+    });
+    function showReview(card, data) {
+            const answer = Number(data.answer);
+            const chosen = Number(data.selected);
+            lockCard(card, chosen);
+            card.querySelector('.explain-text').textContent = data.explanation;
+            if (data.script) {
+                card.querySelector('.explain-script-text').textContent = data.script;
+                card.querySelector('.explain-script').classList.remove('d-none');
+            }
             card.classList.add('is-checked');
             card.querySelectorAll('.opt').forEach(item => {
                 item.classList.remove('is-right', 'is-wrong');
@@ -240,12 +263,8 @@
             mark.className = 'q-mark badge ' + (ok ? 'bg-success-subtle text-success-emphasis border border-success' : 'bg-danger-subtle text-danger-emphasis border border-danger');
             mark.textContent = ok ? 'Đúng' : 'Chưa đúng';
             card.querySelector('.explain').classList.remove('d-none');
-            // Khoá đáp án sau khi Kiểm tra: tắt các phương án khác (phương án đã chọn vẫn bật để được gửi khi nộp bài)
-            card.querySelectorAll('input[type="radio"]').forEach(radio => { if (radio !== picked) radio.disabled = true; });
-            button.disabled = true;
-            button.textContent = 'Đã kiểm tra';
-        });
-    });
+            paintNav();
+    }
     form.addEventListener('submit', event => {
         const answered = new Set([...form.querySelectorAll('input:checked')].map(input => input.name)).size;
         const missing = cards.length - answered;
@@ -256,7 +275,7 @@
         if (event.key >= '1' && event.key <= '4') {
             if (cards[index].classList.contains('is-checked')) return; // câu đã Kiểm tra: không đổi đáp án bằng phím tắt
             const radio = cards[index].querySelector('input[value="' + event.key + '"]');
-            if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', {bubbles: true})); }
+            if (radio && cards[index].dataset.locked !== '1') { radio.checked = true; radio.dispatchEvent(new Event('change', {bubbles: true})); }
         }
         if (event.key === 'ArrowRight') showQuestion(index + 1);
         if (event.key === 'ArrowLeft') showQuestion(index - 1);
