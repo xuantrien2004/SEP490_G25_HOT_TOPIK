@@ -7,7 +7,6 @@ import com.hottopik.entity.User;
 import com.hottopik.repository.AuthTokenRepository;
 import com.hottopik.repository.UserRepository;
 import com.hottopik.service.AdminSystemService;
-import com.hottopik.service.ApprovalService;
 import com.hottopik.service.AuthTokenService;
 import com.hottopik.service.OperationService;
 import com.hottopik.service.UserService;
@@ -60,8 +59,6 @@ public abstract class VinhthTestSupport {
     @Autowired
     protected OperationService operationService;
 
-    @Autowired
-    protected ApprovalService approvalService;
 
     protected final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
