@@ -2243,7 +2243,7 @@ function confirmBulkAudioImport() {
     const formData = new FormData();
     formData.append('token', currentBulkAudioToken);
 
-    // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
+    // [Luồng] gọi AJAX POST /content/sources/{id}/listening/bulk-audio/confirm → ContentExamController.confirmBulkAudio() dòng 989
     fetch('/content/sources/' + sourceId + '/listening/bulk-audio/confirm', {
         method: 'POST',
         body: formData
@@ -2281,7 +2281,7 @@ function closeBulkAudioPreCheckModal(alreadyConfirmed) {
         const sourceId = getSourceId();
         const tokenToCancel = currentBulkAudioToken;
         currentBulkAudioToken = null;
-        // [Luồng] gọi AJAX POST /content/sources/ → ContentExamController.createSource() dòng 399
+        // [Luồng] gọi AJAX POST /content/sources/{id}/listening/bulk-audio/cancel → ContentExamController.cancelBulkAudio() dòng 1017
         fetch('/content/sources/' + sourceId + '/listening/bulk-audio/cancel?token=' + encodeURIComponent(tokenToCancel), {
             method: 'POST'
         }).catch(() => {});

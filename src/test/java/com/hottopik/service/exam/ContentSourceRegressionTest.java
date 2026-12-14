@@ -13,8 +13,11 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -194,5 +197,40 @@ class ContentSourceRegressionTest {
                         .sessionAttr(AuthHelper.SESSION_KEY, contentUser()))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Bài 1, câu 2 thiếu phương án 2.")))
                 .andExpect(content().string(not(containsString("Bài 1, câu 1 thiếu giải thích."))));
+    }
+
+    // Lỗi cũ: zip audio gắn file câu 20 vào thẻ Đọc 20 (TOPIK II trùng số câu), và tải media sau đó dựng lại thẻ làm mất phần đã sửa
+    @Test
+    void bulkAudioGoesToTheListeningCardAndLaterMediaUploadKeepsCardEdits() throws Exception {
+        ExamSource source = source();
+        String readingCard = reading(source.getId(), 20, "읽기 20번 문제", "나");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("20.mp3"));
+            zip.write(SampleExamFactory.fakeMp3());
+            zip.closeEntry();
+        }
+        ExamImportService.BulkAudioPreCheckReport report = imports.preCheckBulkAudio(source.getId(),
+                new MockMultipartFile("file", "audio.zip", "application/zip", bytes.toByteArray()), CM);
+        imports.confirmBulkAudio(source.getId(), report.token(), CM);
+
+        List<ExamImportService.CardView> cards = imports.cards(source.getId());
+        ExamImportService.CardView listening = cards.stream()
+                .filter(c -> "LISTENING".equals(c.skillName()) && c.nos().contains(20)).findFirst().orElseThrow();
+        assertEquals("20.mp3", listening.audio());
+        assertEquals("", cards.stream().filter(c -> c.id().equals(readingCard)).findFirst().orElseThrow().audio());
+
+        imports.saveCard(source.getId(), new ExamImportService.CardForm(listening.id(), listening.templateCode(),
+                "20.mp3", null, null, "설명", "Bản dịch.", List.of("고친 듣기 문제"),
+                List.of("가"), List.of("나"), List.of("다"), List.of("라"), List.of("1"),
+                List.of("Giải thích"), null, null, null, null, null, null, List.of(20)), CM);
+        imports.uploadMedia(source.getId(), List.of(new MockMultipartFile("files", "later.png",
+                "image/png", SampleExamFactory.fakePng())), CM);
+        ExamImportService.CardView after = imports.cards(source.getId()).stream()
+                .filter(c -> c.id().equals(listening.id())).findFirst().orElseThrow();
+        assertEquals("고친 듣기 문제", after.asks().get(0).prompt());
+        assertEquals("20.mp3", after.audio());
+        assertEquals("읽기 20번 문제", imports.cards(source.getId()).stream()
+                .filter(c -> c.id().equals(readingCard)).findFirst().orElseThrow().asks().get(0).prompt());
     }
 }

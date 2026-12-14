@@ -1218,13 +1218,13 @@ public class ExamImportService { // khai báo class
 
     // ===== Hàm phụ: DỰNG LẠI THẺ SAU KHI ĐỔI MEDIA =====
     // Gọi từ uploadMedia(), deleteMedia(), deleteMediaBatch(), deleteAllMedia()
-    // Chỉ dựng lại kỹ năng có dòng dữ liệu từ file Excel; kỹ năng nhập tay trên web (không có dòng) giữ nguyên thẻ, tránh mất bài đã nhập
+    // Chỉ dựng thẻ cho kỹ năng có dòng Excel mà CHƯA có thẻ nào; thẻ đã có (kể cả đã sửa nội dung / thêm ảnh trên web) giữ nguyên, file nghe mới do autoMatchAudioFromMediaAssets() gắn vào thẻ
     private void resyncCardsAfterMediaChange(ExamSource source, ParsedWorkbook wb) {
         List<Skill> skills = source.getTrack() == Track.TOPIK_II ? List.of(Skill.LISTENING, Skill.READING, Skill.WRITING) : List.of(Skill.LISTENING, Skill.READING); // kỹ năng của cấp thi
         for (Skill sk : skills) { // duyệt kỹ năng
             boolean hasRows = sk == Skill.WRITING ? !wb.writings.isEmpty() // Viết: có dòng Viết
                     : wb.questions.stream().anyMatch(q -> q.skill == sk && q.no != null); // Nghe/Đọc: có câu của kỹ năng
-            if (hasRows) syncManualCards(source, wb, sk); // dựng lại thẻ của kỹ năng → ExamImportService.syncManualCards() dòng 1007
+            if (hasRows && wb.manualCards.stream().noneMatch(c -> cardSkill(source, c) == sk)) syncManualCards(source, wb, sk); // kỹ năng chưa có thẻ thì mới dựng → ExamImportService.cardSkill() dòng 3821 → ExamImportService.syncManualCards() dòng 1007
         }
     }
 
@@ -1884,13 +1884,13 @@ public class ExamImportService { // khai báo class
             ImportJob job = jobOpt.orElseGet(() -> startManual(sourceId, actor)); // chưa có thì tạo bản nhập tay trống (startManual) → ExamImportService.startManual() dòng 2501
             ParsedWorkbook wb = workbookOf(job); // bản nháp → ExamImportService.workbookOf() dòng 2375
 
-            // Cập nhật vào manualCards
+            unlinkAudioFromNonListeningCards(source, wb, validFiles.values()); // Cập nhật vào manualCards (chỉ thẻ Nghe): trước hết gỡ audio gắn nhầm vào thẻ Đọc/Viết → ExamImportService.unlinkAudioFromNonListeningCards() dòng 3847
             for (Map.Entry<Integer, String> e : validFiles.entrySet()) { // duyệt câu -> file
                 int qNo = e.getKey(); // số câu
                 String filename = e.getValue(); // tên file
                 boolean cardFound = false; // cờ tìm thấy thẻ
                 for (ParsedWorkbook.ManualCard card : wb.manualCards) { // duyệt thẻ
-                    if (card.asks.stream().anyMatch(a -> a.no != null && a.no == qNo)) { // thẻ có câu này
+                    if (isListeningCard(source, card) && card.asks.stream().anyMatch(a -> a.no != null && a.no == qNo)) { // thẻ Nghe có câu này (TOPIK II: thẻ Đọc cũng có câu 1-50) → ExamImportService.isListeningCard() dòng 3840
                         card.audioFile = filename; // gắn file nghe
                         cardFound = true; // đánh dấu
                         break; // dừng
@@ -1903,7 +1903,7 @@ public class ExamImportService { // khai báo class
 
                     ParsedWorkbook.ManualCard blockCard = null; // thẻ chứa câu khác trong khối
                     for (ParsedWorkbook.ManualCard card : wb.manualCards) { // duyệt thẻ
-                        if (card.asks.stream().anyMatch(a -> a.no != null && block.contains(a.no))) { // thẻ có câu thuộc khối
+                        if (isListeningCard(source, card) && card.asks.stream().anyMatch(a -> a.no != null && block.contains(a.no))) { // thẻ Nghe có câu thuộc khối → ExamImportService.isListeningCard() dòng 3840
                             blockCard = card; // lấy thẻ
                             break; // dừng
                         }
@@ -3813,5 +3813,41 @@ public class ExamImportService { // khai báo class
         if (s == null) return null; // null
         String t = s.trim(); // trim
         return t.isEmpty() ? null : t; // rỗng -> null
+    }
+
+    // ===== Hàm phụ: KỸ NĂNG CỦA 1 THẺ =====
+    // TOPIK II có Nghe 1-50 và Đọc 1-50 trùng số câu, nên xét theo khuôn / mã dạng / id thẻ, không xét theo số câu
+    // [Luồng] Gọi từ: ExamImportService.resyncCardsAfterMediaChange() dòng 1227, ExamImportService.isListeningCard() dòng 3841
+    private Skill cardSkill(ExamSource source, ParsedWorkbook.ManualCard card) {
+        QuestionTemplate t = blank(card.templateCode) || templateRepo == null ? null : templateRepo.findByCode(card.templateCode).orElse(null); // khuôn của thẻ → ExamImportService.blank() dòng 3305 → QuestionTemplateRepository.findByCode() dòng 16
+        if (t != null) return t.getSkill(); // kỹ năng theo khuôn
+        QuestionTypeDef td = blank(card.typeCode) ? null : QuestionTypeCatalog.byCode(card.typeCode).orElse(null); // dạng của thẻ → ExamImportService.blank() dòng 3305 → QuestionTypeCatalog.byCode() dòng 180
+        if (td != null) return td.skill(); // kỹ năng theo mã dạng
+        for (Skill s : Skill.values()) { // id thẻ dựng từ Excel: "card-listening-5", "card-reading-19"...
+            if (card.id != null && card.id.startsWith("card-" + s.name().toLowerCase(Locale.ROOT) + "-")) return s; // kỹ năng theo id thẻ
+        }
+        if (source.getTrack() == Track.TOPIK_I && !card.asks.isEmpty() && card.asks.get(0).no != null) { // TOPIK I: Nghe 1-30, Đọc 31-70 không trùng số
+            int no = card.asks.get(0).no; // số câu đầu
+            for (QuestionTypeCatalog.Section s : QuestionTypeCatalog.sections(Track.TOPIK_I)) { // phần thi → QuestionTypeCatalog.sections() dòng 213
+                if (s.contains(no)) return s.skill(); // kỹ năng của phần chứa số câu
+            }
+        }
+        return null; // không xác định được
+    }
+
+    // ===== Hàm phụ: THẺ CÓ PHẢI THẺ NGHE KHÔNG =====
+    // [Luồng] Gọi từ: ExamImportService.confirmBulkAudio() dòng 1893, 1906, ExamImportService.unlinkAudioFromNonListeningCards() dòng 3849
+    private boolean isListeningCard(ExamSource source, ParsedWorkbook.ManualCard card) {
+        return cardSkill(source, card) == Skill.LISTENING; // → ExamImportService.cardSkill() dòng 3821
+    }
+
+    // ===== Hàm phụ: GỠ FILE NGHE BỊ GẮN NHẦM VÀO THẺ ĐỌC / VIẾT =====
+    // Bản cũ của confirmBulkAudio() gắn audio vào thẻ Đọc trùng số câu (vd. Đọc 19-20, 49-50); gỡ các file trong gói zip đang tải khỏi thẻ không phải Nghe
+    // [Luồng] Gọi từ: ExamImportService.confirmBulkAudio() dòng 1887
+    private void unlinkAudioFromNonListeningCards(ExamSource source, ParsedWorkbook wb, Collection<String> audioFiles) {
+        for (ParsedWorkbook.ManualCard card : wb.manualCards) { // duyệt thẻ
+            if (card.audioFile == null || isListeningCard(source, card)) continue; // thẻ Nghe hoặc không có audio thì bỏ → ExamImportService.isListeningCard() dòng 3840
+            if (audioFiles.stream().anyMatch(f -> f.equalsIgnoreCase(card.audioFile))) card.audioFile = null; // file thuộc gói zip -> gỡ khỏi thẻ Đọc/Viết
+        }
     }
 }
